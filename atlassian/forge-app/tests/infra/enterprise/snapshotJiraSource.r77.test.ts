@@ -11,7 +11,7 @@ import { createKvConfigSnapshotStore, createSavedExtendedDatasetsSource } from '
 import { fieldsDatasetOf, normalisePermissionSchemesBody, normaliseRoleActorsBody as normaliseRoleActorsBodyRaw } from '../../../src/domain/enterprise/writes/snapshotSourceNormalisers';
 import { collectSnapshot } from '../../../src/domain/enterprise/writes/snapshotCollector';
 import { loadAndVerifySnapshot } from '../../../src/domain/enterprise/writes/snapshotProvenance';
-import { configRestoreSpec } from '../../../src/domain/enterprise/writes/configRestore';
+import { configRestoreSpec, verifySnapshotContext } from '../../../src/domain/enterprise/writes/configRestore';
 import { scopeDigestOf } from '../../../src/domain/enterprise/auditEvent';
 import { saveSnapshot, appendBatch, refOf } from '../../../src/infra/enterprise/inventoryStore';
 import { buildInventoryPayload } from '../../../src/domain/enterprise/inventory/inventory';
@@ -164,17 +164,17 @@ describe('end to end: source -> collector -> durable store -> the restore capabi
     const items = [{ component: 'C2_FIELD', item: { fieldId: 'customfield_10001' } }, { component: 'C5_PERMISSION', item: { op: 'ADD_GRANT', schemeId: '10000', permission: 'BROWSE_PROJECTS', holder: { type: 'group', parameter: 'team-a' } } }, { component: 'C6_ROLE_ACTOR', item: { op: 'ADD_GROUP_ACTOR', projectKey: 'ALPHA', roleId: '10002', groupId: 'devs' } }];
     const n = configRestoreSpec.normalise({ items, context: { snapshotId: id, snapshotDigest: r.digest } }); if ('code' in n) throw new Error(n.code);
     const port = { snapshots: store, snapshotPolicy: C9_POLICY } as never; const now = Date.parse('2026-12-10T10:00:00Z');
-    expect(await configRestoreSpec.verifyContext!(port, T, now, n.context, n.items)).toMatchObject({ ok: true });
+    expect(await verifySnapshotContext(port, T, now, n.context, n.items)).toMatchObject({ ok: true });
     // hostile: a stored chunk is swapped for another valid-looking descriptor with its item digest AND chunk hash recomputed by the attacker -> refused (typed), because the manifest digest is sealed in the signed header
     const ck = [...kv.m.keys()].find((k) => k.includes(id) && k.includes(':c:'))!; const text = kv.m.get(ck) as string; const env = JSON.parse(text); const evil = { fieldId: 'customfield_99999' };
     const { descriptorDigestOf } = await import('../../../src/domain/enterprise/writes/snapshotProvenance');
     const i = env.items.findIndex((x: any) => x.ref === 'C2_FIELD:field:customfield_10001'); env.items[i] = { ref: env.items[i].ref, descriptor: evil, descriptorDigest: descriptorDigestOf(SCOPE, env.items[i].ref, evil) }; kv.m.set(ck, JSON.stringify(env));
     const fresh = { snapshots: createKvConfigSnapshotStore(kv, true, () => now), snapshotPolicy: C9_POLICY } as never;   // a new store instance (one invocation): nothing cached
-    expect(await configRestoreSpec.verifyContext!(fresh, T, now, n.context, n.items)).toMatchObject({ ok: false, code: 'SNAPSHOT_PAYLOAD_CHUNK_DIGEST_MISMATCH' });
+    expect(await verifySnapshotContext(fresh, T, now, n.context, n.items)).toMatchObject({ ok: false, code: 'SNAPSHOT_PAYLOAD_CHUNK_DIGEST_MISMATCH' });
     // unsigned: stored and listable, but never restorable
     const u = await run('snap_00000000000000b2', false); expect(u).toMatchObject({ ok: true, provenance: 'UNSIGNED_COMPARISON_ONLY' }); if (!u.ok) throw new Error('x');
     const n2 = configRestoreSpec.normalise({ items, context: { snapshotId: 'snap_00000000000000b2', snapshotDigest: u.digest } }); if ('code' in n2) throw new Error(n2.code);
-    expect(await configRestoreSpec.verifyContext!(port, T, now, n2.context, n2.items)).toMatchObject({ ok: false });
+    expect(await verifySnapshotContext(port, T, now, n2.context, n2.items)).toMatchObject({ ok: false });
     expect(await loadAndVerifySnapshot(store, { tenantId: 'tenant-B', snapshotId: id, snapshotDigest: r.digest, nowMs: now, policy: C9_POLICY, requirements: [] })).toMatchObject({ ok: false, code: 'SNAPSHOT_NOT_FOUND' });
   });
   it('a restore dataset that was refused by Jira is stored as NOT_PERMITTED coverage with zero objects: the snapshot can never be restored from it', async () => {

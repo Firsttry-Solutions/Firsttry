@@ -15,19 +15,23 @@
  */
 import { canonicalJson, sha256Hex } from '../canonical';
 import { cancelTrash, approveTrash, executeTrash, proposeTrash, EFFECTS_HASH, type ExecuteResult, type PlanView, type Refusal, type Result, type WorkflowDeps } from './trashField';
-import { TRASH_MAX_ITEMS_PER_DAY, TRASH_MAX_ITEMS_PER_EXECUTION, type FieldAssociations, type WriteContext } from './writePort';
+import { TRASH_MAX_ITEMS_PER_DAY, TRASH_MAX_ITEMS_PER_EXECUTION, type FieldAssociations, type PortOutcome, type WriteContext } from './writePort';
 import { personDataIn, safeLabel } from './governedWriteEngine';
 
 const FIELD_ID = /^customfield_[0-9]{1,10}$/;
 export interface FieldInventoryEntry { readonly fieldId: string; readonly name: string; readonly fieldType: string; readonly state: 'ACTIVE' | 'TRASHED'; readonly associations: FieldAssociations; readonly associationsTruncated?: boolean }
+/** Reference of the custom field by SAVED FILTERS, read from the platform. Only a COMPLETE scan answers OK; the scope says which filters the scan could see (never all of them: private filters of other people are not visible). */
+export interface FieldDependencyPort { readFilterReferences(fieldId: string, fieldName: string): Promise<PortOutcome<{ readonly referencingFilterIds: readonly string[]; readonly scope: 'FILTERS_VISIBLE_TO_THE_ACTING_USER' }>> }
+/** What is NOT inspected, whatever the checks say: "apparently unused" is never conclusively safe. */
+export const NOT_INSPECTED: readonly string[] = Object.freeze(['STORED_ISSUE_FIELD_VALUES', 'AUTOMATION_RULES', 'PRIVATE_FILTERS_OF_OTHER_USERS', 'DASHBOARD_GADGETS_AND_BOARDS', 'FIELD_CONFIGURATIONS_AND_SCREEN_SCHEMES_BEYOND_THE_FIELD_SCREENS_READ', 'EXTERNAL_INTEGRATIONS']);
 export type CleanupReason = 'UNUSED_NO_ASSOCIATIONS' | 'DUPLICATE_NAME_AND_TYPE_UNUSED_SIBLING_IN_USE';
-export type ExclusionReason = 'NOT_A_CUSTOM_FIELD_ID' | 'ALREADY_TRASHED' | 'ASSOCIATIONS_UNKNOWN' | 'ASSOCIATIONS_TRUNCATED' | 'IN_USE' | 'DUPLICATE_GROUP_ALL_UNUSED_REVIEW_ONLY' | 'PERSON_DATA_IN_NAME' | 'LIVE_RECHECK_IN_USE' | 'LIVE_RECHECK_UNKNOWN';
-export interface CleanupCandidate { readonly fieldId: string; readonly name: string; readonly fieldType: string; readonly reason: CleanupReason }
+export type ExclusionReason = 'NOT_A_CUSTOM_FIELD_ID' | 'ALREADY_TRASHED' | 'ASSOCIATIONS_UNKNOWN' | 'ASSOCIATIONS_TRUNCATED' | 'IN_USE' | 'DUPLICATE_GROUP_ALL_UNUSED_REVIEW_ONLY' | 'PERSON_DATA_IN_NAME' | 'LIVE_RECHECK_IN_USE' | 'LIVE_RECHECK_UNKNOWN' | 'LIVE_RECHECK_REFERENCED_BY_FILTER' | 'LIVE_RECHECK_DEPENDENCY_UNKNOWN';
+export interface CleanupCandidate { readonly fieldId: string; readonly name: string; readonly fieldType: string; readonly reason: CleanupReason; /** an apparently-unused field is never conclusively safe */ readonly assessment: 'APPARENTLY_UNUSED_NOT_CONCLUSIVE' }
 export interface CleanupExclusion { readonly fieldId: string; readonly reason: ExclusionReason }
 export interface CleanupChunk { readonly index: number; readonly fieldIds: readonly string[]; readonly dayOffset: number }
 export interface CleanupRecommendation {
   readonly schema: 'ft.bulkCleanupRecommendation@1'; readonly execution: 'NONE'; readonly candidates: readonly CleanupCandidate[]; readonly excluded: readonly CleanupExclusion[]; readonly chunks: readonly CleanupChunk[];
-  readonly caps: { readonly perChunk: number; readonly perDay: number }; readonly unknownEffects: readonly string[]; readonly atomic: false; readonly recommendationHash: string; readonly bulkId: string;
+  readonly caps: { readonly perChunk: number; readonly perDay: number }; readonly unknownEffects: readonly string[]; readonly notInspected: readonly string[]; readonly conclusive: false; readonly executionAuthority: 'NONE_RECOMMENDATION_ONLY'; readonly atomic: false; readonly recommendationHash: string; readonly bulkId: string;
 }
 const refused = <T>(r: Result<T>): r is Refusal => r.ok === false;
 const num = (id: string): number => Number(id.slice('customfield_'.length));
@@ -52,8 +56,8 @@ export function recommendFieldCleanup(inventory: readonly FieldInventoryEntry[])
     if (e.associationsTruncated === true) { excluded.push({ fieldId: e.fieldId, reason: 'ASSOCIATIONS_TRUNCATED' }); continue; }
     if (!unused(e.associations)) { excluded.push({ fieldId: e.fieldId, reason: 'IN_USE' }); continue; }
     const sibs = (groups.get(dupKey(e)) ?? []).filter((s) => s.fieldId !== e.fieldId);
-    if (sibs.length === 0) { cands.push({ fieldId: e.fieldId, name: safeLabel(e.name), fieldType: e.fieldType, reason: 'UNUSED_NO_ASSOCIATIONS' }); continue; }
-    if (sibs.some((s) => !unknownAssoc(s.associations) && !unused(s.associations))) cands.push({ fieldId: e.fieldId, name: safeLabel(e.name), fieldType: e.fieldType, reason: 'DUPLICATE_NAME_AND_TYPE_UNUSED_SIBLING_IN_USE' });
+    if (sibs.length === 0) { cands.push({ fieldId: e.fieldId, name: safeLabel(e.name), fieldType: e.fieldType, reason: 'UNUSED_NO_ASSOCIATIONS', assessment: 'APPARENTLY_UNUSED_NOT_CONCLUSIVE' }); continue; }
+    if (sibs.some((s) => !unknownAssoc(s.associations) && !unused(s.associations))) cands.push({ fieldId: e.fieldId, name: safeLabel(e.name), fieldType: e.fieldType, reason: 'DUPLICATE_NAME_AND_TYPE_UNUSED_SIBLING_IN_USE', assessment: 'APPARENTLY_UNUSED_NOT_CONCLUSIVE' });
     else excluded.push({ fieldId: e.fieldId, reason: 'DUPLICATE_GROUP_ALL_UNUSED_REVIEW_ONLY' });   // nothing would keep serving the name: a person decides, the tool does not
   }
   cands.sort((a, b) => num(a.fieldId) - num(b.fieldId)); excluded.sort((a, b) => (a.fieldId < b.fieldId ? -1 : a.fieldId > b.fieldId ? 1 : 0));
@@ -62,9 +66,9 @@ export function recommendFieldCleanup(inventory: readonly FieldInventoryEntry[])
 function seal(cands: readonly CleanupCandidate[], excluded: readonly CleanupExclusion[]): CleanupRecommendation {
   const chunks: CleanupChunk[] = []; for (let i = 0; i < cands.length; i += TRASH_MAX_ITEMS_PER_EXECUTION) chunks.push({ index: chunks.length, fieldIds: cands.slice(i, i + TRASH_MAX_ITEMS_PER_EXECUTION).map((c) => c.fieldId), dayOffset: 0 });
   let used = 0, day = 0; const scheduled = chunks.map((c) => { if (used + c.fieldIds.length > TRASH_MAX_ITEMS_PER_DAY) { day += 1; used = 0; } used += c.fieldIds.length; return { ...c, dayOffset: day }; });   // the engine enforces the cap; the schedule only tells the operator when the next chunk may run
-  const body = { schema: 'ft.bulkCleanupRecommendation@1' as const, candidates: cands, excluded, chunks: scheduled };
+  const body = { schema: 'ft.bulkCleanupRecommendation@1' as const, candidates: cands, excluded, chunks: scheduled, notInspected: NOT_INSPECTED };
   const recommendationHash = sha256Hex(canonicalJson(body));
-  return { ...body, execution: 'NONE', caps: { perChunk: TRASH_MAX_ITEMS_PER_EXECUTION, perDay: TRASH_MAX_ITEMS_PER_DAY }, unknownEffects: UNKNOWN_EFFECTS, atomic: false, recommendationHash, bulkId: `bk_${sha256Hex(`ft-bulk:v1\n${recommendationHash}`).slice(0, 32)}` };
+  return { ...body, execution: 'NONE', caps: { perChunk: TRASH_MAX_ITEMS_PER_EXECUTION, perDay: TRASH_MAX_ITEMS_PER_DAY }, unknownEffects: UNKNOWN_EFFECTS, notInspected: NOT_INSPECTED, conclusive: false, executionAuthority: 'NONE_RECOMMENDATION_ONLY', atomic: false, recommendationHash, bulkId: `bk_${sha256Hex(`ft-bulk:v1\n${recommendationHash}`).slice(0, 32)}` };
 }
 
 export type ChunkStatus = 'PROPOSED' | 'PROPOSE_REFUSED' | 'IMPACT_CHANGED_CANCELLED' | 'APPROVED' | 'COMPLETED' | 'PARTIAL' | 'FAILED' | 'PAUSED' | 'REFUSED' | 'NOT_ATTEMPTED';
@@ -72,12 +76,16 @@ export interface ChunkRun { readonly index: number; readonly fieldIds: readonly 
 export interface BulkProposal { readonly bulkId: string; readonly recommendationHash: string; readonly recommendation: CleanupRecommendation; readonly chunks: readonly ChunkRun[] }
 
 /** Live impact re-check, then one C3 proposal per chunk. A chunk whose live state no longer matches the recommendation is dropped or cancelled, never proposed as it was. */
-export async function proposeBulkCleanup(deps: WorkflowDeps, ctx: WriteContext, rec: CleanupRecommendation): Promise<BulkProposal> {
+export async function proposeBulkCleanup(deps: WorkflowDeps, ctx: WriteContext, rec: CleanupRecommendation, dependencies: FieldDependencyPort | undefined): Promise<BulkProposal> {
   const dropped: CleanupExclusion[] = []; const keep: CleanupCandidate[] = [];
   for (const c of rec.candidates) {
     const a = await deps.port.readAssociations(c.fieldId);
     if (a.status !== 'OK' || unknownAssoc(a.value)) { dropped.push({ fieldId: c.fieldId, reason: 'LIVE_RECHECK_UNKNOWN' }); continue; }
     if (!unused(a.value)) { dropped.push({ fieldId: c.fieldId, reason: 'LIVE_RECHECK_IN_USE' }); continue; }
+    // A material dependency that cannot be assessed refuses the candidate: no dependency port, a failing scan or an incomplete one is UNKNOWN, never "none".
+    let d: PortOutcome<{ readonly referencingFilterIds: readonly string[] }>; try { d = dependencies ? await dependencies.readFilterReferences(c.fieldId, c.name) : { status: 'ERROR', transient: false }; } catch { d = { status: 'ERROR', transient: true }; }
+    if (d.status !== 'OK') { dropped.push({ fieldId: c.fieldId, reason: 'LIVE_RECHECK_DEPENDENCY_UNKNOWN' }); continue; }
+    if (d.value.referencingFilterIds.length > 0) { dropped.push({ fieldId: c.fieldId, reason: 'LIVE_RECHECK_REFERENCED_BY_FILTER' }); continue; }
     keep.push(c);
   }
   const effective = dropped.length === 0 ? rec : seal(keep, [...rec.excluded, ...dropped].sort((a, b) => (a.fieldId < b.fieldId ? -1 : a.fieldId > b.fieldId ? 1 : 0)));

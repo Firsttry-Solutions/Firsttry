@@ -12,7 +12,7 @@
  * The plan is an input for the platform's own administrator tooling or for separate, individually governed plans on the target; it is never a rollback and never a claim that the sites are equal.
  */
 import { canonicalJson, sha256Hex } from '../canonical';
-import { configRestoreSpec, type ConfigRestoreWritePort, type RestoreComponent } from './configRestore';
+import { configRestoreSpec, verifySnapshotContext, type ConfigRestoreWritePort, type RestoreComponent } from './configRestore';
 import type { Json } from './governedWriteEngine';
 import { personDataIn } from './governedWriteEngine';
 import type { SnapshotPolicy, SnapshotStorePort } from './snapshotProvenance';
@@ -38,7 +38,7 @@ export async function planConfigDeployment(i: { readonly items: readonly unknown
   if ('code' in n) return { ok: false, code: n.code, ...(n.detail ? { detail: n.detail } : {}) };
   if (n.items.length === 0) return { ok: false, code: 'SELECTION_EMPTY' };
   const sourceView: ConfigRestoreWritePort = { ...i.target, snapshots: i.source.store, snapshotPolicy: i.source.policy };   // verification reads the SOURCE store with the SOURCE policy; the target ports are untouched here
-  const v = await configRestoreSpec.verifyContext!(sourceView, i.source.tenantId, i.nowMs, n.context ?? null, n.items);
+  const v = await verifySnapshotContext(sourceView, i.source.tenantId, i.nowMs, n.context ?? null, n.items);
   if ('code' in v) return { ok: false, code: v.code, ...(v.detail ? { detail: v.detail } : {}) };
   const lines: DeploymentLine[] = [];
   for (const it of n.items) {

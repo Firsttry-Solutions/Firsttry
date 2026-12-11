@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { approveBulkCleanup, executeBulkCleanup, proposeBulkCleanup, recommendFieldCleanup, summariseBulkCleanup, type BulkProposal, type ChunkConfirmation, type FieldInventoryEntry } from '../../../../src/domain/enterprise/writes/bulkCleanup';
+import { NOT_INSPECTED, approveBulkCleanup, executeBulkCleanup, proposeBulkCleanup, recommendFieldCleanup, summariseBulkCleanup, type BulkProposal, type FieldDependencyPort, type ChunkConfirmation, type FieldInventoryEntry } from '../../../../src/domain/enterprise/writes/bulkCleanup';
 import { EFFECTS_HASH } from '../../../../src/domain/enterprise/writes/trashField';
 import { ctxOf, makeTrashDeps } from '../../../support/r77/writeFakes.mts';
 
@@ -16,6 +16,12 @@ const entry = (n: number, name: string, assoc: FieldInventoryEntry['associations
 const unusedOnes = [1, 2, 3, 4, 5, 6, 7].map((n) => entry(10000 + n, `Unused ${n}`, EMPTY));
 const INVENTORY: FieldInventoryEntry[] = [...unusedOnes, entry(10008, 'In use', USED), entry(10009, 'Unknown assoc', UNK), entry(10010, 'Old', EMPTY, { state: 'TRASHED' }), { ...entry(1, 'bad', EMPTY), fieldId: 'summary' },
   entry(10011, 'Cost centre', EMPTY, { fieldType: 'select' }), entry(10012, 'cost centre', USED, { fieldType: 'select' }), entry(10013, 'Region', EMPTY, { fieldType: 'select' }), entry(10014, 'Region', EMPTY, { fieldType: 'select' }), entry(10015, 'Truncated', EMPTY, { associationsTruncated: true })];
+/** scriptable saved-filter dependency read: complete by default (no filters reference anything) */
+class FakeFilterDeps implements FieldDependencyPort {
+  refs = new Map<string, string[]>(); outcome: 'OK' | 'ERROR' | 'THROW' = 'OK'; asked: string[] = [];
+  async readFilterReferences(fieldId: string) { this.asked.push(fieldId); if (this.outcome === 'THROW') throw new Error('boom'); if (this.outcome === 'ERROR') return { status: 'ERROR' as const, transient: false }; return { status: 'OK' as const, value: { referencingFilterIds: this.refs.get(fieldId) ?? [], scope: 'FILTERS_VISIBLE_TO_THE_ACTING_USER' as const } }; }
+}
+const propose = (d: Parameters<typeof proposeBulkCleanup>[0], c: Parameters<typeof proposeBulkCleanup>[1], r: Parameters<typeof proposeBulkCleanup>[2], ...dep: [FieldDependencyPort | undefined] | []) => proposeBulkCleanup(d, c, r, dep.length === 0 ? new FakeFilterDeps() : dep[0]);
 const A = 1, B = 2;
 const reasonOf = (r: ReturnType<typeof recommendFieldCleanup>, f: string) => r.excluded.find((e) => e.fieldId === f)?.reason;
 
@@ -25,7 +31,7 @@ function world() {
   return h;
 }
 const confs = (p: BulkProposal): Record<string, ChunkConfirmation> => Object.fromEntries(p.chunks.filter((c) => c.view).map((c) => [c.changeId as string, { effectsHash: EFFECTS_HASH, planHash: c.planHash as string, actions: ['TRASH_FIELD'], itemCount: c.fieldIds.length, fieldIds: c.fieldIds }]));
-async function ready() { const h = world(); const rec = recommendFieldCleanup(INVENTORY); const prop = await proposeBulkCleanup(h.deps, ctxOf(A), rec); const appr = await approveBulkCleanup(h.deps, ctxOf(B), prop); return { h, rec, prop, appr }; }
+async function ready() { const h = world(); const rec = recommendFieldCleanup(INVENTORY); const prop = await propose(h.deps, ctxOf(A), rec); const appr = await approveBulkCleanup(h.deps, ctxOf(B), prop); return { h, rec, prop, appr }; }
 
 describe('DISCOVER / ANALYSE / RECOMMEND: a recommendation changes nothing and explains every exclusion', () => {
   const rec = recommendFieldCleanup(INVENTORY);
@@ -57,7 +63,7 @@ describe('APPROVE > EXECUTE > VERIFY > PROVE per chunk', () => {
     expect(run.chunks.every((c) => c.view!.rollback.automated === false && c.view!.rollback.steps.length === c.fieldIds.length)).toBe(true); expect(s.evidence.every((e) => e.changeId && e.planHash && e.state === 'COMPLETED')).toBe(true);
   });
   it('NEGATIVE CONTROLS: the proposer cannot approve; nothing runs without an approval, without a confirmation, or by anyone but the approver', async () => {
-    const h = world(); const prop = await proposeBulkCleanup(h.deps, ctxOf(A), recommendFieldCleanup(INVENTORY));
+    const h = world(); const prop = await propose(h.deps, ctxOf(A), recommendFieldCleanup(INVENTORY));
     const self = await approveBulkCleanup(h.deps, ctxOf(A), prop); expect(self.chunks.map((c) => c.code)).toEqual(['SELF_APPROVAL_PROHIBITED', 'SELF_APPROVAL_PROHIBITED']);
     const unapproved = await executeBulkCleanup(h.deps, ctxOf(B), prop, confs(prop)); expect(h.port.trashCalls).toHaveLength(0); expect(unapproved.chunks.every((c) => c.status !== 'COMPLETED')).toBe(true);
     const appr = await approveBulkCleanup(h.deps, ctxOf(B), prop); const nobody = await executeBulkCleanup(h.deps, ctxOf(B), appr, {}); expect(nobody.stoppedBecause).toBe('CONFIRMATION_MISSING'); expect(h.port.trashCalls).toHaveLength(0);
@@ -86,14 +92,14 @@ describe('APPROVE > EXECUTE > VERIFY > PROVE per chunk', () => {
   it('IDEMPOTENT REPLAY: executing the same approved bulk again returns the recorded outcomes and sends no write', async () => {
     const { h, appr } = await ready(); const c = confs(appr); await executeBulkCleanup(h.deps, ctxOf(B), appr, c); const n = h.port.calls.length;
     const again = await executeBulkCleanup(h.deps, ctxOf(B), appr, c); expect(h.port.calls).toHaveLength(n); expect(summariseBulkCleanup(again).verdict).toBe('ALL_VERIFIED');
-    const reprop = await proposeBulkCleanup(h.deps, ctxOf(A), recommendFieldCleanup(INVENTORY)); expect(reprop.chunks.every((c) => c.status === 'PROPOSE_REFUSED' && c.code === 'ALREADY_TRASHED')).toBe(true); expect(h.port.calls.filter((c) => c.op === 'trash')).toHaveLength(8);   // a second proposal of the same clean-up is refused by the live state, nothing is written
+    const reprop = await propose(h.deps, ctxOf(A), recommendFieldCleanup(INVENTORY)); expect(reprop.chunks.every((c) => c.status === 'PROPOSE_REFUSED' && c.code === 'ALREADY_TRASHED')).toBe(true); expect(h.port.calls.filter((c) => c.op === 'trash')).toHaveLength(8);   // a second proposal of the same clean-up is refused by the live state, nothing is written
   });
 });
 
 describe('emergency kill switch', () => {
   it('off before the run: nothing is written and the run is stopped with the reason; the flag off refuses every proposal', async () => {
     const { h, appr } = await ready(); h.kill.allow = false; const run = await executeBulkCleanup(h.deps, ctxOf(B), appr, confs(appr)); expect(run.stoppedBecause).toBe('KILL_SWITCH_OFF'); expect(h.port.trashCalls).toHaveLength(0); expect(run.chunks.every((c) => c.status === 'NOT_ATTEMPTED')).toBe(true);
-    const off = world(); off.env.ENTERPRISE_WRITE_TRASH_FIELD = 'false'; const p = await proposeBulkCleanup(off.deps, ctxOf(A), recommendFieldCleanup(INVENTORY)); expect(p.chunks.every((c) => c.status === 'PROPOSE_REFUSED' && c.code === 'WRITE_DISABLED')).toBe(true);
+    const off = world(); off.env.ENTERPRISE_WRITE_TRASH_FIELD = 'false'; const p = await propose(off.deps, ctxOf(A), recommendFieldCleanup(INVENTORY)); expect(p.chunks.every((c) => c.status === 'PROPOSE_REFUSED' && c.code === 'WRITE_DISABLED')).toBe(true);
   });
   it('flipped BETWEEN chunks (after the fifth write): chunk 2 is not attempted with reason KILL_SWITCH_OFF; exactly five writes happened', async () => {
     const { h, appr } = await ready(); h.port.script = (op, _f, n) => { if (op === 'trash' && n === 5) h.kill.allow = false; return undefined; };
@@ -107,8 +113,36 @@ describe('emergency kill switch', () => {
 describe('dependency / impact check is repeated live before anything is proposed', () => {
   it('a field that became in use, or whose associations can no longer be read, after the recommendation is dropped with a reason and never proposed', async () => {
     const h = world(); const rec = recommendFieldCleanup(INVENTORY); h.port.assoc.set(id(10002), USED); h.port.script = (op, fid) => (op === 'assoc' && fid === id(10003) ? { status: 'ERROR', transient: true } : undefined);
-    const p = await proposeBulkCleanup(h.deps, ctxOf(A), rec); const all = p.chunks.flatMap((c) => c.fieldIds); expect(all).not.toContain(id(10002)); expect(all).not.toContain(id(10003)); expect(all).toHaveLength(6);
+    const p = await propose(h.deps, ctxOf(A), rec); const all = p.chunks.flatMap((c) => c.fieldIds); expect(all).not.toContain(id(10002)); expect(all).not.toContain(id(10003)); expect(all).toHaveLength(6);
     expect(p.recommendation.excluded.filter((e) => e.reason.startsWith('LIVE_RECHECK')).map((e) => `${e.fieldId}:${e.reason}`)).toEqual([`${id(10002)}:LIVE_RECHECK_IN_USE`, `${id(10003)}:LIVE_RECHECK_UNKNOWN`]); expect(p.recommendationHash).not.toBe(rec.recommendationHash);
+  });
+});
+
+describe('"apparently unused" is never conclusive: dependency evidence is required and the uninspected surface is named', () => {
+  it('every candidate is APPARENTLY_UNUSED_NOT_CONCLUSIVE and the recommendation names what is NOT inspected (issue values, automation rules, private filters)', () => {
+    const rec = recommendFieldCleanup(INVENTORY); expect(rec.candidates.length).toBeGreaterThan(0); expect(rec.candidates.every((c) => c.assessment === 'APPARENTLY_UNUSED_NOT_CONCLUSIVE')).toBe(true);
+    expect(rec.conclusive).toBe(false); expect(rec.executionAuthority).toBe('NONE_RECOMMENDATION_ONLY'); expect(rec.notInspected).toEqual(NOT_INSPECTED);
+    for (const k of ['STORED_ISSUE_FIELD_VALUES', 'AUTOMATION_RULES', 'PRIVATE_FILTERS_OF_OTHER_USERS']) expect(rec.notInspected).toContain(k);
+  });
+  it('a saved filter that references the field drops the candidate at proposal (never proposed)', async () => {
+    const h = world(); const dep = new FakeFilterDeps(); dep.refs.set(id(10002), ['10500']); const p = await propose(h.deps, ctxOf(A), recommendFieldCleanup(INVENTORY), dep);
+    expect(p.chunks.flatMap((c) => c.fieldIds)).not.toContain(id(10002)); expect(p.recommendation.excluded).toContainEqual({ fieldId: id(10002), reason: 'LIVE_RECHECK_REFERENCED_BY_FILTER' });
+  });
+  it('NO dependency port, an unreadable one, an incomplete scan, or a throwing one: NOTHING is proposed, every candidate is refused as DEPENDENCY_UNKNOWN', async () => {
+    for (const mode of ['none', 'ERROR', 'THROW'] as const) {
+      const h = world(); const dep = mode === 'none' ? undefined : Object.assign(new FakeFilterDeps(), { outcome: mode });
+      const p = await propose(h.deps, ctxOf(A), recommendFieldCleanup(INVENTORY), dep);
+      expect(p.chunks.flatMap((c) => c.fieldIds), mode).toEqual([]); expect(p.recommendation.excluded.filter((e) => e.reason === 'LIVE_RECHECK_DEPENDENCY_UNKNOWN').length, mode).toBeGreaterThan(0);
+    }
+  });
+  it('a DUPLICATE name is never sufficient authority: with the dependency scan unavailable a duplicate-name candidate is refused as well', async () => {
+    const dupInv: FieldInventoryEntry[] = [entry(10013, 'Region', EMPTY, { fieldType: 'select' }), entry(10014, 'Region', EMPTY, { fieldType: 'select' }), entry(10016, 'Region', USED, { fieldType: 'select' })];
+    const rec = recommendFieldCleanup(dupInv); expect(rec.candidates.map((c) => c.reason)).toContain('DUPLICATE_NAME_AND_TYPE_UNUSED_SIBLING_IN_USE');
+    const ids = dupInv.map((e) => e.fieldId); const h = makeTrashDeps({ ids }); for (const e of dupInv) h.port.assoc.set(e.fieldId, e.associations as never);
+    const dep = Object.assign(new FakeFilterDeps(), { outcome: 'ERROR' as const }); const p = await propose(h.deps, ctxOf(A), rec, dep); expect(p.chunks.flatMap((c) => c.fieldIds)).toEqual([]);
+  });
+  it('the signed-off recommendation alone never executes anything: no write is sent by recommend or by a refused proposal', async () => {
+    const h = world(); const dep = Object.assign(new FakeFilterDeps(), { outcome: 'ERROR' as const }); recommendFieldCleanup(INVENTORY); await propose(h.deps, ctxOf(A), recommendFieldCleanup(INVENTORY), dep); expect(h.port.trashCalls).toHaveLength(0);
   });
 });
 

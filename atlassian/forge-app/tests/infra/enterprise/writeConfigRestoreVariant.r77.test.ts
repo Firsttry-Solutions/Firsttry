@@ -14,22 +14,24 @@ import { configRestoreEngine, configRestoreSpec, type ConfigRestoreWritePort } f
 import type { ChangeRecord, EngineDeps, PlanView } from '../../../src/domain/enterprise/writes/governedWriteEngine';
 import { scopeDigestOf } from '../../../src/domain/enterprise/auditEvent';
 import { writeFlagEnabled } from '../../../src/domain/enterprise/writes/writePort';
+import type { RestoreAccessPolicy } from '../../../src/domain/enterprise/writes/restoreAccessSafety';
 import { AuditSink, MemoryWriteStore, ctxOf } from '../../support/r77/writeFakes.mts';
 import { C9_POLICY, C9_TENANT, FakeSnapshotStore, buildC9Parts, contextOfSnapshot } from '../../support/r77/governedFixtures.mts';
 
 const root = join(__dirname, '../../..'); const FLAG = 'ENTERPRISE_WRITE_CONFIG_RESTORE'; const T0 = Date.parse('2026-12-10T10:00:00Z'); const A = 1, B = 2;
 const ITEMS = [{ component: 'C2_FIELD', item: { fieldId: 'customfield_10001' } }, { component: 'C5_PERMISSION', item: { op: 'ADD_GRANT', schemeId: '10000', permission: 'BROWSE_PROJECTS', holder: { type: 'group', parameter: 'restored-group' } } }, { component: 'C6_ROLE_ACTOR', item: { op: 'ADD_GROUP_ACTOR', projectKey: 'OPS', roleId: '10002', groupId: 'restored-actors' } }];
 
-function rig(over: { kill?: { allow: boolean }; env?: Record<string, string | undefined>; parts?: ReturnType<typeof buildC9Parts>; policy?: typeof C9_POLICY } = {}) {
+function rig(over: { policy2?: { current: RestoreAccessPolicy | null }; kill?: { allow: boolean }; env?: Record<string, string | undefined>; parts?: ReturnType<typeof buildC9Parts>; policy?: typeof C9_POLICY } = {}) {
   const jira = new SyntheticJira().addField('customfield_10001', 'TRASHED').addScheme('10000').addRole('OPS', '10002');
   const clock = { t: T0 }; const kill = over.kill ?? { allow: true };
-  const adapterDeps: RestoreAdapterDeps = { transport: jira, nowMs: () => clock.t, allowWrites: async () => kill.allow };
+  const accessPolicy = over.policy2 ?? { current: { version: 'p1', allowedComponents: ['C5_PERMISSION', 'C6_ROLE_ACTOR'], deniedPermissions: [] } as RestoreAccessPolicy | null };
+  const adapterDeps: RestoreAdapterDeps = { transport: jira, nowMs: () => clock.t, allowWrites: async () => kill.allow, readPolicy: async () => (accessPolicy.current ? { status: 'OK', value: accessPolicy.current } : { status: 'ERROR', transient: false }) };
   const adapter = createJiraConfigRestoreAdapter(adapterDeps);
   const snapshots = new FakeSnapshotStore(); const parts = over.parts ?? buildC9Parts(); snapshots.putParts(scopeDigestOf(C9_TENANT), parts);
-  const port: ConfigRestoreWritePort = { fields: adapter.fields, permissions: adapter.permissions, roles: adapter.roles, snapshots, snapshotPolicy: over.policy ?? C9_POLICY };
+  const port: ConfigRestoreWritePort = { fields: adapter.fields, permissions: adapter.permissions, roles: adapter.roles, access: adapter.access, snapshots, snapshotPolicy: over.policy ?? C9_POLICY };
   const store = new MemoryWriteStore<ChangeRecord>(), audit = new AuditSink(); const env: Record<string, string | undefined> = over.env ?? { [FLAG]: 'true' };
   const deps: EngineDeps<ConfigRestoreWritePort> = { store, port, audit, nowMs: () => clock.t, env: () => env, killSwitchAllows: async () => kill.allow };
-  return { jira, adapter, deps, store, audit, env, clock, kill, parts, context: contextOfSnapshot(parts.record) };
+  return { accessPolicy, jira, adapter, deps, store, audit, env, clock, kill, parts, context: contextOfSnapshot(parts.record) };
 }
 type Rig = ReturnType<typeof rig>;
 const confirmOf = (v: PlanView) => ({ planHash: v.planHash, effectsHash: configRestoreEngine.effectsHash, actions: ['CONFIG_RESTORE'], itemCount: v.items.length, refs: v.items.map((i) => i.ref) });
@@ -198,5 +200,49 @@ describe('Forge transport and the manifest boundary (nothing here can enable a w
     for (const f of walk(join(root, 'src'))) { const t = readFileSync(f, 'utf8'); expect(t, f).not.toMatch(/from\s+['"][./]*variants\/|write-config-restore|jiraConfigRestorePort|forgeTransport/); }
     expect(writeFlagEnabled({}, FLAG)).toBe(false); expect(configRestoreSpec.flag).toBe(FLAG);
     const registry = readFileSync(join(root, 'src/resolvers/enterprise/registry.ts'), 'utf8'); expect(registry).not.toMatch(/ft_writeConfigRestore/);
+  });
+});
+
+describe('ACCESS SAFETY: a historical signed snapshot proves historical configuration, NOT present authorisation (owner rule B)', () => {
+  const refusedWith = async (r: Rig) => { const p = await propose(r); return p.ok ? `OK` : p.code; };
+  it('no access port at all: the proposal is refused and nothing is sent (fail closed)', async () => {
+    const r = rig(); const bare = { ...r.deps, port: { ...r.deps.port, access: undefined } as ConfigRestoreWritePort }; const p = await configRestoreEngine.propose(bare, ctxOf(A), { items: ITEMS, context: r.context, acknowledgeEffects: configRestoreEngine.effectsHash });
+    expect(p.ok).toBe(false); expect(!p.ok && p.code).toBe('ACCESS_POLICY_UNAVAILABLE'); expect(r.jira.posts).toHaveLength(0);
+  });
+  it('current policy unreadable, or malformed, or not allowing the component, or denying the permission: refused', async () => {
+    const down = rig(); down.accessPolicy.current = null; expect(await refusedWith(down)).toBe('ACCESS_POLICY_UNAVAILABLE');
+    const noC5 = rig(); noC5.accessPolicy.current = { version: 'p2', allowedComponents: ['C6_ROLE_ACTOR'], deniedPermissions: [] }; expect(await refusedWith(noC5)).toBe('RESTORE_POLICY_DENIES_COMPONENT');
+    const denyP = rig(); denyP.accessPolicy.current = { version: 'p3', allowedComponents: ['C5_PERMISSION', 'C6_ROLE_ACTOR'], deniedPermissions: ['BROWSE_PROJECTS'] }; expect(await refusedWith(denyP)).toBe('RESTORE_POLICY_DENIES_PERMISSION');
+    const bad = rig(); bad.accessPolicy.current = { version: '', allowedComponents: ['C5_PERMISSION'], deniedPermissions: [] } as never; expect(await refusedWith(bad)).toBe('ACCESS_POLICY_UNAVAILABLE');
+    for (const x of [down, noC5, denyP, bad]) expect(x.jira.posts).toHaveLength(0);
+  });
+  it('a holder that no longer exists (deleted group, role) is a new access decision, not a restoration: refused; an unreadable holder lookup is refused too', async () => {
+    const gone = rig(); gone.jira.groups.delete('restored-group'); expect(await refusedWith(gone)).toBe('RESTORE_HOLDER_NOT_CURRENT');
+    const role = rig(); role.jira.groups.delete('restored-actors'); expect(await refusedWith(role)).toBe('RESTORE_HOLDER_NOT_CURRENT');
+    const unk = rig(); unk.jira.script = (c) => (c.path.includes('/group/bulk') ? { status: 200, body: { values: [] } } : undefined); expect(await refusedWith(unk)).toBe('RESTORE_HOLDER_UNKNOWN');
+    for (const x of [gone, role, unk]) expect(x.jira.posts).toHaveLength(0);
+  });
+  it('the acting administrator no longer holds the administration right: refused at proposal; unknown right is refused', async () => {
+    const lost = rig(); lost.jira.mayAdminister = false; expect(await refusedWith(lost)).toBe('CURRENT_AUTHORISATION_MISSING');
+    const unk = rig(); unk.jira.script = (c) => (c.path.includes('mypermissions') ? { status: 500 } : undefined); expect(await refusedWith(unk)).toBe('CURRENT_AUTHORISATION_UNKNOWN');
+  });
+  it('STALE PLAN: policy version changed, holder deleted, or authority revoked between approval and execution: the run is refused with no write', async () => {
+    for (const mutate of [(r: Rig) => { r.accessPolicy.current = { version: 'p9', allowedComponents: ['C5_PERMISSION', 'C6_ROLE_ACTOR'], deniedPermissions: [] }; }, (r: Rig) => { r.jira.groups.delete('restored-group'); }, (r: Rig) => { r.jira.mayAdminister = false; }]) {
+      const r = rig(); const v = await approved(r); mutate(r); const res = await exec(r, v); expect(res.ok).toBe(false); expect(r.jira.posts).toHaveLength(0);
+    }
+  });
+  it('STALE PLAN: the live target state drifts after approval (the live scheme changed): refused as STALE_SNAPSHOT before any write', async () => {
+    const r = rig(); const v = await approved(r); r.jira.schemes.get('10000')!.grants.push({ id: 900, permission: 'BROWSE_PROJECTS', holder: { type: 'group', parameter: 'restored-group' } }); const res = await exec(r, v); 
+    expect(res.ok).toBe(false); expect(!res.ok && res.code).toBe('STALE_SNAPSHOT'); expect(r.jira.posts).toHaveLength(0);
+      });
+  it('the plan context records the assessment and the disclosed effects state that the snapshot is not authorisation and that effective access is not fully known', async () => {
+    const r = rig(); const v = await approved(r); const c = (rec(r, v).plan as { context: unknown }).context as { access?: { policyVersion?: string; authorisedNow?: boolean; membershipOfHolders?: string; projectsUsingScheme?: string } };
+    expect(c.access).toMatchObject({ policyVersion: 'p1', authorisedNow: true, membershipOfHolders: 'NOT_READ', projectsUsingScheme: 'UNKNOWN' });
+    const kinds = JSON.stringify(v); expect(kinds).toMatch(/HISTORICAL_SNAPSHOT_NOT_AUTHORISATION/); expect(kinds).toMatch(/EFFECTIVE_ACCESS_NOT_FULLY_KNOWN/);
+  });
+  it('the kill switch still stops the run after access checks passed; independence is kept (the proposer cannot approve); results are verified by read-back, not by the 2xx', async () => {
+    const r = rig(); const v = await approved(r); r.kill.allow = false; const res = await exec(r, v); expect(res.ok === false || (res as { view: PlanView }).view.state !== 'COMPLETED').toBe(true); expect(r.jira.posts).toHaveLength(0);
+    const r2 = rig(); const p = await propose(r2); if (!p.ok) throw new Error(p.code); const self = await configRestoreEngine.approve(r2.deps, ctxOf(A), { changeId: p.view.changeId, planHash: p.view.planHash }); expect(self.ok).toBe(false);
+    const r3 = rig(); const v3 = await approved(r3); const fin = await exec(r3, v3); expect(fin.ok).toBe(true); expect((fin as { view: PlanView }).view.items.every((i) => i.status === 'APPLIED_VERIFIED')).toBe(true);
   });
 });
