@@ -54,3 +54,28 @@ describe('R77 prefreeze_check helpers (negative controls)', () => {
     expect(hits.filter((h) => h.startsWith('site/bad.md')).length).toBe(4);
   });
 });
+
+describe('R77-L6: temporary paths are isolated per run (no shared /tmp symlink read by c5)', () => {
+  const src = (f) => execFileSync('cat', [join(APP, f)], { encoding: 'utf8' });
+  it('two runs get distinct run directories and distinct latest-links; FT_PREFREEZE_RUN_DIR names one explicitly', () => {
+    const a = P.prefreezeRunPaths(mkdtempSync(join(tmpdir(), 'ft-pf-run-'))); const b = P.prefreezeRunPaths(mkdtempSync(join(tmpdir(), 'ft-pf-run-')));
+    for (const k of Object.keys(a)) expect(a[k]).not.toBe(b[k]);
+    expect(P.prefreezeRunDir()).toMatch(/ft-prefreeze-run-|./); expect(a.trustFactsLatest).not.toMatch(/^\/tmp\/ft_marketplace_/); expect(a.packLatest).not.toMatch(/^\/tmp\/ft_marketplace_/);
+  });
+  it('c5 no longer names the machine-wide symlinks; the pack scripts honour the overrides and keep the old default (negative control: the default is still the shared path, so only prefreeze isolates)', () => {
+    const c5 = src('tools/release/prefreeze_check.mjs'); expect(c5).not.toMatch(/\/tmp\/ft_marketplace_(trustfacts|pack)_latest/); expect(c5).not.toMatch(/ft_prefreeze_site/);
+    expect(c5).toMatch(/FT_TRUSTFACTS_LATEST: p\.trustFactsLatest/); expect(c5).toMatch(/FT_PACK_LATEST: p\.packLatest/);
+    expect(src('tools/marketplace/regenerate_trust_facts.sh')).toMatch(/LATEST="\$\{FT_TRUSTFACTS_LATEST:-\/tmp\/ft_marketplace_trustfacts_latest\}"\s+ln -sfn "\$E" "\$LATEST"/);
+    expect(src('tools/marketplace/verify_privacy_security_pack.sh')).toMatch(/LATEST="\$\{FT_PACK_LATEST:-\/tmp\/ft_marketplace_pack_latest\}"\s+ln -sfn "\$E" "\$LATEST"/);
+  });
+  it('FUNCTIONAL: the symlink step of the pack script lands in the override path and leaves a pre-existing shared link untouched', () => {
+    const d = mkdtempSync(join(tmpdir(), 'ft-pf-ln-')); const shared = join(d, 'shared_latest'); const other = mkdtempSync(join(tmpdir(), 'ft-pf-other-')); execFileSync('ln', ['-sfn', other, shared]);
+    const mine = join(d, 'mine_latest'); const E = mkdtempSync(join(tmpdir(), 'ft-pf-e-'));
+    const line = src('tools/marketplace/verify_privacy_security_pack.sh').split('\n').filter((l) => /^LATEST=|^ln -sfn "\$E" "\$LATEST"/.test(l)).join('\n').replace(/:-\/tmp\/ft_marketplace_pack_latest/, `:-${shared}`);
+    execFileSync('bash', ['-c', `set -e; E="${E}"; ${line}`], { env: { ...process.env, FT_PACK_LATEST: mine } });
+    expect(execFileSync('readlink', [mine], { encoding: 'utf8' }).trim()).toBe(E); expect(execFileSync('readlink', [shared], { encoding: 'utf8' }).trim()).toBe(other);
+    execFileSync('bash', ['-c', `set -e; E="${E}"; ${line}`], { env: { ...process.env, FT_PACK_LATEST: '' } });   // NEGATIVE CONTROL: an empty override falls back to the default (the shared path) = the old behaviour
+    expect(execFileSync('readlink', [shared], { encoding: 'utf8' }).trim()).toBe(E);
+  });
+});
+

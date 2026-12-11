@@ -33,6 +33,7 @@ import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from
 import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/enterprise/collectionRuntime';
 import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
 import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
+import { isStoredSchemaIncompatible } from '../../../infra/enterprise/jobEntityStore';
 import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
 import { healthConditionsOf, monitoringView, readPumpStatus } from '../../../infra/enterprise/pumpStatus';
@@ -46,6 +47,16 @@ export type CollectionPortsProvider = (request: unknown, call: EnterpriseCall) =
 const noWake: QueueAdapter = { push: async () => ({ eventIds: [] }) };
 const now = (c: EnterpriseCall): string => new Date(c.deps.clock.nowMs()).toISOString();
 const bad = (c: EnterpriseCall, code: string, message: string) => ({ ok: false as const, code, message, generatedAtUtc: now(c) });
+/**
+ * R77-L4: the answer for a stored record written by a NEWER schema (persistent, not an outage). Same envelope shape the gadget renders for refusals (status ERROR, bounded debugCode), with an honest reason, `retryable: false` and recovery guidance.
+ * Nothing is read from or written to the record; it is left exactly as found. The internal reason (which record, which field) is not disclosed.
+ */
+export const STORED_SCHEMA_INCOMPATIBLE = Object.freeze({
+  code: 'STORED_SCHEMA_INCOMPATIBLE' as const,
+  reason: 'The stored settings were written by a newer version of this app, so this version cannot read them. This is not a temporary outage: trying again will not help. Your stored evidence is unchanged.',
+  nextStep: 'An administrator can update the app to the latest version (Settings > Apps > Manage apps), or contact support with the time of the attempt. Do not delete data to fix this.',
+});
+const schemaIncompatible = (c: EnterpriseCall) => ({ ok: false as const, status: 'ERROR' as const, code: STORED_SCHEMA_INCOMPATIBLE.code, reason: STORED_SCHEMA_INCOMPATIBLE.reason, debugCode: STORED_SCHEMA_INCOMPATIBLE.code, retryable: false, nextStep: STORED_SCHEMA_INCOMPATIBLE.nextStep, generatedAtUtc: now(c) });
 const good = <T,>(c: EnterpriseCall, data: T) => ({ ok: true as const, data, generatedAtUtc: now(c) });
 /** R76f: the invocation's entitlement assessment from the SERVER-SIDE licence port (the same evidence the central guard decided on), with its freshness. Never from the payload. */
 const assessmentOf = async (request: unknown, call: EnterpriseCall) => { const ev = await resolveLicenceEvidence(call.deps.license, request); return classifyEntitlement(readLicenseSnapshot(ev.raw), call.deps.clock.nowMs(), ev.status); };
@@ -89,7 +100,8 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const ports = provider(request, call);
     const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
     const nowMs = call.deps.clock.nowMs();
-    const flags = await rt.store.getFlags();
+    let flags: Awaited<ReturnType<typeof rt.store.getFlags>>;
+    try { flags = await rt.store.getFlags(); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call); throw e; }   // R77-L4
     const control = await rt.store.getControl();
     const ledger = new RunLedger(ports.kv, ports.clock);
     const assignment = assignSlot(ports.tenantSlot, DEFAULT_SCHEDULE_CONFIG.frequency);
@@ -125,7 +137,7 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
       }
       if (latest) { hasRun = true; datasets = collectionStatusView({ records: await coverageRecordsOfRun(call.deps.kv, latest.runId), rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs: call.deps.clock.nowMs(), scheduler: null, control: null }).datasets; }
     }
-    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: hasRun, datasets }));
+    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: hasRun, datasets, licensingEnabled: call.deps.licensingEnabled === true }));
   };
 
   /** First-run guide (UX-002): install -> preflight -> collect -> review -> export, from the preflight and the committed evidence. Reads no Jira data. */
@@ -152,7 +164,8 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
   const setFlags: EnterpriseHandler = async (request, call) => {
     const ports = provider(request, call);
     const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
-    const current = await rt.store.getFlags();
+    let current: Awaited<ReturnType<typeof rt.store.getFlags>>;
+    try { current = await rt.store.getFlags(); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call); throw e; }   // R77-L4
     // R76f: the licence assessment (with its freshness) decides only whether a change ACTIVATES premium monitoring; reductions are allowed in any state (monitoringConfigPolicy.ts).
     const licence = await assessmentOf(request, call);
     const r = changeFlags(input(request), { current, sizeClass: ports.sizeClass ? ports.sizeClass() : 'small', auth: { allow: true, capability: 'CONFIGURE' }, actor: NO_ACTOR, nowMs: call.deps.clock.nowMs(), licence });

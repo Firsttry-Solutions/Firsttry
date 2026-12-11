@@ -130,7 +130,7 @@ Enterprise keys with no gadget caller: **5**.
 | `ft_getReviewReport_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | FREE_FLOOR | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getReviewViews_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getRuntimeProof_v1` | SHIPPED | PUBLIC_NON_SENSITIVE | n/a (shipped) | none | `src/domain/enterprise/assurance/resolverClassification.ts#row\('ft_getRuntimeProof_v1', 'PUBLIC_NON_SENSITIVE'` | DIAGNOSTIC | `get-status-snapshot-fn` |
-| `ft_getSharingInventory_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_getSharingInventory_v1` | ENTERPRISE | ADMIN_LICENSED/VIEW_CAMPAIGNS/NONE | NEW_PAID_WORK | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getSigningKeys_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/signingKeys.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_getSnapshotAnchor_v1` | SHIPPED | ADMIN | n/a (shipped) | none | `src/domain/enterprise/assurance/resolverClassification.ts#row\('ft_getSnapshotAnchor_v1', 'ADMIN', 'adminOnly', null, null, 'Reads the snapshot anchor` | DIAGNOSTIC | `get-status-snapshot-fn` |
 | `ft_getSupportDetails_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `main.ts` | - | UI_CALLED | `get-status-snapshot-fn` |

@@ -13,6 +13,7 @@
 import type { EnterpriseCall, EnterpriseResolverModule } from '../registry';
 import { AUDIT_TTL_REQUEST_MAX_DAYS, projectEffective, AUDIT_CAP_MAX, AUDIT_CAP_MIN, AUDIT_RETENTION_DEFAULTS, AUDIT_TTL_MAX_DAYS, AUDIT_TTL_MIN_DAYS, classifyChange, projectCost, validateRetentionSettings, type AuditRetentionRecord } from '../../../domain/enterprise/auditRetention';
 import { paidFeaturesAllowed } from '../../../domain/enterprise/entitlement';
+import { licenceRefusalFields } from '../../../domain/enterprise/licenceLapsePolicy';
 import { readRetentionSettings } from '../../../infra/enterprise/auditRetentionStore';
 import { normalizeInstallation } from '../../../domain/enterprise/assurance/authorize';
 
@@ -59,7 +60,7 @@ export function createAuditRetentionModule(): EnterpriseResolverModule {
     if (!Number.isInteger(p.expectedSeq) || p.expectedSeq !== r.seq) return bad(call, 'STALE_VIEW', MESSAGES.STALE_VIEW, { status: 'CONFLICT', headVersion: r.seq });
     if (change === 'UNCHANGED') return ok(call, { status: 'UNCHANGED', ...view });
     if (change === 'INCREASE') {   // a reduction never reaches these checks: it is allowed in every licence state, with nothing to acknowledge
-      if (!call.authz || !paidFeaturesAllowed({ state: call.authz.entitlement } as never)) return bad(call, 'INCREASE_NEEDS_ENTITLEMENT', MESSAGES.INCREASE_NEEDS_ENTITLEMENT, { status: 'LICENSE_REQUIRED', cost });
+      if (!call.authz || !paidFeaturesAllowed({ state: call.authz.entitlement } as never)) return bad(call, 'INCREASE_NEEDS_ENTITLEMENT', MESSAGES.INCREASE_NEEDS_ENTITLEMENT, { status: 'LICENSE_REQUIRED', cost, ...licenceRefusalFields(call.authz?.licenceCode) });
       if (p.acknowledgeProjectedCost !== true) return bad(call, 'INCREASE_NEEDS_COST_ACKNOWLEDGEMENT', MESSAGES.INCREASE_NEEDS_COST_ACKNOWLEDGEMENT, { cost });
     }
     const next: AuditRetentionRecord = { seq: r.seq + 1, ttlDays: v.value.ttlDays, cap: v.value.cap, changedAtUtc: new Date(call.deps.clock.nowMs()).toISOString() };

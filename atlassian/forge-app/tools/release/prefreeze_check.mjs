@@ -8,7 +8,7 @@
  * Side effects: regenerates docs/trust (as CI does) and gitignored build artifacts; it never commits and leaves regenerated files in place so a FAIL can be committed.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,16 @@ const MANIFESTS = ['manifest.yml', 'manifest.nonprod-licence.yml'];
 const FORGE_MANIFEST_MODULES = [process.env.FT_FORGE_MANIFEST_MODULE, '/opt/node22/lib/node_modules/@forge/cli/node_modules/@forge/manifest', join(APP, 'node_modules/@forge/manifest')].filter(Boolean);
 export const MAX_FUNCTION_KEY = 23;
 
-const sh = (cmd, args, opts = {}) => spawnSync(cmd, args, { cwd: APP, encoding: 'utf8', timeout: 240000, maxBuffer: 64 << 20, ...opts });
+/**
+ * R77-L6: every temporary path this gate writes or reads lives under ONE per-run directory (mkdtemp, or FT_PREFREEZE_RUN_DIR when a caller wants to name it), never under a fixed /tmp name shared by concurrent
+ * jobs or worktrees. The two "latest" symlinks the Marketplace Pack scripts maintain (trust facts and pack verdict) are redirected into it with the scripts' own env overrides, so a second session on the same machine
+ * can no longer repoint what c5 reads. The checks themselves are unchanged: the same scripts run over the same inputs and the same verdict must be PASS.
+ */
+let RUN_DIR = null;
+export const prefreezeRunDir = () => (RUN_DIR ??= process.env.FT_PREFREEZE_RUN_DIR ? (mkdirSync(process.env.FT_PREFREEZE_RUN_DIR, { recursive: true }), process.env.FT_PREFREEZE_RUN_DIR) : mkdtempSync(join(tmpdir(), 'ft-prefreeze-run-')));
+export const prefreezeRunPaths = (dir = prefreezeRunDir()) => ({ trustFactsLatest: join(dir, 'trustfacts_latest'), packLatest: join(dir, 'pack_latest'), site: join(dir, 'site') });
+const runEnv = () => { const p = prefreezeRunPaths(); return { ...process.env, FT_TRUSTFACTS_LATEST: p.trustFactsLatest, FT_PACK_LATEST: p.packLatest }; };
+const sh = (cmd, args, opts = {}) => spawnSync(cmd, args, { cwd: APP, encoding: 'utf8', timeout: 240000, maxBuffer: 64 << 20, env: runEnv(), ...opts });
 const git = (...a) => sh('git', a);
 const tail = (r, n = 6) => `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-n).join('\n');
 const run = (label, cmd, args) => { const r = sh(cmd, args); if (r.error || r.status !== 0) throw new Error(`${label} failed (rc=${r.status ?? r.error?.code}):\n${tail(r)}`); return r; };
@@ -133,7 +142,10 @@ const checks = {
     return `bind+verify OK for ${res.join('+')}; cross-candidate, wrong-environment and wrong-commit verification rejected`;
   },
   c5_marketplace_pack() {
-    const V = '/tmp/ft_marketplace_trustfacts_latest/verifiers';
+    const P = prefreezeRunPaths();
+    // The facts directory is per run. When c5 runs without c1 (--only c5) nothing has produced it yet: generate it now with the same script c1 runs (same inputs, same verifiers; never a skip).
+    if (!existsSync(join(P.trustFactsLatest, 'verifiers'))) run('regenerate_trust_facts.sh', 'bash', ['tools/marketplace/regenerate_trust_facts.sh']);
+    const V = join(P.trustFactsLatest, 'verifiers');
     const steps = [
       ['extract_trust_doc_claims', 'bash', ['tools/marketplace/extract_trust_doc_claims.sh', V]],
       ['verify_claims_consistency', 'bash', ['tools/marketplace/verify_claims_consistency.sh', V]],
@@ -142,11 +154,11 @@ const checks = {
       ['verify_docs_no_unverified_claims', 'bash', ['tools/verify_docs_no_unverified_claims.sh']],
       ['verify_contacts_consistent', 'bash', ['tools/verify_contacts_consistent.sh']],
       ['verify_claims_denylist --sources', 'node', ['tools/verify_claims_denylist.mjs', '--sources']],
-      ['offline linkability (build_docs_site_offline)', 'bash', ['tools/marketplace/build_docs_site_offline.sh', join(tmpdir(), 'ft_prefreeze_site')]],
+      ['offline linkability (build_docs_site_offline)', 'bash', ['tools/marketplace/build_docs_site_offline.sh', P.site]],
       ['verify_privacy_security_pack', 'bash', ['tools/marketplace/verify_privacy_security_pack.sh']],
     ];
     for (const [l, c, a] of steps) run(l, c, a);
-    const verdict = readFileSync('/tmp/ft_marketplace_pack_latest/05_verdict/VERDICT.txt', 'utf8').split('\n')[0];
+    const verdict = readFileSync(join(P.packLatest, '05_verdict/VERDICT.txt'), 'utf8').split('\n')[0];
     if (verdict !== 'PASS') throw new Error(`marketplace pack verdict: ${verdict}`);
     return `${steps.length} Marketplace Pack steps pass (verdict PASS)`;
   },

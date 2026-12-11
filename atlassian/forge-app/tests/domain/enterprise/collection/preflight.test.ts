@@ -19,11 +19,11 @@ describe('buildPreflight', () => {
     expect(p.canStart).toBe(false); expect(by(p, id)).toMatchObject({ state: 'ACTION_REQUIRED', blocksStart: true }); expect(by(p, id).nextStep).toMatch(/\S/);
   });
   it('R77 D1: a lapsed or absent licence does NOT block starting a collection (ft_startCollectionJob_v1 is FREE_FLOOR) and says what is still refused', () => {
-    const p = buildPreflight({ ...OK, entitlement: 'UNLICENSED' }); expect(p.canStart).toBe(true); expect(by(p, 'LICENCE')).toMatchObject({ state: 'READY', blocksStart: false });
+    const p = buildPreflight({ ...OK, entitlement: 'UNLICENSED', licensingEnabled: true }); expect(p.canStart).toBe(true); expect(by(p, 'LICENCE')).toMatchObject({ state: 'READY', blocksStart: false });
     expect(by(p, 'LICENCE').detail).toMatch(/still work/); expect(by(p, 'LICENCE').detail).toMatch(/refused/);
   });
   it('an unknown licence is UNKNOWN, never READY, and does not block; an unverified administrator is never READY and blocks', () => {
-    expect(by(buildPreflight({ ...OK, entitlement: null }), 'LICENCE').state).toBe('UNKNOWN'); expect(buildPreflight({ ...OK, entitlement: null }).canStart).toBe(true);
+    expect(by(buildPreflight({ ...OK, entitlement: null, licensingEnabled: true }), 'LICENCE').state).toBe('UNKNOWN'); expect(buildPreflight({ ...OK, entitlement: null, licensingEnabled: true }).canStart).toBe(true);
     const p = buildPreflight({ ...OK, adminVerified: null }); expect(by(p, 'ADMINISTRATOR').state).toBe('ACTION_REQUIRED'); expect(p.canStart).toBe(false);
   });
 });

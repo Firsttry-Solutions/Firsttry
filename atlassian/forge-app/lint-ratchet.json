@@ -316,7 +316,7 @@
    "src/infra/enterprise/remediationActorErasure.ts": 1,
    "src/resolvers/enterprise/modules/auditorAccess.ts": 1,
    "src/resolvers/enterprise/modules/collection.ts": 1,
-   "src/resolvers/enterprise/modules/inventory.ts": 2,
+   "src/resolvers/enterprise/modules/inventory.ts": 1,
    "src/resolvers/enterprise/modules/remediation.ts": 1,
    "src/resolvers/getOperationalState.ts": 1,
    "src/scheduled/phase4_scheduler.ts": 1,

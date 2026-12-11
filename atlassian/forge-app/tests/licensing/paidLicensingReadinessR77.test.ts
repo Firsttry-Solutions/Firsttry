@@ -133,8 +133,8 @@ describe('C. totality over EVERY registered key (real handlers, empty payload): 
   const w = world(); const keys = w.keys as string[];
   const NEVER = ['FREE_FLOOR', 'EVIDENCE_ACCESS', 'EVIDENCE_VERIFICATION', 'EVIDENCE_DELETION', 'INTEGRITY_CRITICAL'];
   const GATED = ['NEW_PAID_WORK', 'CONTINUE_AUTHORISED_WORK'];
-  // The ONE key filed under EVIDENCE_ACCESS whose handler gates itself as NEW_PAID_WORK (live Jira analysis; the stored review report is its free counterpart). Named so a second one cannot appear silently.
-  const LIVE_ANALYSIS = ['ft_getSharingInventory_v1'];
+  // R77-L2: the former exception (ft_getSharingInventory_v1: table EVIDENCE_ACCESS, handler NEW_PAID_WORK) is gone: the table says NEW_PAID_WORK, the registry says ADMIN_LICENSED, the central decision refuses it. No key is exempt from this totality check.
+  const LIVE_ANALYSIS: string[] = [];
   it.each(REFUSAL.map((r) => [r[0], r[1]] as const))('%s', async (_n, raw) => {
     const floorRefused: string[] = [], gatedPassed: string[] = [], exportOdd: string[] = [], untyped: string[] = [], liveNotRefused: string[] = []; let seen = 0;
     for (const k of keys.filter((x) => !/^ft_auditor/.test(x))) {   // auditor-audience keys need a grant, not an administrator (tests/runtime/acceptance/34, 36, 38)
@@ -147,7 +147,7 @@ describe('C. totality over EVERY registered key (real handlers, empty payload): 
       if (cls === 'EVIDENCE_EXPORT' && refusedForLicence && raw !== undefined) exportOdd.push(k);   // export of existing evidence survives every lapse; only a never-licensed install may be refused by the class rule
     }
     expect(seen).toBeGreaterThan(90);
-    expect(floorRefused).toEqual([]); expect(gatedPassed).toEqual([]); expect(exportOdd).toEqual([]); expect(untyped, 'DEFECT FIXED R77: ft_getSharingInventory_v1 refused with an untyped LICENSE_REQUIRED').toEqual([]); expect(liveNotRefused).toEqual([]);
+    expect(floorRefused).toEqual([]); expect(gatedPassed).toEqual([]); expect(exportOdd).toEqual([]); expect(untyped, 'every licence refusal carries a bounded licenceCode (R77-L1)').toEqual([]); expect(liveNotRefused).toEqual([]);
   });
   it('every lapse class used by a key is a known work class and licenceWorkDecision agrees with the table for each lapsed state (class-level cross-check of the registry result)', () => {
     for (const k of keys) expect(LICENCE_WORK_CLASSES as readonly string[]).toContain(lapseClassOfKey(k));
@@ -176,7 +176,7 @@ describe('D. licensed -> lapsed -> never-licensed view -> resubscribed over real
     for (const [label, lic] of [['expired', LICENSE.expired], ['inactive', LICENSE.inactive], ['malformed', LICENSE.malformed], ['never licensed', undefined]] as const) {
       const differ: string[] = []; for (const k of okKeys) { const x = await a.call(k, {}, { ...who, license: lic }); if (norm(x) !== licensed[k] && !LICENCE_WORDING.includes(k)) differ.push(k); }
       expect(differ, `${label}: reads must equal the licensed answer`).toEqual([]);
-      const live = await a.call('ft_getSharingInventory_v1', {}, { ...who, license: lic }); expect(live).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED', code: 'LICENSE_REQUIRED' }); expect(typeof live.licenceCode).toBe('string');
+      const live = await a.call('ft_getSharingInventory_v1', {}, { ...who, license: lic }); expect(live).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' }); expect(typeof live.licenceCode).toBe('string');
       const pre = (await a.call('ft_getCollectionPreflight_v1', {}, { ...who, license: lic })).data; expect(pre.canStart, `${label}: collection can still start`).toBe(true);
       const lapsedStatus = (await a.call('ft_getCollectionStatus_v1', {}, { ...who, license: lic })).data;   // the status read keeps working and is the one place the entitlement dimension is allowed to change
       expect(lapsedStatus.monitoring.health.dimensions.entitlement).not.toBe('VALID'); expect(['NOT_VALID', 'UNKNOWN']).toContain(lapsedStatus.monitoring.health.dimensions.entitlement);
