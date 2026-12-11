@@ -374,9 +374,17 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/access/attribution.ts`
 
+### src/domain/enterprise/access/deepAccessDisplay.ts {#deepaccessdisplay-ts}
+
+**Path**: `src/domain/enterprise/access/deepAccessDisplay.ts`
+
 ### src/domain/enterprise/access/display.ts {#display-ts}
 
 **Path**: `src/domain/enterprise/access/display.ts`
+
+### src/domain/enterprise/access/personAccess.ts {#personaccess-ts}
+
+**Path**: `src/domain/enterprise/access/personAccess.ts`
 
 ### src/domain/enterprise/access/pointInTime.ts {#pointintime-ts}
 
@@ -801,14 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/deletionCoverage.ts {#deletioncoverage-ts}
 
 **Path**: `src/domain/enterprise/deletionCoverage.ts`
-
-### src/domain/enterprise/deletionReceipt.ts {#deletionreceipt-ts}
-
-**Path**: `src/domain/enterprise/deletionReceipt.ts`
-
-### src/domain/enterprise/drift/comparableSubset.ts {#comparablesubset-ts}
-
-**Path**: `src/domain/enterprise/drift/comparableSubset.ts`
 
 
 ## Test Files

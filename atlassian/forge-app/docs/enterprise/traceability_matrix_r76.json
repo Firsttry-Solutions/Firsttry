@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "9eac93e7e9ff91176d28abae5828cdf4d3657882",
+  "asOfSha": "0656cd2d18f9954b9c33931d72a4c49eb6d62a2f",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -458,9 +458,13 @@
       {
         "name": "ops-recert-journey",
         "keyCount": 10
+      },
+      {
+        "name": "access-deepening",
+        "keyCount": 2
       }
     ],
-    "enterpriseKeyCount": 198,
+    "enterpriseKeyCount": 200,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -615,6 +619,7 @@
       "ft_getHealthQueue_v1",
       "ft_getHygieneView_v1",
       "ft_getInventorySnapshot_v1",
+      "ft_getIssueSecurityOverview_v1",
       "ft_getItemStatus_v1",
       "ft_getLicenceCandidates_v1",
       "ft_getLicenceReview_v1",
@@ -622,6 +627,7 @@
       "ft_getMigrationPlan_v1",
       "ft_getMigrationReadiness_v1",
       "ft_getOutcomeEvidenceRow_v1",
+      "ft_getPersonAccess_v1",
       "ft_getPolicyUpgradeNotice_v1",
       "ft_getPolicyUpgradePreview_v1",
       "ft_getProjectReview_v1",
@@ -759,10 +765,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 285,
+      "srcDomainFiles": 287,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 585,
+    "bundleSize": 591,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -14297,7 +14303,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, changesPanel.ts, RemediationSection.ts, accessCoveragePanel.ts, attestationPanel.ts, configComparisonPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, changesPanel.ts, RemediationSection.ts, accessCoveragePanel.ts, attestationPanel.ts, configComparisonPanel.ts, deepAccessPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -14311,6 +14317,7 @@
             "src/gadget-ui/src/governance/accessCoveragePanel.ts",
             "src/gadget-ui/src/governance/attestationPanel.ts",
             "src/gadget-ui/src/governance/configComparisonPanel.ts",
+            "src/gadget-ui/src/governance/deepAccessPanel.ts",
             "src/gadget-ui/src/licenceReview.ts",
             "src/gadget-ui/src/main.ts",
             "src/gadget-ui/src/migrationReadiness.ts"
