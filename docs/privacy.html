@@ -57,110 +57,72 @@
     </style>
 </head>
 <body>
-    <h1>FirstTry - Audit Evidence Snapshot for Jira – Privacy Policy</h1>
-    <p class="last-updated"><strong>Last updated:</strong> 2025-12-22</p>
+    <h1>FirstTry - Audit Evidence Snapshot for Jira &ndash; Privacy Policy</h1>
+    <p class="last-updated"><strong>Last updated:</strong> 2026-12-11 &nbsp;|&nbsp; <strong>Applies to:</strong> release 3.0.0</p>
 
     <div class="section">
         <h2>Who We Are</h2>
-        <p><strong>Legal Entity:</strong> Arnab Poddar</p>
-        <p><strong>Contact Email:</strong> security@firsttry.run</p>
-        <p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app designed for governance monitoring and audit trail capture in Jira environments. This app operates entirely within the Atlassian Forge platform security sandbox.</p>
+        <p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app published by FirstTry Solutions on the Atlassian Marketplace. It helps a Jira administrator collect access evidence about their own Jira Cloud site.</p>
+        <p><strong>Contact:</strong> <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a> (privacy, data requests, support and security reports)</p>
     </div>
 
     <div class="section">
         <h2>What Data the App Accesses</h2>
-        <p>FirstTry - Audit Evidence Snapshot for Jira accesses the following <strong>configuration metadata only</strong> from your Jira instance in <strong>read-only mode</strong>:</p>
+        <p>While a Jira administrator runs a collection (selects <strong>Refresh now</strong>), the app reads the following from your Jira site, read-only, through Atlassian Forge APIs:</p>
         <ul>
-            <li><strong>Jira configuration metadata:</strong> Project configurations, issue type schemas, field definitions, workflow status values, automation rule metadata</li>
-            <li><strong>Audit-relevant metadata:</strong> Configuration timestamps, schema structure, field mappings</li>
-            <li><strong>System metadata:</strong> Available projects, fields, and statuses (schema-level information only)</li>
+            <li><strong>Projects, project roles, groups and permission schemes</strong> (scope <code>read:jira-work</code>)</li>
+            <li><strong>Jira user and group information</strong> (scope <code>read:jira-user</code>): the user list and group membership, including account ID, display name, e-mail address and account type, used to count and classify accounts</li>
         </ul>
-        <p><strong>Access Pattern:</strong> All data access is read-only. The app captures configuration state for governance monitoring purposes only.</p>
+        <p>The app does not read issue descriptions, comments, attachments or work logs, and it has no Jira write permission.</p>
     </div>
 
     <div class="section">
-        <h2>What Data the App Does NOT Collect</h2>
-        <p>FirstTry - Audit Evidence Snapshot for Jira explicitly <strong>does NOT</strong> collect, access, or process:</p>
-        <ul>
-            <li><strong>No Personally Identifiable Information (PII):</strong> No user emails, names, profile information, or personal data</li>
-            <li><strong>No User Content:</strong> No issue descriptions, comments, attachments, or work logs</li>
-            <li><strong>No Credentials:</strong> No passwords, API tokens, or authentication secrets</li>
-            <li><strong>No Personal Profiles:</strong> No user preferences, avatars, or account details</li>
-            <li><strong>No Behavioral Tracking:</strong> No analytics, usage tracking, or behavioral profiling</li>
-        </ul>
-        <p>The app operates on configuration metadata only, with no access to issue content or user-generated data.</p>
+        <h2>Personal Data</h2>
+        <p>The statement that the app handles no personal data is not made. User attributes are read in memory during a collection. Whether account identifiers are retained in stored snapshots has not been verified for release 3.0.0, so stored evidence must not be treated as free of personal data. Project, group and role names are defined by you and can contain personal information if you have named them after a person; the app cannot detect this.</p>
     </div>
 
     <div class="section">
         <h2>Where Data is Processed and Stored</h2>
-        <p><strong>Processing Location:</strong> All data processing occurs within the Atlassian Forge platform security sandbox.</p>
-        <p><strong>Storage Location:</strong> Data is stored exclusively in <strong>tenant-isolated Forge Storage</strong>, managed by Atlassian.</p>
-        <p><strong>Infrastructure:</strong> Atlassian-managed infrastructure only. No external servers or third-party hosting.</p>
-        <p><strong>Tenant Isolation:</strong> All stored data is isolated per Jira tenant. No cross-tenant data access or sharing occurs.</p>
-        <p><strong>Platform Security:</strong> Data security, encryption, and access control are managed by the Atlassian Forge platform. The app delegates authentication, authorization, and encryption to Atlassian's platform security mechanisms.</p>
+        <p>Data is processed and stored in Atlassian Forge app storage (scope <code>storage:app</code>) that is part of your own installation of the app. The app declares no external network permission and no remote endpoint, and it uses no analytics or third-party service. FirstTry Solutions does not receive a copy of your evidence. Storage, encryption, tenant isolation and data location are provided by Atlassian; the app does not control them.</p>
     </div>
 
     <div class="section">
-        <h2>Third-Party Data Sharing</h2>
-        <p><strong>None.</strong></p>
-        <p>FirstTry - Audit Evidence Snapshot for Jira has <strong>zero external egress</strong>. The app does not:</p>
-        <ul>
-            <li>Share data with any third-party services</li>
-            <li>Make external API calls outside the Atlassian Forge platform</li>
-            <li>Transmit data to external servers or analytics services</li>
-            <li>Use external logging, monitoring, or tracking services</li>
-        </ul>
-        <p>All network communication is limited to Atlassian Forge platform APIs only. This is enforced by Forge platform egress controls and the app's current permission configuration.</p>
+        <h2>Sharing</h2>
+        <p>The app does not send your data to FirstTry Solutions or to any third party. Atlassian operates the platform on which the app runs; see <a href="subprocessors.md">Subprocessors</a>.</p>
     </div>
 
     <div class="section">
-        <h2>Data Retention</h2>
-        <p><strong>Retention Period:</strong> Data stored in Atlassian Forge hosted storage follows Atlassian's Forge data lifecycle. Upon app uninstallation, hosted storage data is not immediately purged; it is retained for a limited period per Atlassian platform behavior and may be recoverable for a short window. After the platform retention period, hosted storage data is deleted.</p>
-        <p><strong>Data Export:</strong> Tenant administrators can export all stored data via the app's admin interface (JSON format).</p>
+        <h2>Retention, Export and Deletion</h2>
+        <p><strong>Retention:</strong> do not rely on automatic expiry of stored records. Expiry of stored snapshot records has not been verified for release 3.0.0.</p>
+        <p><strong>Export:</strong> a Jira administrator can export the stored evidence as an evidence pack (a ZIP of JSON, CSV and PDF files). The pack is unsigned. A pack you download is a file you hold; delete it separately if you need to.</p>
+        <p><strong>Deletion in the app:</strong> a Jira administrator can start a deletion of stored evidence in the app. Known limit in 3.0.0: in-app deletion does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in a synthetic test only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.</p>
+        <p><strong>Uninstalling:</strong> when the app is uninstalled, Atlassian removes the app's Forge storage. Soft-deleted copies and backups that Atlassian keeps follow Atlassian's own retention policy, which FirstTry Solutions cannot shorten or verify.</p>
     </div>
 
     <div class="section">
-        <h2>Security Practices</h2>
-        <p>FirstTry - Audit Evidence Snapshot for Jira leverages Atlassian Forge platform security mechanisms:</p>
-        <ul>
-            <li><strong>Platform Sandboxing:</strong> App executes in Atlassian's isolated Forge runtime environment</li>
-            <li><strong>No External Egress:</strong> Zero outbound network connections to external services (verified by automated testing)</li>
-            <li><strong>Tenant Isolation:</strong> Data is isolated per Jira tenant using Forge Storage scoping</li>
-            <li><strong>Atlassian-Managed Encryption:</strong> Encryption at rest and in transit managed by Atlassian Forge platform</li>
-            <li><strong>Platform Authentication:</strong> User authentication and authorization delegated to Atlassian platform</li>
-            <li><strong>Read-Only Access:</strong> App uses read-only Jira API access (no write permissions)</li>
-        </ul>
-        <p><strong>Security Disclosure:</strong> The app does not hold independent security certifications (SOC 2, ISO 27001). Security posture inherits from the Atlassian Forge platform.</p>
-        <p><strong>Vulnerability Reporting:</strong> To report security vulnerabilities, use <a href="https://github.com/Global-domination/Firstry/security/advisories/new">GitHub Security Advisory</a>.</p>
+        <h2>Security</h2>
+        <p>The app relies on the security of the Atlassian Forge platform. It holds no certification under any scheme, and no independent audit or penetration test is claimed. See <a href="security.md">Security</a>.</p>
     </div>
 
     <div class="section">
         <h2>Your Rights</h2>
-        <p>Depending on your jurisdiction, you may have the following rights:</p>
-        <ul>
-            <li><strong>Right to Access:</strong> Export your data via the app's admin interface (JSON export)</li>
-            <li><strong>Right to Deletion:</strong> Uninstall the app; hosted storage data will be deleted after the platform retention period</li>
-            <li><strong>Right to Portability:</strong> Data export is available in machine-readable JSON format</li>
-        </ul>
-        <p><strong>Note:</strong> As a Forge app, data processing is governed by Atlassian's Data Processing Agreement (DPA). Refer to Atlassian's privacy policies for platform-level data handling.</p>
+        <p>Depending on where you are, you may have rights over personal data, including access, correction, deletion and portability. For requests about data held in your own installation, use the export and deletion functions described above, and contact us at the address below if you need help. Atlassian's own terms apply to the platform.</p>
     </div>
 
     <div class="section">
         <h2>Changes to This Policy</h2>
-        <p>This Privacy Policy may be updated from time to time. The "Last updated" date at the top of this page indicates when the policy was last revised. Continued use of the app after changes constitutes acceptance of the updated policy.</p>
+        <p>This policy can be updated. The "Last updated" date above shows the latest revision.</p>
     </div>
 
     <div class="section">
         <h2>Contact</h2>
         <div class="contact">
-            <p><strong>Privacy Questions:</strong> security@firsttry.run</p>
-            <p><strong>Security Issues:</strong> <a href="https://github.com/Global-domination/Firstry/security/advisories/new">GitHub Security Advisory</a></p>
-            <p><strong>General Support:</strong> <a href="https://github.com/Global-domination/Firstry/issues">GitHub Issues</a></p>
+            <p><strong>Privacy and data requests, support, security reports:</strong> <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
         </div>
     </div>
 
     <footer>
-        <p><a href="index.html">← Back to Legal Documentation</a></p>
+        <p><a href="index.html">&larr; Back to documentation</a></p>
         <p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app. Atlassian Forge is a trademark of Atlassian Pty Ltd.</p>
     </footer>
 </body>

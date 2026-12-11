@@ -1,11 +1,20 @@
 name: Deploy to GitHub Pages
 
+# Publishes ONLY the allowlisted public documentation listed in docs/public-docs-allowlist.json.
+# The whole docs/ directory is never uploaded: tools/pages/public_docs_bundle.mjs builds a staging
+# directory from the allowlist, fails closed on any violation (missing or non-allowlisted file,
+# sensitive path or content, banned claim, e-mail other than the approved contact, link target
+# outside the bundle) and the upload step takes the staging directory only.
+# Publication hold: set "hold": true in docs/public-docs-allowlist.json to validate without deploying.
+
 on:
   push:
     branches: ["main"]
     paths:
       - "docs/**"
+      - "tools/pages/**"
       - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,33 +27,43 @@ concurrency:
 
 jobs:
   build:
+    # A manual run is accepted only from main, so a branch cannot publish.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      hold: ${{ steps.bundle.outputs.hold }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify /docs exists
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate allowlist and build staging directory (fail-closed)
+        id: bundle
         run: |
           set -euo pipefail
-          test -d docs
-          test -f docs/index.html
-          echo "OK: ./docs and docs/index.html exist"
-          ls -la docs | head -50
+          node tools/pages/public_docs_bundle.mjs build --out "$RUNNER_TEMP/public-docs" --github-output "$GITHUB_OUTPUT"
 
       - name: Setup Pages
+        if: steps.bundle.outputs.hold != 'true'
         uses: actions/configure-pages@v4
 
-      - name: Upload artifact
+      - name: Upload artifact (staging directory only)
+        if: steps.bundle.outputs.hold != 'true'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: 'docs'
+          path: ${{ runner.temp }}/public-docs
 
   deploy:
+    needs: build
+    if: needs.build.outputs.hold != 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

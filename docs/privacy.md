@@ -1,231 +1,50 @@
----
-title: Privacy Policy
-permalink: /privacy/
----
-
-> **Source of truth**  
-> This document mirrors the content used for Atlassian Marketplace review.  
-> Any functional claims are constrained by the app manifest, scopes, and runtime behavior.
-
 # Privacy Policy
 
-**Effective Date**: 2026-02-10  
-**App**: FirstTry Audit Evidence for Jira  
-**Version**: 2.14.0  
-**Platform**: Jira Cloud, Atlassian Forge
+**App**: FirstTry - Audit Evidence Snapshot for Jira (Atlassian Forge app, Jira Cloud)  
+**Applies to**: release 3.0.0  
+**Last updated**: 2026-12-11  
+**Contact**: contact.us@opsiq.solutions (privacy, data requests, support and security reports)
+
+The HTML version of this policy is [privacy.html](privacy.html). Both versions say the same.
 
 ---
 
-## Overview
+## What the app accesses
 
-This Privacy Policy describes how the FirstTry Audit Evidence for Jira app ("the App") accesses, uses, and stores data when installed on your Jira Cloud instance.
+While a Jira administrator runs a collection (selects **Refresh now**), the app reads, read-only, through Atlassian Forge APIs:
 
----
+- Projects, project roles, groups and permission schemes (scope `read:jira-work`).
+- The Jira user list and group membership, including account ID, display name, e-mail address and account type, to count and classify accounts (scope `read:jira-user`).
 
-## Data Controller
+The app does not read issue descriptions, comments, attachments or work logs, and it has no Jira write permission.
 
-When you install this App on your Jira Cloud instance:
-- **You** (the Jira Cloud customer) are the data controller for your Jira data
-- **Atlassian** processes data on the Forge platform as the platform provider
-- **This App** operates within the Atlassian Forge sandbox and does not transfer data outside the Forge platform
+## Personal data
 
----
+The statement that the app handles no personal data is not made. User attributes are read in memory during a collection. Whether account identifiers are retained in stored snapshots has not been verified for release 3.0.0, so stored evidence must not be treated as free of personal data. Project, group and role names are defined by you and can contain personal information if you have named them after a person; the app cannot detect this.
 
-## Data Accessed
+## Where data is processed and stored
 
-### Jira Work Data
+Data is processed and stored in Atlassian Forge app storage (scope `storage:app`) that is part of your own installation of the app. The app declares no external network permission and no remote endpoint, and it uses no analytics or third-party service. FirstTry Solutions does not receive a copy of your evidence. Storage, encryption, tenant isolation and data location are provided by Atlassian; the app does not control them.
 
-The App accesses Jira work data via the `read:jira-work` permission scope.
+## Sharing
 
-**What the App Reads**:
-- Project metadata
-- Issue counts and aggregates
-- Workflow states
-- Governance-relevant metadata
+The app does not send your data to FirstTry Solutions or to any third party. Atlassian operates the platform on which the app runs; see [Subprocessors](subprocessors.md).
 
-**What the App Does NOT Read**:
-- User passwords or credentials
-- Personal identifiable information (PII) beyond what is inherent in Jira work metadata
-- Data outside the installing user's permission scope
+## Retention, export and deletion
 
-**Access Method**: All data access occurs via Atlassian Forge APIs (`@forge/api`). API calls execute with the installing user's permissions.
+- **Retention**: do not rely on automatic expiry of stored records. Expiry of stored snapshot records has not been verified for release 3.0.0.
+- **Export**: a Jira administrator can export the stored evidence as an evidence pack (a ZIP of JSON, CSV and PDF files). The pack is unsigned. A pack you download is a file you hold; delete it separately if you need to.
+- **Deletion in the app**: a Jira administrator can start a deletion of stored evidence in the app. Known limit in 3.0.0: in-app deletion does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in a synthetic test only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.
+- **Uninstalling**: when the app is uninstalled, Atlassian removes the app's Forge storage. Soft-deleted copies and backups that Atlassian keeps follow Atlassian's own retention policy, which FirstTry Solutions cannot shorten or verify.
 
----
+## Security
 
-## Data Stored
+The app relies on the security of the Atlassian Forge platform. It holds no certification under any scheme, and no independent audit or penetration test is claimed. See [Security](security.md).
 
-### Forge Platform Storage
+## Your rights
 
-The App stores data in **Atlassian Forge Platform Storage** using the `storage:app` permission scope.
+Depending on where you are, you may have rights over personal data, including access, correction, deletion and portability. For requests about data held in your own installation, use the export and deletion functions described above, and contact us if you need help. Atlassian's own terms apply to the platform.
 
-**Storage Keys and Contents**:
+## Changes
 
-| Storage Key | Purpose | Data Type |
-|-------------|---------|-----------|
-| `ft:snapshot:last:v1` | Latest governance snapshot | JSON object (governance metadata) |
-| `ft:install:marker:v1` | Install timestamp marker | JSON object (installation metadata) |
-| `ft:ledger:v1` | Audit ledger | JSON array (audit events) |
-
-**Snapshot Contents**:
-- Snapshot ID (deterministic identifier)
-- Creation timestamp (ISO 8601 UTC)
-- Schema version ("L0")
-- Governance metadata object (aggregated Jira work data)
-
-**What the App Does NOT Store**:
-- User credentials or authentication tokens
-- Personal identifiable information (PII) beyond Jira work metadata aggregates
-- Jira issue content or descriptions
-- Data in external databases
-
-### Storage Location
-
-All data is stored in **Atlassian Forge Platform Storage**, which is managed by Atlassian and located within Atlassian's infrastructure. The App does not use external databases or third-party storage services.
-
-### Storage Isolation
-
-Forge storage is app-scoped and isolated. Only this App can access its own storage keys. Other apps cannot access this App's stored data.
-
----
-
-## Data Retention
-
-**While App Is Installed**:
-- Governance snapshots persist in Forge storage
-- Snapshots updated on app upgrade (not immutable)
-
-**On App Uninstall**:
-- All Forge storage automatically deleted by Forge platform
-- No data retention after uninstall
-
-**Manual Deletion**:
-- Not currently supported (Forge platform limitation)
-- Uninstall app to delete all stored data
-
----
-
-## Data Sharing
-
-### Third-Party Sharing
-
-The App **does not share data with third parties**. 
-
-**Data Processors**:
-- **Atlassian Corporation Plc**: Processes data as the Forge platform provider
-- **No other third-party subprocessors**: See [Subprocessors](/Firsttry/subprocessors/)
-
-### External Network Requests
-
-The App **does not make external network requests** beyond Jira APIs provided by the Forge platform.
-
-**Confirmed Absence of**:
-- No HTTP requests to external domains
-- No webhook calls to external services
-- No data export to third-party APIs
-- No integrations with external systems
-
----
-
-## Analytics and Tracking
-
-The App **does not collect analytics or tracking data**.
-
-**Confirmed Absence of**:
-- No usage analytics sent to external services
-- No telemetry or instrumentation sent to app developer
-- No tracking pixels or beacons
-- No third-party analytics libraries (e.g., Google Analytics, Segment, Mixpanel)
-
-**Internal Logging**:
-The App does log structured markers (`[FT_*]`) to Forge platform logs for debugging purposes. These logs are accessible only via Forge CLI to the app developer and are subject to Atlassian's log retention policies.
-
----
-
-## Data Security
-
-### Read-Only Operations
-
-The App is **read-only**. It does not have `write:jira-work`, `delete`, or admin permission scopes.
-
-**Security Posture**:
-- Minimal permission scopes (`storage:app`, `read:jira-work`)
-- No write, delete, or admin operations
-- Sandboxed execution on Atlassian Forge platform
-- No external egress beyond Jira APIs
-
-See [Security](/Firsttry/security/) for detailed security information.
-
-### Forge Platform Security
-
-Data security is provided by the Atlassian Forge platform, which includes:
-- Sandboxed runtime environment
-- App-scoped storage isolation
-- Atlassian-managed infrastructure
-
-The App does not implement additional encryption beyond what Forge platform provides.
-
----
-
-## User Rights
-
-### Access to Data
-
-To access your data:
-- View dashboard gadget in Jira Dashboard (displays current snapshot)
-- Forge storage accessible to app developer via Forge CLI (with proper authentication)
-
-### Data Deletion
-
-To delete your data:
-- **Uninstall the App** - All Forge storage automatically deleted by platform
-- Manual deletion of individual snapshots not currently supported
-
-### Data Portability
-
-Snapshot export feature not currently available. To obtain your data:
-- Contact support at `contact@firsttry.run`
-
----
-
-## Children's Privacy
-
-This App is not directed at children under 13 years of age. The App does not knowingly collect data from children.
-
----
-
-## Changes to This Privacy Policy
-
-We may update this Privacy Policy when app capabilities change. Updates will be reflected in:
-- This document's "Effective Date" field
-- App version in Atlassian Marketplace
-
-Continued use of the App after updates constitutes acceptance of the updated policy.
-
----
-
-## Contact Information
-
-For privacy-related questions or requests:
-
-**Email**: `contact@firsttry.run`
-
-**Response Time**: Requests acknowledged within 2 business days.
-
-See [Support](/Firsttry/support/) for support request guidelines.
-
----
-
-## Applicable Platform Terms
-
-This App operates on Atlassian Forge and is subject to:
-- [Atlassian Cloud Terms of Service](https://www.atlassian.com/legal/cloud-terms-of-service)
-- [Atlassian Privacy Policy](https://www.atlassian.com/legal/privacy-policy)
-- [Atlassian Forge Platform Terms](https://developer.atlassian.com/platform/forge/forge-platform-terms/)
-
-Data processing by Atlassian Forge is governed by Atlassian's Data Processing Agreement (DPA).
-
----
-
-**Last Updated**: 2026-02-10  
-**App Version**: 2.14.0  
-**Commit**: a5e032164e262c9d2f04c17144ca4c901e11967f
+This policy can be updated. The "Last updated" date shows the latest revision.
