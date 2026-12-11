@@ -131,6 +131,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
     ...(forge.attributionSecrets ? { attribution: (installationId: string) => { try { const kv = forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith); return createAttributionWriter(installationScopeDigest(installationId), createSlotLinkStore(kv), createBindingKeyStore(forge.attributionSecrets as SecretPort, forge.random)); } catch { return null; } } } : {}),
     clock: forge.clock ?? { nowMs: () => Date.now() },
     sealer: () => createInvocationSealer(provider),
+    licensingEnabled: (forge.licenceBuild ?? LICENCE_FALLBACK_BUILD).enabled === true,
     license: createLicenceEvidenceSource({ build: forge.licenceBuild ?? LICENCE_FALLBACK_BUILD, clock: forge.clock ?? { nowMs: () => Date.now() }, kv: () => forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), ...(forge.licenceRequest ? { requestAtlassian: forge.licenceRequest } : {}), ...(forge.licenceCoordinator ? { coordinator: forge.licenceCoordinator } : {}) }),
     permissions: {
       administrator: () => createRequestScopedProbe({ context: {} }, transport, probeOpts).administrator(),   // no request: no verified user, never calls the transport

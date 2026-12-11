@@ -120,6 +120,8 @@ export interface EnterpriseDeps {
   readonly migrationReadinessEnabled?: () => boolean;
   /** R77 CFG-CMP: the configuration-comparison switch (default OFF: ENTERPRISE_CONFIG_COMPARISON exactly 'ON'). Absent = ft_compareExtendedDatasets_v1 answers DISABLED and no previous capture is kept. */
   readonly configComparisonEnabled?: () => boolean;
+  /** R77-L5: whether THIS BUILD has licensing enabled (the manifest-derived build switch, injected by deps.ts, the reviewed resolver-deps consumer of the switch; never a request value). Absent = FREE build. */
+  readonly licensingEnabled?: boolean;
   /** Licensing configuration (grace, transition) and the remembered lapse observation loader (read lazily, only for paid capabilities after an administrator is verified). */
   readonly licensing?: { readonly config: LicensingConfig; readonly loadObservation?: () => Promise<unknown> | unknown };
   /** Platform invocation id when the platform exposes one (UNVERIFIED); otherwise the authoriser derives a per-invocation id from the invocation sealer. */

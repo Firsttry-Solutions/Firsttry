@@ -33,7 +33,6 @@ import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from
 import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/enterprise/collectionRuntime';
 import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
 import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
-import { LICENCE_FALLBACK_BUILD } from '../../../infra/enterprise/licenceBuildConfig';
 import { isStoredSchemaIncompatible } from '../../../infra/enterprise/jobEntityStore';
 import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
@@ -138,7 +137,7 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
       }
       if (latest) { hasRun = true; datasets = collectionStatusView({ records: await coverageRecordsOfRun(call.deps.kv, latest.runId), rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs: call.deps.clock.nowMs(), scheduler: null, control: null }).datasets; }
     }
-    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: hasRun, datasets, licensingEnabled: LICENCE_FALLBACK_BUILD.enabled }));
+    return good(call, buildPreflight({ adminVerified: call.authz ? call.authz.adminCheck === 'VERIFIED_ADMIN' : null, entitlement: call.authz?.entitlement ?? null, collectionEnabled: d.flags.collectionEnabled, scheduleEnabled: d.flags.scheduleEnabled, activeJobCount: d.activeJobs.length, indicators: d.view.indicators, hasCommittedRun: hasRun, datasets, licensingEnabled: call.deps.licensingEnabled === true }));
   };
 
   /** First-run guide (UX-002): install -> preflight -> collect -> review -> export, from the preflight and the committed evidence. Reads no Jira data. */
