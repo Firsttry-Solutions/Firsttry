@@ -29,7 +29,7 @@ A Jira dashboard gadget and an administration page (Jira settings, Apps, **First
 
 - No Jira write operations: the app declares no Jira write scope.
 - No external network permissions and no remote endpoints are declared, so the app is not permitted to call hosts outside Atlassian.
-- No scheduled triggers and no web triggers: evidence is collected only when a Jira administrator selects Refresh now.
+- No scheduled triggers and no web triggers: an evidence collection is started only when a Jira administrator selects Refresh now (opening the app as any viewer also stores a small status record).
 - No determination of whether a Jira site is compliant with any standard.
 - No signed or notarised export. Hashes in an export are content digests; verification shows integrity of the files, not who produced them.
 

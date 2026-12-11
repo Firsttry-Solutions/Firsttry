@@ -49,7 +49,7 @@ Forge function (resolver)  --- checks Jira ADMINISTER permission on every call
 - No web triggers and no scheduled triggers
 - No write access to Jira
 
-Evidence is collected only when a Jira administrator selects "Refresh now".
+An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record.
 
 ---
 

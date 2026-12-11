@@ -10,7 +10,7 @@
 
 ---
 
-> **Verification status for release 3.0.0.** In the deployed release the in-app deletion function can report that deletion is complete while some stored records written by earlier versions remain (a known defect; the correction is not deployed). Do not rely on the in-app confirmation alone. The 90-day automatic expiry described in this document has not been verified for the snapshot records of the deployed release (the reviewed source writes them without a time-to-live); do not rely on automatic expiry. Uninstalling the app removes the app's Forge storage under Atlassian's retention policy.
+> **Verification status for release 3.0.0.** In the deployed release the in-app deletion function can report that deletion is complete while some stored records written by earlier versions remain (a known defect; the correction is not deployed). Do not rely on the in-app confirmation alone. The 90-day automatic expiry described in this document has not been verified for the snapshot records of the deployed release (the reviewed source writes them without a time-to-live); do not rely on automatic expiry. Some records have no expiry at all and are not removed by the in-app deletion: status records (written when any viewer opens the app), first-snapshot metadata, audit-snapshot records and the installation identifier. "All evidence expires after 90 days" is therefore not claimed. Uninstalling the app removes the app's Forge storage under Atlassian's retention policy.
 
 
 ## 1. Scope and release covered
@@ -25,7 +25,7 @@ When a customer installs the app, the customer controls the Jira site and the da
 
 ## 2. What the app does
 
-The app lets a Jira administrator collect an access-governance evidence snapshot of their Jira site. Evidence is collected only when a Jira administrator selects "Refresh now". The app runs entirely on Atlassian's Forge platform. It has no remote endpoints, calls no third-party services, uses no analytics, and has no web triggers and no scheduled triggers.
+The app lets a Jira administrator collect an access-governance evidence snapshot of their Jira site. An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record. The app runs entirely on Atlassian's Forge platform. It has no remote endpoints, calls no third-party services, uses no analytics, and has no web triggers and no scheduled triggers.
 
 ---
 

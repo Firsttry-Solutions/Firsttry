@@ -174,7 +174,7 @@ For End User Data that is personal information under the CCPA, the Provider acts
 
 1. **Administrator authorisation.** Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user's identity (`GET /rest/api/3/mypermissions`) on every call. Any error denies the action.
 2. **Read-only Jira access.** Three scopes only: `read:jira-user`, `read:jira-work`, `storage:app`. No write access to Jira.
-3. **No egress.** No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
+3. **No egress.** No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record.
 4. **Data minimisation.** Account IDs, names and e-mail addresses of Jira users are read in memory only and are not stored, logged or exported. The one stored value derived from an account ID is the pseudonymous deletion-confirmation binding (item 7).
 5. **Storage.** Forge key-value storage in the Customer's installation, in the data-residency location of the host site. 90-day time-to-live that is not configurable; expired records are refused on read.
 6. **Integrity.** Tamper-evident SHA-256 hash chain of snapshots. Evidence pack with manifest.json (SHA-256 of every file) and the verify.mjs offline verifier (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned.

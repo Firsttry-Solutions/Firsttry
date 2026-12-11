@@ -35,7 +35,7 @@ The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:a
 
 ### No egress
 
-The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
+The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record.
 
 How this statement is evidenced:
 
