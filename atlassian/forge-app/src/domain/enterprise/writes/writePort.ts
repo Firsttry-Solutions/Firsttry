@@ -59,6 +59,12 @@ export interface WriteChangeStore<R> {
   /** Atomically adds `n` to the day's counter if the total stays <= cap. */
   reserveDaily(scope: string, dayKey: string, n: number, cap: number): Promise<boolean>;
 }
+/** Privacy-safe error label: the Error class name only (identifier characters), never a message, stack, key or value. */
+export const errorClassOf = (e: unknown): string => (e instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(e.name) ? e.name : 'UnknownError');
+/** Bookkeeping write whose failure must not change a verified outcome (clearing `finalAuditPending`). Returns whether it was stored; the caller decides what a `false` means (the flag stays and the repair path remains available). */
+export async function bestEffortReplace<R>(store: WriteChangeStore<R>, scope: string, changeId: string, record: R, expectedVersion: number): Promise<boolean> {
+  try { return (await store.replace(scope, changeId, record, expectedVersion)) !== null; } catch { return false; }
+}
 /** Mandatory audit append (the real chain adapter would sit behind this); a throw means the action must not proceed. */
 export interface WriteAuditPort { append(input: AuditAppendInput): Promise<void> }
 

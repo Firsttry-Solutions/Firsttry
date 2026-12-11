@@ -17,6 +17,7 @@ import { licenceWorkDecision, type LicenceWorkClass } from '../licenceFreshness'
 import {
   APPROVAL_TTL_MS, DEFAULT_PAUSE_SEC, EXECUTION_LEASE_MS, MAX_PAUSE_SEC, PLAN_TTL_MS, writeFlagEnabled,
   type PortOutcome, type StoredChange, type WriteAuditPort, type WriteChangeStore, type WriteContext,
+  bestEffortReplace, errorClassOf,
 } from './writePort';
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -74,6 +75,8 @@ export interface ChangeRecord {
   readonly schema: string; readonly changeId: string; readonly state: ChangeState; readonly reason: string | null; readonly plan: PlanBody; readonly planHash: string;
   readonly proposer: ActorRef; readonly approver: ActorRef | null; readonly createdAtMs: number; readonly planExpiresAtMs: number; readonly approvedAtMs: number | null; readonly approvalExpiresAtMs: number | null;
   readonly leaseUntilMs: number | null; readonly resumeAfterMs: number | null; readonly dailyReserved: boolean; readonly items: readonly ItemRecord[]; readonly rollback: RollbackPlan | null;
+  /** Set in the SAME write that records a terminal state and cleared once its final audit event is appended: while set, the outcome is recorded but the final audit event is missing (repaired by the next execute call). */
+  readonly finalAuditPending?: ChangeState;
 }
 export type Refusal = { readonly ok: false; readonly code: string; readonly detail?: string; readonly licenceCode?: string; readonly retryAfterSec?: number };
 export type Ok<T> = { readonly ok: true } & T;
@@ -154,7 +157,7 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     items: r.plan.items.map((p, i) => ({ seq: p.seq, ref: p.ref, label: p.label, change: p.change, status: r.items[i].status, detail: r.items[i].detail })), context: r.plan.context,
     effects: spec.effects, effectsHash: EFFECTS_HASH, mode: 'DRY_RUN_DEFAULT', separationOfDuties: 'APPROVER_MUST_DIFFER_FROM_PROPOSER', scopes: spec.scopes, disclosure: DISCLOSURE,
     rollback: r.rollback ?? (r.state === 'PLANNED' || r.state === 'APPROVED' ? rollbackPlanFor(r.planHash, r.plan.items) : (rollbackIfAny(r) ?? rollbackPlanFor(r.planHash, []))),
-    proposer: actorLabel(r.proposer) ?? 'actor:none', approver: actorLabel(r.approver), planExpiresAtMs: r.planExpiresAtMs, approvalExpiresAtMs: r.approvalExpiresAtMs, resumeAfterMs: r.resumeAfterMs,
+    proposer: actorLabel(r.proposer) ?? 'actor:none', approver: actorLabel(r.approver), planExpiresAtMs: r.planExpiresAtMs, approvalExpiresAtMs: r.approvalExpiresAtMs, resumeAfterMs: r.resumeAfterMs, ...(r.finalAuditPending ? { finalAuditPending: r.finalAuditPending } : {}),
   });
   const portRefusal = (o: Exclude<PortOutcome<unknown>, { status: 'OK' }>, what: string): Refusal =>
     o.status === 'RATE_LIMITED' ? refuse('RATE_LIMITED', { retryAfterSec: clampPauseSec(o.retryAfterSec), detail: what }) : o.status === 'FORBIDDEN' ? refuse(platformWrites.refusal.forbidden, { detail: what }) : o.status === 'NOT_FOUND' ? refuse('TARGET_NOT_FOUND', { detail: what }) : refuse(platformWrites.refusal.readFailed, { detail: what });
@@ -248,6 +251,12 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     const mode = input.mode ?? 'DRY_RUN'; if (mode !== 'DRY_RUN' && mode !== 'EXECUTE') return refuse('MODE_INVALID');
     let cur = s0; let r = cur.record; const scope = r.plan.scope; const now0 = deps.nowMs();
     if (tampered(r)) return refuse('PLAN_TAMPERED');
+    if (r.finalAuditPending !== undefined && mode === 'EXECUTE' && (r.state === 'COMPLETED' || r.state === 'PARTIAL' || r.state === 'FAILED')) {   // audit repair: the outcome is recorded but its final audit event is missing
+      const ra = await audit(deps, ctx, 'EXECUTION_FINISHED', r.state === 'COMPLETED' ? 'ALLOWED' : 'FAILED', r.changeId, `repair:${r.state}`, r.reason ? r.reason.slice(0, 64) : null);
+      if (ra) return { ...ra, detail: 'FINAL_AUDIT_STILL_PENDING' };
+      const { finalAuditPending: _cleared, ...clean } = r; void _cleared;
+      if (await bestEffortReplace(deps.store, scope, r.changeId, clean as ChangeRecord, cur.version)) r = clean as ChangeRecord;
+    }
     if (r.state === 'COMPLETED' || r.state === 'PARTIAL' || r.state === 'FAILED') return mode === 'EXECUTE' ? { ok: true, mode: 'EXECUTE', replayed: true, view: viewOf(r) } : { ok: true, mode: 'DRY_RUN', wouldApply: [], view: viewOf(r) };   // idempotent replay: no port call
     if (TERMINAL_STATES.includes(r.state)) return refuse('NOT_EXECUTABLE', { detail: r.state });
     if (r.state === 'PLANNED') return refuse('NOT_APPROVED');
@@ -257,7 +266,7 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     if (r.state === 'EXECUTING' && r.leaseUntilMs !== null && now0 < r.leaseUntilMs) return refuse('ALREADY_EXECUTING');
     if (r.state === 'PAUSED' && r.resumeAfterMs !== null && now0 < r.resumeAfterMs) return refuse('RATE_LIMITED', { retryAfterSec: Math.ceil((r.resumeAfterMs - now0) / 1000) });
     const todo = r.items.filter((i) => i.status !== 'APPLIED_VERIFIED');
-    if (todo.length === 0) return refuse('NOTHING_TO_DO');
+    if (todo.length === 0 && r.state !== 'EXECUTING') return refuse('NOTHING_TO_DO');   // an EXECUTING record whose items are all verified is finalised by this call (a previous final write was lost)
     if (spec.verifyContext) {                                                                      // the snapshot is re-verified at execution: it may have expired, been deleted or replaced since approval
       const v = await spec.verifyContext(deps.port, ctx.tenantId, now0, r.plan.context, r.plan.items.map(itemOf));
       if ('code' in v) { await deniedAudit(deps, ctx, 'EXECUTE', v.code); return refuse(v.code, v.detail ? { detail: v.detail } : {}); }
@@ -306,15 +315,19 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
     const setItem = (seq: number, status: ItemStatus, detail: string | null): ChangeRecord => ({ ...r, leaseUntilMs: deps.nowMs() + EXECUTION_LEASE_MS, items: r.items.map((i) => (i.seq === seq ? { ...i, status, detail } : i)) });
     const anyDone = (): boolean => r.items.some((i) => i.status === 'APPLIED_VERIFIED');
     const finish = async (state: ChangeState, reason: string | null, resumeAfterMs: number | null = null): Promise<Result<ExecuteResult>> => {
+      const terminal = state !== 'PAUSED';
       const items = state === 'PAUSED' ? r.items : r.items.map((i) => (i.status === 'PENDING' || i.status === 'ATTEMPTING' ? { ...i, status: 'NOT_ATTEMPTED' as const } : i));
       const fin: ChangeRecord = { ...r, state, reason, items, leaseUntilMs: null, resumeAfterMs }; const withRb: ChangeRecord = { ...fin, rollback: rollbackIfAny(fin) };
-      await persist(withRb);
+      await persist(terminal ? { ...withRb, finalAuditPending: state } : withRb);
       const a = await audit(deps, ctx, 'EXECUTION_FINISHED', state === 'COMPLETED' ? 'ALLOWED' : state === 'PAUSED' ? 'INTERRUPTED' : 'FAILED', r.changeId, `end:${state}:${deps.nowMs()}`, reason ? reason.slice(0, 64) : null);
-      return a ? a : { ok: true, mode: 'EXECUTE', replayed: false, view: viewOf(withRb) };
+      if (a) return { ...a, detail: terminal ? 'OUTCOME_RECORDED_FINAL_AUDIT_MISSING' : a.detail };   // the outcome is recorded (see finalAuditPending); only its final audit event is missing
+      if (terminal) { const { finalAuditPending: _cleared, ...clean } = r; void _cleared; if (await bestEffortReplace(deps.store, scope, r.changeId, clean as ChangeRecord, cur.version)) { cur = { record: clean as ChangeRecord, version: cur.version + 1 }; r = clean as ChangeRecord; } }
+      return { ok: true, mode: 'EXECUTE', replayed: false, view: viewOf(withRb) };
     };
     // A mandatory audit failed mid-run: stop. The final status write is attempted; if it fails too, that is REPORTED in the refusal detail (never swallowed).
     const stopWith = async (a: Refusal): Promise<Refusal> => {
-      try { await finish(anyDone() ? 'PARTIAL' : 'FAILED', 'AUDIT_UNAVAILABLE'); return a; } catch (e) { return { ...a, detail: `${a.detail ?? ''}${a.detail ? ';' : ''}FINAL_STATUS_WRITE_FAILED:${e instanceof Conflict ? 'CONCURRENT_MODIFICATION' : 'STORE_ERROR'}` }; }
+      try { await finish(anyDone() ? 'PARTIAL' : 'FAILED', 'AUDIT_UNAVAILABLE'); return a; }
+      catch (e) { return { ...a, detail: `${a.detail ?? ''}${a.detail ? ';' : ''}FINAL_STATUS_WRITE_FAILED:${e instanceof Conflict ? 'CONCURRENT_MODIFICATION' : 'STORE_ERROR'}` }; }   // reported, never swallowed: the record keeps its lease and is reconciled by a read
     };
     const itemAudit = (seq: number, outcome: AuditOutcome, code: string): Promise<Refusal | null> => audit(deps, ctx, 'ITEM', outcome, r.changeId, `item:${seq}`, code);
     try {
@@ -346,8 +359,9 @@ export function createGovernedEngine<P>(spec: CapabilitySpec<P>) {
       }
       return await finish('COMPLETED', null);
     } catch (e) {
-      if (e instanceof Conflict) return refuse('CONCURRENT_MODIFICATION');
-      throw e;
+      if (e instanceof Conflict) return refuse('CONCURRENT_MODIFICATION', { detail: 'RECONCILE_BY_READ_IF_A_WRITE_WAS_ATTEMPTED' });
+      // a store or port failure after the claim: the platform write may or may not have been applied. Never an exception, never a success: the record keeps its lease and the next call reconciles by a read.
+      return refuse('NEEDS_RECONCILIATION', { detail: `RECORD_OR_PORT_ERROR:${errorClassOf(e)}` });
     }
   }
 
