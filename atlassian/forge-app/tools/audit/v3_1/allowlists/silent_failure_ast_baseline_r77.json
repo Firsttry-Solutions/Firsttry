@@ -1,7 +1,7 @@
 {
  "schema": "ft.silent-failure-ast-baseline.v1",
  "status": "RATCHETED_BASELINE",
- "total": 195,
+ "total": 188,
  "sites": {
   "src/access-review/locks.ts::withLock::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_HANDLER",
@@ -499,48 +499,6 @@
    "why": "EMPTY_RETURN",
    "priority": "P2",
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] LICENCE / ENTITLEMENT. A cache or coordinator failure becomes a miss or a typed UNAVAILABLE / ERROR answer; the adapter documents fail-closed (reservation, UNKNOWN) and only an OK answer is ever served stale. Wrong entitlement requires the typed answer to be ignored by a caller, which no test shows; the failure CODE is not surfaced.",
-   "reachable": true
-  },
-  "src/infra/enterprise/packCoverageWiring.ts::migrationPending::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
-   "reachable": true
-  },
-  "src/infra/enterprise/packCoverageWiring.ts::packHeadsReader::PROMISE_CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
-   "reachable": true
-  },
-  "src/infra/enterprise/packCoverageWiring.ts::packHeadsReader::PROMISE_CATCH_DISCARDS_FAILURE#2": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
-   "reachable": true
-  },
-  "src/infra/enterprise/packCoverageWiring.ts::chainSegmentReader::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
-   "reachable": true
-  },
-  "src/infra/enterprise/packCoverageWiring.ts::createPackCoverageDeps::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
-   "reachable": true
-  },
-  "src/infra/enterprise/packCoverageWiring.ts::signingMaterial::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
-   "reachable": true
-  },
-  "src/infra/enterprise/packCoverageWiring.ts::createSigningKeyView::PROMISE_CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
    "reachable": true
   },
   "src/infra/enterprise/policyUpgradeService.ts::readDecision::CATCH_DISCARDS_FAILURE#1": {

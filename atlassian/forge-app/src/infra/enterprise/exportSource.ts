@@ -58,8 +58,8 @@ export interface PackCoverageDeps {
   /** R76H: reason stated in the UNSIGNED signature file when no material is returned (default SIGNING_KEY_UNAVAILABLE; SIGNING_ENVIRONMENT_UNSET when the deployment carries no valid environment label). */
   readonly unsignedReason?: string;
   /** Pinned ledger heads and pending counts. `periodEndUtc` (the end of the evidence period of the run): ledgers that only grow are pinned as of that instant so later appends (including the export's own audit event) cannot change the plan between open and page. */
-  readonly heads?: (ctx?: { periodEndUtc: string }) => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }>;
-  readonly chainSegment?: (link: { chainIndex: number; entryHash: string }) => Promise<ChainSegmentInput | null>;
+  readonly heads?: (ctx?: { periodEndUtc: string }) => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts; /** Codes of ledgers / counters that could not be read (diagnostic; the declared values are then null / absent). */ unknown?: readonly string[] }>;
+  readonly chainSegment?: (link: { chainIndex: number; entryHash: string }) => Promise<ChainSegmentInput | null | { unavailable: string }>;
   readonly overrides?: Readonly<Record<string, SectionOverride>>;
   /** Called with PUBLIC key info when a key signs (feeds the key-history record). Failures are ignored. */
   readonly onKeyUse?: (info: SigningKeyInfo) => Promise<void>;
@@ -153,7 +153,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       if (!cov) return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: await readSet() } };
       if (typeof cov.installationDigest !== 'string' || !/^[0-9a-f]{64}$/.test(cov.installationDigest) || !cov.scope) return unavailable('COVERAGE_DEPS_INVALID');
       // Pinned heads before and after the single read of the build set: equal => nothing changed while it was read.
-      let enterprise: EnterpriseInputs | null = null; let snapshot: { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts } = { pinnedHeads: [], pending: { auditPending: null, migrationPending: null } };
+      let enterprise: EnterpriseInputs | null = null; let snapshot: { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts; unknown?: readonly string[] } = { pinnedHeads: [], pending: { auditPending: null, migrationPending: null } };
       for (let attempt = 0; attempt < 3 && enterprise === null; attempt++) {
         const pre = cov.heads ? await cov.heads({ periodEndUtc: decidedAtUtc }) : snapshot;
         const set = await readSet();
@@ -163,7 +163,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       if (enterprise === null) return unavailable('CONCURRENT_CHANGE_DURING_EXPORT');
       const overrides: Record<string, SectionOverride> = { ...(cov.overrides ?? {}) };
       let withSeg = enterprise;
-      if (enterprise.chainLink && cov.chainSegment && !overrides.chainSegment) { const seg = await cov.chainSegment(enterprise.chainLink); if (seg) withSeg = { ...enterprise, chainSegment: seg }; else overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' }; }
+      if (enterprise.chainLink && cov.chainSegment && !overrides.chainSegment) { const seg = await cov.chainSegment(enterprise.chainLink); if (seg && 'unavailable' in seg) overrides.chainSegment = { status: 'ABSENT', reason: (seg as { unavailable: string }).unavailable }; else if (seg) withSeg = { ...enterprise, chainSegment: seg as ChainSegmentInput }; else overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' }; }
       else if (!withSeg.chainSegment && !overrides.chainSegment) overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' };
       // R76H: the chain head of the segment is pinned in the signed manifest (the segment ends at the entry the run is linked to: entries up to it are immutable, so it cannot change between open and page).
       if (withSeg.chainSegment && !snapshot.pinnedHeads.some((h) => h.ledger === 'CHAIN')) snapshot = { ...snapshot, pinnedHeads: [...snapshot.pinnedHeads, { ledger: 'CHAIN', head: withSeg.chainSegment.declaredHeadHash, count: withSeg.chainSegment.declaredHeadIndex + 1 }] };
@@ -173,7 +173,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { keyHistoryFailed = true; /* history is best effort; the signature itself stays valid, and the load reports KEY_HISTORY_NOT_RECORDED */ } }
       const m = material;
       const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.signingEnvironment ? { ...cov.scope, signingEnvironment: cov.signingEnvironment } : cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: cov.unsignedReason ?? (signingReadFailed ? 'SIGNING_KEY_READ_FAILED' : 'SIGNING_KEY_UNAVAILABLE'), reasons: { auditExcerpt: !deps.auditExcerpt ? 'AUDIT_EXCERPT_NOT_SOURCED_NOT_COMPLETE' : auditGap ? 'AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP' : 'PRESENT' } };
-      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage }, ...(keyHistoryFailed ? { diagnostics: ['KEY_HISTORY_NOT_RECORDED'] } : {}) };
+      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage }, ...(keyHistoryFailed || (snapshot.unknown && snapshot.unknown.length > 0) ? { diagnostics: [...(snapshot.unknown ?? []), ...(keyHistoryFailed ? ['KEY_HISTORY_NOT_RECORDED'] : [])] } : {}) };
     },
   };
 }

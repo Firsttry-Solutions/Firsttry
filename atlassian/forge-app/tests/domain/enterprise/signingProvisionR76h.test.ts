@@ -64,7 +64,7 @@ describe('chain segment reader', () => {
     expect(await reader(c)({ chainIndex: 9, entryHash: c[3].chainHash })).toBeNull(); expect(await reader(c)({ chainIndex: 3, entryHash: 'e'.repeat(64) })).toBeNull();
     expect(await reader(c.filter((e) => e.chainIndex !== 1))(link)).toBeNull();
     expect(await reader(c.map((e, i) => (i === 2 ? { ...e, previousHash: 'd'.repeat(64) } : e)))(link)).toBeNull();
-    expect(await reader(async () => { throw new Error('storage'); })(link)).toBeNull();
+    expect(await reader(async () => { throw new Error('storage'); })(link)).toEqual({ unavailable: 'CHAIN_SEGMENT_READ_FAILED' });   // SF-P1: a chain that cannot be read is named, not null
     expect(chainSegmentReader({ nowMs: () => 0 })).toBeUndefined();
   });
   it('a chain longer than the limit is cut at its OLD end and disclosed as not starting at genesis', async () => {
