@@ -49,4 +49,4 @@ In-app deletion has a known limit in release 3.0.0: it does not remove every sto
 
 ## Help
 
-See [Support](support.md). Contact: contact.us@opsiq.solutions.
+See [Support](support.html). Contact: contact.us@opsiq.solutions.

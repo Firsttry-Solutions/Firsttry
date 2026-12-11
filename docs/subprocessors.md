@@ -29,4 +29,4 @@ Changes to Atlassian's providers are announced by Atlassian. This page will be u
 
 ## Contact
 
-**contact.us@opsiq.solutions**. See also [Privacy](privacy.html) and [Security](security.md).
+**contact.us@opsiq.solutions**. See also [Privacy](privacy.html) and [Security](security.html).
