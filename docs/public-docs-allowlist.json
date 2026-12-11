@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "description": "Allowlist of the only files under docs/ that .github/workflows/deploy-pages.yml may publish to GitHub Pages. Everything else under docs/ stays in the repository and is never copied to the Pages artifact. Validated and built by tools/pages/public_docs_bundle.mjs (fail-closed). Customer-facing privacy, security, support and vulnerability-disclosure pages are static HTML sharing assets/site.css.",
+  "description": "Allowlist of the only files under docs/ that .github/workflows/deploy-pages.yml may publish to GitHub Pages. Everything else under docs/ stays in the repository and is never copied to the Pages artifact. Validated and built by tools/pages/public_docs_bundle.mjs (fail-closed). Customer-facing privacy, security, support and vulnerability-disclosure pages are static HTML sharing assets/site.css; the .md files of the same names are short compatibility pages kept so that older links keep working (a .md URL cannot redirect).",
   "hold": false,
   "hold_note": "Set to true to hold all automatic publication: the workflow still validates, but stages and deploys nothing.",
   "contact": "contact.us@opsiq.solutions",
@@ -25,6 +25,11 @@
     "terms.html",
     "support/support.html",
     "support/index.html",
+    "security/index.html",
+    "privacy.md",
+    "security.md",
+    "support.md",
+    "vulnerability-disclosure.md",
     "subprocessors.md",
     "installation.md",
     "user-guide.md",
@@ -36,7 +41,6 @@
     "legal/data-handling.html"
   ],
   "classification_rules": [
-    {"match": "^(privacy|security|support|vulnerability-disclosure)\\.md$", "class": "EXCLUDE-internal", "reason": "markdown source of a page that is published as HTML (privacy.html, security.html, support.html, vulnerability-disclosure.html); not published as raw markdown"},
     {"match": "^(PROOF|evidence|artifacts|screenshots)/|^(P9C_|TYPECHECK_BASELINE|scope-change-waiver|pages_build_marker|\\.pages_build_marker)", "class": "EXCLUDE-internal", "reason": "proof, evidence, screenshot or machine-generated record"},
     {"match": "^audit_reports/|^AUDIT_|^SHAKEDOWN|^REVIEWER_PROOF|^HOSTILE", "class": "EXCLUDE-internal", "reason": "engineering audit record"},
     {"match": "^(ops|internal|adr)/", "class": "EXCLUDE-internal", "reason": "internal CI, operations or architecture-decision notes"},

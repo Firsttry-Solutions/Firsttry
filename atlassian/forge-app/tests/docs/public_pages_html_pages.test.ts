@@ -57,10 +57,41 @@ describe('stable HTML pages are allowlisted explicitly', () => {
     expect(manifest.publish).toContain('assets/site.css');
   });
 
-  it('the raw-markdown versions of those pages are no longer published', () => {
-    for (const md of ['privacy.md', 'security.md', 'support.md', 'vulnerability-disclosure.md']) {
-      expect(manifest.publish, md).not.toContain(md);
+  it('every pre-existing customer-facing URL is preserved: .md compatibility pages, folder stubs and html stubs', () => {
+    for (const rel of ['privacy.md', 'security.md', 'support.md', 'vulnerability-disclosure.md', 'privacy.html', 'support/support.html', 'support/index.html', 'security/index.html', 'legal/privacy-policy.html', 'legal/service-level-agreement.html', 'terms.html']) {
+      expect(manifest.publish, rel).toContain(rel);
     }
+  });
+
+  it('each .md compatibility page points to its maintained HTML page and carries current 3.0.0 facts', () => {
+    for (const name of ['privacy', 'security', 'support', 'vulnerability-disclosure']) {
+      const t = read(`${name}.md`);
+      expect(t, name).toContain(`](${name}.html)`);
+      expect(t, name).toMatch(/kept only so that older links keep working/);
+      expect(t, name).toContain('release 3.0.0');
+      expect(t, name).toContain('contact.us@opsiq.solutions');
+      expect(t, name).not.toMatch(/2\.14\.0|contact@|firsttry\.(run|solutions)/);
+    }
+    for (const name of ['privacy', 'security']) {
+      const t = text(read(`${name}.md`));
+      expect(t, name).toMatch(/does not remove every stored record and can still report completion/);
+      expect(t, name).toMatch(/reproduced in synthetic tests only/);
+      expect(t, name).toMatch(/Do not rely on it for full erasure/);
+    }
+  });
+
+  it('folder stubs for /security/ and /support/ redirect to the html pages', () => {
+    for (const [dir, page] of [['security', 'security.html'], ['support', 'support.html']]) {
+      const t = read(`${dir}/index.html`);
+      expect(t).toMatch(new RegExp(`http-equiv="refresh"[^>]*url=\\.\\./${page.replace('.', '\\.')}`));
+      expect(t).toContain(`href="../${page}"`);
+    }
+  });
+
+  it('only the four named .md compatibility pages plus the existing guides are published as markdown', () => {
+    expect(manifest.publish.filter((p: string) => p.endsWith('.md')).sort()).toEqual([
+      'PERMISSIONS_AND_SCOPES.md', 'changelog.md', 'installation.md', 'privacy.md', 'security.md', 'subprocessors.md', 'support.md', 'user-guide.md', 'vulnerability-disclosure.md',
+    ]);
   });
 
   it('no wildcard, directory or glob entries; every entry is an explicit file', () => {
@@ -168,6 +199,16 @@ describe('wording rules', () => {
     expect(v).toMatch(/no commitment about when a report will be acknowledged or answered/);
   });
 
+  it('disclosure policy: bounty statement is accurate and no legal-immunity or no-legal-action promise is made', () => {
+    for (const rel of ['vulnerability-disclosure.html', 'vulnerability-disclosure.md']) {
+      const t = text(read(rel));
+      expect(t, rel).toMatch(/does not currently operate a bounty programme/);
+      expect(t, rel).toMatch(/does not grant legal immunity or authorization/);
+      expect(t, rel).not.toMatch(/will not pursue legal action|safe harbou?r|legal protection|authorized to test|we authorize/i);
+    }
+    expect(text(read('vulnerability-disclosure.html'))).not.toMatch(/No bounty or reward is offered/);
+  });
+
   it('the only e-mail address in any published page is the provisional contact', () => {
     for (const rel of published) {
       const emails = read(rel).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
@@ -246,6 +287,16 @@ describe('negative controls: static-page policy and response-time targets', () =
       const root = makeRepo({ [`s.${ext}`]: body }, ['index.html', `s.${ext}`]);
       expect(codes(run(root).errors), line).toContain('CLAIM_RESPONSE-TARGET');
     }
+  });
+
+  it.each([
+    ['response-time target in a compatibility page', 'See [Support](support.html). We acknowledge within two business days.', 'CLAIM_RESPONSE-TARGET'],
+    ['retired contact', 'See [Support](support.html). Mail contact@firsttry.run.', 'EMAIL_NOT_ALLOWED'],
+    ['broken pointer to the html page', 'See [Support](support-missing.html).', 'LINK_OUTSIDE_BUNDLE'],
+    ['SLA claim', 'Our SLA applies.', 'CLAIM_SLA'],
+  ])('rejects a bad .md compatibility page: %s', (_l, body, code) => {
+    const root = makeRepo({ 'support.md': body, 'support.html': page('<p>x</p>') }, ['index.html', 'support.md', 'support.html']);
+    expect(codes(run(root).errors)).toContain(code);
   });
 
   it('accepts the best-effort wording and a clean stylesheet', () => {
