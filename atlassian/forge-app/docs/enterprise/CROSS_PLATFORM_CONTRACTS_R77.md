@@ -15,6 +15,7 @@ Branch `dev/r77-xplat` (from integration/r76h db8b0100, which is not modified). 
 | `adapters/azureDevOps.ts` | Azure DevOps prototype adapter (fake fixtures only) |
 | `adapters/confluence.ts` | Confluence Cloud prototype adapter (fake fixtures only) |
 | `adapters/jiraDataCenter.ts` | Jira Data Center prototype adapter (fake fixtures only; see `XPLAT_JIRA_DC_R77.md`) |
+| `neutralPack.ts` | Neutral evidence pack builder (format `firsttry-neutral-evidence-pack/1`; see `XPLAT_NEUTRAL_PACK_R77.md`); additive, formats 2 to 6 unchanged |
 | `adapters/packBridge.ts` | Projects facts onto the five existing dataset shapes and the snapshot the existing pack builder consumes |
 
 Reuse (no parallel types): `ActorRef`/`derivePseudonym`/`containsDirectIdentifier`, `resourceIdentityOf`, `contentHashOf`/`parseUtcIso`/`Validation`, the coverage vocabulary (COMPLETE/PARTIAL/UNKNOWN/FAILED), `buildChunks`/`buildManifest`/`commitJob`, `buildPackV5`, and `tools/verify_evidence_pack.mjs` (unchanged, byte-identical to the verifier shipped inside the pack: TESTED).
@@ -75,7 +76,7 @@ Notes: the 2026-12-07 figures (domain 106/0, infra 44/9, resolvers 37/8) came fr
 
 ## 7. Next increments (each needs owner approval where it touches permissions, spend, hosting or external systems)
 
-1. Neutral pack schema (additive `firsttry-evidence/6`-style) so non-Jira packs stop borrowing Jira slots; verifier extension with the existing hostile-zip suite.
+1. DONE (fixture level, 2026-12): neutral pack schema as a separate additive versioned container with explicit verifier dispatch (see `XPLAT_NEUTRAL_PACK_R77.md`). Still open: signing for it, retention, a viewer, and any producer wiring.
 2. Done 2026-12-09 for the endpoints used; remaining UNVERIFIED items are listed in the verified-contracts document and need a live read.
 3. Confluence: throwaway-site completeness test (approval needed), then decide listing strategy.
 4. Azure DevOps: decide the persistence question (extension data service limits UNKNOWN versus external backend, see the architecture notes) before any more code.

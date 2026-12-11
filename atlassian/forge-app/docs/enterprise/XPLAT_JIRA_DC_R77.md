@@ -33,5 +33,5 @@ Read-only collection of the above, with: complete-or-PARTIAL paging (a missing `
 - Nested groups, issue-level security, global permissions, notification schemes, workflows and any configuration other than project permission grants are not read. Effective access is not computed.
 - The group picker is a search endpoint; whether it can be used as a complete group list (and its result cap) is UNVERIFIED, so group completeness is only as good as what the response states.
 - Authentication, base URL, TLS, rate limiting and licence differences of a real instance are not modelled: a host would have to inject a transport; no such host exists and none is built.
-- The evidence-pack schema is still Jira-shaped (containers fill the "project" slots): the pack proves integrity of the carried data, not fidelity of Data Center semantics. A neutral pack schema remains the open increment recorded in `CROSS_PLATFORM_CONTRACTS_R77.md`.
+- Packs: Data Center results can now be carried in the neutral evidence pack (`XPLAT_NEUTRAL_PACK_R77.md`) instead of the Jira-shaped bridge; neither proves fidelity of Data Center semantics (limitation `NO_SEMANTIC_FIDELITY_CLAIM`).
 - Migration from Data Center to Cloud is not implemented here; per-site identifiers and mapped identities are never treated as equivalent by name.
