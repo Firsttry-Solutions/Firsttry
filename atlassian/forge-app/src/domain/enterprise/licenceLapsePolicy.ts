@@ -26,6 +26,7 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_getCollectionStatus_v1: 'EVIDENCE_ACCESS',
   ft_getCollectionPreflight_v1: 'EVIDENCE_ACCESS',
   ft_getFirstRunGuide_v1: 'EVIDENCE_ACCESS',
+  ft_getFirstResultChecklist_v1: 'EVIDENCE_ACCESS',
   ft_getSupportDetails_v1: 'EVIDENCE_ACCESS',
   // R76f: never blocked at the gate: disabling / reducing optional monitoring must work in EVERY licence state. Premium ACTIVATION is decided inside the handler by the typed table in collection/monitoringConfigPolicy.ts.
   ft_setCollectionFlags_v1: 'FREE_FLOOR',
