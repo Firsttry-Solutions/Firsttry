@@ -21,7 +21,8 @@ async function toApproved(u: ReturnType<typeof ui>, who: { n: number }) {
 
 describe('ops journey screens', () => {
   it('requests nothing until opened; unwired build says "not available" and offers no control', async () => {
-    const who = { n: 1 }; const u = ui(who, { wired: false }); expect(u.w.jira.calls).toHaveLength(0); await open(u.root); expect(u.q('ft-oj-status').textContent).toMatch(/not available in this installation/i); expect(document.querySelectorAll('button')).toHaveLength(0); expect(u.w.jira.calls).toHaveLength(0);
+    const who = { n: 1 }; const u = ui(who, { wired: false }); expect(u.w.jira.calls).toHaveLength(0); await open(u.root); expect(u.q('ft-oj-status').textContent).toMatch(/not available in this installation/i); expect([...document.querySelectorAll('button')].map((b) => b.id)).toEqual(['ft-oj-find']); expect(u.root.querySelector('#ft-oj-propose')).toBeNull(); expect(u.root.querySelector('#ft-oj-run')).toBeNull();
+    await click(u.q('ft-oj-find')); expect(u.root.querySelectorAll('[data-ft-oj-candidate]')).toHaveLength(2); expect(u.root.querySelector('[data-ft-oj-snapshot]')!.textContent).toMatch(/complete/); expect(u.root.querySelector('[data-ft-oj-limits]')).not.toBeNull(); expect(u.w.jira.calls).toHaveLength(0); expect(u.w.jira.posts).toHaveLength(0);
   });
   it('flag off: states it is not enabled and offers no propose control', async () => {
     const who = { n: 1 }; const u = ui(who); u.w.env.ENTERPRISE_WRITE_TRASH_FIELD = undefined; await open(u.root); expect(u.root.textContent).toMatch(/not enabled in this deployment/); expect(u.root.querySelector('#ft-oj-propose')).toBeNull();
@@ -51,8 +52,8 @@ describe('ops journey screens', () => {
     expect(k.root.querySelector('#ft-oj-run')).toBeNull(); expect(k.w.jira.posts).toHaveLength(0);
   });
   it('an unreadable inventory shows an error and no finding; a field in use cannot be proposed', async () => {
-    const who = { n: 1 }; const u = ui(who); await open(u.root); u.w.jira.script = (c) => (c.path.includes('startAt') ? { status: 500 } : undefined); await click(u.q('ft-oj-find')); expect(u.q('ft-oj-status').textContent).toMatch(/could not be read/); expect(u.root.querySelectorAll('[data-ft-oj-candidate]')).toHaveLength(0);
-    u.w.jira.script = null; set(u.q('ft-oj-fid'), 'customfield_10002'); (u.q('ft-oj-ack') as HTMLInputElement).checked = true; await click(u.q('ft-oj-propose')); expect(u.q('ft-oj-status').textContent).toMatch(/FIELD_NOT_A_CANDIDATE[\s\S]*IN_USE|Used by at least one/); expect(u.w.store.rows.size).toBe(0);
+    const who = { n: 1 }; const u = ui(who, { autoCollect: false }); await open(u.root); await click(u.q('ft-oj-find')); expect(u.q('ft-oj-status').textContent).toMatch(/No inventory has been collected yet/); expect(u.root.querySelectorAll('[data-ft-oj-candidate]')).toHaveLength(0);
+    await u.w.collect(); await click(u.q('ft-oj-find')); set(u.q('ft-oj-fid'), 'customfield_10002'); (u.q('ft-oj-ack') as HTMLInputElement).checked = true; await click(u.q('ft-oj-propose')); expect(u.q('ft-oj-status').textContent).toMatch(/FIELD_NOT_A_CANDIDATE[\s\S]*IN_USE|Used by at least one/); expect(u.w.store.rows.size).toBe(0);
   });
   it('source: text only (no innerHTML), no timers, no browser storage, only the ten registered keys', () => {
     const src = readFileSync(join(__dirname, '../../../../src/gadget-ui/src/governance/opsJourney.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); expect(src).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|setTimeout|setInterval|localStorage|sessionStorage|eval\(|fetch\(/);

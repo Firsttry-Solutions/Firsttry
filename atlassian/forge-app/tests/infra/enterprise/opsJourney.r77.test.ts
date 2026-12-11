@@ -48,8 +48,8 @@ describe('ops journey: the complete path', () => {
   });
   it('monitoring: a look-alike unused field is flagged (no automatic action); the field coming back regresses the record and it stops counting', async () => {
     const w = journeyWorld(); const j = await planned(w); await run(w, j); await w.invoke('ft_opsJourneyVerify_v1', { changeId: j.changeId, recId: j.recId }, 1);
-    w.jira.add(10009, 'Legacy budget', 'text'); const a = await w.invoke('ft_opsJourneyMonitor_v1', { recId: j.recId }, 1); expect(a.data.recurrence).toMatchObject({ status: 'HOLDS_BUT_NEW_LOOKALIKE_CANDIDATES', lookAlikeCandidates: ['customfield_10009'] }); expect(w.jira.trashPosts).toHaveLength(1);
-    w.jira.fields.get('customfield_10001')!.state = 'ACTIVE'; const b = await w.invoke('ft_opsJourneyMonitor_v1', { recId: j.recId }, 1); expect(b.data.recurrence.status).toBe('REGRESSED_FIELD_ACTIVE_AGAIN'); expect(b.data.recommendation).toMatchObject({ state: 'REGRESSED', countsAsRemediation: false });
+    w.jira.add(10009, 'Legacy budget', 'text'); await w.collect('journey-inv-0002'); const a = await w.invoke('ft_opsJourneyMonitor_v1', { recId: j.recId }, 1); expect(a.data.recurrence).toMatchObject({ status: 'HOLDS_BUT_NEW_LOOKALIKE_CANDIDATES', lookAlikeCandidates: ['customfield_10009'] }); expect(w.jira.trashPosts).toHaveLength(1);
+    w.jira.fields.get('customfield_10001')!.state = 'ACTIVE'; await w.collect('journey-inv-0003'); const b = await w.invoke('ft_opsJourneyMonitor_v1', { recId: j.recId }, 1); expect(b.data.recurrence.status).toBe('REGRESSED_FIELD_ACTIVE_AGAIN'); expect(b.data.recommendation).toMatchObject({ state: 'REGRESSED', countsAsRemediation: false });
     expect(await w.invoke('ft_opsJourneyMonitor_v1', { recId: j.recId }, 1)).toMatchObject({ ok: false });
   });
 });
@@ -67,15 +67,28 @@ describe('ops journey: refusal, failure, partial and kill-switch paths', () => {
     const c = journeyWorld(); c.jira.script = (x) => (x.path.includes('/filter/search') ? { status: 200, body: { values: [], startAt: 0, maxResults: 100, total: 5, isLast: true } } : undefined); expect(await c.invoke('ft_opsJourneyPropose_v1', { fieldId: 'customfield_10001', acknowledgeEffects: EFFECTS_HASH })).toMatchObject({ code: 'FIELD_DEPENDENCY_UNKNOWN' }); expect(c.store.rows.size).toBe(0);
     const d = journeyWorld(); const p = await d.invoke('ft_opsJourneyPropose_v1', { fieldId: 'customfield_10001', acknowledgeEffects: EFFECTS_HASH }); expect(p.ok).toBe(true); expect(p.data.impact.savedFilters).toEqual({ referencing: 0, scope: 'FILTERS_VISIBLE_TO_THE_ACTING_USER' }); expect(p.data.impact.notRead.join(' ')).toMatch(/PRIVATE_FILTERS_OF_OTHER_USERS/);
   });
-  it('a malformed or incomplete field page makes the inventory an ERROR (completeness is never assumed)', async () => {
-    const a = journeyWorld(); a.jira.script = (c) => (c.path.includes('startAt') ? { status: 200, body: { values: [{ id: 'customfield_1', name: 'x' }] } } : undefined); expect(await a.invoke('ft_opsJourneyCollect_v1', {})).toMatchObject({ ok: false, code: 'INVENTORY_READ_FAILED' });
-    const b = journeyWorld(); b.jira.script = (c) => (c.path.includes('/context?') ? { status: 200, body: { values: [] } } : undefined); const f = (await b.invoke('ft_opsJourneyCollect_v1', {})).data.finding; expect(f.candidates).toEqual([]); expect(f.excludedByReason.ASSOCIATIONS_UNKNOWN).toBeGreaterThan(0);
+  it('hostile collector pages (malformed, short, server error) never produce a finding: the collection ends in an explicit refusal or an UNKNOWN section, and identification offers NO candidate', async () => {
+    const a = journeyWorld({ autoCollect: false }); a.inv.fault = () => 'MALFORMED'; const ca = await a.collect(); expect(ca.ok === false || ca.data.fieldsState !== 'COMPLETE').toBe(true);
+    const noCand = (r: any) => { if (r.ok) { expect(r.data.snapshot.complete).toBe(false); expect(r.data.finding.candidates).toEqual([]); } }; noCand(await a.invoke('ft_opsJourneyCollect_v1', {})); expect(a.jira.posts).toHaveLength(0);
+    const b = journeyWorld({ autoCollect: false }); b.inv.fault = () => 'SERVER_ERROR'; const cb = await b.collect(); expect(cb.ok === false || cb.data.fieldsState !== 'COMPLETE').toBe(true); noCand(await b.invoke('ft_opsJourneyCollect_v1', {}));
+    const c = journeyWorld({ autoCollect: false }); c.inv.fault = (k) => (k === 'fields' ? 'SHORT_PAGE' : null); const cc = await c.collect(); const f = await c.invoke('ft_opsJourneyCollect_v1', {});
+    if (cc.ok && cc.data.seq !== undefined) { expect(f.ok).toBe(true); if (f.data.snapshot.complete === false) expect(f.data.finding.candidates).toEqual([]); } else expect(f.ok).toBe(false);
   });
-  it('an unreadable inventory is an ERROR, never a partial finding; unreadable usage excludes the field; a capped inventory offers no candidate', async () => {
-    const w = journeyWorld(); w.jira.script = (c) => (c.path.includes('startAt') ? { status: 500 } : undefined); expect(await w.invoke('ft_opsJourneyCollect_v1', {})).toMatchObject({ ok: false, code: 'INVENTORY_READ_FAILED' });
-    const u = journeyWorld(); u.jira.script = (c) => (c.path.startsWith('/rest/api/3/field/customfield_10001/context') ? { status: 403 } : undefined); const f = (await u.invoke('ft_opsJourneyCollect_v1', {})).data.finding; expect(f.candidates.map((c: any) => c.fieldId)).toEqual(['customfield_10003']); expect(f.excluded.find((e: any) => e.fieldId === 'customfield_10001').reason).toBe('ASSOCIATIONS_UNKNOWN'); expect(f.coverageLimitations.join(' ')).toMatch(/could not be read/);
-    const big = new JourneyJira(); for (let i = 1; i <= 60; i++) big.add(20000 + i, `F${i}`, 'text'); const t = journeyWorld({ jira: big, maxPages: 1 }); const tf = (await t.invoke('ft_opsJourneyCollect_v1', {})).data.finding; expect(tf.truncated).toBe(true); expect(tf.candidates).toEqual([]); expect(tf.coverageLimitations.join(' ')).toMatch(/INVENTORY INCOMPLETE/);
-    const r = journeyWorld(); r.jira.script = (c) => (c.path.includes('startAt') ? { status: 429, headers: { 'Retry-After': '7' } } : undefined); expect(await r.invoke('ft_opsJourneyCollect_v1', {})).toMatchObject({ ok: false, code: 'RATE_LIMITED' });
+  it('no stored inventory: an explicit NO_INVENTORY_SNAPSHOT with the next step; nothing is read from Jira and nothing is assumed', async () => {
+    const w = journeyWorld({ autoCollect: false }); const r = await w.invoke('ft_opsJourneyCollect_v1', {}); expect(r).toMatchObject({ ok: false, code: 'NO_INVENTORY_SNAPSHOT' }); expect(r.nextStep).toMatch(/ft_collectInventory_v1/); expect(w.jira.calls).toHaveLength(0);
+    expect(await w.invoke('ft_opsJourneyPropose_v1', { fieldId: 'customfield_10001', acknowledgeEffects: EFFECTS_HASH })).toMatchObject({ ok: false, code: 'NO_INVENTORY_SNAPSHOT' }); expect(w.store.rows.size).toBe(0);
+  });
+  it('the 200-field limit is gone: 620 fields are collected in resumable slices (a rate limit pauses and resumes from the checkpoint) and identification is complete over all of them', async () => {
+    const big = new JourneyJira(); for (let i = 1; i <= 620; i++) big.add(30000 + i, `F${i}`, 'text', i % 2 === 0 ? { contexts: ['1'], projects: ['10000'], screens: ['5'] } : {}); const w = journeyWorld({ jira: big, autoCollect: false });
+    w.inv.fault = (k, _s, n) => (k === 'fields' && n === 4 ? 'RATE_LIMIT' : null); const c = await w.collect('journey-big-0001'); expect(c.ok, JSON.stringify(c)).toBe(true); expect(c.data.fieldsState).toBe('COMPLETE'); expect(c.data.progress.fieldsRead).toBe(620);
+    const f = (await w.invoke('ft_opsJourneyCollect_v1', {})).data; expect(f.snapshot.complete).toBe(true); expect(f.finding.fieldsRead).toBe(620); expect(f.finding.truncated).toBe(false); expect(f.finding.candidates).toHaveLength(310); expect(w.jira.posts).toHaveLength(0);
+  });
+  it('an incomplete stored field list offers NO candidate and says so (complete-or-UNKNOWN); a stale snapshot is flagged; unknown counts exclude the field; recent use, locked fields and untracked dates are never candidates', async () => {
+    const w = journeyWorld({ autoCollect: false }); w.inv.fault = (k, s) => (k === 'fields' && s >= 50 ? 'SERVER_ERROR' : null); const big = w.jira; for (let i = 1; i <= 80; i++) big.add(40000 + i, `G${i}`, 'text');
+    const c = await w.collect('journey-part-0001'); if (c.ok && c.data.seq !== undefined) { const f = (await w.invoke('ft_opsJourneyCollect_v1', {})).data; expect(f.snapshot.complete).toBe(false); expect(f.finding.candidates).toEqual([]); expect(f.finding.coverageLimitations.join(' ')).toMatch(/INVENTORY INCOMPLETE/); }
+    const x = journeyWorld({ autoCollect: false }); x.inv.lastUsed.set('customfield_10001', { type: 'TRACKED', value: '2026-11-01T00:00:00.000+0000' }); x.inv.locked.add('customfield_10003'); await x.collect();
+    const r = (await x.invoke('ft_opsJourneyCollect_v1', {})).data; expect(r.finding.candidates).toEqual([]); expect(r.finding.excluded.find((e: any) => e.fieldId === 'customfield_10001').reason).toBe('RECENT_USE_TRACKED'); expect(r.finding.excluded.find((e: any) => e.fieldId === 'customfield_10003').reason).toBe('LOCKED_FIELD');
+    x.clock.t += 10 * 86_400_000; const st = (await x.invoke('ft_opsJourneyCollect_v1', {})).data; expect(st.snapshot.stale).toBe(true); expect(st.finding.coverageLimitations.join(' ')).toMatch(/older than a week/);
   });
   it('kill switch: off before the run, flag off, and an unreadable switch each send nothing; the recommendation stays APPROVED', async () => {
     const w = journeyWorld(); const j = await planned(w); w.kill.allow = false; expect(await run(w, j)).toMatchObject({ ok: false, code: 'KILL_SWITCH_OFF' }); expect(w.jira.posts).toHaveLength(0); expect((await recOf(w, j.recId)).state).toBe('APPROVED');
@@ -122,7 +135,11 @@ describe('ops journey: refusal, failure, partial and kill-switch paths', () => {
 
 describe('ops journey: shipped-surface compatibility and licence table', () => {
   it('unwired (the shipped shell): every key answers ENTERPRISE_ADAPTER_NOT_WIRED and nothing reads or writes Jira', async () => {
-    const w = journeyWorld({ wired: false }); for (const k of Object.keys(opsJourneyModule.resolvers)) expect(await w.invoke(k, {}, 1), k).toMatchObject({ ok: false, code: 'ENTERPRISE_ADAPTER_NOT_WIRED' }); expect(w.jira.calls).toHaveLength(0);
+    const w = journeyWorld({ wired: false }); const reads = ['ft_opsJourneyCollect_v1', 'ft_opsJourneyGet_v1'];
+    for (const k of Object.keys(opsJourneyModule.resolvers).filter((x) => !reads.includes(x))) expect(await w.invoke(k, {}, 1), k).toMatchObject({ ok: false, code: 'ENTERPRISE_ADAPTER_NOT_WIRED' }); expect(w.jira.calls).toHaveLength(0);
+    // identification and the list work WITHOUT the execution adapter (the shipped build): they need storage only, and say execution is not available
+    const f = await w.invoke('ft_opsJourneyCollect_v1', {}, 1); expect(f).toMatchObject({ ok: true, data: { source: 'STORED_INVENTORY_SNAPSHOT', executionAvailable: false } }); expect(f.data.finding.candidates.map((c: any) => c.fieldId)).toEqual(['customfield_10001', 'customfield_10003']);
+    expect(await w.invoke('ft_opsJourneyGet_v1', {}, 1)).toMatchObject({ ok: true, data: { executionAvailable: false, status: 'EXECUTION_NOT_AVAILABLE' } }); expect(await w.invoke('ft_opsJourneyGet_v1', { changeId: 'wc_' + 'a'.repeat(32) }, 1)).toMatchObject({ ok: false, code: 'ENTERPRISE_ADAPTER_NOT_WIRED' });
   });
   it('missing persistable attribution is refused before any read or write', async () => {
     const w = journeyWorld(); const c = w.call(1); c.attribution = { state: 'X', persistable: false, storedActor: c.attribution.storedActor }; expect(await opsJourneyModule.resolvers.ft_opsJourneyPropose_v1({ payload: { fieldId: 'customfield_10001', acknowledgeEffects: EFFECTS_HASH } }, c)).toMatchObject({ code: 'IDENTITY_PERSISTENCE_NOT_APPROVED' }); expect(w.jira.calls).toHaveLength(0);

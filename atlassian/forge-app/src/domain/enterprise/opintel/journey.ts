@@ -35,21 +35,21 @@ export const CANDIDATE_TEXT: Readonly<Record<CleanupCandidate['reason'], string>
 
 export interface Finding {
   readonly schema: 'ft.opsJourney.finding@1'; readonly inventoryHash: string; readonly fieldsRead: number; readonly truncated: boolean;
-  readonly candidates: readonly (CleanupCandidate & { readonly explanation: string })[]; readonly excluded: readonly (CleanupExclusion & { readonly explanation: string })[];
+  readonly candidates: readonly (CleanupCandidate & { readonly explanation: string })[]; readonly excluded: readonly (Omit<CleanupExclusion, 'reason'> & { readonly reason: string; readonly explanation: string })[];
   readonly excludedByReason: Readonly<Record<string, number>>;
   /** What this finding does NOT cover. Always present, shown next to the finding. */
   readonly coverageLimitations: readonly string[]; readonly identification: 'IDENTIFICATION_ONLY_NOT_REMEDIATION';
 }
 
 /** DISCOVER + ANALYSE: classify an inventory read from Jira. `truncated` means the inventory itself was cut at MAX_INVENTORY_FIELDS: candidates are then refused wholesale. */
-export function assessInventory(inventory: readonly FieldInventoryEntry[], truncated: boolean): Finding {
+export function assessInventory(inventory: readonly FieldInventoryEntry[], truncated: boolean, incompleteReason: string | null = null): Finding {
   const rec = recommendFieldCleanup(inventory);
   const by: Record<string, number> = {}; for (const e of rec.excluded) by[e.reason] = (by[e.reason] ?? 0) + 1;
   const limits = [
     ...UNKNOWN_EFFECTS.map((e) => `NOT READ: ${e}`),
     ...NOT_INSPECTED.map((e) => `NOT INSPECTED: ${e}`),
     'Only contexts, projects and screens are read. A field can still matter to issue data, saved filters, automation rules, dashboards or apps.',
-    ...(truncated ? [`INVENTORY INCOMPLETE: more than ${MAX_INVENTORY_FIELDS} fields exist; no candidate is offered because completeness cannot be shown.`] : []),
+    ...(truncated ? [`INVENTORY INCOMPLETE: ${incompleteReason ?? `more than ${MAX_INVENTORY_FIELDS} fields exist`}; no candidate is offered because completeness cannot be shown.`] : []),
     ...((by.ASSOCIATIONS_UNKNOWN ?? 0) > 0 ? [`${by.ASSOCIATIONS_UNKNOWN} field(s) were left out because their usage could not be read.`] : []),
   ];
   const cands = truncated ? [] : rec.candidates;
