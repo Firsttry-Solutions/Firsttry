@@ -374,6 +374,7 @@ import { wireEvidenceRetention } from './governance/evidenceRetention';
 import { wireSigningKeys } from './governance/signingKeys';
 import { wireWriteRestore } from './governance/writeRestore';
 import { wireOpsJourney } from './governance/opsJourney';
+import { wireOpsRestoreJourneys } from './governance/opsRestoreJourney';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { mountGovernanceSections } from './governanceSections';
 import { mountAccessIntelligence } from './accessIntelligence';
@@ -3404,6 +3405,7 @@ async function proceedWithBoot() {
         wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
         wireWriteRestore((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 WRITE C2: closed section, requests nothing until opened; off by default, not wired in the shell
         wireOpsJourney((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY: closed section, requests nothing until opened; off by default, not wired in the shell
+        wireOpsRestoreJourneys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-RESTORE / OPS-ACCESS / OPS-RECERT: three closed sections, request nothing until opened; off by default, not wired in the shell
         wireSigningKeys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76H: read-only signing key id / fingerprint / history card (compare with the published list)
         wireEvidenceRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77: raw-evidence retention card (computed coverage, truncation, acknowledgements)
         wireAuditRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 AUDIT3: audit-log retention card (computed effective retention, truncation warning, bounded settings)

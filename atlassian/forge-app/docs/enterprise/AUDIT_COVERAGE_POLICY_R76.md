@@ -74,6 +74,30 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_opsJourneyCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsJourneyEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsJourneyDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRestorePropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RESTORE_PLAN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRestoreApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RESTORE_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRestoreExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RESTORE_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_opsRestoreVerify_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RESTORE_VERIFICATION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRestoreMonitor_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RESTORE_MONITORING_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRestoreCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RESTORE_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRestoreEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RESTORE_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRestoreDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RESTORE_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsAccessPropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_ACCESS_PLAN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsAccessApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_ACCESS_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsAccessExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_ACCESS_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_opsAccessVerify_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_ACCESS_VERIFICATION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsAccessMonitor_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_ACCESS_MONITORING_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsAccessCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_ACCESS_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsAccessEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_ACCESS_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsAccessDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_ACCESS_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRecertPropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_PLAN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRecertApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRecertExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_opsRecertVerify_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_VERIFICATION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRecertMonitor_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_MONITORING_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRecertCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRecertEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_opsRecertDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_RECERT_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorRevoke_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_REVOKED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorScopeReduce_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_SCOPE_REDUCED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_exportOpen_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_EXPORT_OPENED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
@@ -200,6 +224,12 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_verifyInventoryDocument_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsJourneyCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsJourneyGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsRestoreCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsRestoreGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsAccessCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsAccessGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsRecertCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsRecertGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `getStatusSnapshot` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBuildInfo` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBackendBuildIdentity` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
