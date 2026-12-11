@@ -83,32 +83,31 @@
 <h1>FirstTry - Audit Evidence Snapshot for Jira</h1>
 
 <p class="meta">
-    <strong>Marketplace Version</strong>: 2.14.0 &nbsp;|&nbsp;
+    <strong>Marketplace Version</strong>: 3.0.0 &nbsp;|&nbsp;
     <strong>Platform</strong>: Jira Cloud (Atlassian Forge) &nbsp;|&nbsp;
-    <strong>App ID</strong>: ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc
+    <strong>Marketplace App ID</strong>: 21f0bae2-05f4-49ab-96a6-cc4f245bde86
 </p>
 
-<span class="badge">Read-Only App</span>
-<span class="badge">No Write Scopes</span>
-<span class="badge">No External Egress</span>
+<span class="badge">No Jira write scope</span>
+<span class="badge">No external network permissions</span>
+<span class="badge">No scheduled triggers</span>
 <span class="badge">Forge Sandboxed</span>
 
 <div class="notice">
-    <strong>Source of truth</strong>: This site mirrors the content used for Atlassian Marketplace review.
-    Any functional claims are constrained by the app manifest, scopes, and runtime behavior.
+    <strong>Which release these pages describe</strong>: the deployed Marketplace release 3.0.0. Phase, delivery, completion, verification, summary, marketplace-kit and proof documents in the docs folder are historical engineering records of earlier development lines (including 2.14.0) and may not describe the deployed release; do not rely on their statements about immutable records, scheduled snapshots, retention periods, backups, support tiers or certifications.
 </div>
 
 <h2>What This App Does</h2>
 <p>
-    A <strong>read-only dashboard gadget</strong> for Jira Cloud that displays a governance snapshot summary.
-    The snapshot contains audit evidence metadata derived from your Jira work data, stored entirely within
-    Atlassian Forge Platform Storage. No data leaves Atlassian infrastructure.
+    A <strong>dashboard gadget and an administration page</strong> (Jira settings, Apps, FirstTry Evidence) for Jira Cloud.
+    A Jira administrator selects <strong>Refresh now</strong> to collect an access evidence snapshot. The app reads the
+    Jira user list, group membership and projects (scopes <code>read:jira-user</code> and <code>read:jira-work</code>) and stores the
+    result in Atlassian Forge app storage (<code>storage:app</code>).
 </p>
 <ul>
-    <li>Displays governance dashboard gadget in Jira Dashboards</li>
-    <li>Reads Jira work metadata (project info, issue counts, workflow states)</li>
-    <li>Stores governance snapshots in Forge platform storage</li>
-    <li>No write operations, no external network requests, no analytics</li>
+    <li>No Jira write operations; no external network permissions or remote endpoints are declared</li>
+    <li>No scheduled triggers and no web triggers: an evidence collection is started only on Refresh now; opening the app as any viewer also stores a small status record</li>
+    <li>Known limitations of 3.0.0: the in-app deletion can report completion while some records written by earlier versions remain; automatic expiry, hash-chain registration of every snapshot and the absence of personal data are not claimed (see the privacy policy and the project documentation)</li>
 </ul>
 
 <h2>Documentation</h2>
@@ -124,7 +123,7 @@
     </div>
     <div class="doc-card">
         <a href="support.md">Support Policy</a>
-        <p>How to get help, response times, and supported Jira versions.</p>
+        <p>How to get help (best-effort support; no service level agreement).</p>
     </div>
     <div class="doc-card">
         <a href="security.md">Security</a>
@@ -132,7 +131,7 @@
     </div>
     <div class="doc-card">
         <a href="subprocessors.md">Subprocessors</a>
-        <p>Third-party services and Atlassian platform dependencies.</p>
+        <p>Atlassian Forge platform dependency.</p>
     </div>
     <div class="doc-card">
         <a href="versioning.md">Versioning</a>
@@ -155,7 +154,7 @@
 </p>
 
 <footer>
-    &copy; 2026 FirstTry Solutions. Marketplace Version 2.14.0. Hosted on Atlassian Forge.
+    &copy; 2026 FirstTry Solutions. Marketplace Version 3.0.0. Hosted on Atlassian Forge.
 </footer>
 
 </body>

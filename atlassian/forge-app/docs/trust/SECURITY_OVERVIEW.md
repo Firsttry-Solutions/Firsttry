@@ -10,6 +10,11 @@ This page describes release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Ev
 
 ---
 
+> **Release scope.** These documents describe the deployed Marketplace release 3.0.0 (Marketplace app ID 21f0bae2-05f4-49ab-96a6-cc4f245bde86). The source on the repository's main branch is a development line (package version 2.14.0) whose manifest differs from the deployed release; where they differ, these documents follow the deployed release. Release 3.0.0 declares no scheduled triggers.
+
+> **Verification status for release 3.0.0.** That every evidence snapshot is registered in the hash chain has not been verified for the deployed release. The chain detects change only to what it registers; it does not prevent a Jira administrator or Atlassian from deleting or altering stored records, and evidence packs are unsigned. "Tamper-evident" describes the chain only.
+
+
 ## What the app is
 
 The app helps a Jira administrator collect access-governance evidence for their Jira site and export it as an evidence pack. It runs entirely on Atlassian's Forge platform.
@@ -30,7 +35,7 @@ The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:a
 
 ### No egress
 
-The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
+The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record.
 
 How this statement is evidenced:
 

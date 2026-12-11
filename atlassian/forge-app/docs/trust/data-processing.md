@@ -13,7 +13,7 @@ This short page summarises the topic for release 3.0.0 of the app and points to 
 
 ## Data flow
 
-Everything runs on the Atlassian Forge platform in the customer's installation. The app has no egress, no remote endpoints, no third-party services and no analytics. Evidence is collected only when a Jira administrator selects "Refresh now".
+Everything runs on the Atlassian Forge platform in the customer's installation. The app has no egress, no remote endpoints, no third-party services and no analytics. An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record.
 
 ## Storage locations
 

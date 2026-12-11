@@ -206,6 +206,9 @@
           <h1>Data Classification and PII</h1>
 <p>This document describes release 3.0.0, which was published on the Atlassian Marketplace on 2026-12-05. Installations of release 2.2.0, which requested no scopes, receive release 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app).</p>
 <hr>
+<blockquote>
+<p><strong>Verification status for release 3.0.0.</strong> In the deployed release the in-app deletion function can report that deletion is complete while some stored records written by earlier versions remain (a known defect; the correction is not deployed). Do not rely on the in-app confirmation alone. The 90-day automatic expiry described below has not been verified for the snapshot records of the deployed release (the reviewed source writes them without a time-to-live); do not rely on automatic expiry. Some records have no expiry at all and are not removed by the in-app deletion: status records (written when any viewer opens the app), first-snapshot metadata, audit-snapshot records and the installation identifier. &quot;All evidence expires after 90 days&quot; is therefore not claimed. Uninstalling the app removes the app&#39;s Forge storage under Atlassian&#39;s retention policy.</p>
+</blockquote>
 <h2 id="personal-data-statement">Personal data statement<a href="#personal-data-statement" class="anchor-link" aria-label="Link to section: Personal data statement">&#182;</a></h2>
 <p>We minimize personal data; Jira may contain personal data; we avoid issue content storage; what is stored is schema-defined.</p>
 <p>The statement &quot;the app handles no personal data&quot; would be inaccurate, so we do not make it. Personal data is handled in two ways:</p>
@@ -275,7 +278,7 @@
 <p>The evidence pack (ZIP) contains report.pdf, evidence.json, findings.csv, project_access.csv, group_project_access.csv, manifest.json, README.txt and verify.mjs. It contains no account IDs, names or e-mail addresses. Packs that a customer has already downloaded are files under the customer&#39;s control and are not changed when stored evidence is deleted.</p>
 <hr>
 <h2 id="no-redaction-mode-needed">No redaction mode needed<a href="#no-redaction-mode-needed" class="anchor-link" aria-label="Link to section: No redaction mode needed">&#182;</a></h2>
-<p>Because account IDs, names and e-mail addresses are never stored or exported, the app has no redaction mode and needs none.</p>
+<p>Because the 3.0.0 collector does not write account IDs, names or e-mail addresses (records written by earlier versions have not been inspected), the app has no redaction mode and needs none.</p>
 <hr>
 <h2 id="use-of-data">Use of data<a href="#use-of-data" class="anchor-link" aria-label="Link to section: Use of data">&#182;</a></h2>
 <p>Data is used only to produce evidence for the Jira administrators of the customer that installed the app. FirstTry Solutions does not receive the data, so it is not used for advertising, profiling, analytics or model training.</p>

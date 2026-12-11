@@ -10,6 +10,9 @@ This document describes release 3.0.0, which was published on the Atlassian Mark
 
 ---
 
+> **Verification status for release 3.0.0.** That every evidence snapshot is registered in the hash chain has not been verified for the deployed release. The chain detects change only to what it registers; it does not prevent a Jira administrator or Atlassian from deleting or altering stored records, and evidence packs are unsigned. "Tamper-evident" describes the chain only.
+
+
 ## Purpose
 
 Each evidence snapshot is registered in an append-only, tamper-evident SHA-256 hash chain that is stored in the customer's Forge storage. A change to a registered snapshot, or a missing or reordered entry, is detectable because later entries commit to earlier ones.

@@ -199,7 +199,7 @@ This document states what FirstTry does NOT do, cannot do, or will not do. It se
 
 **Reason:** Forge function execution model is request-response, not event-driven streaming.
 
-**Implication:** The app has no egress, no remote endpoints, no web triggers and no scheduled triggers. It cannot push updates to external systems, and it collects evidence only when a Jira administrator selects "Refresh now".
+**Implication:** The app has no egress, no remote endpoints, no web triggers and no scheduled triggers. It cannot push updates to external systems, and it starts an evidence collection only when a Jira administrator selects "Refresh now"; opening the app also stores a small status record.
 
 **Workaround:** Download an evidence pack and process it with your own tools.
 

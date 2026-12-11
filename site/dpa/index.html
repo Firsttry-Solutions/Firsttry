@@ -373,7 +373,7 @@
 <ol>
 <li><strong>Administrator authorisation.</strong> Collection, export and deletion require the Jira global ADMINISTER permission, checked on the server with the invoking user&#39;s identity (<code>GET /rest/api/3/mypermissions</code>) on every call. Any error denies the action.</li>
 <li><strong>Read-only Jira access.</strong> Three scopes only: <code>read:jira-user</code>, <code>read:jira-work</code>, <code>storage:app</code>. No write access to Jira.</li>
-<li><strong>No egress.</strong> No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. Evidence is collected only when a Jira administrator selects &quot;Refresh now&quot;.</li>
+<li><strong>No egress.</strong> No remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers. An evidence collection is started by a Jira administrator selecting &quot;Refresh now&quot;. Opening the app as any viewer also stores a small status record.</li>
 <li><strong>Data minimisation.</strong> Account IDs, names and e-mail addresses of Jira users are read in memory only and are not stored, logged or exported. The one stored value derived from an account ID is the pseudonymous deletion-confirmation binding (item 7).</li>
 <li><strong>Storage.</strong> Forge key-value storage in the Customer&#39;s installation, in the data-residency location of the host site. 90-day time-to-live that is not configurable; expired records are refused on read.</li>
 <li><strong>Integrity.</strong> Tamper-evident SHA-256 hash chain of snapshots. Evidence pack with manifest.json (SHA-256 of every file) and the verify.mjs offline verifier (Node 18 or later, no network). Verification proves integrity, not authorship; the pack is unsigned.</li>

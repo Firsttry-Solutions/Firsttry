@@ -69,11 +69,12 @@
 
     <div class="section">
         <h2>What Data the App Accesses</h2>
-        <p>FirstTry - Audit Evidence Snapshot for Jira accesses the following <strong>configuration metadata only</strong> from your Jira instance in <strong>read-only mode</strong>:</p>
+        <p>FirstTry - Audit Evidence Snapshot for Jira accesses the following <strong>configuration metadata and user and group information</strong> from your Jira instance in <strong>read-only mode</strong>:</p>
         <ul>
             <li><strong>Jira configuration metadata:</strong> Project configurations, issue type schemas, field definitions, workflow status values, automation rule metadata</li>
             <li><strong>Audit-relevant metadata:</strong> Configuration timestamps, schema structure, field mappings</li>
             <li><strong>System metadata:</strong> Available projects, fields, and statuses (schema-level information only)</li>
+            <li><strong>Jira user and group information (release 3.0.0, <code>read:jira-user</code>):</strong> the user list and group membership, read while a Jira administrator runs a collection</li>
         </ul>
         <p><strong>Access Pattern:</strong> All data access is read-only. The app captures configuration state for governance monitoring purposes only.</p>
     </div>
@@ -82,13 +83,13 @@
         <h2>What Data the App Does NOT Collect</h2>
         <p>FirstTry - Audit Evidence Snapshot for Jira explicitly <strong>does NOT</strong> collect, access, or process:</p>
         <ul>
-            <li><strong>No Personally Identifiable Information (PII):</strong> No user emails, names, profile information, or personal data</li>
+            <li><strong>Personal data:</strong> not claimed to be absent. during a collection that a Jira administrator starts, the app reads Jira user attributes (account ID, display name, e-mail address, account type) through the read:jira-user scope. The statement that the app handles no personal data is not made. See the Data Classification and PII document in the trust documentation for what is read in memory and what is stored; whether account identifiers are retained in stored snapshots has not been verified for release 3.0.0, so stored evidence must not be treated as free of personal data.</li>
             <li><strong>No User Content:</strong> No issue descriptions, comments, attachments, or work logs</li>
             <li><strong>No Credentials:</strong> No passwords, API tokens, or authentication secrets</li>
-            <li><strong>No Personal Profiles:</strong> No user preferences, avatars, or account details</li>
+            <li><strong>No Personal Profiles:</strong> No user preferences or avatars</li>
             <li><strong>No Behavioral Tracking:</strong> No analytics, usage tracking, or behavioral profiling</li>
         </ul>
-        <p>The app operates on configuration metadata only, with no access to issue content or user-generated data.</p>
+        <p>The app does not read issue content or work logs.</p>
     </div>
 
     <div class="section">
@@ -116,7 +117,7 @@
     <div class="section">
         <h2>Data Retention</h2>
         <p><strong>Retention Period:</strong> Data stored in Atlassian Forge hosted storage follows Atlassian's Forge data lifecycle. Upon app uninstallation, hosted storage data is not immediately purged; it is retained for a limited period per Atlassian platform behavior and may be recoverable for a short window. After the platform retention period, hosted storage data is deleted.</p>
-        <p><strong>Data Export:</strong> Tenant administrators can export all stored data via the app's admin interface (JSON format).</p>
+        <p><strong>Data Export:</strong> A Jira administrator can export the stored evidence from the app as an evidence pack (a ZIP of JSON, CSV and PDF files). The pack is unsigned.</p>
     </div>
 
     <div class="section">
@@ -138,9 +139,9 @@
         <h2>Your Rights</h2>
         <p>Depending on your jurisdiction, you may have the following rights:</p>
         <ul>
-            <li><strong>Right to Access:</strong> Export your data via the app's admin interface (JSON export)</li>
+            <li><strong>Right to Access:</strong> A Jira administrator can export the stored evidence as an evidence pack</li>
             <li><strong>Right to Deletion:</strong> Uninstall the app; hosted storage data will be deleted after the platform retention period</li>
-            <li><strong>Right to Portability:</strong> Data export is available in machine-readable JSON format</li>
+            <li><strong>Right to Portability:</strong> The evidence pack contains machine-readable JSON and CSV files</li>
         </ul>
         <p><strong>Note:</strong> As a Forge app, data processing is governed by Atlassian's Data Processing Agreement (DPA). Refer to Atlassian's privacy policies for platform-level data handling.</p>
     </div>

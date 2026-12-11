@@ -10,6 +10,11 @@ This page describes release 3.0.0 of the Atlassian Forge app "FirstTry: Audit Ev
 
 ---
 
+> **Release scope.** These documents describe the deployed Marketplace release 3.0.0 (Marketplace app ID 21f0bae2-05f4-49ab-96a6-cc4f245bde86). The source on the repository's main branch is a development line (package version 2.14.0) whose manifest differs from the deployed release; where they differ, these documents follow the deployed release. Release 3.0.0 declares no scheduled triggers.
+
+> **Verification status for release 3.0.0.** That every evidence snapshot is registered in the hash chain has not been verified for the deployed release. The chain detects change only to what it registers; it does not prevent a Jira administrator or Atlassian from deleting or altering stored records, and evidence packs are unsigned. "Tamper-evident" describes the chain only.
+
+
 ## What the app is
 
 The app helps a Jira administrator collect access-governance evidence for their Jira site and export it as an evidence pack. It runs entirely on Atlassian's Forge platform.
@@ -30,7 +35,13 @@ The app declares three scopes: `read:jira-user`, `read:jira-work` and `storage:a
 
 ### No egress
 
-The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now".
+The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record.
+
+How this statement is evidenced:
+
+- Primary control: the Forge manifest (`manifest.yml`) declares no external access. It has no `permissions.external` section and no `remotes` section. Under the Forge platform's network permission model, an app that declares no external fetch permission is not permitted to send requests to hosts outside Atlassian. A test in the repository (`tests/security/egress_coverage_classes.test.ts`) fails if either section appears in the manifest.
+- Complementary control: an offline, lexical scan of the source (`tools/marketplace/scan_egress_calls.mjs`) classifies every call to a network primitive. It fails the claims check on an inline absolute URL (including a call split over several lines), and it fails on a call whose destination is a variable, a constructed string or a configuration value unless a reviewer has recorded that call in a short allowlist. The only reviewed calls are three requests from the admin page to its own address.
+- Limits: the source scan is lexical. It does not prove the absence of egress, and it cannot see code generated at run time or a literal address passed to a helper that lives in a third-party package. Calls to Jira and to Forge storage through the Forge API are not network egress to a third party and are outside this scan. The statement above therefore rests on the manifest, with the scan as a cross-check.
 
 ### Minimal personal data
 

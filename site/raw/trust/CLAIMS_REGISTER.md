@@ -28,7 +28,7 @@ Claims not in this register that use absolute language fail automated Truth Audi
 | ClaimID | ClaimText | Scope | ProofType | ProofPointer | ValidationRule | Owner | LastReviewed |
 |---------|-----------|-------|-----------|--------------|-----------------|-------|--------------|
 | C001 | The app makes only GET requests to Jira and has no write scope (scopes: read:jira-user, read:jira-work, storage:app) | Mutations | EVIDENCE | docs/trust/RESOLVER_INVENTORY.md | Resolver inventory lists the Jira data read, the three scopes and the GET-only rule | Security | 2026-12-05 |
-| C002 | No external network egress: no remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers | Networking | EVIDENCE | docs/trust/SECURITY_OVERVIEW.md | Security page states the no-egress properties; evidence is collected only when a Jira administrator selects Refresh now | Security | 2026-12-05 |
+| C002 | No external network egress: no remote endpoints, no third-party services, no analytics, no web triggers, no scheduled triggers | Networking | EVIDENCE | docs/trust/SECURITY_OVERVIEW.md | Security page states the no-egress properties; an evidence collection is started by a Jira administrator selecting Refresh now (opening the app also stores a status record); egress evidence: the manifest declares no permissions.external and no remotes (tested in tests/security/egress_coverage_classes.test.ts), and a lexical source scan (tools/marketplace/scan_egress_calls.mjs) is a complementary cross-check that does not prove absence of egress | Security | 2026-12-05 |
 | C003 | Stored evidence has a 90-day time-to-live that is not configurable; expired records are refused on read; Atlassian removes expired data asynchronously (documented up to 48 hours) | Retention | EVIDENCE | docs/trust/UNINSTALL_DELETION.md | Deletion page states the 90-day period, refusal on read and the Atlassian asynchronous removal | Operations | 2026-12-05 |
 | C004 | Personal data is minimized: account IDs, display names and e-mail addresses are read in memory only and are not stored, logged or exported; Jira may contain personal data | PII Handling | EVIDENCE | docs/trust/DATA_CLASSIFICATION_AND_PII.md | Use exact language: "We minimize personal data; Jira may contain personal data; we avoid issue content storage; what is stored is schema-defined" | Privacy | 2026-12-05 |
 | C005 | FirstTry engages Atlassian as its sub-processor for the Forge platform and no other sub-processor; the app has no egress, which does not mean Atlassian sub-processing or international transfers are absent | Subprocessors | ATLASSIAN | https://developer.atlassian.com/platform/forge/resources/Forge-Data-Processing-Addendum.pdf | Use exact language: "FirstTry engages Atlassian as its sub-processor for the Forge platform and no other sub-processor" | Operations | 2026-12-05 |
@@ -52,6 +52,20 @@ Claims not in this register that use absolute language fail automated Truth Audi
 | C023 | Data stays in the customer's Atlassian-hosted Forge storage in the data-residency location of the host Jira site; FirstTry Solutions has no copy and no access path outside the installation | Data Location | EVIDENCE | docs/trust/FORGE_PLATFORM_DEPENDENCY.md | Platform dependency page states the data location | Privacy | 2026-12-05 |
 | C024 | The Data Processing Agreement text should be reviewed by qualified legal counsel before reliance | Legal | EVIDENCE | docs/trust/DATA_PROCESSING_ADDENDUM.md | DPA page carries a visible counsel review notice | Compliance | 2026-12-05 |
 | C025 | The Data Processing Agreement and the Terms of Service bind a customer only where the End User Terms for the installed app version incorporate them; the legal name, legal form, governing law and jurisdiction of the contracting party are not stated in the Trust Center until the Provider-Specific Terms state them | Legal | EVIDENCE | docs/trust/TERMS_OF_SERVICE.md | Both pages state how customers become bound and carry no legal name, legal form, governing law or jurisdiction | Compliance | 2026-12-05 |
+
+---
+
+## Verification status against deployed release 3.0.0
+
+The claims above were written for release 3.0.0. A review of the 3.0.0 source and manifest (commit 4628a279) found the following; none of it is a hosted-runtime verification.
+
+| Claim | Status for 3.0.0 |
+|-------|------------------|
+| C002 (no scheduled triggers; evidence only on Refresh now) | Supported for 3.0.0: the manifest declares no scheduled trigger. The repository main branch (2.14.0 development line) declares two and is not the deployed release. |
+| C003 (90-day time-to-live, expired records refused on read) | Not verified: snapshot records are written without a time-to-live in the reviewed source. Do not rely on automatic expiry; status records, first-snapshot metadata, audit-snapshot records and the installation identifier have no expiry. |
+| C017 (in-app deletion by a Jira administrator) | Known defect: completion can be reported while records written by earlier versions remain; the correction is not deployed. Uninstall behaviour is Atlassian's. |
+| C019 (administrator permission checked on the server) | The resolvers for Refresh now, export and deletion are wrapped in an administrator check in the reviewed source; not verified in a hosted run. |
+| Hash chain "tamper-evident" (LEDGER_CRYPTO_SPEC, SECURITY_OVERVIEW, THREAT_MODEL) | Not verified that every snapshot is registered; the chain does not prevent deletion or alteration by an administrator or Atlassian. |
 
 ---
 

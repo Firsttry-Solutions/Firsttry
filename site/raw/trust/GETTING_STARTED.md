@@ -65,7 +65,7 @@ The app has no write access to Jira and makes no external calls. See [Security](
 Only Jira administrators can run, export or delete; the check happens on the server for every request.
 
 1. Open the app's administration page (Jira settings, Apps, **FirstTry Evidence**) or add the gadget **FirstTry: Audit Evidence for Jira** to a dashboard.
-2. A new installation shows an empty state, because nothing has been collected yet. Select **Refresh now**. Nothing is collected unless an administrator starts it.
+2. A new installation shows an empty state, because nothing has been collected yet. Select **Refresh now**. An evidence collection is started by an administrator; opening the app also stores a small status record.
 3. Wait for the collection to finish. A larger site takes longer. The page then shows the snapshot.
 
 ---
