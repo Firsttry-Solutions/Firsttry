@@ -27,7 +27,7 @@ import { containsDirectIdentifier } from '../actorRef';
 import { scopeDigestOf } from '../auditEvent';
 import type { CoverageState } from '../inventory/extendedDatasets';
 import { RETENTION_POLICY } from '../retention';
-import { signWithPurpose, verifyWithPurpose, type PurposeSignature } from '../signingPurpose';
+import { signWithPurpose, verifyWithPurpose, type PurposeSignature, type PurposeVerdict } from '../signingPurpose';
 import { keyStanding, type KeyHistoryEntry, type KeyStanding } from '../reporting/packCoverage';
 import { validateKeyHistory, KEY_HISTORY_SCHEMA } from '../keyHistory';
 import { SIGNING_ENVIRONMENTS, type SigningEnvironment } from '../signingEnvironment';
@@ -95,13 +95,24 @@ export function sealSnapshot(i: SealInput, sign?: { readonly seedHex: string; re
   const digest = snapshotDigestOf(body); const record: SnapshotRecord = { ...body, digest };
   const parsed = parseRecord(record); if ('code' in parsed) return { ok: false, code: parsed.code };
   if (!sign) return { ok: true, record };
-  return { ok: true, record: { ...record, signature: signWithPurpose(SNAPSHOT_SIGNING_PURPOSE, { formatVersion: 1, scopeDigest: body.tenantScope, contentDigest: digest }, sign.seedHex, sign.generation) } };
+  return { ok: true, record: { ...record, signature: signWithPurpose(SNAPSHOT_SIGNING_PURPOSE, { formatVersion: SNAPSHOT_SIGNATURE_FORMAT_V2, scopeDigest: body.tenantScope, contentDigest: digest, generation: sign.generation }, sign.seedHex, sign.generation) } };
 }
 
+/** Signature formats of 'config-snapshot-v1'. v1 (legacy): signed bytes do NOT cover the key generation, so the `generation` label is UNAUTHENTICATED. v2: the generation is inside the signed bytes. Old v1 signatures are never reinterpreted as v2. */
+export const SNAPSHOT_SIGNATURE_FORMAT_V1 = 1; export const SNAPSHOT_SIGNATURE_FORMAT_V2 = 2;
+export type SnapshotSignatureFormat = 'V2_GENERATION_AUTHENTICATED' | 'V1_LEGACY_GENERATION_UNAUTHENTICATED';
+/** The single verification path for a snapshot signature (restore and comparison). Tries v2 (generation inside the signed bytes) first; only a v2 failure of kind SIGNATURE_INVALID falls back to the legacy v1 bytes, and a v1 success is reported as generation UNAUTHENTICATED. */
+export function verifySnapshotSignature(r: SnapshotRecord, trustedFingerprints: readonly string[]): { v: PurposeVerdict; fmt: SnapshotSignatureFormat } {
+  const sig = r.signature as PurposeSignature; const opts = { trustedFingerprints };
+  const v2 = verifyWithPurpose(SNAPSHOT_SIGNING_PURPOSE, { formatVersion: SNAPSHOT_SIGNATURE_FORMAT_V2, scopeDigest: r.tenantScope, contentDigest: r.digest, generation: sig.generation }, sig, opts);
+  if (!('code' in v2) || v2.code !== 'SIGNATURE_INVALID') return { v: v2, fmt: 'V2_GENERATION_AUTHENTICATED' };
+  const v1 = verifyWithPurpose(SNAPSHOT_SIGNING_PURPOSE, { formatVersion: SNAPSHOT_SIGNATURE_FORMAT_V1, scopeDigest: r.tenantScope, contentDigest: r.digest }, sig, opts);
+  return 'code' in v1 ? { v: v2, fmt: 'V2_GENERATION_AUTHENTICATED' } : { v: v1, fmt: 'V1_LEGACY_GENERATION_UNAUTHENTICATED' };
+}
 export type ProvenanceRefusal = { readonly ok: false; readonly code: string; readonly detail?: string };
 export interface ProvenanceEvidence {
   readonly snapshotId: string; readonly digest: string; readonly collectedAtUtc: string; readonly runId: string; readonly coverage: Readonly<Record<string, CoverageState>>;
-  readonly provenance: 'SIGNED_TRUSTED'; readonly signature: 'VALID_TRUSTED_KEY'; readonly signerKeyId: string; readonly keyStanding: KeyStanding; readonly environment: SigningEnvironment; readonly application: typeof SNAPSHOT_APPLICATION; readonly objectsMatched: number;
+  readonly provenance: 'SIGNED_TRUSTED'; readonly signature: 'VALID_TRUSTED_KEY'; readonly signerKeyId: string; readonly signatureFormat: SnapshotSignatureFormat; readonly generationAuthenticated: boolean; readonly keyStanding: KeyStanding; readonly environment: SigningEnvironment; readonly application: typeof SNAPSHOT_APPLICATION; readonly objectsMatched: number;
 }
 export type ProvenanceVerdict = { readonly ok: true; readonly evidence: ProvenanceEvidence } | ProvenanceRefusal;
 
@@ -169,7 +180,7 @@ export function validateSnapshotPolicy(p: unknown): ResolvedSnapshotPolicy | nul
 export interface VerifyInput {
   readonly record: unknown; readonly tenantId: string; readonly snapshotId: string; readonly snapshotDigest: string; readonly nowMs: number; readonly policy: SnapshotPolicy; readonly requirements: readonly SnapshotRequirement[];
 }
-export interface Ctx { readonly i: VerifyInput; readonly policy: ResolvedSnapshotPolicy; rec: SnapshotRecord | null; sig: 'ABSENT' | 'VALID_TRUSTED_KEY'; signerKeyId: string | null; standing: KeyStanding | null; matched: number }
+export interface Ctx { readonly i: VerifyInput; readonly policy: ResolvedSnapshotPolicy; rec: SnapshotRecord | null; sig: 'ABSENT' | 'VALID_TRUSTED_KEY'; signerKeyId: string | null; sigFormat: SnapshotSignatureFormat | null; standing: KeyStanding | null; matched: number }
 export interface Check { readonly id: string; readonly run: (c: Ctx) => ProvenanceRefusal | null }
 const R = (c: Ctx): SnapshotRecord => c.rec as SnapshotRecord;
 const dsOf = (c: Ctx, id: string) => R(c).datasets.find((x) => x.datasetId === id);
@@ -184,10 +195,10 @@ export const CHECK_SNAPSHOT_ID: Check = { id: 'SNAPSHOT_ID', run: (c) => (R(c).s
 export const CHECK_SIGNATURE: Check = { id: 'SIGNATURE', run: (c) => {
   const r = R(c);
   if (r.signature === undefined) return refuse('SNAPSHOT_SIGNATURE_REQUIRED');   // unsigned snapshots are comparison-only (compareSnapshotToLive), never restorable
-  const v = verifyWithPurpose(SNAPSHOT_SIGNING_PURPOSE, { formatVersion: 1, scopeDigest: r.tenantScope, contentDigest: r.digest }, r.signature, { trustedFingerprints: c.policy.trustedFingerprints });
+  const { v, fmt } = verifySnapshotSignature(r, c.policy.trustedFingerprints);
   if ('code' in v) return refuse(v.code === 'KEY_FINGERPRINT_NOT_TRUSTED' ? 'SNAPSHOT_SIGNER_UNTRUSTED' : 'SNAPSHOT_SIGNATURE_INVALID', v.code);
   if (v.provenance !== 'VERIFIED') return refuse('SNAPSHOT_SIGNER_UNTRUSTED', 'NO_TRUSTED_FINGERPRINT');
-  c.sig = 'VALID_TRUSTED_KEY'; c.signerKeyId = v.keyId; return null;
+  c.sig = 'VALID_TRUSTED_KEY'; c.signerKeyId = v.keyId; c.sigFormat = fmt; return null;
 } };
 /** `allowLaterRevoked` is false on the restore path (fail closed: a key that was revoked AFTER the snapshot time is no longer trusted for restoration, SNAPSHOT_KEY_LATER_REVOKED) and true only on the historical-recovery path, which has its own fresh approval. */
 export const makeKeyStandingCheck = (allowLaterRevoked: boolean): Check => ({ id: 'KEY_STANDING', run: (c) => {
@@ -239,14 +250,14 @@ export function buildSnapshotVerifier(checks: readonly Check[]) {
   return function verify(i: VerifyInput): ProvenanceVerdict {
     const policy = validateSnapshotPolicy(i?.policy); if (policy === null) return refuse('SNAPSHOT_POLICY_INVALID');
     if (i.record === null || i.record === undefined) return refuse('SNAPSHOT_NOT_FOUND');
-    const ctx: Ctx = { i, policy, rec: null, sig: 'ABSENT', signerKeyId: null, standing: null, matched: 0 };
+    const ctx: Ctx = { i, policy, rec: null, sig: 'ABSENT', signerKeyId: null, sigFormat: null, standing: null, matched: 0 };
     const early = checks.find((k) => k.id === 'PERSON_DATA'); if (early) { const r = early.run(ctx); if (r) return r; }   // before PARSE so a person-named key gets its precise code
     const parsed = parseRecord(i.record); if ('code' in parsed) return parsed;
     ctx.rec = parsed.rec;
     for (const k of checks) { if (k.id === 'PERSON_DATA') continue; const r = k.run(ctx); if (r) return r; }
     const rec = parsed.rec;
     return { ok: true, evidence: { snapshotId: rec.snapshotId, digest: rec.digest, collectedAtUtc: rec.collectedAtUtc, runId: rec.collector.runId, coverage: Object.freeze(Object.fromEntries(rec.datasets.map((d) => [d.datasetId, d.coverage]))),
-      provenance: 'SIGNED_TRUSTED', signature: 'VALID_TRUSTED_KEY', signerKeyId: ctx.signerKeyId as string, keyStanding: ctx.standing as KeyStanding, environment: rec.environment, application: rec.application, objectsMatched: ctx.matched } };
+      provenance: 'SIGNED_TRUSTED', signature: 'VALID_TRUSTED_KEY', signerKeyId: ctx.signerKeyId as string, signatureFormat: ctx.sigFormat as SnapshotSignatureFormat, generationAuthenticated: ctx.sigFormat === 'V2_GENERATION_AUTHENTICATED', keyStanding: ctx.standing as KeyStanding, environment: rec.environment, application: rec.application, objectsMatched: ctx.matched } };
   };
 }
 export const verifySnapshotProvenance = buildSnapshotVerifier(SNAPSHOT_CHECKS);

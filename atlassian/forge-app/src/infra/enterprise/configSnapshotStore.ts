@@ -173,7 +173,8 @@ export function createKvConfigSnapshotStore(kv: KvStore, enabled: boolean, clock
       try {
         const s16 = scope16(scope); const keys = await keysUnder(configSnapshotIndexPrefix(s16)); const slots = await loadSlots(s16); const indexed = new Set<string>(); const released = new Set<number>();
         for (const k of keys.slice(0, 200)) {
-          const e = await kv.get(k) as { snapshotId?: unknown; collectedAtUtc?: unknown } | null;
+          const e = await kv.get(k) as { schema?: unknown; snapshotId?: unknown; collectedAtUtc?: unknown } | null;
+          if (!e || typeof e !== 'object' || e.schema !== INDEX_SCHEMA) { remaining += 1; continue; }   // FAIL CLOSED: an entry of an unknown or newer index schema is neither interpreted nor deleted (nor are the snapshot keys it names); it ages out with its own TTL
           const at = e && typeof e.collectedAtUtc === 'string' ? parseUtcIso(e.collectedAtUtc) : null; const id = e && typeof e.snapshotId === 'string' ? e.snapshotId : null;
           if (at === null || id === null || !/^snap_[0-9a-f]{8,64}$/.test(id)) { remaining += 1; continue; }   // unreadable entry: never deleted by guesswork (it ages out with its TTL)
           if (nowMs - at <= SNAPSHOT_MAX_AGE_CEILING_MS) { remaining += 1; indexed.add(id); continue; }

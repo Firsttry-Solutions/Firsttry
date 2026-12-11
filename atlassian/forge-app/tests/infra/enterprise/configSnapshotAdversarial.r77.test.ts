@@ -12,12 +12,13 @@ import { MAX_STORED_SNAPSHOTS, SNAPSHOT_ORPHAN_GRACE_MS, createKvConfigSnapshotS
 import { createConfigSnapshotsModule, READ_DEADLINE_MS, WRITE_DEADLINE_MS, type SnapshotTrust } from '../../../src/resolvers/enterprise/modules/configSnapshots';
 import type { EnterpriseCall } from '../../../src/resolvers/enterprise/registry';
 import { scopeDigestOf } from '../../../src/domain/enterprise/auditEvent';
+import { compareSnapshotToLive } from '../../../src/domain/enterprise/writes/snapshotComparison';
 import { collectSnapshot } from '../../../src/domain/enterprise/writes/snapshotCollector';
 import { SNAPSHOT_MAX_AGE_CEILING_MS, DEFAULT_RESTORE_SNAPSHOT_MAX_AGE_MS, RESTORE_HARD_AGE_CAP_MS, SNAPSHOT_FUTURE_SKEW_MS, descriptorDigestOf, loadAndVerifySnapshot, sealSnapshot, snapshotDigestOf, verifySnapshotProvenance, type SnapshotPolicy, type SnapshotRecord } from '../../../src/domain/enterprise/writes/snapshotProvenance';
 import { SNAPSHOT_MAX_PAYLOAD_CHUNKS, buildPayloadChunks, parsePayloadManifest } from '../../../src/domain/enterprise/writes/snapshotPayloadChunks';
 import { CHUNK_BYTE_BUDGET } from '../../../src/domain/enterprise/shardedEvidence';
 import { KEY_FAMILIES, configSnapshotChunkKey, configSnapshotHeaderKey, configSnapshotIndexKey, configSnapshotIndexPrefix, configSnapshotKeyPrefix, configSnapshotManifestKey, configSnapshotSlotKey, configSnapshotSlotPrefix, extendedDatasetKey, familyForKey } from '../../../src/domain/enterprise/storageKeys';
-import { SIGNING_PURPOSES, signWithPurpose } from '../../../src/domain/enterprise/signingPurpose';
+import { SIGNING_PURPOSES, signWithPurpose, verifyWithPurpose } from '../../../src/domain/enterprise/signingPurpose';
 import { signingKeyInfo } from '../../../src/domain/enterprise/receiptSignature';
 import { checkVersionedHash, sha256HexV2, legacyCanonicalJsonV1, LEGACY_HASH_LABEL, HASH_VERSION_V2 } from '../../../src/shared/canonicalV2';
 import { verifySnapshotIntegrity, computeSnapshotIntegrityHash } from '../../../src/shared/snapshotIntegrity';
@@ -262,6 +263,23 @@ describe('(c) SIGNATURE ATTACKS: unsigned presented as signed, wrong purpose, ex
   };
   const good = () => buildC9Parts({ collectedAtUtc: '2026-12-10T08:00:00Z' }).record;
   it('baseline: the signed fixture verifies; every hostile variant below is judged against it', () => { expect(verifyRec(good())).toMatchObject({ ok: true, evidence: { provenance: 'SIGNED_TRUSTED' } }); });
+  it('SIGNATURE GENERATION: a newly sealed snapshot uses signature format v2 (generation inside the signed bytes): relabelling the generation (up, down, huge, fractional, zero) fails SNAPSHOT_SIGNATURE_INVALID; the evidence reports the format and generationAuthenticated=true; the purpose stays config-snapshot-v1', () => {
+    const rec = buildC9Parts({ collectedAtUtc: '2026-12-10T08:00:00Z', sign: { seedHex: C9_SEED, generation: 2 } }).record; const v = verifyRec(rec);
+    expect(v).toMatchObject({ ok: true, evidence: { signatureFormat: 'V2_GENERATION_AUTHENTICATED', generationAuthenticated: true } }); expect(rec.signature!.purpose).toBe('config-snapshot-v1'); expect(rec.signature!.generation).toBe(2);
+    for (const g of [1, 3, 2 ** 31, 1.5, 0, -1, '2', null]) { const r = verifyRec({ ...rec, signature: { ...rec.signature, generation: g } }); expect(r.ok, `generation ${String(g)}`).toBe(false); expect(!r.ok && r.code).toMatch(/^SNAPSHOT_(SIGNATURE_INVALID|MALFORMED)$/); }
+    const { generation, ...noGen } = rec.signature as any; void generation; expect(verifyRec({ ...rec, signature: noGen })).toMatchObject({ ok: false });
+  });
+  it('LEGACY SIGNATURE FORMAT (v1, signed bytes without generation): still verifies, but is reported V1_LEGACY_GENERATION_UNAUTHENTICATED with generationAuthenticated=false; a relabelled generation on a legacy signature is NOT detected, which is exactly why it is flagged; a legacy signature is never reinterpreted as v2 and a v2 signature never verifies under v1 bytes', () => {
+    const rec = good(); const legacy = { ...rec, signature: signWithPurpose('config-snapshot-v1', { formatVersion: 1, scopeDigest: rec.tenantScope, contentDigest: rec.digest }, C9_SEED, 1) };
+    expect(verifyRec(legacy)).toMatchObject({ ok: true, evidence: { signatureFormat: 'V1_LEGACY_GENERATION_UNAUTHENTICATED', generationAuthenticated: false } });
+    expect(verifyRec({ ...legacy, signature: { ...legacy.signature, generation: 9 } })).toMatchObject({ ok: true, evidence: { generationAuthenticated: false } });
+    const v2 = signWithPurpose('config-snapshot-v1', { formatVersion: 2, scopeDigest: rec.tenantScope, contentDigest: rec.digest, generation: 1 }, C9_SEED, 1); expect(verifyWithPurpose('config-snapshot-v1', { formatVersion: 1, scopeDigest: rec.tenantScope, contentDigest: rec.digest }, v2).ok).toBe(false);
+    expect(verifyWithPurpose('config-snapshot-v1', { formatVersion: 1, scopeDigest: rec.tenantScope, contentDigest: rec.digest, generation: 1 }, legacy.signature).ok).toBe(false);   // v1 bytes with a generation added are a different message
+    expect(verifyRec({ ...legacy, signature: { ...legacy.signature, purpose: 'receipt-v1' } })).toMatchObject({ ok: false });   // purpose separation unchanged
+    expect(verifyRec({ ...rec, signature: { ...v2, value: legacy.signature.value } })).toMatchObject({ ok: true, evidence: { generationAuthenticated: false } });   // the legacy bytes under a v2 envelope are still judged by what they actually sign
+    const cmp = (r: unknown) => compareSnapshotToLive({ record: r, tenantId: 'tenant-A', nowMs: NOW, trustedFingerprints: C9_POLICY.trustedFingerprints, live: {} } as never); expect(cmp(rec)).toMatchObject({ ok: true, provenance: 'SIGNED_TRUSTED_COMPARISON' }); expect(cmp(legacy)).toMatchObject({ ok: true, provenance: 'SIGNED_TRUSTED_COMPARISON' });
+    expect(cmp({ ...rec, signature: { ...rec.signature, generation: 7 } })).toMatchObject({ ok: false, code: 'SNAPSHOT_SIGNATURE_INVALID' });
+  });
   it('UNSIGNED presented as signed: no signature, an empty or null or array signature, a signature of ANOTHER snapshot, one over another tenant\'s digest, one whose fields are zeroed: all refused (SIGNATURE_REQUIRED / SIGNATURE_INVALID / MALFORMED), never accepted as unsigned-OK', () => {
     const rec = good(); const other = buildC9Parts({ collectedAtUtc: '2026-12-10T08:00:00Z', runId: 'run_other_x' }).record;
     expect(other.digest).not.toBe(rec.digest);
@@ -411,10 +429,11 @@ describe('(d) QUOTA, ORPHANS AND CONCURRENCY: parallel collections, crash before
 // =================================================================================================================================================================================
 describe('(e) SIZE AND LIMITS: chunk ceiling, value size, the 25 s invocation budget and metered storage units (LOCAL_PROVEN arithmetic against the documented limits; hosted behaviour UNVERIFIED)', () => {
   it('exactly SNAPSHOT_MAX_PAYLOAD_CHUNKS chunks is stored, one more is refused SNAPSHOT_PAYLOAD_TOO_LARGE with NOTHING written (no chunk, manifest, header, listing entry)', async () => {
-    const pad = 30_000; const fits = (n: number) => buildPayloadChunks(SCOPE, SNAP(1), objsOf(n, pad).map((o) => ({ ref: o.ref, descriptor: o.descriptor }))); let n = 6; while (true) { const r = fits(n); if ('code' in r) break; if (r.built.chunks.length >= SNAPSHOT_MAX_PAYLOAD_CHUNKS) break; n += 6; }
-    const at = fits(n); const ok = !('code' in at) && at.built.chunks.length <= SNAPSHOT_MAX_PAYLOAD_CHUNKS; expect(ok).toBe(true);
-    const over = fits(n + 40); expect('code' in over && over.code).toBe('SNAPSHOT_PAYLOAD_TOO_LARGE');
-    const kv = new StrictKv(); const store = mkStore(kv); expect(await direct(store, objsOf(n + 40, pad))).toMatchObject({ ok: false, code: 'SNAPSHOT_PAYLOAD_TOO_LARGE' }); expect(kv.sets).toEqual([]);
+    // Fixture is calibrated, not searched: 384 objects of 30,000 bytes pack to exactly 64 chunks (a search loop re-packed the growing set 64 times, about 5.7 s of pure fixture cost; one production pack of this set is about 160 ms). The pins below fail loudly if packing ever changes.
+    const pad = 30_000; const n = 384; const fits = (k: number) => buildPayloadChunks(SCOPE, SNAP(1), objsOf(k, pad).map((o) => ({ ref: o.ref, descriptor: o.descriptor })));
+    const at = fits(n); expect('code' in at).toBe(false); if ('code' in at) return; expect(at.built.chunks.length).toBe(SNAPSHOT_MAX_PAYLOAD_CHUNKS); expect(fits(n - 6)).not.toMatchObject({ code: expect.anything() });
+    const over = fits(n + 6); expect('code' in over && over.code).toBe('SNAPSHOT_PAYLOAD_TOO_LARGE');
+    const kv = new StrictKv(); const store = mkStore(kv); expect(await direct(store, objsOf(n + 6, pad))).toMatchObject({ ok: false, code: 'SNAPSHOT_PAYLOAD_TOO_LARGE' }); expect(kv.sets).toEqual([]);
     if (!('code' in at)) { const r = await direct(store, objsOf(n, pad)); expect(r).toMatchObject({ ok: true }); expect(chunkKeys(kv, SNAP(1)).length).toBe(at.built.chunks.length); expect(at.built.chunks.length).toBeLessThanOrEqual(SNAPSHOT_MAX_PAYLOAD_CHUNKS); }
   });
   it('a manifest claiming MORE than the chunk ceiling, a chunk bigger than the chunk budget, a zero-byte chunk or a negative total is refused as MALFORMED before any chunk is read', () => {
@@ -515,7 +534,15 @@ describe('(g) HISTORICAL AND LEGACY FORMATS: records written before the chunked 
     const kv = new StrictKv(); const store = mkStore(kv); const e = (i: number, over: object = {}) => kv.m.set(configSnapshotIndexKey(S16, SNAP(i)), { schema: 'ft.configSnapshotIndex@1', snapshotId: SNAP(i), collectedAtUtc: '2026-12-10T08:00:00Z', digest: 'a'.repeat(64), provenance: 'SIGNED', ...over });
     e(1); e(2, { collectedAtUtc: '2026-12-10T09:00:00Z' }); e(3, { collectedAtUtc: '2026-12-10T09:00:00Z' }); e(4, { schema: 'ft.configSnapshotIndex@0' }); e(5, { digest: 'abc' }); e(6, { provenance: 'TRUSTED' }); e(7, { snapshotId: 'snap_zz' }); e(8, { collectedAtUtc: 5 }); kv.m.set(configSnapshotIndexKey(S16, SNAP(9)), null); kv.m.set(configSnapshotIndexKey(S16, SNAP(10)), 'str');
     const l = await store.list(SCOPE); expect(l).toMatchObject({ status: 'OK', invalid: 7 }); expect(l.entries.map((x) => x.snapshotId)).toEqual([SNAP(3), SNAP(2), SNAP(1)]);
-    const before = kv.m.size; expect(await store.purgeExpired(SCOPE, NOW + 400 * 86_400_000)).toMatchObject({ status: 'OK' }); for (const i of [7, 8, 9, 10]) expect(kv.m.has(configSnapshotIndexKey(S16, SNAP(i))), `entry ${i}`).toBe(true); expect(kv.m.size).toBeLessThan(before);   // an entry whose id or time cannot be read is never deleted by guesswork; readable expired ones went
+    const before = kv.m.size; expect(await store.purgeExpired(SCOPE, NOW + 400 * 86_400_000)).toMatchObject({ status: 'OK' }); for (const i of [4, 7, 8, 9, 10]) expect(kv.m.has(configSnapshotIndexKey(S16, SNAP(i))), `entry ${i}`).toBe(true); expect(kv.m.size).toBeLessThan(before);   // an entry whose id or time cannot be read is never deleted by guesswork; readable expired ones went
+  });
+  it('PURGE FAILS CLOSED on an index entry of an unsupported schema (older, newer, missing, wrong type): the entry, the snapshot keys it names and its quota slot are neither deleted nor modified even when its time field says it is long expired; a supported-schema expired entry in the same sweep IS purged; counts report the unsupported ones as remaining', async () => {
+    const kv = new StrictKv(); const store = mkStore(kv); const e = (i: number, over: object = {}) => kv.m.set(configSnapshotIndexKey(S16, SNAP(i)), { schema: 'ft.configSnapshotIndex@1', snapshotId: SNAP(i), collectedAtUtc: '2026-01-01T00:00:00Z', digest: 'a'.repeat(64), provenance: 'SIGNED', ...over });
+    for (const [i, over] of [[1, {}], [2, { schema: 'ft.configSnapshotIndex@2' }], [3, { schema: 'ft.configSnapshotIndex@0' }], [4, { schema: undefined }], [5, { schema: 7 }], [6, { schema: ['ft.configSnapshotIndex@1'] }]] as const) { e(i, over); kv.m.set(configSnapshotHeaderKey(S16, SNAP(i)), { h: i }); kv.m.set(configSnapshotManifestKey(S16, SNAP(i)), { m: i }); kv.m.set(configSnapshotChunkKey(S16, SNAP(i), 0), '{"c":1}'); }
+    const snap = () => JSON.stringify([...kv.m.entries()].filter(([k]) => !k.includes(SNAP(1))).sort());
+    const before = snap(); const r = await store.purgeExpired(SCOPE, NOW + 400 * 86_400_000); expect(r).toMatchObject({ status: 'OK', deletedSnapshots: 1, remaining: 5 });
+    expect(snap(), 'nothing of an unsupported-schema entry changed').toBe(before); for (const k of [configSnapshotIndexKey(S16, SNAP(1)), configSnapshotHeaderKey(S16, SNAP(1)), configSnapshotChunkKey(S16, SNAP(1), 0)]) expect(kv.m.has(k), k).toBe(false);
+    expect((await store.list(SCOPE)).invalid).toBe(5);   // and they are still counted, never served
   });
   const snapObj = (n: number) => ({ snapshotId: 's', createdAtUtc: '2026-01-01T00:00:00Z', schemaVersion: 'L0', data: { permissionSchemes: [{ name: 'x', grants: n }] } });
   const v1Of = (o: object) => createHash('sha256').update(legacyCanonicalJsonV1({ snapshotId: (o as any).snapshotId, createdAtUtc: (o as any).createdAtUtc, schemaVersion: (o as any).schemaVersion, data: (o as any).data }), 'utf8').digest('hex');
