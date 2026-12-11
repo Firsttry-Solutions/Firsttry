@@ -12,7 +12,7 @@ This document describes release 3.0.0, which was published on the Atlassian Mark
 
 ## Summary
 
-All processing takes place inside Atlassian's Forge platform, in the customer's own installation of the app. There is no egress, no remote endpoint, no third-party service, no analytics, no web trigger and no scheduled trigger. Evidence is collected only when a Jira administrator selects "Refresh now".
+All processing takes place inside Atlassian's Forge platform, in the customer's own installation of the app. There is no egress, no remote endpoint, no third-party service, no analytics, no web trigger and no scheduled trigger. An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record.
 
 ---
 

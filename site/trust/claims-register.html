@@ -246,7 +246,7 @@
 <td>Networking</td>
 <td>EVIDENCE</td>
 <td>docs/trust/SECURITY_OVERVIEW.md</td>
-<td>Security page states the no-egress properties; evidence is collected only when a Jira administrator selects Refresh now; egress evidence: the manifest declares no permissions.external and no remotes (tested in tests/security/egress_coverage_classes.test.ts), and a lexical source scan (tools/marketplace/scan_egress_calls.mjs) is a complementary cross-check that does not prove absence of egress</td>
+<td>Security page states the no-egress properties; an evidence collection is started by a Jira administrator selecting Refresh now (opening the app also stores a status record); egress evidence: the manifest declares no permissions.external and no remotes (tested in tests/security/egress_coverage_classes.test.ts), and a lexical source scan (tools/marketplace/scan_egress_calls.mjs) is a complementary cross-check that does not prove absence of egress</td>
 <td>Security</td>
 <td>2026-12-05</td>
 </tr>
@@ -497,7 +497,7 @@
 </tr>
 <tr>
 <td>C003 (90-day time-to-live, expired records refused on read)</td>
-<td>Not verified: snapshot records are written without a time-to-live in the reviewed source. Do not rely on automatic expiry.</td>
+<td>Not verified: snapshot records are written without a time-to-live in the reviewed source. Do not rely on automatic expiry; status records, first-snapshot metadata, audit-snapshot records and the installation identifier have no expiry.</td>
 </tr>
 <tr>
 <td>C017 (in-app deletion by a Jira administrator)</td>

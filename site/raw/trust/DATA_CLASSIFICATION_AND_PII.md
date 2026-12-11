@@ -10,7 +10,7 @@ This document describes release 3.0.0, which was published on the Atlassian Mark
 
 ---
 
-> **Verification status for release 3.0.0.** In the deployed release the in-app deletion function can report that deletion is complete while some stored records written by earlier versions remain (a known defect; the correction is not deployed). Do not rely on the in-app confirmation alone. The 90-day automatic expiry described below has not been verified for the snapshot records of the deployed release (the reviewed source writes them without a time-to-live); do not rely on automatic expiry. Uninstalling the app removes the app's Forge storage under Atlassian's retention policy.
+> **Verification status for release 3.0.0.** In the deployed release the in-app deletion function can report that deletion is complete while some stored records written by earlier versions remain (a known defect; the correction is not deployed). Do not rely on the in-app confirmation alone. The 90-day automatic expiry described below has not been verified for the snapshot records of the deployed release (the reviewed source writes them without a time-to-live); do not rely on automatic expiry. Some records have no expiry at all and are not removed by the in-app deletion: status records (written when any viewer opens the app), first-snapshot metadata, audit-snapshot records and the installation identifier. "All evidence expires after 90 days" is therefore not claimed. Uninstalling the app removes the app's Forge storage under Atlassian's retention policy.
 
 
 ## Personal data statement
@@ -49,7 +49,7 @@ The evidence pack (ZIP) contains report.pdf, evidence.json, findings.csv, projec
 
 ## No redaction mode needed
 
-Because account IDs, names and e-mail addresses are never stored or exported, the app has no redaction mode and needs none.
+Because the 3.0.0 collector does not write account IDs, names or e-mail addresses (records written by earlier versions have not been inspected), the app has no redaction mode and needs none.
 
 ---
 

@@ -41,7 +41,7 @@ A: `read:jira-user`, `read:jira-work` and `storage:app`. It has no write access 
 A: **No**. The app makes only GET requests to Jira. See [RESOLVER_INVENTORY.md](../trust/RESOLVER_INVENTORY.md).
 
 **Q: Does the app make external network calls?**  
-A: **No**. The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects "Refresh now". See [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md).
+A: **No**. The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. An evidence collection is started by a Jira administrator selecting "Refresh now". Opening the app as any viewer also stores a small status record. See [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md).
 
 **Q: Who can collect, export and delete evidence?**  
 A: Jira administrators only. The Jira global ADMINISTER permission is checked on the server with the invoking user's identity on every call, and any error denies the action. See [SECURITY_OVERVIEW.md](../trust/SECURITY_OVERVIEW.md).

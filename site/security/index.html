@@ -222,7 +222,7 @@
 <h3 id="read-only-jira-access-and-three-scopes">Read-only Jira access and three scopes<a href="#read-only-jira-access-and-three-scopes" class="anchor-link" aria-label="Link to section: Read-only Jira access and three scopes">&#182;</a></h3>
 <p>The app declares three scopes: <code>read:jira-user</code>, <code>read:jira-work</code> and <code>storage:app</code>. It has no write access to Jira.</p>
 <h3 id="no-egress">No egress<a href="#no-egress" class="anchor-link" aria-label="Link to section: No egress">&#182;</a></h3>
-<p>The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. Evidence is collected only when a Jira administrator selects &quot;Refresh now&quot;.</p>
+<p>The app has no egress, no remote endpoints, no third-party services, no analytics, no web triggers and no scheduled triggers. An evidence collection is started by a Jira administrator selecting &quot;Refresh now&quot;. Opening the app as any viewer also stores a small status record.</p>
 <p>How this statement is evidenced:</p>
 <ul>
 <li>Primary control: the Forge manifest (<code>manifest.yml</code>) declares no external access. It has no <code>permissions.external</code> section and no <code>remotes</code> section. Under the Forge platform&#39;s network permission model, an app that declares no external fetch permission is not permitted to send requests to hosts outside Atlassian. A test in the repository (<code>tests/security/egress_coverage_classes.test.ts</code>) fails if either section appears in the manifest.</li>
