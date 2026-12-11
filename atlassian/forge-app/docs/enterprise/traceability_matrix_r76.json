@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "6811a506b7aa4bb2280756b4fc964392e7a97c1d",
+  "asOfSha": "b8c11341939ea4b3c97e31d9c96ad614d52ae42d",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -45,6 +45,7 @@
       "r:ft_deleteSnapshots_v1": true,
       "r:ft_diffInventory_v1": false,
       "r:ft_downloadBriefing_v1": false,
+      "r:ft_exportAttestationLedger_v1": false,
       "r:ft_exportInventorySnapshot_v1": false,
       "r:ft_exportOpen_v1": false,
       "r:ft_exportPage_v1": false,
@@ -238,9 +239,9 @@
   "summary": {
     "totalRows": 183,
     "byState": {
-      "CANDIDATE_REACHABLE": 93,
-      "IMPLEMENTED_UNREACHABLE": 8,
-      "DEFAULT_OFF": 35,
+      "CANDIDATE_REACHABLE": 94,
+      "IMPLEMENTED_UNREACHABLE": 6,
+      "DEFAULT_OFF": 36,
       "DESIGN_ONLY": 4,
       "PLANNED": 3,
       "NOT_STARTED": 5,
@@ -248,15 +249,15 @@
     },
     "byMaturityDimension": {
       "IMPLEMENTED": 136,
-      "LOCALLY_REACHABLE": 92,
+      "LOCALLY_REACHABLE": 93,
       "CI_PROVEN": 0,
       "HOSTED_PROVEN": 0,
       "PRODUCTION_DEPLOYED": 8,
       "CUSTOMER_VALIDATED": 0
     },
     "byHighestMaturity": {
-      "IMPLEMENTED": 44,
-      "LOCALLY_REACHABLE": 84,
+      "IMPLEMENTED": 43,
+      "LOCALLY_REACHABLE": 85,
       "NOT_IMPLEMENTED": 47,
       "PRODUCTION_DEPLOYED": 8
     },
@@ -506,6 +507,7 @@
       "ft_acceptPolicyUpgrade_v1",
       "ft_acknowledgeChanges_v1",
       "ft_assignRole_v1",
+      "ft_attestSeal_v1",
       "ft_auditRetention_v1",
       "ft_auditorAudit_v1",
       "ft_auditorDecisions_v1",
@@ -540,12 +542,14 @@
       "ft_downloadBriefing_v1",
       "ft_evidenceRetention_v1",
       "ft_exportAccessIntelligence_v1",
+      "ft_exportAttestationLedger_v1",
       "ft_exportInventorySnapshot_v1",
       "ft_exportLicenceReview_v1",
       "ft_exportOpen_v1",
       "ft_exportPage_v1",
       "ft_getAccessAsOf_v1",
       "ft_getAppDisclosure_v1",
+      "ft_getAttestationLedger_v1",
       "ft_getBeforeAfter_v1",
       "ft_getBriefing_v1",
       "ft_getChangeAttribution_v1",
@@ -616,6 +620,7 @@
       "ft_revokeRole_v1",
       "ft_saveRemediation_v1",
       "ft_saveReviewViews_v1",
+      "ft_sealReview_v1",
       "ft_searchInventory_v1",
       "ft_selectEvaluationPolicy_v1",
       "ft_setCollectionFlags_v1",
@@ -632,7 +637,6 @@
       "ft_writeRestoreFieldPropose_v1"
     ],
     "gadgetUncalledEnterpriseKeys": [
-      "ft_attestSeal_v1",
       "ft_campAdvanceRecurrence_v1",
       "ft_campCompletion_v1",
       "ft_campGet_v1",
@@ -640,11 +644,8 @@
       "ft_campRevise_v1",
       "ft_campVerifyIntegrity_v1",
       "ft_collectConfigSnapshot_v1",
-      "ft_exportAttestationLedger_v1",
-      "ft_getAttestationLedger_v1",
       "ft_getCollectionJobStatus_v1",
       "ft_listConfigSnapshots_v1",
-      "ft_sealReview_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -675,7 +676,7 @@
       "srcDomainFiles": 261,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 537,
+    "bundleSize": 538,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -715,15 +716,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 8,
+        "CUSTOMER_FACING": 6,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
-        "PRIVILEGED_ADMIN": 6
+        "PRIVILEGED_ADMIN": 4
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
         "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 13
+        "WORKFLOW_PENDING": 9
       }
     }
   },
@@ -823,8 +824,7 @@
       "keysInE01E16Doc": "12 `ft_camp*` keys (templates, create, materialize, transition, assign, revise, advance recurrence, progress, completion, integrity, lists)",
       "memberRows": 4,
       "derivedStates": {
-        "DEFAULT_OFF": 2,
-        "IMPLEMENTED_UNREACHABLE": 1,
+        "DEFAULT_OFF": 3,
         "NOT_STARTED": 1
       }
     },
@@ -903,9 +903,9 @@
       "keysInE01E16Doc": "`ft_exportOpen_v1`, `ft_exportPage_v1` (paid, format 5), `ft_storageDeleteRuns_v1`, `ft_storageRunRetention_v1`, offline verifier",
       "memberRows": 31,
       "derivedStates": {
-        "CANDIDATE_REACHABLE": 24,
+        "CANDIDATE_REACHABLE": 25,
         "DEFAULT_OFF": 2,
-        "IMPLEMENTED_UNREACHABLE": 4,
+        "IMPLEMENTED_UNREACHABLE": 3,
         "NOT_A_CUSTOMER_FEATURE": 1
       }
     },
@@ -7410,8 +7410,8 @@
       "primaryEpic": "E07",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_sealReview_v1; also gated by LICENCE_NOT_ENABLED.",
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (ft_sealReview_v1) but is disabled by default: LICENCE_NOT_ENABLED.",
       "gates": [
         "LICENCE_NOT_ENABLED"
       ],
@@ -7437,20 +7437,23 @@
       },
       "implementation": [
         "docs/enterprise/WS1_ACCESS_GOVERNANCE_R77.md",
+        "docs/enterprise/WS5_SHELL_MOUNT_R77.md",
         "src/domain/enterprise/attestation/ledger.ts",
         "src/infra/enterprise/attestationService.ts",
         "src/resolvers/enterprise/modules/attestation.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_sealReview_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_sealReview_v1 <- gadget attestationPanel.ts",
       "entries": [
         {
           "spec": "r:ft_sealReview_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/attestationPanel.ts"
+          ],
           "class": "ADMIN_LICENSED",
           "capability": "REVIEW",
           "tier": "PAID",
@@ -7474,8 +7477,10 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
+        "tests/domain/enterprise/attestation/attestationPanel.dom.test.ts",
         "tests/domain/enterprise/attestation/ledger.test.ts",
-        "tests/runtime/acceptance/43_attestation_ledger_ws1.test.ts"
+        "tests/runtime/acceptance/43_attestation_ledger_ws1.test.ts",
+        "tests/runtime/acceptance/ws5_shell_attestation_path.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
@@ -12201,15 +12206,20 @@
       "primaryEpic": "E13",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_exportAttestationLedger_v1.",
+      "state": "CANDIDATE_REACHABLE",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_exportAttestationLedger_v1.",
       "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "DEFERRED",
       "productionDeployed": false,
       "productionTreeCheck": {
         "productionSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
-        "entries": [],
+        "entries": [
+          {
+            "spec": "r:ft_exportAttestationLedger_v1",
+            "inProductionTree": false
+          }
+        ],
         "treeEntriesPresent": false,
         "implementationFilesInProductionTree": "NONE",
         "r64StatusClaim": "DEFERRED",
@@ -12218,7 +12228,7 @@
       "releasedIn": "NOT VERIFIED IN PRODUCTION 3.0.0 (candidate source and/or not a customer-reachable ungated entry)",
       "maturity": {
         "IMPLEMENTED": true,
-        "LOCALLY_REACHABLE": false,
+        "LOCALLY_REACHABLE": true,
         "CI_PROVEN": false,
         "HOSTED_PROVEN": false,
         "PRODUCTION_DEPLOYED": false,
@@ -12230,14 +12240,16 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_exportAttestationLedger_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_exportAttestationLedger_v1 <- gadget attestationPanel.ts",
       "entries": [
         {
           "spec": "r:ft_exportAttestationLedger_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/attestationPanel.ts"
+          ],
           "class": "ADMIN",
           "capability": "EXPORT_EVIDENCE",
           "tier": "FREE_FLOOR",
@@ -12267,7 +12279,7 @@
       "knownLimitations": "Evidence vault and advanced scoring not built.",
       "remainingWork": "Evidence vault and advanced scoring not built.",
       "commercialRelevance": "FREE_FLOOR",
-      "maturityLabel": "IMPLEMENTED"
+      "maturityLabel": "LOCALLY_REACHABLE"
     },
     {
       "id": "P11",
@@ -14132,7 +14144,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, changesPanel.ts, RemediationSection.ts, configComparisonPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
+      "entryPoint": "gadget component ReviewPanel (mounted by accessIntelligence.ts, changesPanel.ts, RemediationSection.ts, attestationPanel.ts, configComparisonPanel.ts, licenceReview.ts, main.ts, migrationReadiness.ts); gadget component ReviewToolbar (mounted by main.ts)",
       "entries": [
         {
           "spec": "g:ReviewPanel",
@@ -14143,6 +14155,7 @@
             "src/gadget-ui/src/accessIntelligence.ts",
             "src/gadget-ui/src/changesPanel.ts",
             "src/gadget-ui/src/components/RemediationSection.ts",
+            "src/gadget-ui/src/governance/attestationPanel.ts",
             "src/gadget-ui/src/governance/configComparisonPanel.ts",
             "src/gadget-ui/src/licenceReview.ts",
             "src/gadget-ui/src/main.ts",
