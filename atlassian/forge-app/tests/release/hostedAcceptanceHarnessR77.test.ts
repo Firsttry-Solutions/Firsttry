@@ -10,10 +10,10 @@ import { acceptanceRefusals, runAcceptance, scenariosFor, cliAllowed, CLASS_EXEC
 
 const APP = join(__dirname, '../..');
 const registry = JSON.parse(readFileSync(join(APP, 'tools/variants/variants.json'), 'utf8'));
-const APPID = 'ari:cloud:ecosystem::app/aaaaaaaa-1111-2222-3333-444444444444'; const SITE = 'https://synthetic-test.atlassian.net'; const TOKEN = 'TOKEN-VALUE-FOR-TEST-ONLY-123';
+const APPID = 'ari:cloud:ecosystem::app/aaaaaaaa-1111-2222-3333-444444444444'; const SITE = 'https://synthetic-test.atlassian.net'; const SENTINEL = 'NOT-A-REAL-CREDENTIAL';
 const WIRED = Object.keys(registry.variants).filter((v) => registry.variants[v].overlay);
 const buildOf = (variant: string, over: Record<string, unknown> = {}) => ({ variant, outputAppId: APPID, environment: 'staging', nonProduction: true, deployed: false, signed: false, buildId: 'b'.repeat(32), sourceSha: 'c'.repeat(40), wires: [], ...over });
-const penv = { FORGE_API_TOKEN: TOKEN, FORGE_EMAIL: 'owner@example.invalid' };
+const penv = { FORGE_API_TOKEN: SENTINEL, FORGE_EMAIL: 'owner@example.invalid' };
 const mkPorts = (answer: (argv: string[]) => { status: number; stdout: string } = (a) => ({ status: 0, stdout: `ok ${APPID.split('/')[1]} ENTERPRISE_ALERT_EGRESS ENTERPRISE_WRITE_RESTORE_FIELD ENTERPRISE_WRITE_TRASH_FIELD ENTERPRISE_WRITE_CONFIG_RESTORE ENTERPRISE_WRITE_ACCESS_REMOVAL ${a.join(' ')}`.replace(/--since|logs/g, '') })) => {
   const calls: { kind: string; arg: unknown }[] = [];
   return { calls, exec: async (argv: string[], childEnv: Record<string, string>) => { calls.push({ kind: 'exec', arg: { argv, childEnv } }); return answer(argv); }, http: async (m: string, url: string) => { calls.push({ kind: 'http', arg: { m, url } }); return { status: 200, text: '{"deploymentType":"Cloud"}' }; } };
@@ -59,9 +59,9 @@ describe('executed runs (against fakes)', () => {
     const ports = mkPorts(); const r = await runAcceptance(base(v, { ...ex, ports }));
     expect(r.ok, JSON.stringify(r.evidence.steps.filter((s: any) => s.status.startsWith('OBSERVED_UNEXP')))).toBe(true); expect(r.evidence.evidenceClass).toBe(CLASS_EXECUTED);
     const execs = ports.calls.filter((c) => c.kind === 'exec').map((c: any) => c.arg); expect(execs.length).toBeGreaterThan(0);
-    for (const e of execs) { expect(cliAllowed(e.argv), e.argv.join(' ')).toBe(true); expect(e.argv.join(' ')).not.toContain(TOKEN); expect(Object.keys(e.childEnv).sort()).toEqual(['FORGE_API_TOKEN', 'FORGE_EMAIL']); }
+    for (const e of execs) { expect(cliAllowed(e.argv), e.argv.join(' ')).toBe(true); expect(e.argv.join(' ')).not.toContain(SENTINEL); expect(Object.keys(e.childEnv).sort()).toEqual(['FORGE_API_TOKEN', 'FORGE_EMAIL']); }
     expect(ports.calls.filter((c) => c.kind === 'http').every((c: any) => c.arg.m === 'GET' && c.arg.url.startsWith(SITE))).toBe(true);
-    expect(JSON.stringify(r.evidence)).not.toContain(TOKEN); expect(JSON.stringify(r.evidence)).not.toContain('owner@example.invalid'); expect(r.evidence.tokenPresent).toBe(true);
+    expect(JSON.stringify(r.evidence)).not.toContain(SENTINEL); expect(JSON.stringify(r.evidence)).not.toContain('owner@example.invalid'); expect(r.evidence.tokenPresent).toBe(true);
     expect(r.evidence.steps.filter((s: any) => s.kind === 'manual').every((s: any) => s.status === 'MANUAL_PENDING')).toBe(true); expect(r.evidence.summary.manualPending).toBeGreaterThan(0);
     for (const s of r.evidence.steps.filter((x: any) => x.kind !== 'manual')) { expect(s.outputSha256).toMatch(/^[0-9a-f]{64}$/); expect(s).not.toHaveProperty('output'); expect(s).not.toHaveProperty('stdout'); }
   });
@@ -69,10 +69,10 @@ describe('executed runs (against fakes)', () => {
     const mk = (answer: (a: string[]) => { status: number; stdout: string }) => runAcceptance(base('ops-journey', { ...ex, ports: mkPorts(answer) }));
     expect((await mk(() => ({ status: 1, stdout: '' }))).ok).toBe(false);
     const logsBad = await mk((a) => ({ status: 0, stdout: a[1] === 'logs' ? 'x WRITE_APPLIED y' : `${APPID.split('/')[1]} ENTERPRISE_WRITE_TRASH_FIELD` })); expect(logsBad.ok).toBe(false); expect(logsBad.evidence.steps.find((s: any) => s.id === 'V-T2.logs').forbiddenSeen).toBe(1);
-    const threw = await runAcceptance(base('ops-journey', { ...ex, ports: { ...mkPorts(), exec: async () => { throw new Error(`boom ${TOKEN}`); } } })); expect(threw.ok).toBe(false); expect(JSON.stringify(threw.evidence)).not.toContain(TOKEN);
+    const threw = await runAcceptance(base('ops-journey', { ...ex, ports: { ...mkPorts(), exec: async () => { throw new Error(`boom ${SENTINEL}`); } } })); expect(threw.ok).toBe(false); expect(JSON.stringify(threw.evidence)).not.toContain(SENTINEL);
   });
   it('token text in command output is redacted before it is digested and never recorded', async () => {
-    const r = await runAcceptance(base('ops-journey', { ...ex, ports: mkPorts((a) => ({ status: 0, stdout: `${APPID.split('/')[1]} ENTERPRISE_WRITE_TRASH_FIELD ${TOKEN} ${a[1]}` })) })); expect(JSON.stringify(r.evidence)).not.toContain(TOKEN);
+    const r = await runAcceptance(base('ops-journey', { ...ex, ports: mkPorts((a) => ({ status: 0, stdout: `${APPID.split('/')[1]} ENTERPRISE_WRITE_TRASH_FIELD ${SENTINEL} ${a[1]}` })) })); expect(JSON.stringify(r.evidence)).not.toContain(SENTINEL);
   });
   it('operator attestation is recorded as OPERATOR_ATTESTED, never as a harness pass; an attested FAIL fails the run', async () => {
     const r = await runAcceptance(base('alerting-egress', { ...ex, attest: { A1: 'PASS', A2: 'FAIL', 'V-T0': 'MAYBE' } })); const s = (id: string) => r.evidence.steps.find((x: any) => x.id === id);

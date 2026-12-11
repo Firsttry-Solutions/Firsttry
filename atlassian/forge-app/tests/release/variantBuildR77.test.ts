@@ -180,7 +180,7 @@ describe('overlay: the shipped source and manifest are byte-unchanged; the stage
 });
 
 describe('overlay: the local offline bundler probe (esbuild over every handler entry plus tsc --noEmit on the staged tree)', () => {
-  const MARK: Record<string, string[]> = { 'ops-journey': ['createJourneyPort', 'createJiraConfigRestoreAdapter'], 'ops-restore': ['createJiraConfigRestoreAdapter'], 'ops-access-removal': ['createJiraAccessRemovalAdapter'], 'write-restore-field': ['forgeRestoreFieldWritePort'], 'alerting-egress': ['forgeWebhookPort'] };
+  const MARK: Record<string, string[]> = { 'ops-journey': ['createJourneyPort', 'createJiraConfigRestoreAdapter'], 'ops-restore': ['createJiraConfigRestoreAdapter'], 'ops-access-removal': ['createJiraAccessRemovalAdapter', 'createJiraConfigRestoreAdapter'], 'write-restore-field': ['forgeRestoreFieldWritePort'], 'alerting-egress': ['forgeWebhookPort'] };
   const ALLM = ['createJourneyPort', 'forgeRestoreFieldWritePort', 'forgeWebhookPort', 'createJiraConfigRestoreAdapter', 'createJiraAccessRemovalAdapter'];
   it('the SHIPPED tree bundles with 0 errors and contains none of the variant wiring', async () => {
     const r = await probe({ stageApp: APP, typecheck: false, markers: ALLM }); if (r.unavailable) return;   // no esbuild installed: nothing to prove, nothing claimed
