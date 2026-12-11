@@ -108,7 +108,11 @@ Rollup by epic (primary epic of each row; a row listing several epics appears on
 - Pump steps (`PUMP_STEP_TIERS`): R.sweepRetention (FREE_FLOOR), A.reconcileDrafts (FREE_FLOOR), D.expireDueExceptions (FREE_FLOOR), D.reevaluateAfterCollection (PAID), H.reconcileRemediationHistory (FREE_FLOOR), P.privacyMaintenance (FREE_FLOOR), P.backfillPriorityIndex (FREE_FLOOR), V.recordObservedVerification (PAID), E.evaluateExceptions (PAID), B.generateBriefings (PAID), C.advanceDueRecurrences (PAID). The hourly pump opt-in default is OFF; a gadget caller for the opt-in key `ft_setCollectionFlags_v1` exists: **true**.
 - Manifest declares a `licensing` block: **false**. Manifest functions: get-status-snapshot-fn -> gadget-resolver.handler (exported: true); ft-collection-pump-fn -> enterprise/scheduled.handler (exported: true); ft-collect-consumer-fn -> enterprise/consumer.handler (exported: true).
 - Free-floor features (`capabilityTiers.ts`): COLLECT_MANUAL, COVERAGE_VIEW, DELETE_STORED_EVIDENCE, EXPORT_PACK_V4, EXPORT_PACK_V5, EXPORT_STORED_EVIDENCE, OFFLINE_VERIFICATION, READ_STORED_EVIDENCE, RECHECK_LIFECYCLE. Paid features: APPROVAL_WORKFLOW, AUDIT_HISTORY, COLLECT_SCHEDULED, COMPARISON_DRIFT, EXCEPTION_WORKFLOW, REMEDIATION_DISCOVERY, REMEDIATION_TRACKING, RETENTION_CONFIGURATION, REVIEW_WORKFLOW.
+<<<<<<< HEAD
 - Portability (XP21): `src/domain` 274 TS files, 0 import `@forge`. Static import closure of the shipped entries (backend handlers + gadget main): 556 source files.
+=======
+- Portability (XP21): `src/domain` 269 TS files, 0 import `@forge`. Static import closure of the shipped entries (backend handlers + gadget main): 551 source files.
+>>>>>>> origin/dev/r77-opexec-governed-writes
 
 ## Gaps in the current matrix
 
