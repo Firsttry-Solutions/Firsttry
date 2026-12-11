@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export LC_ALL=C
-REQ="contact@firsttry.run"
+REQ="contact.us@opsiq.solutions"
 
-# Validator: enforce contact@firsttry.run as sole non-example email in live docs
-# Exclusion: docs/audit_reports/** (deterministic path-based, non-bypassable)
-# Rationale: Audit reports document enforcement metadata; not live user-facing docs
+# Validator: enforce contact.us@opsiq.solutions (provisional common contact, owner decision
+# 2026-12-11) as the sole non-example email in the PUBLISHED docs.
+# Scope: the markdown files named in docs/public-docs-allowlist.json (the only docs/ files that
+# the Pages workflow publishes). Engineering records under docs/ and repository root files are not
+# live user-facing documents and are not checked here.
 
-DOC_FILES="$(git ls-files | grep -E '^(docs/.*\.md|[^/]+\.md)$' \
-  | grep -vE '^docs/audit_reports/')"
+PUBLISHED="$(node -e "
+const m=JSON.parse(require('fs').readFileSync('docs/public-docs-allowlist.json','utf8'));
+m.publish.filter(f=>f.endsWith('.md')).forEach(f=>console.log('docs/'+f));
+")"
+DOC_FILES="$(printf '%s\n' "$PUBLISHED" | sort -u | grep -v '^$')"
 
 if [ -z "$DOC_FILES" ]; then
   echo "PASS DOC EMAIL IDENTITY: no live docs to check"

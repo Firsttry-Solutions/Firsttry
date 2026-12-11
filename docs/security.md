@@ -1,255 +1,48 @@
----
-title: Security
-permalink: /security/
----
-
-> **Source of truth**  
-> This document mirrors the content used for Atlassian Marketplace review.  
-> Any functional claims are constrained by the app manifest, scopes, and runtime behavior.
-
 # Security
 
-**App**: FirstTry Audit Evidence for Jira  
-**Version**: 2.14.0  
-**Last Updated**: 2026-02-10
+**App**: FirstTry - Audit Evidence Snapshot for Jira (Atlassian Forge app, Jira Cloud)  
+**Applies to**: release 3.0.0  
+**Last updated**: 2026-12-11
 
----
+This page describes what the app does and does not do, and where its limits are. It is not a certification and not an attestation.
 
-## Security Posture
+## What the app does
 
-This document describes the security characteristics of the FirstTry Audit Evidence for Jira app. 
+A Jira administrator selects **Refresh now** to collect an access evidence snapshot of the Jira site (administration page: Jira settings, Apps, FirstTry Evidence, or the dashboard gadget). The app stores the result in Atlassian Forge app storage and lets an administrator export it as an evidence pack or start a deletion.
 
-**Important**: This app does not claim security certifications (e.g., SOC2, ISO 27001) or compliance attestations (e.g., GDPR compliant). Security is provided by the Atlassian Forge platform on which this app runs.
+## Permissions (scopes)
 
----
+The app declares three scopes:
 
-## Read-Only Guarantee
+- `read:jira-work`: read projects, project roles, groups and permission schemes.
+- `read:jira-user`: read the user list and group membership to count and classify accounts. Account ID, display name, e-mail address and account type are read in memory during a collection.
+- `storage:app`: keep snapshots and related records in the app's own Forge storage.
 
-This app is **read-only** and does not perform write, delete, or admin operations on your Jira data.
+The app has no Jira write scope. See [Permissions and scopes](PERMISSIONS_AND_SCOPES.md).
 
-**Permission Scopes Requested**:
-- `storage:app` - Forge platform storage (app-scoped, isolated)
-- `read:jira-work` - Read Jira work items (no write capability)
+## Properties
 
-**Permission Scopes NOT Requested**:
-- ❌ `write:jira-work` - No write operations
-- ❌ `delete:jira-work` - No delete operations
-- ❌ `admin:jira-work` - No admin operations
-- ❌ `write:jira-user` - No user modifications
-- ❌ `admin` - No administrative access
+- **Administrator-only actions**: collecting, exporting and deleting evidence require a Jira administrator, checked on the server for every request.
+- **Network**: the app declares no external network permission and no remote endpoint. Under the Forge permission model the app is therefore not permitted to call hosts outside Atlassian. The app has no web triggers and no scheduled triggers. A source scan exists as a cross-check; it is lexical and is not proof that no call can be made.
+- **Platform security**: runtime isolation, storage isolation, encryption and tenant isolation are provided by the Atlassian Forge platform. The app adds no encryption of its own.
+- **Evidence pack**: the pack lists a SHA-256 digest for every file, and an offline verifier is included. Verification shows that the files are consistent and unmodified; it does not show who produced the pack. The pack is unsigned.
 
-**Verification**: See `manifest.yml` in app source code for declared permission scopes.
+## Limits and known issues in release 3.0.0
 
----
+- **Deletion**: in-app deletion does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in a synthetic test only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.
+- **Integrity chain**: that every snapshot is registered in the app's SHA-256 hash chain has not been verified for release 3.0.0. The chain does not prevent a Jira administrator or Atlassian from deleting or altering stored records.
+- **Project coverage**: the app reports the projects it can see. It does not verify that every project on a site was read. Compare the projects in the evidence with the projects in Jira by project key before relying on an absence of findings.
+- **Personal data**: the statement that the app handles no personal data is not made. See the [Privacy Policy](privacy.html).
+- **Logs**: log content on the platform is subject to Atlassian's own retention.
 
-## Minimal Scopes
+## What is not claimed
 
-This app requests **only the minimum scopes** required for functionality.
+The app holds no security certification and no attestation. No independent audit or penetration test is claimed. No availability or response-time commitment is made. The app does not determine whether a Jira site complies with any standard.
 
-### `storage:app` - Why This Is Needed
+## Reporting a vulnerability
 
-**Purpose**: Store governance snapshot metadata within Forge platform storage.
+Send a private report to **contact.us@opsiq.solutions** with "Security" in the subject line. Describe the issue and how to reproduce it. Do not include evidence packs, account data or secrets, and please do not disclose the issue publicly before we have had a chance to fix it. See the [vulnerability disclosure policy](vulnerability-disclosure.md). Report problems in Atlassian Forge or Jira Cloud themselves to Atlassian.
 
-**What Is Stored**:
-- Governance snapshot (JSON object, metadata only)
-- Install timestamp marker
-- Audit ledger
+## Related pages
 
-**Storage Isolation**: Forge `storage:app` is app-scoped. Only this app can access its own storage. Other apps cannot access this app's storage.
-
-**Storage Location**: Atlassian Forge platform (managed by Atlassian, within Atlassian infrastructure).
-
-### `read:jira-work` - Why This Is Needed
-
-**Purpose**: Read Jira work items to generate governance dashboard metadata.
-
-**What Is Accessed**:
-- Project metadata
-- Issue counts and aggregates
-- Workflow states
-
-**What Is NOT Accessed**:
-- User passwords or credentials
-- Data outside the installing user's permission scope
-
-**Access Method**: API calls via `@forge/api` (Forge SDK). Calls execute with installing user's permissions.
-
----
-
-## No External Network Requests
-
-This app **does not make external network requests** beyond Jira APIs provided by the Forge platform.
-
-**Code Scan Confirmation**:
-A repository network-surface scan confirmed:
-- ✅ No `fetch()` to external domains
-- ✅ No webhook calls to external services
-- ✅ No external API integrations
-- ✅ No data export to third-party services
-
-**All Network Calls**: Limited to Jira REST APIs via `@forge/api` (runs within Forge sandbox).
-
-**Manifest Confirmation**:
-- ✅ No `webtrigger` declarations (no HTTP endpoints exposed)
-- ✅ No `scheduledTrigger` declarations (no background jobs)
-
-See [Privacy Policy](/Firsttry/privacy/) for data handling details.
-
----
-
-## Sandboxed Execution
-
-This app runs on the **Atlassian Forge platform**, which provides:
-
-- **Runtime Isolation**: App code executes in a sandboxed Node.js environment
-- **API Gateway**: All Jira API calls mediated by Forge platform
-- **Storage Isolation**: App-scoped storage (other apps cannot access)
-- **Network Restrictions**: No external network access beyond Forge-provided APIs
-
-**Forge Platform Security**: Managed by Atlassian. See [Atlassian Forge Security](https://developer.atlassian.com/platform/forge/security-overview/).
-
----
-
-## Data Security
-
-### Data at Rest
-
-**Forge Platform Storage**:
-- Encrypted by Atlassian Forge platform (platform-managed encryption)
-- App does not implement additional encryption beyond Forge defaults
-
-**No External Storage**:
-- No external databases
-- No third-party cloud storage services
-
-### Data in Transit
-
-**Jira API Calls**:
-- HTTPS/TLS (enforced by Forge platform)
-- API calls via `@forge/api` SDK (Forge-managed)
-
-**No Custom Network Code**:
-- App does not implement custom HTTP clients
-- All network I/O via Forge SDK
-
----
-
-## Authentication and Authorization
-
-**No Custom Auth**:
-- App does not implement authentication mechanisms
-- All auth handled by Atlassian Forge platform
-
-**Permission Enforcement**:
-- `read:jira-work` API calls execute with installing user's permissions
-- Users can only access data they have permission to view in Jira
-
-**No Credential Storage**:
-- App does not store user passwords, tokens, or credentials
-- Forge platform manages authentication tokens
-
----
-
-## Logging and Monitoring
-
-**Structured Logging**:
-The app logs structured markers (`[FT_*]`) to Forge platform logs for debugging:
-- `[FT_RESOLVER_ENTRY]` - Resolver invocations
-- `[FT_INSTALLED_TRIGGER_START]` - Install handler
-- `[FT_STORAGE_FAIL]` - Storage errors
-
-**Log Access**:
-- Accessible to app developer via Forge CLI (with proper authentication)
-- Subject to Atlassian's Forge log retention policies
-
-**No PII in Logs**:
-- Logs do not intentionally include personal identifiable information (PII)
-- Logs may contain snapshot IDs, timestamps, and diagnostic markers
-
----
-
-## Vulnerability Reporting
-
-To report a security vulnerability:
-
-**Email**: `contact@firsttry.run`  
-**Subject**: `[SECURITY] Vulnerability Report`
-
-**Please Include**:
-- Description of vulnerability
-- Steps to reproduce
-- Potential impact assessment
-- Your contact information
-
-**Response Time**: Acknowledged within 2 business days for critical security issues.
-
-**Do NOT**:
-- Post vulnerabilities publicly (e.g., Marketplace reviews, forums)
-- Exploit vulnerabilities in production systems
-
----
-
-## Known Limitations
-
-### Not Currently Implemented
-
-- **No data export API**: Snapshot export not available
-- **No manual deletion**: Cannot delete individual snapshots (uninstall app to delete all data)
-- **No access logs**: App does not log user access to dashboard gadget
-
-### Forge Platform Limitations
-
-- **Log retention**: Subject to Atlassian Forge log retention policies (outside app control)
-- **Storage encryption**: Uses Forge platform defaults (no custom encryption keys)
-
----
-
-## Security Claims NOT Made
-
-This app **does NOT claim**:
-- ❌ Security certifications (e.g., SOC2, ISO 27001, PCI-DSS)
-- ❌ Compliance attestations (e.g., GDPR compliant, HIPAA compliant)
-- ❌ Independent security audits or penetration testing
-- ❌ Uptime or availability guarantees
-- ❌ Data loss prevention guarantees
-- ❌ Incident response SLAs beyond support acknowledgment times
-
-**Security Responsibility**: Primarily provided by Atlassian Forge platform. This app operates within Forge security boundaries.
-
----
-
-## Dependency Security
-
-**Forge SDK Dependencies**:
-- `@forge/api` (v7.0.0)
-- `@forge/resolver` (v1.7.1)
-- `@forge/bridge` (v5.11.0)
-
-**Dependency Updates**: App uses Forge SDK versions provided by Atlassian. SDK security patches managed by Atlassian.
-
-**No External Dependencies**: App does not include third-party npm packages for network, analytics, or data processing (beyond Forge SDK).
-
----
-
-## Attestation Availability
-
-**Code Transparency**: Source code structure and manifest visible to Atlassian Marketplace reviewers during listing review.
-
-**No Public Source**: Source code not currently published as open source.
-
-**Audit Reports**: Not available. No independent security audits conducted.
-
----
-
-## Additional Resources
-
-- [Privacy Policy](/Firsttry/privacy/) - Data handling and privacy
-- [Support](/Firsttry/support/) - Support contact and response times
-- [Homepage](/Firsttry/) - App capabilities and limitations
-- [Atlassian Forge Security Overview](https://developer.atlassian.com/platform/forge/security-overview/)
-
----
-
-**Security Contact**: `contact@firsttry.run`  
-**Last Updated**: 2026-02-10  
-**App Version**: 2.14.0
+[Privacy](privacy.html) | [Support](support.md) | [Subprocessors](subprocessors.md) | [Atlassian Forge security overview](https://developer.atlassian.com/platform/forge/security-overview/)

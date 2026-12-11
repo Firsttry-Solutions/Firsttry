@@ -1,191 +1,52 @@
-# Installation Guide — FirstTry
+# Installation
 
-**Version**: 2.14.0  
-**Last Updated**: 2026-03-09
+**App**: FirstTry - Audit Evidence Snapshot for Jira (release 3.0.0, Jira Cloud)  
+**Last updated**: 2026-12-11
 
----
+This guide is for Jira site administrators. Installing, updating and approving permissions require the Jira site administrator role.
 
-## Quick Start
+## Install
 
-### Prerequisites
+1. Open the app's listing on the Atlassian Marketplace for Jira Cloud and select **Get it now**.
+2. Review and approve the three permissions the app requests (see below).
+3. In Jira, open **Settings**, **Apps**, **Manage apps** and confirm the app is enabled.
 
-- Jira Cloud instance with admin or app management access
-- Active Atlassian account
-- (FirstTry does not require any configuration — it works immediately after installation)
+## Permissions the app requests
 
-### Installation Steps
+| Permission | Why |
+|---|---|
+| `read:jira-user` | Count and classify accounts during a collection. Account ID, display name and e-mail address are read in memory. |
+| `read:jira-work` | Read projects, project roles, groups and permission schemes (read-only). |
+| `storage:app` | Keep snapshots and related records in the app's own Atlassian Forge storage. |
 
-1. **Navigate to Atlassian Marketplace**
-   - Go to your Jira Cloud instance
-   - Select **Settings** (gear icon) > **Apps**
-   - Click **Find new apps**
+The app has no Jira write access and declares no external network permission. See [Permissions and scopes](PERMISSIONS_AND_SCOPES.md) and the [Privacy Policy](privacy.html).
 
-2. **Search for FirstTry**
-   - In the search box, type "FirstTry"
-   - Select **FirstTry — Audit Evidence Snapshot for Jira**
+## Update from an earlier release
 
-3. **Install the App**
-   - Click **Get it free** or **Free trial** (if applicable)
-   - Review the permissions (read-only scopes)
-   - Click **Install**
-   - Accept the terms and confirm
+Release 3.0.0 asks for permissions that release 2.2.0 did not, so it is not applied automatically. A Jira site administrator must approve the update in Jira (Apps, Manage apps). Atlassian does not send an e-mail for this approval. Until an administrator approves, the site stays on its current release. See Atlassian's documentation on [managing an installed app](https://support.atlassian.com/organization-administration/docs/managing-an-installed-app/) and [Forge app versions](https://developer.atlassian.com/platform/forge/versions/).
 
-4. **Verify Installation**
-   - Return to **Apps** > **Manage apps**
-   - Search for "FirstTry"
-   - Confirm status shows **Enabled**
+## First collection
 
----
+1. As a Jira administrator, open **Jira settings, Apps, FirstTry Evidence**, or add the gadget "FirstTry: Audit Evidence for Jira" to a Jira dashboard.
+2. A new installation shows an empty state, because nothing has been collected yet. Select **Refresh now**.
+3. Wait for the collection to finish; a larger site takes longer. The page then shows the snapshot.
 
-## Permissions & Scopes
+Before you rely on the absence of a finding, compare the projects in the evidence with the projects in Jira by project key. In release 3.0.0 the app reports the projects it can see and does not verify that every project on the site was read. See the [User guide](user-guide.md).
 
-FirstTry requests minimal read-only scopes:
+## Uninstall
 
-| Scope | Purpose | Why Required |
-|-------|---------|--------------|
-| `read:jira-work` | Read issue data | Core functionality — access to Jira project and issue metadata |
-| `read:jira-user` | Identify current user | User-specific preferences and access control |
-| `storage:app` | Store user preferences | Persist display settings and preferences across sessions |
+1. In Jira, open **Settings**, **Apps**, **Manage apps**.
+2. Select the app and choose **Uninstall**.
 
-**No write scopes requested** — FirstTry is read-only and cannot modify Jira data.
+Atlassian removes the app's Forge storage when the app is uninstalled. Soft-deleted copies and backups that Atlassian keeps follow Atlassian's own retention policy, which FirstTry Solutions cannot shorten and does not state a deadline for. Evidence packs you downloaded are files you hold; delete them separately.
 
----
+In-app deletion has a known limit in release 3.0.0: it does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in a synthetic test only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.
 
-## Post-Installation
+## Requirements
 
-### 1. Grant App Access (if required)
+- Jira Cloud. Jira Data Center and Jira Server are not supported.
+- A Jira site administrator to install, update and approve permissions; a Jira administrator to collect, export and delete evidence.
 
-If your Jira workspace requires app approval:
+## Help
 
-1. Go to **Settings** > **Security** > **Apps**
-2. Look for **FirstTry — Audit Evidence Snapshot for Jira** in pending approvals
-3. Click **Approve** to enable the app
-4. Select which projects FirstTry can access (or select "All projects")
-
-### 2. Verify Access
-
-1. Go to any Jira issue
-2. Look for the **FirstTry** panel/section in the issue view
-3. If you see the FirstTry interface, installation is successful
-4. If not, check [Troubleshooting](#troubleshooting) below
-
-### 3. Configure User Preferences (Optional)
-
-FirstTry automatically loads with default settings. To customize:
-
-1. Open any issue with FirstTry installed
-2. Look for the **Settings** icon (⚙️) in the FirstTry interface
-3. Adjust display preferences (theme, detail level, etc.)
-4. **Settings are saved automatically** and sync across sessions
-
----
-
-## Uninstallation
-
-To remove FirstTry:
-
-1. Go to **Settings** > **Apps** > **Manage apps**
-2. Find **FirstTry — Audit Evidence Snapshot for Jira**
-3. Click **...** (more options) > **Uninstall**
-4. Confirm uninstallation
-5. Atlassian removes the app's Forge storage when the app is uninstalled
-
-**Data Deletion Timeline**: The timing of removal, including any soft-deleted copies or backups that Atlassian keeps, is governed by Atlassian's Forge platform retention policy. FirstTry does not control it and does not state a deletion deadline.
-
----
-
-## System Requirements
-
-### Supported Jira Versions
-
-- **Jira Cloud** (latest version) ✅ Supported
-- **Jira Server** ❌ Not supported (Jira Server reached end-of-life in 2024)
-- **Jira Data Center** ⚠️ Not supported (requires development in Jira Data Center SDK)
-- **Jira On-Premise** ❌ Not supported
-
-### Browser Compatibility
-
-| Browser | Version | Status |
-|---------|---------|--------|
-| Chrome | Latest 2 versions | ✅ Supported |
-| Firefox | Latest 2 versions | ✅ Supported |
-| Safari | Latest 2 versions | ✅ Supported |
-| Edge | Latest 2 versions | ✅ Supported |
-
-### Network Requirements
-
-- **No external network calls** — FirstTry does not require outbound internet access
-- All processing occurs within Atlassian Forge (AWS-hosted)
-- Zero egress policy enforced
-
----
-
-## Troubleshooting Installation
-
-### App Does Not Appear After Installation
-
-**Problem**: Installed app but cannot find FirstTry in Jira interface
-
-**Solutions**:
-
-1. **Refresh Jira**
-   - Clear browser cache (Ctrl+Shift+Delete or Cmd+Shift+Delete)
-   - Reload Jira (F5 or Cmd+R)
-
-2. **Check Installation Status**
-   - Go to **Settings** > **Apps** > **Manage apps**
-   - Search for "FirstTry"
-   - Verify status is **Enabled** (not "Pending" or "Disabled")
-
-3. **Verify Project Access**
-   - Go to an issue in a project where you have access
-   - FirstTry panel may not appear in restricted projects
-
-4. **Browser Compatibility**
-   - Switch to Chrome or Firefox and retry
-   - Clear all cookies for Jira domain
-
-### Permission Denied / Scope Error
-
-**Problem**: "FirstTry requires additional permissions" or scope rejection dialog
-
-**Solutions**:
-
-1. **Re-approve Permissions**
-   - Go to **Settings** > **Apps**
-   - Locate FirstTry in pending approvals
-   - Click **Approve** and select affected projects
-
-2. **Check Admin Status**
-   - Ensure your account has Jira admin or app management rights
-   - Contact workspace admin if not
-
-3. **Re-install App**
-   - Uninstall FirstTry (Settings > Apps > Uninstall)
-   - Wait 30 seconds
-   - Reinstall from marketplace
-
-### Support
-
-If installation issues persist:
-
-1. Consult [docs/marketplace/MARKETPLACE_SUPPORT_SLA.md](marketplace/MARKETPLACE_SUPPORT_SLA.md)
-2. Check [troubleshooting.md](troubleshooting.md) for common issues
-3. File an issue on [GitHub Issues](https://github.com/firsttry-io/jira-audit-app/issues)
-4. Contact security team: [security@firsttry.solutions](mailto:security@firsttry.solutions) (for security-related issues only)
-
----
-
-## Next Steps
-
-After successful installation:
-
-1. **Read the User Guide** — [user-guide.md](user-guide.md) covers all features in detail
-2. **Explore Audit Metrics** — Navigate to an issue and review the FirstTry interface
-3. **Customize Preferences** — Adjust display settings to your workflow
-4. **Learn About Data** — See [docs/MARKETPLACE_DATA_FLOW.md](marketplace/MARKETPLACE_DATA_FLOW.md) for how FirstTry processes and stores data
-
----
-
-**Version**: 2.14.0  
-**Last Reviewed**: 2026-03-09
+See [Support](support.md). Contact: contact.us@opsiq.solutions.
