@@ -28,7 +28,7 @@ const mod = (over: Partial<EnterpriseResolverModule> = {}): EnterpriseResolverMo
 
 describe('the registry', () => {
   it('R67: ENTERPRISE_MODULES holds the runtime modules with no gap; an EMPTY list still defines nothing, never evaluates the deps provider and does not throw', () => {
-    expect(ENTERPRISE_MODULES.map((m) => m.name)).toEqual(['storage', 'collection', 'campaigns', 'decisions', 'reporting', 'policy', 'inventory', 'extended-datasets', 'config-snapshots', 'write-restore-field', 'migration', 'changes-since-review', 'access-intelligence', 'licence-review', 'remediation', 'privacy', 'verification-policy', 'policy-upgrade', 'governance-views', 'auditor-access', 'roleadmin', 'audit-retention', 'evidence-retention', 'signing-keys', 'attestation', 'alerting', 'ops-journey', 'ops-restore-journey', 'ops-access-journey', 'ops-recert-journey', 'ops-deploy-journey']);
+    expect(ENTERPRISE_MODULES.map((m) => m.name)).toEqual(['storage', 'collection', 'campaigns', 'decisions', 'reporting', 'policy', 'inventory', 'extended-datasets', 'config-snapshots', 'write-restore-field', 'migration', 'changes-since-review', 'access-intelligence', 'licence-review', 'remediation', 'privacy', 'verification-policy', 'policy-upgrade', 'governance-views', 'auditor-access', 'roleadmin', 'audit-retention', 'evidence-retention', 'signing-keys', 'attestation', 'alerting', 'ops-journey', 'ops-restore-journey', 'ops-access-journey', 'ops-recert-journey', 'ops-deploy-journey', 'ops-deploy-import']);
     expect(enterpriseGaps(ENTERPRISE_MODULES)).toEqual([]); expect(validateEnterpriseModules(ENTERPRISE_MODULES)).toEqual([]);
     const r = fakeResolver(); const provider = vi.fn();
     expect(registerEnterpriseModules(r, [], provider as never)).toEqual([]);

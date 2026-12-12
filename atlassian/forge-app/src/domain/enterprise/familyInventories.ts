@@ -19,7 +19,7 @@ export const ERASURE_INVENTORY: Readonly<Record<KeyFamilyId, ErasureDisposition>
   WRITE_CHANGE: R,
   EXTENDED_DATASET: N,
   /** R77 snapshots: configuration descriptors and opaque digests only; person data is refused at write and at read, so there is nothing to erase by identity. */
-  CONFIG_SNAPSHOT: N,
+  CONFIG_SNAPSHOT: N, IMPORTED_SOURCE: N,
   ALERTING: N,   // LMR-03: counts and opaque ids only; no personal data by design (delete-all and TTL remove it)
 });
 
@@ -39,7 +39,7 @@ export const EXPORT_INVENTORY: Readonly<Record<KeyFamilyId, ExportDisposition>> 
   WRITE_CHANGE: X,
   EXTENDED_DATASET: X,
   /** R77 snapshots are not part of any export in this release (stated). */
-  CONFIG_SNAPSHOT: X,
+  CONFIG_SNAPSHOT: X, IMPORTED_SOURCE: X,
   ALERTING: X,
 });
 
@@ -54,7 +54,7 @@ export const OPERATING_COST_INVENTORY: Readonly<Record<KeyFamilyId, CostRow>> = 
   AUDIT_RECORD: NM,
   WRITE_CHANGE: NM,
   EXTENDED_DATASET: NM,
-  CONFIG_SNAPSHOT: NM,
+  CONFIG_SNAPSHOT: NM, IMPORTED_SOURCE: NM,
   ALERTING: NM,
   AUDIT_EVENT: Object.freeze({ cellWritesPerMutation: 3, basis: 'MEASURED_LOCAL_HARNESS: 3 cells per event, 4 with attribution link, MANDATORY +1 intent write and +1 delete' }),
 });

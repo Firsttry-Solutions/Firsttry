@@ -129,6 +129,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_opsRecertCollect_v1: 'FREE_FLOOR', ft_opsRecertGet_v1: 'EVIDENCE_ACCESS', ft_opsRecertPropose_v1: 'NEW_PAID_WORK', ft_opsRecertApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsRecertExecute_v1: 'NEW_PAID_WORK', ft_opsRecertVerify_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsRecertMonitor_v1: 'NEW_PAID_WORK', ft_opsRecertEnable_v1: 'NEW_PAID_WORK', ft_opsRecertDisable_v1: 'FREE_FLOOR', ft_opsRecertCancel_v1: 'FREE_FLOOR',
   // R77 OPS-DEPLOY (cross-environment deployment journey; default OFF, not wired in production): table is OPS_DEPLOY_LAPSE_CLASS in resolvers/enterprise/modules/opsDeploy.ts, pinned equal by a test
   ft_opsDeployCollect_v1: 'FREE_FLOOR', ft_opsDeployGet_v1: 'EVIDENCE_ACCESS', ft_opsDeployPropose_v1: 'NEW_PAID_WORK', ft_opsDeployApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsDeployExecute_v1: 'NEW_PAID_WORK', ft_opsDeployVerify_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsDeployMonitor_v1: 'NEW_PAID_WORK', ft_opsDeployEnable_v1: 'NEW_PAID_WORK', ft_opsDeployDisable_v1: 'FREE_FLOOR', ft_opsDeployCancel_v1: 'FREE_FLOOR',
+  // R77 OPS-DEPLOY snapshot import (table is OPS_DEPLOY_IMPORT_LAPSE_CLASS in resolvers/enterprise/modules/opsDeployImport.ts, pinned equal by a test)
+  ft_opsDeployImport_v1: 'NEW_PAID_WORK', ft_opsDeployImports_v1: 'EVIDENCE_ACCESS', ft_opsDeployImportRevoke_v1: 'FREE_FLOOR',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',

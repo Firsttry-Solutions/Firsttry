@@ -76,6 +76,8 @@ export interface EnterpriseDeps {
   /** R77 OPS-RESTORE / OPS-ACCESS / OPS-RECERT journeys (ten keys each, over the C9 restore engine and the ACCESS_REMOVAL engine). NEVER set by the Forge shell in this branch: absent = every key answers ENTERPRISE_ADAPTER_NOT_WIRED and nothing is read or written. The recert member also carries the recertification data source (decision ledger events, presence observations). */
   readonly opsRestore?: import('./modules/journeyKit').JourneyWiring<import('../../domain/enterprise/writes/configRestore').ConfigRestoreWritePort>;
   readonly opsDeploy?: import('./modules/journeyKit').JourneyWiring<import('../../domain/enterprise/opintel/journeyItems').PresencePort>;
+  /** R77 OPS-DEPLOY snapshot IMPORT (three keys): the imported-source store and the owner's source tenant and trust policy (default-deny when absent). NEVER set by the Forge shell in this branch. */
+  readonly opsDeployImport?: import('./modules/opsDeployImport').DeployImportWiring;
   readonly opsAccess?: import('./modules/journeyKit').JourneyWiring<import('../../domain/enterprise/writes/accessRemoval').AccessRemovalWritePort>;
   readonly opsRecert?: import('./modules/opsRecert').RecertWiring;
   /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign writes naming a person are refused (ATTRIBUTION_STORE_UNAVAILABLE); legacy v1 is never written (R77). */

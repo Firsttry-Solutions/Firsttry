@@ -31,9 +31,9 @@ describe('ops-deploy variant: staged wiring, manifest delta, shipped files untou
   });
   it('a build leaves every shipped shell file and the shipped manifest byte-identical, and the staged tree differs only by deps.ts (+ the kept original)', () => {
     const SHELL = ['src/infra/enterprise/deps.ts', 'src/enterprise/scheduled.ts', 'src/infra/enterprise/forgeRuntime.ts', 'src/gadget-resolver.ts', 'manifest.yml']; const before = SHELL.map(sha);
-    const { out, r } = run(); expect(r.ok, JSON.stringify(r)).toBe(true); expect(SHELL.map(sha)).toEqual(before); expect(r.record).toMatchObject({ variant: 'ops-deploy', wires: ['deps.opsDeploy'], nonProduction: true, deployed: false, signed: false, adaptersWired: true });
+    const { out, r } = run(); expect(r.ok, JSON.stringify(r)).toBe(true); expect(SHELL.map(sha)).toEqual(before); expect(r.record).toMatchObject({ variant: 'ops-deploy', wires: ['deps.opsDeploy', 'deps.opsDeployImport'], nonProduction: true, deployed: false, signed: false, adaptersWired: true });
     expect(r.record.overlay.map((o: any) => o.target)).toEqual(['src/infra/enterprise/deps.ts']);
-    const deps = readFileSync(join(out, 'app/src/infra/enterprise/deps.ts'), 'utf8'); expect(deps).toMatch(/opsDeploy:/); expect(deps).not.toMatch(/opsRestore|opsAccess|opsRecert|opsJourney|writeRestore/); expect(deps).toMatch(/WRITE_CAPABILITY_TARGET_CHANGE/); expect(deps).toMatch(/resolveDeploySource/); expect(deps).toMatch(/allowWrites: \(\) => sw\.enabled\(\)/); expect(deps).toMatch(/restoreAccessPolicyProvider/);
+    const deps = readFileSync(join(out, 'app/src/infra/enterprise/deps.ts'), 'utf8'); expect(deps).toMatch(/opsDeploy:/); expect(deps).toMatch(/opsDeployImport: \{ store: imports/); expect(deps).not.toMatch(/opsRestore|opsAccess|opsRecert|opsJourney|writeRestore/); expect(deps).toMatch(/WRITE_CAPABILITY_TARGET_CHANGE/); expect(deps).toMatch(/resolveDeploySource/); expect(deps).toMatch(/allowWrites: \(\) => sw\.enabled\(\)/); expect(deps).toMatch(/restoreAccessPolicyProvider/);
     expect(readFileSync(join(out, 'app/src/infra/enterprise/deps.base.ts'), 'utf8')).toBe(readFileSync(join(APP, 'src/infra/enterprise/deps.ts'), 'utf8'));
   });
   it('the staged manifest adds ONLY lines to the shipped one (no scheduledTrigger, function, consumer, external or classic scope); the write scopes are exactly the documented set', () => {

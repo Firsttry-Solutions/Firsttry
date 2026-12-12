@@ -23,6 +23,7 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_opsRecertPropose_v1: 'OPS_RECERT_PLAN_REQUESTED', ft_opsRecertApprove_v1: 'OPS_RECERT_APPROVAL_REQUESTED', ft_opsRecertExecute_v1: 'OPS_RECERT_EXECUTION_REQUESTED', ft_opsRecertVerify_v1: 'OPS_RECERT_VERIFICATION_REQUESTED', ft_opsRecertMonitor_v1: 'OPS_RECERT_MONITORING_REQUESTED',
   ft_opsRecertCancel_v1: 'OPS_RECERT_CANCEL_REQUESTED', ft_opsRecertEnable_v1: 'OPS_RECERT_SWITCH_ON', ft_opsRecertDisable_v1: 'OPS_RECERT_SWITCH_OFF',
   ft_opsDeployPropose_v1: 'OPS_DEPLOY_PLAN_REQUESTED', ft_opsDeployApprove_v1: 'OPS_DEPLOY_APPROVAL_REQUESTED', ft_opsDeployExecute_v1: 'OPS_DEPLOY_EXECUTION_REQUESTED', ft_opsDeployVerify_v1: 'OPS_DEPLOY_VERIFICATION_REQUESTED', ft_opsDeployMonitor_v1: 'OPS_DEPLOY_MONITORING_REQUESTED',
+  ft_opsDeployImport_v1: 'OPS_DEPLOY_SOURCE_IMPORT_REQUESTED', ft_opsDeployImportRevoke_v1: 'OPS_DEPLOY_SOURCE_IMPORT_REVOKED',
   ft_opsDeployCancel_v1: 'OPS_DEPLOY_CANCEL_REQUESTED', ft_opsDeployEnable_v1: 'OPS_DEPLOY_SWITCH_ON', ft_opsDeployDisable_v1: 'OPS_DEPLOY_SWITCH_OFF',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',

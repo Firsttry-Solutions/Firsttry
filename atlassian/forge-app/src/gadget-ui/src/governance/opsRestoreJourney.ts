@@ -29,6 +29,8 @@ const DEPLOY_CONFIGS: readonly Cfg[] = [
     keys: { collect: 'ft_opsDeployCollect_v1', propose: 'ft_opsDeployPropose_v1', approve: 'ft_opsDeployApprove_v1', execute: 'ft_opsDeployExecute_v1', verify: 'ft_opsDeployVerify_v1', monitor: 'ft_opsDeployMonitor_v1', cancel: 'ft_opsDeployCancel_v1', get: 'ft_opsDeployGet_v1', enable: 'ft_opsDeployEnable_v1', disable: 'ft_opsDeployDisable_v1' },
     inputs: [{ name: 'snapshotId', label: 'Signed snapshot id of the SOURCE site' }, { name: 'snapshotDigest', label: 'Snapshot digest (64 hex characters)' }, { name: 'component', label: 'Object kind: C5_PERMISSION (one grant) or C6_ROLE_ACTOR (one group actor)' }, { name: 'source', label: 'SOURCE object as recorded, as JSON' }, { name: 'target', label: 'TARGET object as it must exist on this site, as JSON (mapped explicitly; never matched by name)' }] },
 ];
+/** Cross-environment deployment: the three snapshot IMPORT keys of the section (R77 OPS-DEPLOY): import one sealed signed snapshot document of another site, list the imports with their provenance, revoke one. */
+const IMPORT_KEYS: Readonly<Record<string, { readonly imp: string; readonly list: string; readonly revoke: string }>> = { 'ft-od': { imp: 'ft_opsDeployImport_v1', list: 'ft_opsDeployImports_v1', revoke: 'ft_opsDeployImportRevoke_v1' } };
 const reason = (r: any, fallback: string): string => { const c = String((r && (r.code || r.message)) || ''); const x = Array.isArray(r?.reasons) && r.reasons.length ? ` ${String(r.reasons[0]).slice(0, 60)}` : ''; return c ? `${fallback} (${c.slice(0, 60)}${x})` : fallback; };
 
 function wireOne(cfg: Cfg, invoke: OpsRestoreInvoke, doc: Document, host: HTMLElement): HTMLElement {
@@ -56,6 +58,28 @@ function wireOne(cfg: Cfg, invoke: OpsRestoreInvoke, doc: Document, host: HTMLEl
     if (v.state === 'APPROVED' || v.state === 'PAUSED') h.appendChild(mk('p', 'Only the approving administrator can run it. Check what a dry run would do first; a real run needs the typed confirmation.'));
     const rb = v.rollback; if (rb && Array.isArray(rb.steps) && rb.steps.length > 0) h.appendChild(mk('p', `Reversal (described only, FirstTry does not run it, and it is not a universal rollback): ${String(rb.steps.length)} compensating step(s) would be a new governed plan.`));
   };
+  const buildImport = (ik: { imp: string; list: string; revoke: string }) => {
+    const box = mk('div', undefined, { id: `${p}-import`, 'data-ft-import': '1', style: 'border:1px solid var(--ft-danger);padding:6px 10px;margin:6px 0;' });
+    box.appendChild(mk('strong', 'Import the signed snapshot of the SOURCE site'));
+    box.appendChild(mk('p', 'Paste the sealed snapshot document exported from the other site. It is checked against the source site and trust policy your owner configured; without them every import is refused. An import is provenance only: it cannot be restored here and authorises nothing. It expires with the source snapshot and you can revoke it.'));
+    const ta = mk('textarea', undefined, { id: `${p}-imp-doc`, rows: '5', maxlength: '150000', autocomplete: 'off', 'aria-label': 'Sealed source snapshot document (JSON)' }); const out = mk('div', undefined, { id: `${p}-imp-list` });
+    const showList = async () => {
+      const r = await invoke(ik.list, {}); out.textContent = ''; if (!r?.ok || !r.data) { say(reason(r, 'The imports could not be read.')); return; }
+      if (!r.data.configured) out.appendChild(mk('p', String(r.data.note ?? 'No source site and trust policy are configured: every import is refused.'), { 'data-ft-import-unconfigured': '1' }));
+      for (const m of (r.data.imports ?? []) as any[]) {
+        const pv = m.provenance ?? {}; const row = mk('div', undefined, { 'data-ft-import-row': String(m.snapshotId) });
+        row.appendChild(mk('p', `Snapshot ${String(m.snapshotId)}: ${String(m.state)}. Source tenant reference ${String(pv.sourceTenantRef)}. Signature format ${pv.signatureFormat === 'V2_GENERATION_AUTHENTICATED' ? 'v2, generation authenticated' : String(pv.signatureFormat)}; signer ${String(pv.signerKeyId)} (${String(pv.keyStanding)}); environment ${String(pv.environment)}. Collected ${String(pv.collectedAtUtc)}, imported ${String(m.importedAtUtc)}, expires ${String(m.expiresAtUtc)}. ${String(m.objectCount)} object(s). Digest ${String(pv.digest).slice(0, 16)}.`, { 'data-ft-provenance': '1' }));
+        row.appendChild(btn('Revoke this import', `imp-revoke-${String(m.snapshotId)}`, async () => { const x = await invoke(ik.revoke, { snapshotId: m.snapshotId, sourceTenantRef: pv.sourceTenantRef }); say(x?.ok ? 'Import revoked. It can no longer be used.' : reason(x, 'Not revoked.')); await showList(); }));
+        out.appendChild(row);
+      }
+      if (r.data.copy) { for (const t of Object.values(r.data.copy)) out.appendChild(mk('p', String(t), { 'data-ft-notice': '1' })); }
+    };
+    box.append(ta, btn('Import this source snapshot (stores it; changes nothing in Jira)', 'imp-go', async () => {
+      const doc0 = (hold('imp-doc') as HTMLTextAreaElement | null)?.value ?? ''; if (doc0.trim() === '') { say('Paste the sealed snapshot document first. Nothing was sent.'); return; }
+      const r = await invoke(ik.imp, { document: doc0 }); say(r?.ok ? 'Imported. It is provenance only and expires as shown below.' : reason(r, 'The import was refused. Nothing was stored.')); if (r?.ok) { const t = hold('imp-doc') as HTMLTextAreaElement | null; if (t) t.value = ''; } await showList();
+    }), btn('Show imports', 'imp-list-go', showList), out);
+    body.appendChild(box);
+  };
   const build = () => {
     body.textContent = '';
     if (!st) { body.appendChild(mk('p', 'Not available in this installation.')); return; }
@@ -66,6 +90,7 @@ function wireOne(cfg: Cfg, invoke: OpsRestoreInvoke, doc: Document, host: HTMLEl
     if (st.status === 'DISABLED_BY_DEPLOYMENT') { body.appendChild(mk('p', 'This capability is not enabled in this deployment. Nothing can be proposed or changed.')); return; }
     body.append(btn('Switch ON for this installation', 'on', async () => { const r = await invoke(K.enable, {}); say(r?.ok ? 'Switched on. Every change still needs two administrators.' : reason(r, 'Could not switch on.')); await refresh(); }),
       btn('Switch OFF now (kill switch)', 'off', async () => { const r = await invoke(K.disable, {}); say(r?.ok ? 'Switched off. Nothing more will be changed.' : reason(r, 'Could not switch off.')); await refresh(); }));
+    const ik = IMPORT_KEYS[cfg.id]; if (ik) buildImport(ik);
     if (st.status !== 'AVAILABLE') return;
     const finding = mk('div', undefined, { id: `${p}-finding` });
     body.append(btn(cfg.findLabel, 'find', async () => {

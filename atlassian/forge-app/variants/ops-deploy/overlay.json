@@ -2,7 +2,8 @@
   "schema": "firsttry.variant_overlay/1",
   "variant": "ops-deploy",
   "wires": [
-    "deps.opsDeploy"
+    "deps.opsDeploy",
+    "deps.opsDeployImport"
   ],
   "shims": [
     {

@@ -57,6 +57,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'infra/enterprise/freeTextRedactionService.ts': 1,
   'infra/enterprise/identityTransformationService.ts': 2,
   'infra/enterprise/installSecret.ts': 2,
+  'infra/enterprise/importedSourceStore.ts': 2,   // IMPORTED_SOURCE family (isrc: record and revocation tombstone, create-only, 90-day TTL), written only after verifyImport; default-deny, never wired by the shipped shell
   'infra/enterprise/configSnapshotStore.ts': 2,   // CONFIG_SNAPSHOT family (csnp: header/payload create-only via createOnly, listing entry), flag ENTERPRISE_SNAPSHOT_COLLECTOR default OFF, registered
   'infra/enterprise/inventoryStore.ts': 4,
   'infra/enterprise/licenceCoordination.ts': 1,

@@ -454,9 +454,13 @@
       {
         "name": "ops-deploy-journey",
         "keyCount": 10
+      },
+      {
+        "name": "ops-deploy-import",
+        "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 200,
+    "enterpriseKeyCount": 203,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -659,6 +663,9 @@
       "ft_opsDeployEnable_v1",
       "ft_opsDeployExecute_v1",
       "ft_opsDeployGet_v1",
+      "ft_opsDeployImportRevoke_v1",
+      "ft_opsDeployImport_v1",
+      "ft_opsDeployImports_v1",
       "ft_opsDeployMonitor_v1",
       "ft_opsDeployPropose_v1",
       "ft_opsDeployVerify_v1",
@@ -757,10 +764,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 285,
+      "srcDomainFiles": 286,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 581,
+    "bundleSize": 583,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
