@@ -69,9 +69,10 @@
     "declaredFetchClientHosts": [],
     "backendEgressPermittedByManifest": false,
     "runtimeUrlLiteralAllowlist": {
-      "entries": 1,
+      "entries": 4,
       "classes": [
-        "schema-identifier"
+        "schema-identifier",
+        "validation-pattern"
       ],
       "allowedClasses": [
         "schema-identifier",
@@ -83,7 +84,7 @@
   },
   "storage": {
     "namespace": "ft:gov:v1:",
-    "familyCount": 35,
+    "familyCount": 36,
     "families": [
       {
         "id": "ACTOR_LINK",
@@ -91,6 +92,13 @@
         "ttlClass": "AUDIT_PERIOD_MAX_365D",
         "ttlDays": 365,
         "retentionClass": "ACTOR_REFERENCES"
+      },
+      {
+        "id": "ALERTING",
+        "prefix": "ft:gov:v1:alr:",
+        "ttlClass": "RAW_90D",
+        "ttlDays": 90,
+        "retentionClass": "WORKING_STATE"
       },
       {
         "id": "APPROVAL",
@@ -472,6 +480,7 @@
         "personalData": "NONE",
         "extendsPersonalDataRetention": false,
         "keyFamilies": [
+          "ALERTING",
           "JOB_ENTITY"
         ]
       }
