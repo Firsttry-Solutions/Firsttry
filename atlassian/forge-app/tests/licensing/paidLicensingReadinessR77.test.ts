@@ -157,6 +157,7 @@ describe('C. totality over EVERY registered key (real handlers, empty payload): 
 
 // ---- (D) lifecycle over real collected evidence ------------------------------------------------------------------------------------------------------------------------------------------------------
 // reads that DESCRIBE the licence state by design (checklist/support wording, the monitoring entitlement dimension) or are live Jira analysis (refused, typed, with the stored review report as the free counterpart)
+const AFTER_EXPORT = ['ft_getFirstResultChecklist_v1'];
 const LICENCE_WORDING = ['ft_getCollectionStatus_v1', 'ft_getFirstRunGuide_v1', 'ft_getCollectionPreflight_v1', 'ft_getSupportDetails_v1', 'ft_getSharingInventory_v1'];
 const norm = (v: unknown): string => JSON.stringify(v).replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, '<T>').replace(/"entitlement":"(VALID|NOT_VALID)"/g, '"entitlement":"<E>"');
 describe('D. licensed -> lapsed -> never-licensed view -> resubscribed over real collected evidence: floor retained, nothing lost', () => {
@@ -174,7 +175,7 @@ describe('D. licensed -> lapsed -> never-licensed view -> resubscribed over real
     const stored = storeBytes(a.rt.world as never);
 
     for (const [label, lic] of [['expired', LICENSE.expired], ['inactive', LICENSE.inactive], ['malformed', LICENSE.malformed], ['never licensed', undefined]] as const) {
-      const differ: string[] = []; for (const k of okKeys) { const x = await a.call(k, {}, { ...who, license: lic }); if (norm(x) !== licensed[k] && !LICENCE_WORDING.includes(k)) differ.push(k); }
+      const differ: string[] = []; for (const k of okKeys) { const x = await a.call(k, {}, { ...who, license: lic }); const want = AFTER_EXPORT.includes(k) ? norm(await a.call(k, {}, { ...who, license: LICENSE.active })) : licensed[k]; if (norm(x) !== want && !LICENCE_WORDING.includes(k)) differ.push(k); }   // AFTER_EXPORT keys read the audit trail, which the export above appended to: compared with a fresh licensed read, still licence-independent
       expect(differ, `${label}: reads must equal the licensed answer`).toEqual([]);
       const live = await a.call('ft_getSharingInventory_v1', {}, { ...who, license: lic }); expect(live).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED' }); expect(typeof live.licenceCode).toBe('string');
       const pre = (await a.call('ft_getCollectionPreflight_v1', {}, { ...who, license: lic })).data; expect(pre.canStart, `${label}: collection can still start`).toBe(true);

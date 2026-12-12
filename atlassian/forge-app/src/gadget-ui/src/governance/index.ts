@@ -15,6 +15,7 @@ import { mountCampaignDetailPanel } from './campaignDetailPanel';
 import { mountAccessCoveragePanel } from './accessCoveragePanel';
 import { mountAlertsPanel } from './alertsPanel';
 import { mountDeepAccessPanel } from './deepAccessPanel';
+import { mountFirstResultPanel } from './firstResultPanel';
 import type { GovInvoke } from './adminCommon';
 
 export type { GovInvoke } from './adminCommon';
@@ -22,6 +23,7 @@ export function mountGovernanceAdmin(host: HTMLElement, invoke: GovInvoke, doc: 
   const mk = (id: string): HTMLElement => { const d = doc.createElement('div'); d.id = id; host.appendChild(d); return d; };
   const mounts: Array<[string, (h: HTMLElement, i: GovInvoke, d: Document) => unknown]> = [
     ['ft-alerts-mount', mountAlertsPanel], ['ft-changes-mount', (h, i) => mountChangesPanel(h, i)], ['ft-config-comparison-mount', (h, i) => mountConfigComparisonPanel(h, i)], ['ft-attestation-mount', (h, i) => mountAttestationPanel(h, i)], ['ft-snapshots-mount', (h, i) => mountSnapshotPanel(h, i)], ['ft-campaign-detail-mount', (h, i) => mountCampaignDetailPanel(h, i)], ['ft-access-coverage-mount', (h, i) => mountAccessCoveragePanel(h, i)], ['ft-deep-access-mount', (h, i) => mountDeepAccessPanel(h, i)], ['ft-roles-mount', mountRolesPanel], ['ft-remediation-plans-mount', mountRemediationPlanPanel], ['ft-eval-policy-mount', mountPolicyPanel], ['ft-governance-records-mount', mountEvidencePanel], ['ft-inventory-compare-mount', (h, i) => mountInventoryPanel(h, i)],
+    ['ft-first-result-mount', (h, i) => mountFirstResultPanel(h, i)],
   ];
   for (const [id, fn] of mounts) { try { fn(mk(id), invoke, doc); } catch { const h = doc.getElementById(id); if (h) { const p = doc.createElement('p'); p.setAttribute('role', 'alert'); p.setAttribute('data-ft-state', 'ERROR'); p.textContent = 'Error: this section could not be shown. Reload the page.'; h.replaceChildren(p); } } }
 }
