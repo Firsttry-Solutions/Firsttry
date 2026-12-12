@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { decideFatigue, digestOf, groupIdOf, FATIGUE, type GroupState } from '../../../../src/domain/enterprise/alerting/fatigue';
 import { raiseAlert, listInbox, listGroupDigest, dispatchDue, setDestination } from '../../../../src/domain/enterprise/alerting/engine';
 import { KIND_LABEL } from '../../../../src/domain/enterprise/alerting/model';
-import { alertOutboxPrefix, alertGroupPrefix } from '../../../../src/domain/enterprise/storageKeys';
+import { alertOutboxPrefix, alertGroupPrefix, alertInboxPrefix } from '../../../../src/domain/enterprise/storageKeys';
 import { readFileSync } from 'node:fs';
 import YAML from 'yaml';
 import { world, fakeDelivery, evt, SLACK_URL } from '../../../support/alerting/alertingFakes.mts';
@@ -56,6 +56,17 @@ describe('engine', () => {
   it('CRITICAL is always visible in-app: stored in the inbox with egress OFF, with egress failing, and as a repeat', async () => {
     const off = world(); expect(await raiseAlert(off.deps, evt({ severity: 'CRITICAL' }))).toMatchObject({ status: 'RAISED', external: 'EGRESS_OFF' }); await raiseAlert(off.deps, evt({ severity: 'CRITICAL', sourceId: 'src-0002' })); const l = await listInbox(off.deps, 10); expect(l.status === 'OK' && l.total).toBe(2);
     const bad = world({ flag: 'ON', delivery: fakeDelivery(() => ({ status: 'PERMANENT', code: 'HTTP_500' })) }); await setDestination(bad.deps, { kind: 'SLACK', url: SLACK_URL, enabled: true, minSeverity: 'LOW', expectedSeq: 0 }); await raiseAlert(bad.deps, evt({ severity: 'CRITICAL' })); await dispatchDue(bad.deps); const l2 = await listInbox(bad.deps, 10); expect(l2.status === 'OK' && l2.total).toBe(1);
+  });
+  it('CRASH INJECTION between the outbox write and the inbox write: after replay the external delivery is queued and sent exactly once, and the inbox record exists', async () => {
+    const d = fakeDelivery(); const w = world({ flag: 'ON', delivery: d }); await setDestination(w.deps, { kind: 'SLACK', url: SLACK_URL, enabled: true, minSeverity: 'LOW', expectedSeq: 0 });
+    w.kv.faults.failSet = (k) => k.startsWith(alertInboxPrefix());   // the process dies after the outbox write, before the inbox write
+    const first = await raiseAlert(w.deps, evt({ severity: 'CRITICAL' })); expect(first).toMatchObject({ status: 'STORE_FAILED', external: 'QUEUED' }); expect([...w.kv.m.keys()].filter((k) => k.startsWith(alertOutboxPrefix()))).toHaveLength(1);
+    w.kv.faults.failSet = undefined; const again = await raiseAlert(w.deps, evt({ severity: 'CRITICAL' })); expect(again).toMatchObject({ status: 'RAISED', external: 'ALREADY_QUEUED' });
+    expect((await raiseAlert(w.deps, evt({ severity: 'CRITICAL' }))).status).toBe('DUPLICATE'); expect([...w.kv.m.keys()].filter((k) => k.startsWith(alertOutboxPrefix()))).toHaveLength(1);
+    await dispatchDue(w.deps); await dispatchDue(w.deps); expect(d.sent).toHaveLength(1); const l = await listInbox(w.deps, 10); expect(l.status === 'OK' && l.total).toBe(1);
+  });
+  it('CRASH INJECTION with egress OFF: replay stores the inbox record and queues nothing (default OFF kept)', async () => {
+    const w = world(); w.kv.faults.failSet = (k) => k.startsWith(alertInboxPrefix()); expect((await raiseAlert(w.deps, evt())).status).toBe('STORE_FAILED'); w.kv.faults.failSet = undefined; expect(await raiseAlert(w.deps, evt())).toMatchObject({ status: 'RAISED', external: 'EGRESS_OFF' }); expect([...w.kv.m.keys()].some((k) => k.startsWith(alertOutboxPrefix()))).toBe(false);
   });
   it('MANIFEST and PERMISSION level: no external fetch entry, no new scope, only the three approved scopes', async () => {
     const m = YAML.parse(readFileSync('manifest.yml', 'utf8')); expect(m.permissions.external).toBeUndefined(); expect(m.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']); expect(JSON.stringify(m)).not.toMatch(/"fetch"|"backend"|"client"/);

@@ -115,24 +115,24 @@ export async function raiseAlert(d: AlertingDeps, raw: unknown): Promise<RaiseOu
   const decision = tracked ? decideFatigue(prior, e.kind, e, d.clock.nowMs(), d.fatigue ?? {}) : null;
   const suppressedNow = decision?.action === 'SUPPRESS';
   const rec: InboxRecord = { schemaVersion: 1, alertId, kind: e.kind, severity: e.severity, count: e.count, refs: e.refs, occurredAtUtc: e.occurredAtUtc, raisedAtUtc: iso(d.clock.nowMs()), acknowledgedAtUtc: null, groupId, ...(suppressedNow ? { suppressed: true } : {}), ...(decision?.action === 'CHANGED' ? { changed: true } : {}) };
-  let created: 'CREATED' | 'EXISTS';
-  try { created = await createOnly(d.kv, inboxKey, rec, ttlFor('ALERTING')); } catch { return { status: 'STORE_FAILED', code: 'INBOX_WRITE_FAILED', alertId, external: 'NOT_CONFIGURED' }; }
+  // CRASH SAFETY: the external delivery is queued BEFORE the inbox record (create-only, keyed by the deterministic alert id). A crash between the two writes leaves the entry queued; the replay finds the inbox
+  // record absent, recomputes the same decision, sees ALREADY_QUEUED and writes the inbox record: delivery is queued exactly once. (The reverse order lost the delivery: a replay saw the inbox record and stopped.)
   let external: RaiseOutcome['external'] = 'NOT_CONFIGURED';
-  let fatigue: NonNullable<RaiseOutcome['fatigue']> = decision ? (decision.action === 'SUPPRESS' ? 'SUPPRESSED' : decision.action === 'CHANGED' ? 'CHANGED' : 'SENT') : 'UNTRACKED';
-  if (created === 'CREATED' && decision) { try { await d.kv.set(alertGroupKey(groupId), decision.next, { ttl: ttlFor('ALERTING') }); } catch { fatigue = 'UNTRACKED'; } }   // counted only for a newly stored alert, so a replay never double-counts
-  if (created === 'CREATED' && suppressedNow) external = 'SUPPRESSED';
-  else if (created === 'CREATED') {   // a replayed event never queues a second delivery
-    if (egressState(d) !== 'AVAILABLE') external = egressFlagOn(d) ? 'NOT_CONFIGURED' : 'EGRESS_OFF';
+  if (suppressedNow) external = 'SUPPRESSED';
+  else if (egressState(d) !== 'AVAILABLE') external = egressFlagOn(d) ? 'NOT_CONFIGURED' : 'EGRESS_OFF';
+  else {
+    const cfg = await readConfig(d.kv);
+    if (cfg.state !== 'OK' || !cfg.config.enabled) external = 'NOT_CONFIGURED';
+    else if (severityRank(e.severity) < severityRank(cfg.config.minSeverity)) external = 'BELOW_MIN_SEVERITY';
     else {
-      const cfg = await readConfig(d.kv);
-      if (cfg.state !== 'OK' || !cfg.config.enabled) external = 'NOT_CONFIGURED';
-      else if (severityRank(e.severity) < severityRank(cfg.config.minSeverity)) external = 'BELOW_MIN_SEVERITY';
-      else {
-        const ob: OutboxRecord = { schemaVersion: 1, alertId, event: e, queuedAtUtc: iso(d.clock.nowMs()), attempts: 0, nextAttemptAtUtc: iso(d.clock.nowMs()), lastCode: null };
-        try { external = (await createOnly(d.kv, alertOutboxKey(alertId), ob, ttlDays(ALERT_LIMITS.outboxTtlDays))) === 'CREATED' ? 'QUEUED' : 'ALREADY_QUEUED'; } catch { external = 'QUEUE_FAILED'; }
-      }
+      const ob: OutboxRecord = { schemaVersion: 1, alertId, event: e, queuedAtUtc: iso(d.clock.nowMs()), attempts: 0, nextAttemptAtUtc: iso(d.clock.nowMs()), lastCode: null };
+      try { external = (await createOnly(d.kv, alertOutboxKey(alertId), ob, ttlDays(ALERT_LIMITS.outboxTtlDays))) === 'CREATED' ? 'QUEUED' : 'ALREADY_QUEUED'; } catch { external = 'QUEUE_FAILED'; }
     }
   }
+  let created: 'CREATED' | 'EXISTS';
+  try { created = await createOnly(d.kv, inboxKey, rec, ttlFor('ALERTING')); } catch { return { status: 'STORE_FAILED', code: 'INBOX_WRITE_FAILED', alertId, external }; }
+  let fatigue: NonNullable<RaiseOutcome['fatigue']> = decision ? (decision.action === 'SUPPRESS' ? 'SUPPRESSED' : decision.action === 'CHANGED' ? 'CHANGED' : 'SENT') : 'UNTRACKED';
+  if (created === 'CREATED' && decision) { try { await d.kv.set(alertGroupKey(groupId), decision.next, { ttl: ttlFor('ALERTING') }); } catch { fatigue = 'UNTRACKED'; } }   // counted only for a newly stored alert, so a replay never double-counts
   return { status: created === 'CREATED' ? 'RAISED' : 'DUPLICATE', alertId, external, fatigue };
 }
 
