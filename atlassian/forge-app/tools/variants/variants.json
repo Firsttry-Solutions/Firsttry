@@ -119,6 +119,12 @@
       ],
       "changes": "permissions.scopes (delete:permission:jira, write:project-role:jira); INERT alone: the removal port is consumed by the ops-access-removal variant",
       "doc": "docs/enterprise/OPEXEC_R77.md"
+    },
+    "auditor-global-page": {
+      "manifest": "variants/auditor-global-page/manifest.auditor-global-page.variant.yml",
+      "adapters": [],
+      "changes": "modules.jira:globalPage (one added module, same resource and resolver; NO scope, permission or external change); no overlay: the existing auditor module and gadget UI are reused unchanged; the flag ENTERPRISE_AUDITOR_ACCESS stays OFF unless set on the non-production app",
+      "doc": "docs/enterprise/G20_DELEGATED_AUDITOR_ACCESS.md"
     }
   },
   "allowedOverlayTargets": [
