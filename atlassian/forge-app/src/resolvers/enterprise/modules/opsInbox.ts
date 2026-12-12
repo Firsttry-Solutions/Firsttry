@@ -22,7 +22,7 @@ const ORDER: Readonly<Record<string, number>> = { PROPOSED: 0, APPROVED: 1, EXEC
 const actionsOf = (r: Recommendation): string[] => { const s = r.lifecycle.state; const plan = planTag(r) !== null; const a: string[] = []; if (s === 'PROPOSED') { a.push('REJECT'); if (!plan) a.push('APPROVE'); } if (plan && (s === 'PROPOSED' || s === 'APPROVED')) a.push('CANCEL'); return a; };
 /** Where a CLEAN_UP item is proposed from: a policy violation goes through its own key (which records the promotion link and re-checks exceptions), every other clean-up through the journey key. */
 const proposeVia = (r: Recommendation): string | null => r.proposal.intent !== 'CLEAN_UP' ? null : r.proposal.kind === 'POLICY_VIOLATION' ? 'ft_policyEnforcePropose_v1' : 'ft_opsJourneyPropose_v1';
-const item = (r: Recommendation) => ({ ...recSummary(r), proposeVia: proposeVia(r), source: r.proposal.basis.source, intent: r.proposal.intent, rationale: r.proposal.rationale, hasPlan: planTag(r) !== null, actions: actionsOf(r), countsAsRemediation: countsAsRemediation(r) });
+const item = (r: Recommendation) => ({ ...recSummary(r), proposeVia: proposeVia(r), source: r.proposal.basis.source, intent: r.proposal.intent, rationale: r.proposal.rationale, evidenceHash: r.proposal.basis.evidenceHash, evidenceRefs: r.proposal.evidence.length, hasPlan: planTag(r) !== null, actions: actionsOf(r), countsAsRemediation: countsAsRemediation(r) });
 
 /** Guard for the keys that need an attributable administrator but NOT the execution adapter. */
 const lite = (allowed: readonly string[], fn: (p: Json, ctx: NonNullable<ReturnType<typeof contextOf>>, call: EnterpriseCall) => Promise<unknown>): EnterpriseHandler => async (request, call) => {

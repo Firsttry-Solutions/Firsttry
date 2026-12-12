@@ -113,6 +113,8 @@ export const alertDeadPrefix = (): string => `${KEY_FAMILIES.ALERTING.prefix}dl:
 export const alertDeadKey = (alertId: string): string => finish(`${alertDeadPrefix()}${part(alertId)}`);
 export const alertConfigKey = (): string => finish(`${KEY_FAMILIES.ALERTING.prefix}cfg:current`);
 export const alertStatsKey = (): string => finish(`${KEY_FAMILIES.ALERTING.prefix}cfg:stats`);
+export const alertGroupPrefix = (): string => `${KEY_FAMILIES.ALERTING.prefix}grp:`;
+export const alertGroupKey = (groupId: string): string => finish(`${alertGroupPrefix()}${part(groupId)}`);
 export const alertRateKey = (hourBucket: number): string => finish(`${KEY_FAMILIES.ALERTING.prefix}cfg:rate:${idx(hourBucket)}`);
 
 export const erasureJobKey = (): string => finish(`${KEY_FAMILIES.ERASURE_JOB.prefix}current`);

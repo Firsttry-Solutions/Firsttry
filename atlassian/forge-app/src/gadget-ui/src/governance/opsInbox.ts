@@ -6,6 +6,7 @@
 export type OpsInboxInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
 const reason = (r: any, fallback: string): string => { const c = String((r && (r.code || r.message)) || ''); const x = Array.isArray(r?.reasons) && r.reasons.length ? ` ${String(r.reasons[0]).slice(0, 60)}` : ''; return c ? `${fallback} (${c.slice(0, 60)}${x})` : fallback; };
 
+import { explainLines } from './cardExplain';
 export function wireOpsInbox(invoke: OpsInboxInvoke, doc: Document = document, host: HTMLElement | null = doc.body): HTMLElement | null {
   if (!host) return null;
   const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, attrs: Record<string, string> = {}): HTMLElementTagNameMap[K] => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
@@ -21,8 +22,8 @@ export function wireOpsInbox(invoke: OpsInboxInvoke, doc: Document = document, h
     if ((d.items ?? []).length === 0) { body.appendChild(mk('p', 'No recommendations. Nothing is pending.', { id: 'ft-oi-empty' })); }
     for (const it of d.items ?? []) {
       const row = mk('div', undefined, { 'data-ft-oi-item': String(it.recId), style: 'border:1px solid var(--ft-border);padding:6px 10px;margin:6px 0;' });
-      row.appendChild(mk('p', `${String(it.kind)} ${String(it.subject?.id ?? '')}${it.subject?.name ? ` "${String(it.subject.name)}"` : ''}: ${String(it.state)}. ${String(it.rationale ?? '').slice(0, 200)} Counts as a clean-up: ${it.countsAsRemediation ? 'yes (verified)' : 'no'}.`));
-      if ((it.limitations ?? []).length) row.appendChild(mk('p', `Not covered: ${(it.limitations as string[]).slice(0, 3).join('; ').slice(0, 300)}`));
+      row.appendChild(mk('p', `${String(it.kind)} ${String(it.subject?.id ?? '')}${it.subject?.name ? ` "${String(it.subject.name)}"` : ''}: ${String(it.state)}. Counts as a clean-up: ${it.countsAsRemediation ? 'yes (verified)' : 'no'}.`));
+      for (const l of explainLines(it)) row.appendChild(mk('p', l.text, { [`data-ft-oi-${l.key}`]: '1' }));
       const acts: string[] = it.actions ?? [];
       if (acts.includes('APPROVE')) row.appendChild(btn('Approve (records the decision; changes nothing in Jira)', `ft-oi-approve-${String(it.recId)}`, async () => { const r = await invoke('ft_opsInboxApprove_v1', { recId: it.recId }); say(r?.ok ? String(r.data.statement) : reason(r, 'Not approved.')); await refresh(); }));
       if (acts.includes('REJECT')) row.appendChild(btn('Reject', `ft-oi-reject-${String(it.recId)}`, async () => { const r = await invoke('ft_opsInboxReject_v1', { recId: it.recId }); say(r?.ok ? String(r.data.statement) : reason(r, 'Not rejected.')); await refresh(); }));

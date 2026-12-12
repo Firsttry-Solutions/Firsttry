@@ -30,7 +30,7 @@ export function createAlertingModule(): EnterpriseResolverModule {
   async function inbox(request: unknown, call: EnterpriseCall) {
     const p = payloadOf(request); const d = deps(call);
     if (!d) return bad(call, 'ALERTING_NOT_WIRED', MSG.ALERTING_NOT_WIRED);
-    if (p.action === 'LIST' && closed(p, ['action', 'limit'])) { const r = await listInbox(d, p.limit); return r.status === 'OK' ? ok(call, r) : bad(call, 'INBOX_UNAVAILABLE', MSG.INBOX_UNAVAILABLE, { retryable: true }); }
+    if (p.action === 'LIST' && closed(p, ['action', 'limit'])) { const r = await listInbox(d, p.limit); if (r.status !== 'OK') return bad(call, 'INBOX_UNAVAILABLE', MSG.INBOX_UNAVAILABLE, { retryable: true }); return ok(call, r); }
     if (p.action === 'ACK' && closed(p, ['action', 'alertId'])) {
       const r = await acknowledgeAlert(d, p.alertId);
       if (r.status === 'INVALID_INPUT') return bad(call, 'INVALID_INPUT', MSG.INVALID_INPUT);

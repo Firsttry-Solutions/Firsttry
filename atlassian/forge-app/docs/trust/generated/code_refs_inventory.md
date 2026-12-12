@@ -414,6 +414,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/alerting/engine.ts`
 
+### src/domain/enterprise/alerting/fatigue.ts {#fatigue-ts}
+
+**Path**: `src/domain/enterprise/alerting/fatigue.ts`
+
 ### src/domain/enterprise/alerting/model.ts {#model-ts}
 
 **Path**: `src/domain/enterprise/alerting/model.ts`
