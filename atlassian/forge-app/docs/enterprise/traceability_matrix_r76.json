@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "44db703c77c35ef66c7fff9d77c6941d9be7899f",
+  "asOfSha": "d63da385013337b73ac6ae4e5580263403af9020",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -478,9 +478,17 @@
       {
         "name": "policy-enforce",
         "keyCount": 5
+      },
+      {
+        "name": "ops-deploy-journey",
+        "keyCount": 10
+      },
+      {
+        "name": "ops-deploy-import",
+        "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 220,
+    "enterpriseKeyCount": 233,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -689,6 +697,19 @@
       "ft_opsBulkExecute_v1",
       "ft_opsBulkPropose_v1",
       "ft_opsBulkVerify_v1",
+      "ft_opsDeployApprove_v1",
+      "ft_opsDeployCancel_v1",
+      "ft_opsDeployCollect_v1",
+      "ft_opsDeployDisable_v1",
+      "ft_opsDeployEnable_v1",
+      "ft_opsDeployExecute_v1",
+      "ft_opsDeployGet_v1",
+      "ft_opsDeployImportRevoke_v1",
+      "ft_opsDeployImport_v1",
+      "ft_opsDeployImports_v1",
+      "ft_opsDeployMonitor_v1",
+      "ft_opsDeployPropose_v1",
+      "ft_opsDeployVerify_v1",
       "ft_opsInboxApprove_v1",
       "ft_opsInboxCancel_v1",
       "ft_opsInboxList_v1",
@@ -801,10 +822,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 295,
+      "srcDomainFiles": 298,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 610,
+    "bundleSize": 617,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

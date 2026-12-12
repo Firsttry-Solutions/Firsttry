@@ -810,10 +810,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/decisions/ports.ts`
 
-### src/domain/enterprise/decisions/service.ts {#service-ts}
-
-**Path**: `src/domain/enterprise/decisions/service.ts`
-
 
 ## Test Files
 
