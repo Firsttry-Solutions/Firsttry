@@ -1,0 +1,24 @@
+/**
+ * Shared explanation lines for a recommendation card (presentation only; text is fixed per intent, plus the server's own rationale, evidence hash and limitations). Used by the recommendation inbox
+ * and the policy-enforcement list so both cards answer: why raised, what evidence, what to do, what it could disturb, how it is verified, and what was not covered.
+ */
+export interface ExplainInput { readonly intent?: unknown; readonly rationale?: unknown; readonly evidenceHash?: unknown; readonly evidenceRefs?: unknown; readonly limitations?: unknown }
+export interface ExplainLine { readonly key: 'why' | 'evidence' | 'todo' | 'risk' | 'verify' | 'notcovered'; readonly text: string }
+/** Fixed plain-language guidance per intent: what to do, what it could disturb, how it is verified. No estimates and no promises; the live plan and the independent read-back are the authority. */
+const GUIDE: Readonly<Record<string, { todo: string; risk: string; verify: string }>> = Object.freeze({
+  CLEAN_UP: { todo: 'Review the item, then use the guided clean-up: it plans moving the configuration item to the trash and a different administrator approves it.', risk: 'Anything still using the item (screens, workflows, saved filters) may be affected; the plan lists the effects it can see and says which it cannot.', verify: 'Counted as fixed only after an independent re-read of the configuration shows the change.' },
+  REVIEW_ONLY: { todo: 'Review by hand in your Jira administration; this app has no governed change for this item.', risk: 'Not applicable: nothing is changed by this app.', verify: 'Not counted as fixed until a later stored snapshot shows the condition gone.' },
+  RESTORE: { todo: 'Restore the configuration to the saved state through the guided restore.', risk: 'Work done since the change may rely on the new configuration.', verify: 'Counted as fixed only after an independent re-read matches the saved state.' },
+  REVERT: { todo: 'Revert the change through the guided revert.', risk: 'Work done since the change may rely on the new configuration.', verify: 'Counted as fixed only after an independent re-read confirms the revert.' },
+  NARROW_ACCESS: { todo: 'Narrow the access by hand in your Jira administration after reviewing who relies on it.', risk: 'Narrowing can remove access people currently use; check with the project owner first.', verify: 'Not counted as fixed until a later stored snapshot shows the access narrowed.' },
+  REVOKE_ACCESS: { todo: 'Revoke the access after the recertification decision, with a different administrator approving.', risk: 'The person loses access that may be in use.', verify: 'Counted as fixed only after an independent re-read shows the access gone.' },
+});
+export function explainLines(it: ExplainInput): ExplainLine[] {
+  const why = String(it.rationale ?? '').trim(); const g = GUIDE[String(it.intent)] ?? GUIDE.REVIEW_ONLY; const eh = String(it.evidenceHash ?? ''); const lim = Array.isArray(it.limitations) ? (it.limitations as unknown[]).map((x) => String(x)) : [];
+  return [
+    { key: 'why', text: why ? `Why this was raised: ${why.slice(0, 200)}` : 'Why this was raised: no reason was recorded for this item, so treat it as a lead to look at, not a finding.' },
+    { key: 'evidence', text: `Evidence: stored inventory evidence ${/^[0-9a-f]{64}$/.test(eh) ? eh.slice(0, 12) : 'not recorded'}, ${Number(it.evidenceRefs) || 0} reference(s).` },
+    { key: 'todo', text: `What to do: ${g.todo}` }, { key: 'risk', text: `Dependencies and disruption: ${g.risk}` }, { key: 'verify', text: `How it is verified: ${g.verify}` },
+    { key: 'notcovered', text: lim.length ? `Not covered: ${lim.slice(0, 3).join('; ').slice(0, 300)}` : 'Not covered: no limit was recorded for this item. It rests on stored evidence only, so anything not stored was not checked.' },
+  ];
+}

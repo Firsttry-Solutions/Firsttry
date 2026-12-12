@@ -41,7 +41,7 @@ const recView = async (kv: EnterpriseCall['deps']['kv'], r: Recommendation, acti
   const lj = link !== null;
   const queue = ex ? 'EXCUSED' : lj ? (jl && jl.status === 'FOUND' && countsAsRemediation(jl.rec) ? 'CLOSED_VERIFIED' : 'IN_JOURNEY') : r.lifecycle.state !== 'PROPOSED' ? 'CLOSED' : r.proposal.executable ? 'PROPOSE' : 'REVIEW';
   return { queue, excusedByException: ex ? ex.excId : null, excusedUntilUtc: ex ? ex.expiresAtUtc : null, journeyState: jl && jl.status === 'FOUND' ? jl.rec.lifecycle.state : null, journeyCountsAsRemediation: jl && jl.status === 'FOUND' ? countsAsRemediation(jl.rec) : false,
-    recId: r.recId, state: r.lifecycle.state, kind: r.proposal.kind, intent: r.proposal.intent, executable: r.proposal.executable, subject: r.proposal.subject, change: r.proposal.change, rationale: r.proposal.rationale,
+    recId: r.recId, state: r.lifecycle.state, kind: r.proposal.kind, intent: r.proposal.intent, executable: r.proposal.executable, subject: r.proposal.subject, change: r.proposal.change, rationale: r.proposal.rationale, evidenceHash: r.proposal.basis.evidenceHash, evidenceRefs: r.proposal.evidence.length,
     rule, remediation: (r.proposal.evidence.find((e) => e.startsWith('remediation:')) ?? '').slice(12), mode: (r.proposal.evidence.find((e) => e.startsWith('mode:')) ?? '').slice(5),
     limitations: r.proposal.limitations, expiresAtUtc: r.proposal.expiresAtUtc, countsAsRemediation: countsAsRemediation(r), journeyRecId: link?.journeyRecId ?? null };
 };

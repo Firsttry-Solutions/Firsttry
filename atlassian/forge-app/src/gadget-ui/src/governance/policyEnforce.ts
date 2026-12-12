@@ -4,6 +4,7 @@
  * call per click. The section is a closed <details>: nothing is requested until an administrator opens it. Wording never says a violation was fixed: "enforcement" here is detect + propose, and a violation
  * is handed to the SAME guided journey (its own section) where a DIFFERENT administrator approves and the change is verified by an independent read.
  */
+import { explainLines } from './cardExplain';
 export type PolicyEnforceInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
 const RULE_TITLE: Record<string, string> = { PE_BASELINE_DRIFT: 'No drift from the designated baseline inventory', PE_FIELD_HYGIENE: 'Custom fields: duplicate and unowned (no screen) limits', PE_NO_PUBLIC_GRANTS: 'No public or "anyone" access grants', PE_STALE_FIELD: 'No stale custom fields' };
 const MODE_TEXT: Record<string, string> = { EVALUATION_ONLY: 'evaluation only (report, raise nothing)', ENFORCE_WITH_APPROVAL: 'enforce with approval (raise recommendations; every change still needs a second administrator)' };
@@ -40,7 +41,8 @@ export function wirePolicyEnforce(invoke: PolicyEnforceInvoke, doc: Document = d
     const ordered: any[] = []; for (const [q, title] of QUEUES) { const m = recs.filter((r) => String(r.queue) === q); if (m.length === 0) continue; h.appendChild(mk('h4', `${title} (${m.length})`, { 'data-ft-pe-queue': q })); ordered.push(...m.map((r) => ({ r, q }))); }
     for (const { r } of ordered) {
       const row = mk('div', undefined, { 'data-ft-pe-rec': String(r.recId), 'data-ft-pe-state': String(r.state), style: 'border-top:1px solid var(--ft-border,#ccc);padding:4px 0;' });
-      row.appendChild(mk('p', `${String(r.rule)} on ${String(r.subject?.id)}${r.subject?.name ? ` "${String(r.subject.name)}"` : ''}: ${String(r.rationale)} State ${String(r.state)}. Counts as fixed: ${r.journeyCountsAsRemediation ? 'yes (verified)' : 'no'}.`));
+      row.appendChild(mk('p', `${String(r.rule)} on ${String(r.subject?.id)}${r.subject?.name ? ` "${String(r.subject.name)}"` : ''}: State ${String(r.state)}. Counts as fixed: ${r.journeyCountsAsRemediation ? 'yes (verified)' : 'no'}.`));
+      for (const l of explainLines(r)) row.appendChild(mk('p', l.text, { [`data-ft-pe-${l.key}`]: '1' }));
       if (r.journeyRecId) row.appendChild(mk('p', `Handed to the guided clean-up journey as ${String(r.journeyRecId)} (now ${String(r.journeyState)}). Approve, run and verify it there.`, { 'data-ft-pe-promoted': String(r.journeyRecId) }));
       else if (r.excusedByException) row.appendChild(mk('p', `Excused by exception ${String(r.excusedByException)} until ${String(r.excusedUntilUtc)}; it is not proposed for change. It returns when the exception ends.`, { 'data-ft-pe-excused': String(r.excusedByException) }));
       else if (r.executable && r.state === 'PROPOSED') {
