@@ -26,7 +26,7 @@ export const RESOLVER_OF_PAGE_KIND = Object.freeze({
 } as const);
 
 export interface RetentionDisplay { runId: string; state: string; /** Exactly RETENTION_STATE_TEXT[state]; no other wording is used for a retention state. */ text: string; evidenceAsOfUtc: string | null; ageDays: number | null }
-export interface ExportAvailability { available: boolean; runRef: string | null; text: string }
+export interface ExportAvailability { available: boolean; runRef: string | null; text: string; /** present only when the read itself failed */ code?: 'READER_FAILED' }
 /** What the server states about where each tile's numbers come from. Shown in the UI so real data is never mistaken for a fixture and vice versa. */
 export interface DataProvenance { evidence: 'STORED_EVIDENCE'; governanceRecords: 'READER_WIRED' | 'NOT_AVAILABLE'; text: string }
 

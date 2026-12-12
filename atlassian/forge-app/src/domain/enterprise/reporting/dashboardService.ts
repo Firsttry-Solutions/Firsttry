@@ -32,6 +32,7 @@ export type SectionGate = (decision: AuthDecision) => GateResult | null;
 export interface DashboardAuth { readonly campaigns: AuthDecision; readonly audit: AuthDecision }
 
 const READER_FAILED = 'READER_FAILED';
+const EXPORT_AVAILABILITY_UNKNOWN_TEXT = 'Export availability could not be determined (the evidence reader failed); try again.';
 const notAvailable = <T>(): Section<T> => ({ status: 'NOT_AVAILABLE', text: NOT_AVAILABLE_TEXT });
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -99,7 +100,8 @@ export async function buildGovernanceDashboard(ports: ReportingPorts, auth: Dash
     return { status: 'OK', data: { page: p.page, expiryWarningDays: r.value.expiryWarningDays } };
   });
   let exceptionRows: ExceptionRowDto[] = [];
-  if (exceptionsSec.status === 'OK') { const r = await safe(() => ports.decisions.exceptions()); if (r && r.available) exceptionRows = r.value.rows; }
+  let exceptionsReadFailed = false;
+  if (exceptionsSec.status === 'OK') { const o = await safeOutcome(() => ports.decisions.exceptions()); if ('code' in o) exceptionsReadFailed = true; else if (o.value.available) exceptionRows = o.value.value.rows; }
 
   let snapshotsList: Awaited<ReturnType<ReportingPorts['evidence']['recentSnapshots']>> | null = null; let evidenceFailure: Section<never> | null = null;
   try { snapshotsList = await ports.evidence.recentSnapshots(RISK_HISTORY_SNAPSHOTS); } catch (e) { evidenceFailure = { status: 'ERROR', code: READER_FAILED }; }
@@ -108,6 +110,7 @@ export async function buildGovernanceDashboard(ports: ReportingPorts, auth: Dash
   const datasets: Section<DashboardInput['datasets'] extends Section<infer T> ? T : never> = evidenceFailure ?? { status: 'OK', data: snaps.length === 0 ? [] : [...snaps[snaps.length - 1].datasets] };
   let risks: Section<RisksDto>;
   if (evidenceFailure) risks = evidenceFailure;
+  else if (exceptionsReadFailed) risks = { status: 'ERROR', code: READER_FAILED };   // risk rows without the exceptions overlay would show accepted risks as open
   else if (snaps.length > 0 && withFindings(snaps).length === 0) risks = { status: 'NOT_AVAILABLE', text: 'NOT AVAILABLE: findings are not derived for this evidence layout.' };
   else {
     const rows = riskRows({ snapshots: snaps, exceptions: exceptionRows, asOfUtc });
@@ -155,7 +158,8 @@ export async function buildGovernanceDashboard(ports: ReportingPorts, auth: Dash
   };
 }
 const pageOf = <T>(p: { items: T[] }) => p;
-async function safe<T>(fn: () => Promise<T>): Promise<T | null> { try { return await fn(); } catch (e) { return null; } }
+async function safeOutcome<T>(fn: () => Promise<T>): Promise<{ value: T } | { code: string }> { try { return { value: await fn() }; } catch (e) { return { code: READER_FAILED }; } }
+async function safe<T>(fn: () => Promise<T>): Promise<T | null> { const o = await safeOutcome(fn); return 'value' in o ? o.value : null; }
 
 async function retentionDisplay(ports: ReportingPorts): Promise<RetentionDisplay | null> {
   const r = await safe(() => ports.evidence.retentionOfLatestRun());
@@ -163,7 +167,9 @@ async function retentionDisplay(ports: ReportingPorts): Promise<RetentionDisplay
   return { runId: r.runId, state: r.state, text: RETENTION_STATE_TEXT[r.state], evidenceAsOfUtc: r.evidenceAsOfUtc, ageDays: r.ageDays };
 }
 async function exportAvailabilityOf(ports: ReportingPorts): Promise<ExportAvailability> {
-  const run = await safe(() => ports.evidence.latestExportableRun());
+  const o = await safeOutcome(() => ports.evidence.latestExportableRun());
+  if ('code' in o) return { available: false, runRef: null, text: EXPORT_AVAILABILITY_UNKNOWN_TEXT, code: READER_FAILED };   // a failed read is not "no run to export"
+  const run = o.value;
   return run ? { available: true, runRef: run, text: 'The newest committed run can be exported in the enterprise pack format.' } : { available: false, runRef: null, text: EXPORT_NOT_AVAILABLE_TEXT };
 }
 
