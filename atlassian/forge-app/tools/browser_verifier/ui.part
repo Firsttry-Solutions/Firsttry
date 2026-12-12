@@ -1,0 +1,43 @@
+// Fragment (not linted as a script; it is concatenated into offline-verifier.html by tools/gen_browser_verifier.mjs).
+// Page logic. The verification itself is verifyPack() from tools/verify_evidence_pack.mjs (same code, shimmed primitives); this file only reads the chosen file and shows the result.
+const MAX_FILE_BYTES = 200 * 1024 * 1024;
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function unsupportedFormat(r) { return r.failures.find((f) => String(f).indexOf('UNSUPPORTED_FORMAT') === 0); }
+function render(name, r) {
+  const box = document.getElementById('result'); box.hidden = false; while (box.firstChild) box.removeChild(box.firstChild);
+  const unsup = unsupportedFormat(r);
+  if (unsup) {
+    box.appendChild(el('p', 'NOT CHECKED: unsupported pack format', 'warn'));
+    box.appendChild(el('p', name + ' declares ' + unsup.slice('UNSUPPORTED_FORMAT:'.length).trim() + '. This page checks evidence pack formats 2, 3, 4, 5 and 6 only. The pack was not checked, and it is not reported as passed or as failed. Use the verifier shipped with the FirstTry release that produced it.'));
+    return;
+  }
+  if (!r.ok) {
+    box.appendChild(el('p', 'VERIFICATION FAILED', 'bad')); box.appendChild(el('p', name + ' should not be relied on as evidence.'));
+    const ul = el('ul'); r.failures.forEach((f) => ul.appendChild(el('li', String(f).slice(0, 300)))); box.appendChild(ul); return;
+  }
+  box.appendChild(el('p', 'INTEGRITY CHECKS PASSED', 'ok'));
+  box.appendChild(el('p', name + ' (format ' + r.formatVersion + ') matches the digests in its manifest and is internally consistent.'));
+  box.appendChild(el('p', 'Evidence SHA-256 (canonical): ' + r.evidenceSha256, 'muted'));
+  if (r.dimensions) { const ul = el('ul'); Object.keys(r.dimensions).forEach((k) => { const v = r.dimensions[k]; ul.appendChild(el('li', k + ': ' + (typeof v === 'string' ? v : v.status + (v.reason ? ' (' + v.reason + ')' : '')))); if (k === 'AUTHENTICITY' && v && v.statement) ul.appendChild(el('li', v.statement, 'muted')); }); box.appendChild(el('h3', 'Checked separately')); box.appendChild(ul); }
+  if (r.fields) {
+    box.appendChild(el('h3', 'Recomputed by this check')); const a = el('ul'); r.fields.verified.forEach((f) => a.appendChild(el('li', f.id + ': ' + f.text))); box.appendChild(a);
+    box.appendChild(el('h3', 'Not checked (nothing is claimed for these)')); const b = el('ul'); r.fields.notVerified.forEach((f) => b.appendChild(el('li', f.id + ': ' + f.text))); box.appendChild(b);
+  }
+  box.appendChild(el('p', 'This is an integrity check only. It does not show who created the pack, that the Jira data is unchanged, or any compliance status.', 'muted'));
+}
+async function handle(file) {
+  const box = document.getElementById('result'); box.hidden = false;
+  if (!file) return;
+  if (file.size > MAX_FILE_BYTES) { render(file.name, { ok: false, failures: ['TOO_LARGE: ' + file.size + ' bytes'] }); return; }
+  box.textContent = 'Checking...';
+  try { const u = new Uint8Array(await file.arrayBuffer()); render(file.name, verifyPack(Buffer.from(u))); }
+  catch (e) { render(file.name, { ok: false, failures: ['NOT_READABLE: ' + String(e && e.message || e).slice(0, 80)] }); }
+}
+const drop = document.getElementById('drop'), input = document.getElementById('file');
+drop.addEventListener('click', () => input.click());
+drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => { handle(e.dataTransfer && e.dataTransfer.files[0]); });
+input.addEventListener('change', () => handle(input.files[0]));
+window.__ftVerifyPack = verifyPack; window.__ftBuffer = Buffer; window.__ftRender = render; window.__ftShim = { sha256Bytes, sha512Bytes, ed25519Verify, inflateRawSync };

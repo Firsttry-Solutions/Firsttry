@@ -269,7 +269,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
   }
   proofTable.appendChild(kindTr);
 
-  const eligibleTr = tableRow('Attested export (sealed, verified package)', p.exportEligible ? 'AVAILABLE' : `NOT AVAILABLE — ${p.exportReasonCode}. The Evidence Pack download is a separate, unattested export of the latest snapshot.`);
+  const eligibleTr = tableRow('Evidence pack export (integrity checks; signed only when a signing key is configured)', p.exportEligible ? 'AVAILABLE' : `NOT AVAILABLE — ${p.exportReasonCode}. The Evidence Pack download is a separate export of the latest snapshot; it shows integrity, not who produced it, unless its signature is verified.`);
   if (!p.exportEligible) (eligibleTr.children[1] as HTMLElement).style.color = 'var(--ft-danger)';
   proofTable.appendChild(eligibleTr);
 
@@ -553,14 +553,14 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
         const tbody = document.createElement('tbody');
         const eclKeys = ['ECL1','ECL2','ECL3','ECL4','ECL5','ECL6','ECL7','ECL8'] as const;
         const eclLabels: Record<string, string> = {
-          ECL1: 'Navigation & Structure',
-          ECL2: 'Governance Actions',
-          ECL3: 'Drift & Exposure',
-          ECL4: 'Review & Seal',
-          ECL5: 'Trust & Determinism',
-          ECL6: 'Evidence Vault',
-          ECL7: 'Audit & Control Mapping',
-          ECL8: 'Executive Metrics',
+          ECL1: 'Interface check 1',
+          ECL2: 'Interface check 2',
+          ECL3: 'Interface check 3',
+          ECL4: 'Interface check 4',
+          ECL5: 'Interface check 5',
+          ECL6: 'Interface check 6',
+          ECL7: 'Interface check 7',
+          ECL8: 'Interface check 8',
         };
         eclKeys.forEach((key, idx) => {
           const entry = (eclData as any)[key];
@@ -605,7 +605,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
 
         const proofLines: [string, string][] = [
           ['Snapshot Kind', proofs.snapshotKind || 'UNKNOWN'],
-          ['Attested export (sealed, verified package)', proofs.exportEligible === true ? 'Available' : 'Not available'],
+          ['Evidence pack export (integrity checks; signed only when a signing key is configured)', proofs.exportEligible === true ? 'Available' : 'Not available'],
           ['Export Reason', proofs.exportReasonCode || '\u2014'],
           ['Chain Length', String(proofs.chainLength ?? 0)],
           ['Chain Verified', proofs.chainVerified === true ? 'Yes' : proofs.chainVerified === false ? 'No' : '\u2014'],

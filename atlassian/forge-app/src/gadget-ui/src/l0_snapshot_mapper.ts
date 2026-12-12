@@ -956,7 +956,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
             roleLine.style.fontSize = "12px";
             roleLine.style.color = "var(--ft-text-muted)";
             roleLine.style.marginBottom = "4px";
-            roleLine.textContent = `Approved by: ${ack.approverRole}`;
+            roleLine.textContent = `Acknowledged by role: ${ack.approverRole}`;
             driftItemDiv.appendChild(roleLine);
 
             const tsLine = document.createElement("div");
