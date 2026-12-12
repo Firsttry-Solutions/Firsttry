@@ -56,7 +56,7 @@ Enterprise keys with no gadget caller: **5**.
 | `ft_auditorRevoke_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditorScopeReduce_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_auditorSnapshots_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/auditorAccess.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_campAdvanceRecurrence_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_CAMPAIGNS/NONE | CONTINUE_AUTHORISED_WORK | `governance/campaignDetailPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_campAdvanceRecurrence_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_CAMPAIGNS/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/campaignDetailPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_campAssign_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_CAMPAIGNS/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/campaignsView.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_campCompletion_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/campaignDetailPanel.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_campCreateCampaign_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_CAMPAIGNS/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/campaignsView.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
