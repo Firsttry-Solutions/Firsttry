@@ -34,3 +34,6 @@ export function packFromResult(res: CollectionResult, jobId = 'job_xplat_0001', 
   const pack = buildPackV5({ ctx: PACK_CTX, evidence, job: job.value, manifests, enterprise: governanceInputs() }, reader);
   return { bridge: b, pack, reader };
 }
+
+export const JIRA_DC_BRIDGE_OPTS = (scope: string): BridgeOptions => ({ ...BRIDGE_OPTS(scope), readPermission: 'BROWSE_PROJECTS', adminPermission: 'ADMINISTER_PROJECTS', containerNativeKind: 'jiradc.project',
+  coverageSources: { accounts: ['principals'], projects: ['projects'], projectSchemeMapping: ['projects', 'projectSchemeMapping'], projectRoles: ['groups', 'memberships'], permissionSchemes: ['permissionSchemes', 'permissions', 'roleActors'] } });
