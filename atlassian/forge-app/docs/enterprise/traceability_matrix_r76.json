@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "eb9748a058c639e532b4e362806e9176beb21c09",
+  "asOfSha": "e4ee6740351b39cf9e055dea0f496dee9c41c0aa",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -337,7 +337,7 @@
       },
       {
         "name": "collection",
-        "keyCount": 7
+        "keyCount": 8
       },
       {
         "name": "campaigns",
@@ -480,7 +480,7 @@
         "keyCount": 5
       }
     ],
-    "enterpriseKeyCount": 219,
+    "enterpriseKeyCount": 220,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -630,6 +630,7 @@
       "ft_getExceptionRegister_v1",
       "ft_getExceptionsView_v1",
       "ft_getExtendedCoverage_v1",
+      "ft_getFirstResultChecklist_v1",
       "ft_getFirstRunGuide_v1",
       "ft_getGovernanceDashboard_v1",
       "ft_getGroupMembers_v1",
@@ -800,10 +801,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 294,
+      "srcDomainFiles": 295,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 608,
+    "bundleSize": 610,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -1240,7 +1241,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver refreshNow <- gadget main.ts; resolver ft_startCollectionJob_v1 <- gadget main.ts; resolver ft_getDashboardState_v1 <- gadget main.ts",
+      "entryPoint": "resolver refreshNow <- gadget main.ts; resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts; resolver ft_getDashboardState_v1 <- gadget main.ts",
       "entries": [
         {
           "spec": "s:refreshNow",
@@ -1262,6 +1263,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",
@@ -2560,7 +2562,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getCollectionStatus_v1 <- gadget main.ts; resolver ft_startCollectionJob_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_getCollectionStatus_v1 <- gadget main.ts; resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_getCollectionStatus_v1",
@@ -2582,6 +2584,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",
@@ -2663,7 +2666,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_startCollectionJob_v1",
@@ -2671,6 +2674,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",
@@ -3826,7 +3830,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver refreshNow <- gadget main.ts; resolver ft_startCollectionJob_v1 <- gadget main.ts",
+      "entryPoint": "resolver refreshNow <- gadget main.ts; resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts",
       "entries": [
         {
           "spec": "s:refreshNow",
@@ -3848,6 +3852,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",
@@ -4729,7 +4734,7 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_startCollectionJob_v1",
@@ -4737,6 +4742,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",
@@ -12522,7 +12528,7 @@
       "implementation": [],
       "implInShippedBundle": "n/a",
       "docs": [],
-      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_startCollectionJob_v1",
@@ -12530,6 +12536,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",
@@ -12936,7 +12943,7 @@
       "implementation": [],
       "implInShippedBundle": "n/a",
       "docs": [],
-      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget main.ts",
+      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts",
       "entries": [
         {
           "spec": "r:ft_startCollectionJob_v1",
@@ -12944,6 +12951,7 @@
           "resolved": true,
           "reach": "UI",
           "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
             "src/gadget-ui/src/main.ts"
           ],
           "class": "ADMIN",

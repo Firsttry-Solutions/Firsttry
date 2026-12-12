@@ -654,6 +654,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/degradation.ts`
 
+### src/domain/enterprise/collection/firstResult.ts {#firstresult-ts}
+
+**Path**: `src/domain/enterprise/collection/firstResult.ts`
+
 ### src/domain/enterprise/collection/firstRun.ts {#firstrun-ts}
 
 **Path**: `src/domain/enterprise/collection/firstRun.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/decisions/service.ts {#service-ts}
 
 **Path**: `src/domain/enterprise/decisions/service.ts`
-
-### src/domain/enterprise/decisions/verificationMode.ts {#verificationmode-ts}
-
-**Path**: `src/domain/enterprise/decisions/verificationMode.ts`
 
 
 ## Test Files
