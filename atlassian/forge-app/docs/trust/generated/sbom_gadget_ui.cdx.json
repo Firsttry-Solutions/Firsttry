@@ -1,0 +1,146 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:20eb88f4-73d8-4e94-8d70-cdafc1f6734e",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "app:@firstry/gadget-ui@2.14.0",
+      "name": "@firstry/gadget-ui",
+      "version": "2.14.0"
+    },
+    "properties": [
+      {
+        "name": "ft:lockfileSha256",
+        "value": "20eb88f473d87e940d70cdafc1f6734e0311f4b81ca571be4375275ab356b48c"
+      },
+      {
+        "name": "ft:lockfileVersion",
+        "value": "3"
+      },
+      {
+        "name": "ft:scope",
+        "value": "runtime (npm dev !== true)"
+      },
+      {
+        "name": "ft:generator",
+        "value": "tools/procurement/gen_sbom.mjs (offline, lockfile only)"
+      },
+      {
+        "name": "ft:note",
+        "value": "Custom UI package: the lockfile marks only the runtime dependency of the UI package as non-dev; build-time packages that a bundler may embed in dist/app.js are NOT distinguished by a lockfile, so which of them are embedded is UNVERIFIED here."
+      },
+      {
+        "name": "ft:count:runtimeComponents",
+        "value": "2"
+      },
+      {
+        "name": "ft:count:distinctNames",
+        "value": "2"
+      },
+      {
+        "name": "ft:count:distinctNameVersions",
+        "value": "2"
+      },
+      {
+        "name": "ft:count:developmentOnlyExcluded",
+        "value": "65"
+      },
+      {
+        "name": "ft:count:lockfileTotal",
+        "value": "67"
+      },
+      {
+        "name": "ft:count:runtimeWithoutIntegrity",
+        "value": "0"
+      },
+      {
+        "name": "ft:count:runtimeWithoutLicence",
+        "value": "0"
+      },
+      {
+        "name": "ft:count:runtimeEqualsRootClosure",
+        "value": "true"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/bridge@3.5.0?path=node_modules%2F%40forge%2Fbridge",
+      "name": "@forge/bridge",
+      "version": "3.5.0",
+      "purl": "pkg:npm/%40forge/bridge@3.5.0",
+      "licenses": [
+        {
+          "expression": "UNLICENSED"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "83b5e8339d20898b11354e67250b613b39adbcee2ac728480b68e495808e8829ed58279eefd800cf16ab79e34d9848205c65eaa03519a5adb48a94e4f9baf214"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/bridge"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/history@4.7.11?path=node_modules%2F%40types%2Fhistory",
+      "name": "@types/history",
+      "version": "4.7.11",
+      "purl": "pkg:npm/%40types/history@4.7.11",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "aa30c946b9af04c893c7e8f22f1bcb7c953b5339c5ba8903bf87f7591bab88728445c715a4553ef173105006c3ce88890ac99ec71444c5078cc3009d6a648a0c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@types/history"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:npm/%40forge/bridge@3.5.0?path=node_modules%2F%40forge%2Fbridge",
+      "dependsOn": [
+        "pkg:npm/%40types/history@4.7.11?path=node_modules%2F%40types%2Fhistory"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40types/history@4.7.11?path=node_modules%2F%40types%2Fhistory",
+      "dependsOn": []
+    }
+  ]
+}

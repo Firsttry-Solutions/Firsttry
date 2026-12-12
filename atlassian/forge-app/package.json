@@ -97,7 +97,10 @@
     "dashboard:playwright:proof": "bash scripts/proof/run_dashboard_playwright.sh",
     "proof": "bash tools/proof_mode_run.sh",
     "lint:eslint": "eslint src tools",
-    "lint:baseline": "node tools/lint_ratchet.mjs --update"
+    "lint:baseline": "node tools/lint_ratchet.mjs --update",
+    "procurement:sbom": "node tools/procurement/gen_sbom.mjs --write",
+    "procurement:licences": "node tools/procurement/gen_licences.mjs --write",
+    "procurement:facts": "FT_WRITE_PROCUREMENT=1 vitest run --maxWorkers=1 tests/procurement/procurementArtifacts.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
