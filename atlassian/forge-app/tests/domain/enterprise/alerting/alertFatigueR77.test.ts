@@ -133,3 +133,26 @@ describe('G10 reviewer reminders (existing alerting engine, human-verification l
     await run(w, reader(rows(1))); expect([...w.kv.m.keys()].some((k) => k.startsWith(alertOutboxPrefix()))).toBe(false);
   });
 });
+
+describe('G10 campaign deadlines (same REVIEW_REMINDER kind)', () => {
+  const NOW = Date.UTC(2026, 5, 1, 12, 0, 0); const day = (n: number) => new Date(NOW + n * 86_400_000).toISOString();
+  const c = (id: string, over: Record<string, unknown> = {}) => ({ campaignId: id, title: 'Quarterly review of SECRETPROJ', state: 'ACTIVE', startsAtUtc: day(-30), dueAtUtc: day(2), itemsTotal: 5, itemsDecided: 2, itemsApproved: 0, scopeProjectCount: 1, evidence: {}, ...over });
+  const camp = (rows: any[], available = true) => ({ async campaigns() { return available ? { available: true, value: { rows, activeTotal: rows.length, overdueTotal: null } } : { available: false, reason: 'NOT_COLLECTED' }; } }) as any;
+  const run = (w: ReturnType<typeof world>, campaigns: any) => deliverAlertsStep({ kv: w.kv, clock: w.clock, alerting: w.deps, campaigns });
+  it('only ACTIVE campaigns with undecided items that are overdue or due within 3 days remind; overdue rises to HIGH; counts and a digest only', async () => {
+    const none = [c('c1', { dueAtUtc: day(10) }), c('c2', { state: 'COMPLETED', dueAtUtc: day(-1) }), c('c3', { state: 'PLANNED', dueAtUtc: day(1) }), c('c4', { itemsDecided: 5, dueAtUtc: day(-1) }), c('c5', { dueAtUtc: 'not-a-date' })];
+    const w0 = world(); await run(w0, camp(none)); const l0 = await listInbox(w0.deps, 10); expect(l0.status === 'OK' && l0.total).toBe(0);
+    const soon = world(); await run(soon, camp([c('c1', { dueAtUtc: day(2) })])); const ls = await listInbox(soon.deps, 10); expect(ls.status === 'OK' && ls.items[0]).toMatchObject({ kind: 'REVIEW_REMINDER', severity: 'LOW', count: 3 });
+    const late = world(); await run(late, camp([c('c1', { dueAtUtc: day(2) }), c('c2', { dueAtUtc: day(-4), itemsTotal: 4, itemsDecided: 1 })])); const ll = await listInbox(late.deps, 10); expect(ll.status === 'OK' && ll.items[0]).toMatchObject({ severity: 'HIGH', count: 6 });
+    expect(JSON.stringify([...late.kv.m.entries()])).not.toMatch(/SECRETPROJ|Quarterly/); expect(ll.status === 'OK' && ll.items[0].refs[0]).toMatch(/^cnd-[0-9a-f]{20}$/);
+  });
+  it('same grouping/suppression/material-change rules: an unchanged campaign set is one reminder per day; becoming overdue is a new alert at once; acknowledging is durable', async () => {
+    const w = world(); await run(w, camp([c('c1')])); await run(w, camp([c('c1')])); let l = await listInbox(w.deps, 10); expect(l.status === 'OK' && l.total).toBe(1);
+    w.clock.ms += 3 * 86_400_000; await run(w, camp([c('c1')])); l = await listInbox(w.deps, 10); expect(l.status === 'OK' && l.total).toBe(2); expect(l.status === 'OK' && l.items.some((x) => x.severity === 'HIGH')).toBe(true);
+    const id = l.status === 'OK' ? l.items.find((x) => x.severity === 'HIGH')!.alertId : ''; expect((await acknowledgeAlert(w.deps, id)).status).toBe('ACKNOWLEDGED'); await run(w, camp([c('c1')])); l = await listInbox(w.deps, 10); expect(l.status === 'OK' && l.items.find((x) => x.alertId === id)!.acknowledgedAtUtc).not.toBeNull();
+  });
+  it('NEGATIVE: unavailable reader = detail note, no alert, no failure; throwing reader = FAILED step; egress stays OFF', async () => {
+    const w = world(); expect(await run(w, camp([], false))).toMatch(/campaignReminders=UNAVAILABLE:NOT_COLLECTED/); const l = await listInbox(w.deps, 10); expect(l.status === 'OK' && l.total).toBe(0);
+    await expect(run(w, { async campaigns() { throw new Error('x'); } })).rejects.toThrow(/ALERTING_FAILURES/); await run(w, camp([c('c1')])); expect([...w.kv.m.keys()].some((k) => k.startsWith(alertOutboxPrefix()))).toBe(false);
+  });
+});
