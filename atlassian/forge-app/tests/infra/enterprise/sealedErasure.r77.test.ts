@@ -72,7 +72,7 @@ describe('person erasure of sealed-redaction families', () => {
   it('the bounded stepper (the administrator path) reaches the sealed prefixes and ends DONE; an unreadable value in a sealed family makes the scan NOT complete (never clean)', async () => {
     const { w } = await seeded(); let c = ERASURE_START; let guard = 0; const seen = new Set<string>();
     while (c.phase !== 'DONE' && guard++ < 200) { const r = await eraseActorStep({ store, kv: w.kv as never, links, nowMs: w.clock.t }, { actorRef: refOf(2) }, c, { maxPages: 1 }); c = r.cursor; seen.add(`${c.phase}`); }
-    expect(c.phase).toBe('DONE'); expect(dump(w)).not.toContain(refOf(2)); expect(SEALED_PREFIXES.length).toBe(4);
+    expect(c.phase).toBe('DONE'); expect(dump(w)).not.toContain(refOf(2)); expect(SEALED_PREFIXES.length).toBe(8);   // 4 journey families + 4 policy-enforcement families (exl:pep, exl:pex, exl:pea, exl:pel)
     w.kv.data.set([...w.kv.data.keys()].find((k) => k.includes(':rcd:'))!, 'not json {'); const s = await scan(w); expect(s.complete).toBe(false); expect(s.unreadableCells).toBeGreaterThan(0);
   });
   it('an approved plan whose approver is erased cannot be executed by anyone (fails closed) and a different proposer-less approver is still separated from the proposer', async () => {
