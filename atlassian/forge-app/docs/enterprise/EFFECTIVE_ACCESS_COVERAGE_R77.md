@@ -21,7 +21,7 @@ A layer is one of EVALUATED, PARTIAL, NOT_COLLECTED, NOT_PERMITTED, NOT_READ, UN
 | Project role actors (groups in roles) | newest stored collection | EVALUATED, PARTIAL, NOT_PERMITTED, UNREADABLE, NOT_COLLECTED |
 | Number of people per group (counts only) | stored extended dataset `groupMemberCounts` | NOT_COLLECTED (default: the dataset is off and needs scopes this installation does not hold), or the stored dataset state |
 | Shared filters and dashboards | live sharing inventory, not stored | NOT_COLLECTED (so no historical answer) |
-| Who is in a group, issue-level security, effective access of one person | live read on request only (`ft_getPersonAccess_v1`, `ft_getIssueSecurityOverview_v1`; see DEEP_ACCESS_R77.md) | NOT_COLLECTED (never stored with a collection) |
+| Who is in a group, issue-level security, effective access of one person | live read on request only (`ft_getPersonAccess_v1`, `ft_getGroupMembers_v1`, `ft_getIssueSecurityOverview_v1`; see DEEP_ACCESS_R77.md) | NOT_COLLECTED (never stored with a collection) |
 | Nested groups, app permissions | no engine | NOT_READ, always |
 
 The overall coverage is COMPLETE only when every layer is EVALUATED. Because the layers no engine reads are always listed, it is PARTIAL (or NOT_AVAILABLE without a collection) in this release.

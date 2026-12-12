@@ -58,6 +58,7 @@ export function pointsOf(label: string, body: any): number {
   switch (label) {
     case 'users/search': return 1 + 2 * n(body);
     case 'user/groups': return 1 + 2 * n(body);
+    case 'group/member': return 1 + 2 * n(body?.values);
     case 'project/{key}/securitylevel': return 1;
     case 'project/search': return 1 + n(body?.values);
     case 'permissionscheme': return 1 + n(body?.permissionSchemes);
@@ -163,6 +164,17 @@ export class FakeJira {
       const list = this.extended.lists['fieldContexts:' + m![1]] ?? []; return { status: 200, body: { startAt: 0, maxResults: 50, total: list.length, isLast: true, values: list } };
     } };
     if (p === '/rest/api/3/applicationrole') return { label: 'ext/applicationrole', latencyKey: 'groups', run: () => { this.extended.calls.push(path); return identity !== 'user' || !this.extended.scopeGranted ? { status: 403, body: {} } : { status: 200, body: this.extended.roles }; } };
+    if (p === '/rest/api/3/group/member' && q.has('groupname')) {
+      // R77 EFFCOV-DEEPER: members of one group by NAME, paged by startAt/maxResults (max 50), visible to the invoking administrator only.
+      return { label: 'group/member', latencyKey: 'groups', run: () => {
+        if (identity !== 'user') return { status: 403, body: {} };
+        const gi = t.groups.indexOf(String(q.get('groupname')));
+        if (gi < 0) return { status: 404, body: {} };
+        const all = t.accounts.filter((a) => a.groupIdx.includes(gi)); const startAt = Math.max(0, Number(q.get('startAt') ?? 0)); const max = Math.min(50, Math.max(1, Number(q.get('maxResults') ?? 50)));
+        const values = all.slice(startAt, startAt + max).map((a) => ({ accountId: a.accountId, accountType: a.accountType, active: a.active, displayName: `Member ${a.accountId.slice(0, 6)}` }));
+        return { status: 200, body: { startAt, maxResults: max, total: all.length, isLast: startAt + values.length >= all.length, values } };
+      } };
+    }
     if (p === '/rest/api/3/group/member') return { label: 'ext/group/member', latencyKey: 'groups', run: () => { this.extended.calls.push(path); const g = String(q.get('groupId') ?? ''); return identity !== 'user' || !this.extended.scopeGranted ? { status: 403, body: {} } : g in this.extended.groupTotals ? { status: 200, body: { startAt: 0, maxResults: 1, total: this.extended.groupTotals[g], isLast: false, values: [{ accountId: 'SYN_member', displayName: 'Member Name', emailAddress: 'm@example.com' }] } } : { status: 404, body: {} }; } };
     if (p === '/rest/api/3/auditing/record') return { label: 'ext/auditing', latencyKey: 'groups', run: () => {
       this.extended.calls.push(path); if (identity !== 'user' || !this.extended.scopeGranted) return { status: 403, body: {} };
