@@ -8,7 +8,7 @@
  * answers NOT_FOUND for a revoked or expired import, so the deployment engine can never plan from one. Nothing here is written unless the caller verified the document first (`verifyImport`).
  */
 import type { KvStore } from '../../domain/enterprise/kvPort';
-import { importedSourceKey, importedSourcePrefix, importedSourceTombstoneKey, ttlFor } from '../../domain/enterprise/storageKeys';
+import { importedSourceKey, importedSourcePrefix, importedSourceSlotKey, importedSourceTombstoneKey, ttlFor } from '../../domain/enterprise/storageKeys';
 import { IMPORT_MAX_STORED, parseStoredImport, type ImportedRecord } from '../../domain/enterprise/writes/importedSource';
 import { parseUtcIso } from '../../domain/enterprise/canonical';
 import { KVS_VALUE_BUDGET_BYTES } from '../../domain/enterprise/valueBudget';
@@ -17,6 +17,7 @@ import type { PortOutcome } from '../../domain/enterprise/writes/writePort';
 import { isAlreadyExists } from '../kvlock';
 
 const s16 = (scope: string): string => scope.slice(0, 16);
+const SLOT_ORPHAN_GRACE_MS = 5 * 60 * 1000;
 const SNAP_ID = /^snap_[0-9a-f]{8,64}$/;
 export type PutResult = { readonly status: 'CREATED' } | { readonly status: 'REPLAY' | 'REVOKED' | 'QUOTA_REACHED' | 'TOO_LARGE' | 'ERROR' };
 export type RevokeResult = { readonly status: 'REVOKED' | 'NOT_FOUND' | 'ERROR' };
@@ -34,6 +35,25 @@ export function createKvImportedSourceStore(kv: KvStore, clockMs: () => number):
   const valid = (scope: string, id: string): boolean => SNAP_ID.test(id) && /^[0-9a-f]{16}$/.test(s16(scope));
   const keyOf = (scope: string, id: string): string | null => (valid(scope, id) ? importedSourceKey(s16(scope), id) : null);
   const tombOf = (scope: string, id: string): string | null => (valid(scope, id) ? importedSourceTombstoneKey(s16(scope), id) : null);
+  /** Atomic quota: one create-only slot `<scope16>:q:<NN>` per stored import (the platform's create-only write is the only arbiter, so two concurrent imports cannot both take the last slot). */
+  async function claimSlot(scope: string, id: string): Promise<number | 'FULL'> {
+    for (let n = 0; n < IMPORT_MAX_STORED; n += 1) {
+      try { await kv.set(importedSourceSlotKey(s16(scope), n), { schema: 'ft.importedSourceSlot@1', snapshotId: id, claimedAtMs: clockMs() }, { ttl, failIfExists: true }); return n; } catch (e) { if (!isAlreadyExists(e)) throw e; }
+    }
+    return 'FULL';
+  }
+  /** Frees the slots whose import is gone (revoked, expired or never written): never a slot of a usable import. */
+  async function reapSlots(scope: string): Promise<void> {
+    for (let n = 0; n < IMPORT_MAX_STORED; n += 1) {
+      const sk = importedSourceSlotKey(s16(scope), n); const v = await kv.get(sk) as { snapshotId?: unknown; claimedAtMs?: unknown } | undefined | null;
+      if (v === undefined || v === null) continue;
+      const id = typeof v.snapshotId === 'string' ? v.snapshotId : ''; const u = id === '' ? { status: 'NOT_FOUND' as const } : await readUsable(scope, id);
+      if (u.status !== 'NOT_FOUND') continue;
+      const kk = id === '' ? null : keyOf(scope, id); const tk = id === '' ? null : tombOf(scope, id); const hasRecord = (kk !== null && await present(kk)) || (tk !== null && await present(tk));
+      const age = typeof v.claimedAtMs === 'number' ? clockMs() - v.claimedAtMs : Number.POSITIVE_INFINITY;
+      if (hasRecord || age > SLOT_ORPHAN_GRACE_MS) await kv.delete(sk);   // revoked or expired import; or a claim whose write never happened (an in-flight import is never reaped inside the grace period)
+    }
+  }
   async function readUsable(scope: string, id: string): Promise<{ status: 'OK'; rec: ImportedRecord } | { status: 'NOT_FOUND' } | { status: 'ERROR' }> {
     const k = keyOf(scope, id); const t = tombOf(scope, id); if (k === null || t === null) return { status: 'NOT_FOUND' };
     try {
@@ -71,10 +91,13 @@ export function createKvImportedSourceStore(kv: KvStore, clockMs: () => number):
       const json = JSON.stringify(record); if (json === undefined || json.length > KVS_VALUE_BUDGET_BYTES) return { status: 'TOO_LARGE' };
       try {
         if (await present(t)) return { status: 'REVOKED' };
-        const l = await list(record.sourceScope16); if (l.status !== 'OK') return { status: 'ERROR' };
-        if (l.records.length + l.invalid >= IMPORT_MAX_STORED) return { status: 'QUOTA_REACHED' };
-        await kv.set(k, record, { ttl, failIfExists: true }); return { status: 'CREATED' };
-      } catch (e) { return isAlreadyExists(e) ? { status: 'REPLAY' } : { status: 'ERROR' }; }
+        if (await present(k)) return { status: 'REPLAY' };
+        let slot = await claimSlot(record.sourceScope16, record.snapshotId);
+        if (slot === 'FULL') { await reapSlots(record.sourceScope16); slot = await claimSlot(record.sourceScope16, record.snapshotId); }
+        if (slot === 'FULL') return { status: 'QUOTA_REACHED' };
+        const sk = importedSourceSlotKey(s16(record.sourceScope16), slot);
+        try { await kv.set(k, record, { ttl, failIfExists: true }); return { status: 'CREATED' }; } catch (e) { await kv.delete(sk); return isAlreadyExists(e) ? { status: 'REPLAY' } : { status: 'ERROR' }; }   // the slot claimed for a write that did not happen is released
+      } catch (e) { void e; return { status: 'ERROR' }; }
     },
     list,
     async revoke(scope, snapshotId): Promise<RevokeResult> {
@@ -82,7 +105,7 @@ export function createKvImportedSourceStore(kv: KvStore, clockMs: () => number):
       try {
         if (!(await present(k))) return { status: (await present(t)) ? 'REVOKED' : 'NOT_FOUND' };
         try { await kv.set(t, { schema: 'ft.importedSourceRevoked@1', snapshotId, revokedAtUtc: new Date(clockMs()).toISOString().replace(/\.\d{3}Z$/, 'Z') }, { ttl, failIfExists: true }); } catch (e) { if (!isAlreadyExists(e)) return { status: 'ERROR' }; }
-        await kv.delete(k); return { status: 'REVOKED' };
+        await kv.delete(k); await reapSlots(scope); return { status: 'REVOKED' };
       } catch (e) { void e; return { status: 'ERROR' }; }
     },
   };

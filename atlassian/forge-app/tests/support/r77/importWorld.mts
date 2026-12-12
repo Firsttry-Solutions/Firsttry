@@ -27,7 +27,8 @@ export function importWorld(over: { config?: ImportConfig | undefined | 'none'; 
   const call = (who = 1, o: { wired?: boolean; admin?: boolean; flag?: boolean } = {}) => { const c = dw.call(who); c.deps = { ...c.deps, kv, ...(o.wired === false ? {} : { opsDeployImport: wiring }) }; if (o.admin === false) c.authz = { adminCheck: 'NOT_ADMIN', entitlement: 'LICENSED' }; if (o.flag === false) c.deps.flagEnv = () => ({}); return c; };
   const invoke = async (key: string, payload: Record<string, unknown>, who = 1, o: { wired?: boolean; admin?: boolean; flag?: boolean } = {}): Promise<any> => { dw.clock.t += 1000; return (opsDeployImportModule.resolvers as any)[key]({ payload }, call(who, o)); };
   const imp = (doc: unknown, who = 1) => invoke('ft_opsDeployImport_v1', { document: typeof doc === 'string' ? doc : textOf(doc) }, who);
-  const isrc = () => [...base.data.keys()].filter((k) => k.startsWith('ft:gov:v1:isrc:'));
-  return { dw, kv, base, sets, store, cfg, wiring, call, invoke, imp, isrc, attach };
+  const isrc = () => [...base.data.keys()].filter((k) => k.startsWith('ft:gov:v1:isrc:') && !k.includes(':q:'));   // records and tombstones; quota slots are counted separately
+  const slots = () => [...base.data.keys()].filter((k) => k.startsWith('ft:gov:v1:isrc:') && k.includes(':q:'));
+  return { dw, kv, base, sets, store, cfg, wiring, call, invoke, imp, isrc, slots, attach };
 }
 export type ImportWorld = ReturnType<typeof importWorld>;

@@ -48,7 +48,7 @@ describe('a valid, signed, trusted import is stored with its provenance', () => 
     expect(r.data.imported.provenance.signerKeyId).toMatch(/\S/); expect(r.data.imported).toMatchObject({ state: 'ACTIVE', objectCount: 3 }); expect(JSON.stringify(r.data)).not.toContain(C9_TENANT);   // the source tenant id itself is never shown
     expect(Date.parse(r.data.imported.expiresAtUtc)).toBeGreaterThan(w.dw.clock.t); expect(Date.parse(r.data.imported.expiresAtUtc) - w.dw.clock.t).toBeLessThanOrEqual(7 * 86_400_000);
     expect(w.isrc()).toHaveLength(1); for (const k of w.isrc()) { expect(familyForKey(k)).toBe('IMPORTED_SOURCE'); expect(k).not.toContain('/'); }
-    expect(w.sets).toHaveLength(1); expect(w.sets[0].options).toEqual({ ttl: { unit: 'DAYS', value: 90 }, failIfExists: true });
+    expect(w.sets).toHaveLength(2); for (const x of w.sets) expect(x.options).toEqual({ ttl: { unit: 'DAYS', value: 90 }, failIfExists: true }); expect(w.slots()).toHaveLength(1);
     const l = await w.invoke('ft_opsDeployImports_v1', {}); expect(l.data).toMatchObject({ configured: true, sourceTenantRef: SRC16 }); expect(l.data.imports).toHaveLength(1); expect(l.data.imports[0].provenance.sourceTenantRef).toBe(SRC16); expect(JSON.stringify(l.data)).not.toMatch(/restored-group|descriptor/);   // listing: provenance only
     expect(l.data.copy.provenance).toMatch(/cannot be restored here|authorises nothing/);
   });
@@ -70,10 +70,10 @@ describe('hostile and tampered imports are refused and store nothing', () => {
     w.dw.clock.t += 3 * 86_400_000; await refused(w, docOf(buildC9Parts()), 'SNAPSHOT_TOO_OLD'); w.dw.clock.t += 6 * 86_400_000; await refused(w, docOf(buildC9Parts()), 'SNAPSHOT_REQUIRES_HISTORICAL_RECOVERY');
   });
   it('INCOMPLETE or PADDED object set: a missing descriptor, an extra descriptor, a descriptor for an unsealed ref, a duplicate ref; a header with no descriptors is not an import', async () => {
-    const w = importWorld(); const miss = docOf(p()) as any; miss.objects.pop(); await refused(w, miss, 'IMPORT_OBJECTS_INCOMPLETE');
-    const extra = docOf(p()) as any; extra.objects.push({ ref: 'EXTRA', descriptor: { a: 1 } }); await refused(w, extra, 'IMPORT_OBJECTS_INCOMPLETE');
+    const w = importWorld(); const miss = docOf(p()) as any; miss.objects.pop(); await refused(w, miss, 'IMPORT_OBJECTS_MISSING');
+    const extra = docOf(p()) as any; extra.objects.push({ ref: 'EXTRA', descriptor: { a: 1 } }); await refused(w, extra, 'IMPORT_OBJECTS_EXTRA');
     const swap = docOf(p()) as any; swap.objects[0].ref = 'NOT_SEALED'; await refused(w, swap, 'IMPORT_OBJECT_NOT_SEALED');
-    const dup = docOf(p()) as any; dup.objects[1] = { ...dup.objects[0] }; await refused(w, dup, 'IMPORT_MALFORMED'); await refused(w, docOf(p(), { objects: [] }), 'IMPORT_OBJECTS_INCOMPLETE');
+    const dup = docOf(p()) as any; dup.objects[1] = { ...dup.objects[0] }; await refused(w, dup, 'IMPORT_MALFORMED'); await refused(w, docOf(p(), { objects: [] }), 'IMPORT_OBJECTS_MISSING');
   });
   it('SIZE: a text over the bound is refused BEFORE it is parsed; more objects than the bound; an oversized single descriptor is refused by the same bound', async () => {
     const w = importWorld(); await refused(w, 'x'.repeat(IMPORT_MAX_TEXT_CHARS + 1), 'IMPORT_TOO_LARGE'); expect(parseImportText('{'.repeat(IMPORT_MAX_TEXT_CHARS + 1))).toMatchObject({ ok: false, code: 'IMPORT_TOO_LARGE' });
@@ -101,7 +101,7 @@ describe('hostile and tampered imports are refused and store nothing', () => {
   });
   it('a store that fails answers a typed refusal and never reports an import', async () => {
     const w = importWorld(); (w.kv as any).set = async () => { throw new Error('boom'); }; expect(await w.imp(docOf(p()))).toMatchObject({ ok: false, code: 'IMPORT_STORE_UNAVAILABLE' });
-    const w2 = importWorld(); (w2.kv as any).list = async () => { throw new Error('boom'); }; expect(await w2.imp(docOf(p()))).toMatchObject({ ok: false, code: 'IMPORT_STORE_UNAVAILABLE' }); expect(await w2.invoke('ft_opsDeployImports_v1', {})).toMatchObject({ ok: false, code: 'IMPORT_STORE_UNAVAILABLE' });
+    const w2 = importWorld(); (w2.kv as any).list = async () => { throw new Error('boom'); }; expect(await w2.invoke('ft_opsDeployImports_v1', {})).toMatchObject({ ok: false, code: 'IMPORT_STORE_UNAVAILABLE' });
   });
 });
 
@@ -160,6 +160,21 @@ describe('the deployment journey runs from an import, end to end, and only from 
   it('a source view whose snapshot was imported under a DIFFERENT trust policy does not verify: removing the owner policy later refuses the run (default-deny is re-evaluated by the engine, not at import time only)', async () => {
     const w = importWorld(); const d = w.dw; await w.imp(docOf(d.parts)); const j = await d.planned(GRANT_MAPPING); (d.port as any).source = { ...(d.port as any).source, snapshotPolicy: { ...C9_POLICY, trustedFingerprints: [] } };
     const run = await d.run(j); expect(run).toMatchObject({ ok: false, code: expect.stringMatching(/^SNAPSHOT_/) }); expect(d.jira.posts).toHaveLength(0);
+  });
+});
+
+describe('quota is race-safe as far as create-only slots allow', () => {
+  const ids = (n: number) => Array.from({ length: n }, (_x, k) => buildC9Parts({ snapshotId: `snap_${(k + 1).toString(16).padStart(16, '0')}` }));
+  it('15 CONCURRENT imports of distinct snapshots store exactly the bound (create-only slots decide, not a list-then-write); the rest are IMPORT_QUOTA_REACHED and write nothing', async () => {
+    const w = importWorld(); const rs = await Promise.all(ids(15).map((p) => w.imp(docOf(p)))); expect(rs.filter((r) => r.ok)).toHaveLength(IMPORT_MAX_STORED); expect(rs.filter((r) => r.code === 'IMPORT_QUOTA_REACHED')).toHaveLength(15 - IMPORT_MAX_STORED);
+    expect(w.slots()).toHaveLength(IMPORT_MAX_STORED); expect(w.isrc().filter((k) => /:snap_/.test(k))).toHaveLength(IMPORT_MAX_STORED);
+  });
+  it('a CONCURRENT replay of the same snapshot stores one and releases the loser\'s slot; revoking frees a slot; an expired import\'s slot is reaped; an in-flight claim inside the grace period is not', async () => {
+    const w = importWorld(); const one = buildC9Parts(); const rs = await Promise.all([w.imp(docOf(one)), w.imp(docOf(one)), w.imp(docOf(one))]); expect(rs.filter((r) => r.ok)).toHaveLength(1); expect(w.slots()).toHaveLength(1);
+    const all = ids(IMPORT_MAX_STORED); const w2 = importWorld(); for (const p of all) expect((await w2.imp(docOf(p))).ok).toBe(true); const extra = buildC9Parts({ snapshotId: 'snap_00000000000000ee' });
+    expect((await w2.imp(docOf(extra))).code).toBe('IMPORT_QUOTA_REACHED'); expect((await w2.invoke('ft_opsDeployImportRevoke_v1', { snapshotId: all[0].record.snapshotId })).ok).toBe(true); expect((await w2.imp(docOf(extra))).ok).toBe(true);
+    const w3 = importWorld(); for (const p of all) await w3.imp(docOf(p)); w3.dw.clock.t += 21 * 3_600_000; const fresh = buildC9Parts({ snapshotId: 'snap_00000000000000ef', collectedAtUtc: new Date(w3.dw.clock.t - 3_600_000).toISOString().replace(/\.\d{3}Z$/, 'Z') }); expect((await w3.imp(docOf(fresh))).ok).toBe(true);   // the earlier imports expired; their slots were reaped
+    const w4 = importWorld(); for (let n = 0; n < IMPORT_MAX_STORED; n++) w4.base.data.set(`${ISRC}${SRC16}:q:${String(n).padStart(2, '0')}`, { schema: 'ft.importedSourceSlot@1', snapshotId: 'snap_00000000000000dd', claimedAtMs: w4.dw.clock.t }); expect((await w4.imp(docOf(buildC9Parts()))).code).toBe('IMPORT_QUOTA_REACHED');
   });
 });
 

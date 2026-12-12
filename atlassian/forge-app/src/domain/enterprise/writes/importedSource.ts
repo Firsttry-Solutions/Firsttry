@@ -84,7 +84,8 @@ export function verifyImport(i: { readonly doc: unknown; readonly config: Import
   const ev = v.evidence;
   if (!ev.generationAuthenticated) return refuse('IMPORT_SIGNATURE_FORMAT_NOT_ACCEPTED', 'LEGACY_FORMAT_GENERATION_UNAUTHENTICATED');
   const sealed = new Map(header.datasets.flatMap((s) => s.objects).map((o) => [o.ref, o.descriptorDigest] as const));
-  if (sealed.size !== objects.length) return refuse('IMPORT_OBJECTS_INCOMPLETE', `SEALED_${sealed.size}_GIVEN_${objects.length}`);
+  if (sealed.size > objects.length) return refuse('IMPORT_OBJECTS_MISSING', `SEALED_${sealed.size}_GIVEN_${objects.length}`);
+  if (sealed.size < objects.length) return refuse('IMPORT_OBJECTS_EXTRA', `SEALED_${sealed.size}_GIVEN_${objects.length}`);
   for (const o of objects) {
     const want = sealed.get(o.ref); if (want === undefined) return refuse('IMPORT_OBJECT_NOT_SEALED', o.ref.slice(0, 80));
     if (snapshotPersonDataIn(o)) return refuse('SNAPSHOT_CONTAINS_PERSON_DATA', 'PAYLOAD');
