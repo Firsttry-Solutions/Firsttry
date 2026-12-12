@@ -54,3 +54,9 @@ export function alertFromCampaignDeadlines(list: CampaignList, nowMs: number, oc
   const cond = conditionRef('REVIEW_REMINDER_CAMPAIGN', due);
   return { kind: 'REVIEW_REMINDER', severity: overdue ? 'HIGH' : 'LOW', count: Math.min(undecided, 1_000_000), refs: [cond], sourceId: `cmp-${h24(`${occurredAtUtc.slice(0, 10)}|${cond}`)}`, occurredAtUtc };
 }
+
+/** G10 limit made visible: a campaign inventory above the reader cap cannot be summarised, so no reminder can be computed. count 0 = nothing was counted (never "nothing due"); LOW; one condition so it is raised once per window. */
+export function alertFromCampaignLimit(occurredAtUtc: string): AlertEvent {
+  const cond = conditionRef('REVIEW_REMINDER_LIMIT', ['TOO_LARGE']);
+  return { kind: 'REVIEW_REMINDER', severity: 'LOW', count: 0, refs: [cond], sourceId: `cml-${h24(`${occurredAtUtc.slice(0, 10)}|${cond}`)}`, occurredAtUtc };
+}
