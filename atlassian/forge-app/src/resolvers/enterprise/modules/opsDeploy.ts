@@ -8,13 +8,14 @@
  *   need; FirstTry has NOT verified what it covers (UNVERIFIED), so check it before relying on this journey for anything beyond the items listed here.
  * The target state is read complete-or-UNKNOWN: an unreadable object is reported UNKNOWN and refuses the proposal; it is never assumed absent. DEFAULT OFF, NOT WIRED in production (`deps.opsDeploy` is never set by the Forge shell).
  */
-import { buildRecommendation, isFail } from '../../../domain/enterprise/opintel/controlEngine';
+import { buildRecommendation, countsAsRemediation, isFail } from '../../../domain/enterprise/opintel/controlEngine';
 import { DEPLOY_OPS, DEPLOY_UNSUPPORTED, changeOfMapping, itemOfDeployRecommendation } from '../../../domain/enterprise/opintel/deployItems';
 import { itemOk, readPresence, type EngineItem, type PresencePort } from '../../../domain/enterprise/opintel/journeyItems';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { targetChangeEngine, WRITE_FLAG_TARGET_CHANGE, TARGET_COMPONENTS, type TargetChangeWritePort } from '../../../domain/enterprise/writes/targetChange';
 import { listRecommendations } from '../../../infra/enterprise/opintelStore';
-import { bad, buildJourneyModule, lapseClassTable, nowUtc, str, type JourneyDriver, type Json } from './journeyKit';
+import { bad, buildJourneyModule, contextOf, lapseClassTable, nowUtc, ok, payloadOf, str, type JourneyDriver, type JourneyWiring, type Json } from './journeyKit';
+import type { EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 export const DEPLOY_COPY = Object.freeze({
@@ -65,5 +66,29 @@ const driver: JourneyDriver<TargetChangeWritePort> = {
     return { rec: built.rec, isNew: true, items: [io.engineItem], context: { snapshotId, snapshotDigest }, extra: { targetState: ts, note: 'A recommendation was created for this item. The source snapshot is verified against the SOURCE store and policy by the plan.' } };
   },
 };
-export const opsDeployModule = buildJourneyModule(driver);
-export const OPS_DEPLOY_LAPSE_CLASS = lapseClassTable('ft_opsDeploy');
+const base = buildJourneyModule(driver);
+export const POST_CHECK_KEY = 'ft_opsDeployPostCheck_v1';
+export const POST_CHECK_NOT_COVERED = Object.freeze([
+  'Workflows, workflow schemes, screens, screen schemes, issue type schemes and notification schemes are not compared: reading them needs Jira scopes this app does not hold (an open release dependency, not a result).',
+  'Only items deployed through this journey are re-read, one object each; target-only objects are neither read nor reported, and nothing says the two sites are equal.',
+]);
+/** XP12 post-migration verification: re-reads (existing read scopes only) the TARGET object of every item this journey deployed and reports whether it still holds. Reads only; complete-or-UNKNOWN. */
+const postCheck: EnterpriseHandler = async (request, call) => {
+  const w = (call.deps as unknown as { opsDeploy?: JourneyWiring<PresencePort> }).opsDeploy; if (!w) return bad(call, 'ENTERPRISE_ADAPTER_NOT_WIRED');
+  if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
+  const ctx = contextOf(call); if (!ctx) return bad(call, 'IDENTITY_PERSISTENCE_NOT_APPROVED'); if (!ctx.administrator) return bad(call, 'ADMIN_REQUIRED');
+  try {
+    const ls = await listRecommendations(call.deps.kv); const items: Json[] = []; const port = w.port();
+    for (const rec of ls.recommendations.filter((r) => r.proposal.kind === 'TARGET_DEPLOY').slice(0, 50)) {
+      const io = itemOfDeployRecommendation(rec); const counted = countsAsRemediation(rec);
+      if (!itemOk(io)) { items.push({ recId: rec.recId, state: rec.lifecycle.state, counted, result: 'UNKNOWN', reason: io.code }); continue; }
+      const ts = await readTargetState(port, io.readItem ?? io.engineItem);
+      const result = !counted ? 'NOT_DEPLOYED' : ts.status === 'PRESENT' ? 'HOLDS' : ts.status === 'UNKNOWN' ? 'UNKNOWN' : 'REGRESSED';
+      items.push({ recId: rec.recId, state: rec.lifecycle.state, counted, targetRef: io.ref, targetState: ts.status, result, ...(ts.reason ? { reason: ts.reason } : {}) });
+    }
+    const n = (r: string) => items.filter((i) => i.result === r).length;
+    return ok(call, { items, truncated: ls.truncated, summary: { checked: items.length, holds: n('HOLDS'), regressed: n('REGRESSED'), unknown: n('UNKNOWN'), notDeployed: n('NOT_DEPLOYED') }, notCovered: POST_CHECK_NOT_COVERED, statement: DEPLOY_COPY.comparison, generatedAtUtc: nowUtc(call) });
+  } catch (e) { void e; return bad(call, 'JOURNEY_STEP_FAILED', ['UNEXPECTED_ERROR_NOTHING_ASSUMED']); }
+};
+export const opsDeployModule: EnterpriseResolverModule = { ...base, resolvers: { ...base.resolvers, [POST_CHECK_KEY]: postCheck }, classification: { ...base.classification, [POST_CHECK_KEY]: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' } } };
+export const OPS_DEPLOY_LAPSE_CLASS: Readonly<Record<string, ReturnType<typeof lapseClassTable>[string]>> = Object.freeze({ ...lapseClassTable('ft_opsDeploy'), [POST_CHECK_KEY]: 'EVIDENCE_ACCESS' });

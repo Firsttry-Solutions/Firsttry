@@ -481,14 +481,14 @@
       },
       {
         "name": "ops-deploy-journey",
-        "keyCount": 10
+        "keyCount": 11
       },
       {
         "name": "ops-deploy-import",
         "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 233,
+    "enterpriseKeyCount": 234,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -708,6 +708,7 @@
       "ft_opsDeployImport_v1",
       "ft_opsDeployImports_v1",
       "ft_opsDeployMonitor_v1",
+      "ft_opsDeployPostCheck_v1",
       "ft_opsDeployPropose_v1",
       "ft_opsDeployVerify_v1",
       "ft_opsInboxApprove_v1",

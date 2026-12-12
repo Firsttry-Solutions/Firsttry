@@ -139,7 +139,7 @@ describe('registry, classification and boundaries', () => {
   const root = join(__dirname, '../../..'); const src = join(root, 'src');
   const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
   it('the module is valid, its ten keys are classified and its lapse table is pinned equal to the central table', () => {
-    expect(() => validateEnterpriseModules([declareWiring(opsDeployModule)])).not.toThrow(); expect(Object.keys(opsDeployModule.resolvers)).toHaveLength(10);
+    expect(() => validateEnterpriseModules([declareWiring(opsDeployModule)])).not.toThrow(); expect(Object.keys(opsDeployModule.resolvers)).toHaveLength(11);
     for (const [k, c] of Object.entries(OPS_DEPLOY_LAPSE_CLASS)) expect((KEY_LAPSE_CLASS as Record<string, string>)[k], k).toBe(c); expect(Object.keys(OPS_DEPLOY_LAPSE_CLASS).sort()).toEqual(Object.keys(opsDeployModule.resolvers).sort());
     expect(opsDeployModule.resolvers.ft_opsDeployCollect_v1).toBeTypeOf('function');
   });

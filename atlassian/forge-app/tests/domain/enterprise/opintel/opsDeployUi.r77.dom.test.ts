@@ -47,3 +47,11 @@ describe('ops deploy screen', () => {
     const who = { n: 1 }; const u = ui(who); const r = u.roots[0]; await open(r); fill(u, { ...GRANT_MAPPING, target: { ...GRANT_MAPPING.target, holder: { type: 'group', parameter: '<img src=x onerror=alert(1)>' } } }); await click(u.q('ft-od-preview')); expect(r.querySelector('img')).toBeNull();
   });
 });
+
+describe('ops deploy screen: post-migration check (XP12)', () => {
+  it('by click: after a verified deployment the check shows it HOLDS; after the target loses it, REGRESSED; the not-covered list and "not migration" notice are shown; nothing is changed', async () => {
+    const who = { n: 1 }; const u = ui(who); const r = u.roots[0]; await open(r); await u.w.planned(GRANT_MAPPING).then(async (j) => { await u.w.run(j); await u.w.invoke('ft_opsDeployVerify_v1', { changeId: j.changeId, recId: j.recId }, 2); }); const posts = u.w.jira.posts.length;
+    await click(u.q('ft-od-postcheck-go')); expect(r.querySelector('[data-ft-postcheck-item]')!.getAttribute('data-ft-postcheck-item')).toBe('HOLDS'); expect(r.querySelector('[data-ft-postcheck-summary]')!.textContent).toMatch(/1 still hold/); expect(r.querySelector('#ft-od-postcheck')!.textContent).toMatch(/workflow/i); expect(r.querySelector('#ft-od-postcheck')!.textContent).toMatch(/not migration/i);
+    const s = (u.w.jira as any).schemes.get('20000'); s.grants = s.grants.filter((g: any) => JSON.stringify(g).indexOf('prod-group') < 0); await click(u.q('ft-od-postcheck-go')); expect(r.querySelector('[data-ft-postcheck-item]')!.getAttribute('data-ft-postcheck-item')).toBe('REGRESSED'); expect(u.w.jira.posts).toHaveLength(posts);
+  });
+});
