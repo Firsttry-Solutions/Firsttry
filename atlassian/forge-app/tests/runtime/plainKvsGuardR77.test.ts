@@ -31,7 +31,7 @@ const countSites = (src: string): number => (src.match(SET_RE) ?? []).length;
 
 /** REGISTERED: every key this file writes is built by a registered key family / governance entity prefix / secret prefix / registry KVS pattern. */
 const REGISTERED: Readonly<Record<string, number>> = {
-  'domain/enterprise/alerting/engine.ts': 6,   // ALERTING family (alr:), LMR-03: inbox/outbox/dead-letter/config/rate/stats; the webhook URL is NOT here (Forge secret storage)
+  'domain/enterprise/alerting/engine.ts': 7,   // ALERTING family (alr:), LMR-03: inbox/outbox/dead-letter/config/rate/stats plus the fatigue group record (grp:); the webhook URL is NOT here (Forge secret storage)
   'domain/enterprise/exceptions/escalation.ts': 3,
   'domain/enterprise/exceptions/ledgerStore.ts': 5,
   'domain/enterprise/auditEventPort.ts': 2,   // AUDIT_RECORD family (arec:w watermark, arec:d day cells), flag OFF, registered
