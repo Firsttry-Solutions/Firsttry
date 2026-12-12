@@ -178,3 +178,17 @@ Three more administrator keys (module `modules/opsDeployImport.ts`, neutral veri
 **What executes now and what stays blocked.** Over synthetic stores the import, listing, expiry, revocation and the deployment journey from an import run end to end in tests (including tampered, unsigned, untrusted, cross-environment, cross-tenant, too-old, oversize, hostile-JSON, person-data, replay, revoked and quota cases, all storing nothing). In a deployed app nothing executes: `deps.opsDeployImport` is never set by the Forge shell, the flag is OFF, the manifest is unchanged. Blocked on owner decisions: a source site that actually exports a sealed document (no export key exists in this build), the production signing key and trust source, and a staging run.
 
 Tests: `tests/infra/enterprise/opsDeployImport.r77.test.ts` (22), `tests/domain/enterprise/opintel/opsDeployImportUi.r77.dom.test.ts` (4), `tests/runtime/importedSourceDeleteAllR77.test.ts` (3) over `tests/support/r77/importWorld.mts`.
+
+## 10. Post-migration verification (XP12) and policy access violations in the access journey (R76-03)
+
+### 10a. XP12 post-migration verification (`ft_opsDeployPostCheck_v1`, read-only)
+
+An administrator can re-read, on the TARGET, every item that was deployed through the deploy journey and see whether it still holds (`HOLDS`), has gone (`REGRESSED`), could not be read (`UNKNOWN`) or was never verified deployed (`NOT_DEPLOYED`). It reuses `readTargetState` and the deploy journey's independent read; it adds no scope and does not touch the manifest. Free-floor evidence key, no write, no audit entry needed. Not covered, and stated in every answer: workflows, workflow schemes, screens, screen schemes, issue type schemes and notification schemes, because comparing them needs Jira scopes the app does not hold. That comparison stays OPEN under XP12 as a release dependency; this key is not a claim that a migration is complete.
+
+### 10b. R76-03 policy access violations routed into the access journey
+
+- Detection is unchanged (`PE_NO_PUBLIC_GRANTS` reuses the risk rules). Each violation now also names the exact holder it concerns (scheme, permission, holder type) from the stored evidence of the same run.
+- A violation whose holder the governed access lane can remove (a group, a project role or a NAMED application role) is a typed `POLICY_VIOLATION` recommendation with intent `NARROW_ACCESS` and one exact `REMOVE_GRANT` change. `ft_opsAccessCollect_v1` lists it as eligible with source `POLICY_ENFORCEMENT`.
+- A violation whose holder the lane cannot address ("anyone", any logged-in user without a name) stays a review item, carries `ACCESS_HOLDER_NOT_ADDRESSABLE` in its limitations, and is listed by collect under `policyViolations` with the blocker code. Every `PE_NO_PUBLIC_GRANTS` finding of the current rules is of this kind today, so no access violation is executable yet; this is an open gap, not a claim.
+- Decision: PROPOSE ONLY. The evaluation step (the pump sub-step) never executes and never calls a write port. Execution is the existing ops-access journey: propose, a different administrator approves, dry run, typed confirmation, independent read-back, with the flag `ENTERPRISE_WRITE_ACCESS_REMOVAL` default OFF and the kill switch. Tests prove OFF and kill switch refuse with no DELETE.
+- Person erasure of the policy records (`exl:pep`, `exl:pex`, `exl:pea`, `exl:pel`) is unchanged and its tests pass.

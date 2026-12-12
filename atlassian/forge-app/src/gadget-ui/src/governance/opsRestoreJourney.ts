@@ -91,6 +91,16 @@ function wireOne(cfg: Cfg, invoke: OpsRestoreInvoke, doc: Document, host: HTMLEl
     body.append(btn('Switch ON for this installation', 'on', async () => { const r = await invoke(K.enable, {}); say(r?.ok ? 'Switched on. Every change still needs two administrators.' : reason(r, 'Could not switch on.')); await refresh(); }),
       btn('Switch OFF now (kill switch)', 'off', async () => { const r = await invoke(K.disable, {}); say(r?.ok ? 'Switched off. Nothing more will be changed.' : reason(r, 'Could not switch off.')); await refresh(); }));
     const ik = IMPORT_KEYS[cfg.id]; if (ik) buildImport(ik);
+    if (cfg.id === 'ft-od') {
+      const out = mk('div', undefined, { id: `${p}-postcheck`, 'data-ft-postcheck': '1' });
+      body.append(btn('Post-migration check: do the items deployed here still hold? (reads Jira, changes nothing)', 'postcheck-go', async () => {
+        const r = await invoke('ft_opsDeployPostCheck_v1', {}); out.textContent = ''; if (!r?.ok || !r.data) { say(reason(r, 'The check could not run. Nothing was assumed.')); return; }
+        const sm = r.data.summary ?? {}; out.appendChild(mk('p', `${String(sm.checked)} item(s) re-read: ${String(sm.holds)} still hold, ${String(sm.regressed)} no longer shown, ${String(sm.unknown)} UNKNOWN (not fully read), ${String(sm.notDeployed)} not deployed.`, { 'data-ft-postcheck-summary': '1' }));
+        for (const i of (r.data.items ?? []) as any[]) out.appendChild(mk('p', `${String(i.recId)}: ${String(i.result)}${i.targetRef ? ` (${String(i.targetRef)})` : ''}${i.reason ? ` ${String(i.reason).slice(0, 60)}` : ''}`, { 'data-ft-postcheck-item': String(i.result) }));
+        const lim = mk('div', undefined, { 'data-ft-limits': '1' }); lim.appendChild(mk('strong', 'What this check does NOT cover')); list(lim, (r.data.notCovered ?? []).map(String)); out.appendChild(lim); out.appendChild(mk('p', String(r.data.statement ?? ''), { 'data-ft-notice': '1' }));
+        say('Check complete. Nothing was changed.');
+      }), out);
+    }
     if (st.status !== 'AVAILABLE') return;
     const finding = mk('div', undefined, { id: `${p}-finding` });
     body.append(btn(cfg.findLabel, 'find', async () => {
