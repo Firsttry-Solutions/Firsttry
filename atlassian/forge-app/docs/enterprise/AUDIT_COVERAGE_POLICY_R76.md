@@ -113,6 +113,10 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_recertObserve_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | RECERT_OBSERVATION_RECORDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_recertDecide_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | RECERT_DECISION_RECORDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_recertApproveRisk_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | RECERT_RISK_APPROVED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_policyEnforceDefine_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | POLICY_ENFORCE_POLICY_DEFINED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_policyEnforceExceptionRequest_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | POLICY_ENFORCE_EXCEPTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_policyEnforceExceptionApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | POLICY_ENFORCE_EXCEPTION_APPROVED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_policyEnforcePropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | POLICY_ENFORCE_PROPOSED_TO_JOURNEY | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorRevoke_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_REVOKED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorScopeReduce_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_SCOPE_REDUCED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_exportOpen_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_EXPORT_OPENED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
@@ -257,6 +261,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_opsLicenceReport_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsLicenceGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_recertStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_policyEnforceGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `getStatusSnapshot` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBuildInfo` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBackendBuildIdentity` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
