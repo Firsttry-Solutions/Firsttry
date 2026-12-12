@@ -5,7 +5,7 @@
  */
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
-import { alertFromBriefing, alertFromCampaignDeadlines, alertFromHumanVerification, alertFromLedger } from '../../domain/enterprise/alerting/sources';
+import { alertFromBriefing, alertFromCampaignDeadlines, alertFromCampaignLimit, alertFromHumanVerification, alertFromLedger } from '../../domain/enterprise/alerting/sources';
 import { dispatchDue, raiseAlert, trimInbox, type AlertingDeps, egressState } from '../../domain/enterprise/alerting/engine';
 import { createKvBriefingStore, createLedgerReader, type StepBody } from './systemGovernanceSteps';
 import { verifyBriefing } from '../../domain/enterprise/briefing/store';
@@ -31,7 +31,7 @@ export async function deliverAlertsStep(p: AlertingStepPorts): Promise<StepBody>
   }
   let campaignNote = '';
   if (p.campaigns) {   // G10: campaign deadlines (overdue or due within 3 days) through the SAME reminder kind; an unavailable reader is stated in the step detail, a throwing one fails the step
-    try { const c = await p.campaigns.campaigns(); if (c.available) { const e = alertFromCampaignDeadlines(c.value, p.clock.nowMs(), iso); if (e) note(await raiseAlert(p.alerting, e)); } else campaignNote = ` campaignReminders=UNAVAILABLE:${String((c as { reason?: unknown }).reason ?? 'UNKNOWN').slice(0, 40)}`; } catch { sourceFailures.push('CAMPAIGN_SOURCE'); }
+    try { const c = await p.campaigns.campaigns(); if (c.available) { const e = alertFromCampaignDeadlines(c.value, p.clock.nowMs(), iso); if (e) note(await raiseAlert(p.alerting, e)); } else { const why = String((c as { reason?: unknown }).reason ?? 'UNKNOWN'); if (why === 'TOO_LARGE') note(await raiseAlert(p.alerting, alertFromCampaignLimit(iso))); campaignNote = ` campaignReminders=UNAVAILABLE:${String((c as { reason?: unknown }).reason ?? 'UNKNOWN').slice(0, 40)}`; } } catch { sourceFailures.push('CAMPAIGN_SOURCE'); }
   }
   let trimmed = 'trim=ok'; try { const t = await trimInbox(p.alerting); trimmed = `trimmed=${t.removed}${t.failed ? ` trimFailed=${t.failed}` : ''}`; if (t.failed) sourceFailures.push('INBOX_TRIM'); } catch { sourceFailures.push('INBOX_TRIM'); }
   const d = await dispatchDue(p.alerting);

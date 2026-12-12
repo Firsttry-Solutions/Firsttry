@@ -28,13 +28,13 @@ export interface GovernanceReaderDeps { readonly governance: GovernanceStore | u
 
 interface ItemLedger { itemId: string; campaignId: string; records: readonly GovernanceRecord[] }
 /** Every review item with a ledger, or null when the installation has more than MAX_ITEMS items (or a ledger is unreadable). */
-async function scanItems(d: GovernanceReaderDeps): Promise<ItemLedger[] | null> {
+async function scanItems(d: GovernanceReaderDeps, limit?: { tooLarge: boolean }): Promise<ItemLedger[] | null> {
   if (!d.governance || !d.campaigns) return null;
   const out: ItemLedger[] = []; let cursor: string | null = null; let seen = 0;
   do {
     const page = await nextItemIds(d.campaigns, cursor, 10);
     for (const id of page.ids) {
-      if (++seen > MAX_ITEMS) return null;
+      if (++seen > MAX_ITEMS) { if (limit) limit.tooLarge = true; return null; }
       const l = await loadLedger(d.governance, { kind: 'ITEM', id });
       if (l.status !== 'OK') return null;                 // an invalid ledger is never silently dropped from a count
       if (l.ledger.records.length === 0) continue;
@@ -50,7 +50,7 @@ export function createCampaignReader(d: GovernanceReaderDeps): CampaignReader {
   return {
     async campaigns() {
       if (!d.campaigns) return unavailable('READER_NOT_WIRED');
-      const items = await scanItems(d); if (items === null) return unavailable('NOT_COLLECTED');
+      const limit = { tooLarge: false }; const items = await scanItems(d, limit); if (items === null) return unavailable(limit.tooLarge ? 'TOO_LARGE' : 'NOT_COLLECTED');   // TOO_LARGE = over the scan cap, distinct from an unreadable ledger
       const byCampaign = new Map<string, { decided: number; approved: number }>();
       for (const i of items) {
         const dec = currentDecision(i.records); if (!dec) continue;
@@ -64,7 +64,7 @@ export function createCampaignReader(d: GovernanceReaderDeps): CampaignReader {
         for (const k of page.keys) {
           const rec = await loadCampaignRecord(d.campaigns, k.slice(k.lastIndexOf(':') + 1)); if (!rec) return unavailable('NOT_COLLECTED');
           const p = campaignPayloadOf(rec); const c = byCampaign.get(p.rootRecordId) ?? { decided: 0, approved: 0 };
-          if (p.itemRecordIds.length > MAX_ITEMS) return unavailable('NOT_COLLECTED');
+          if (p.itemRecordIds.length > MAX_ITEMS) return unavailable('TOO_LARGE');
           const projects = new Set<string>();
           for (const id of p.itemRecordIds) { const it = await loadItemRecord(d.campaigns, id); const pid = it ? itemPayloadOf(it).projectId : null; if (pid) projects.add(pid); }
           const scopeProjects = projects.size;

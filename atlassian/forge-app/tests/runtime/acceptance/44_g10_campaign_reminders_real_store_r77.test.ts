@@ -45,12 +45,14 @@ describe('G10 campaign reminders over the real campaign store', () => {
     await a.rt.world.advance(4 * DAY); await pump(a); const late = await reminders(a); expect(late.some((x) => x.severity === 'HIGH')).toBe(true);
     expect(JSON.stringify(late)).not.toMatch(/Quarterly|SYN_|accountId/);
   }, 300000);
-  it('large inventory (campaign with > MAX_ITEMS review items, 100 projects): bounded work, UNAVAILABLE and stated, never a partial count, never zero, no reminder', async () => {
+  it('large inventory (campaign with > MAX_ITEMS review items, 100 projects): bounded work, TOO_LARGE reason, one visible in-app limit notice, never a partial count', async () => {
     const { a, reader } = await world(100);
     const cost = probe(a.rt.world as never); const rows = await reader.campaigns(); const d = cost();
-    expect(rows).toMatchObject({ available: false }); expect(d.kvsReads).toBeLessThan(20);   // refused up front from the campaign head: reads do not grow with the inventory (measured 5)
+    expect(rows).toMatchObject({ available: false, reason: 'TOO_LARGE' }); expect(d.kvsReads).toBeLessThan(20);   // refused up front from the campaign head: reads do not grow with the inventory (measured 5)
     const c2 = probe(a.rt.world as never); const step = await pump(a); const pumpCost = c2();
-    expect(step.status).toBe('DONE'); expect(step.detail).toMatch(/campaignReminders=UNAVAILABLE:NOT_COLLECTED/); expect(await reminders(a)).toHaveLength(0);
+    expect(step.status).toBe('DONE'); expect(step.detail).toMatch(/campaignReminders=UNAVAILABLE:TOO_LARGE/);
+    const lim = await reminders(a); expect(lim).toHaveLength(1); expect(lim[0]).toMatchObject({ severity: 'LOW', count: 0 });   // the limit is visible in-app (count 0 = nothing counted, not nothing due)
+    await pump(a); expect((await reminders(a)).filter((x) => !x.suppressed)).toHaveLength(1);   // raised once; a repeat is suppressed, not re-sent
     expect(pumpCost.kvsReads).toBeLessThan(400);
   }, 600000);
 });

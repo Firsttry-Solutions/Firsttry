@@ -19,8 +19,8 @@ import type { RetentionState } from '../retention';
 
 export const NOT_AVAILABLE_TEXT = 'NOT AVAILABLE: no governance data collected';
 
-export type Availability<T> = { available: true; value: T } | { available: false; reason: 'NOT_COLLECTED' | 'READER_NOT_WIRED' };
-export const unavailable = (reason: 'NOT_COLLECTED' | 'READER_NOT_WIRED' = 'READER_NOT_WIRED'): { available: false; reason: 'NOT_COLLECTED' | 'READER_NOT_WIRED' } => ({ available: false, reason });
+export type Availability<T> = { available: true; value: T } | { available: false; reason: 'NOT_COLLECTED' | 'READER_NOT_WIRED' | 'TOO_LARGE' };
+export const unavailable = (reason: 'NOT_COLLECTED' | 'READER_NOT_WIRED' | 'TOO_LARGE' = 'READER_NOT_WIRED'): { available: false; reason: 'NOT_COLLECTED' | 'READER_NOT_WIRED' | 'TOO_LARGE' } => ({ available: false, reason });
 
 /** One collected evidence snapshot as the dashboard needs it. `findings` are the non-informational finding identities (the history index excludes INFO findings). */
 export interface EvidenceSnapshotView {
