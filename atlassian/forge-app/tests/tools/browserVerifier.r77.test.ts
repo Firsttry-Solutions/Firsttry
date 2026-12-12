@@ -8,6 +8,9 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, copyFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createHash, generateKeyPairSync, sign as edSign, randomBytes } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { buildBrowserVerifier } from '../../tools/gen_browser_verifier.mjs';
@@ -61,6 +64,15 @@ describe('the page is generated, self-contained and offline', () => {
     const own = readFileSync(join(process.cwd(), 'tools/browser_verifier/template.html'), 'utf8') + readFileSync(join(process.cwd(), 'tools/browser_verifier/ui.part'), 'utf8');
     expect(own).toContain('matches the digests in its manifest'); expect(own).not.toMatch(/not been modified|unmodified|immutab|tamper-proof|tamper-evident|guarantee|certif/i);
     expect(own).toMatch(/does not show who created the pack/);
+  });
+});
+
+describe('existing public-file gates apply to the page (none weakened, no allowlist added)', () => {
+  it('the claims denylist passes on the page, and the page contains no personal-data, tracking or contact string', () => {
+    // the customer-facing PAGE TEXT (template + page logic) is scanned; the copied verifier code carries the shipped verifier's own statements (covered by its tests). Publishing the generated file anywhere needs an owner decision and, per the gate's design, exact allowedSentences entries.
+    const dir = mkdtempSync(join(tmpdir(), 'ft-bv-')); copyFileSync(join(process.cwd(), 'tools/browser_verifier/template.html'), join(dir, 'page.html')); copyFileSync(join(process.cwd(), 'tools/browser_verifier/ui.part'), join(dir, 'page_logic.txt'));
+    const r = spawnSync('node', [join(process.cwd(), 'tools/verify_claims_denylist.mjs'), '--artifact', dir, '--repo-root', join(process.cwd(), '..', '..')], { encoding: 'utf8' }); expect(r.status, r.stdout + r.stderr).toBe(0);
+    const html = readFileSync(HTML_PATH, 'utf8'); expect(html).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}|analytics|gtag|googletagmanager|cookie|localStorage|sessionStorage|navigator\.sendBeacon|https?:\/\//i);
   });
 });
 
