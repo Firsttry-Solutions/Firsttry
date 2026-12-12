@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import type { Briefing } from '../briefing/types';
 import type { LedgerOutput, HumanVerificationOutput } from '../briefing/ports';
+import type { CampaignList } from '../reporting/readerPorts';
 /** Structural subset of a continuous-drift event: ONLY the fields this module may read. The entity (an account id, e-mail or scheme id) and the explanation are deliberately not part of the type, so they cannot be copied. */
 export interface DriftEventFields { readonly eventId: string; readonly severity: 'low' | 'medium' | 'high'; readonly snapshotHash: string }
 import { isSeverity, severityRank, type Severity } from '../severity';
@@ -38,4 +39,18 @@ export function alertFromHumanVerification(out: HumanVerificationOutput, occurre
   if (out.rows.length === 0) return null;
   const cond = conditionRef('REVIEW_REMINDER', out.rows.map((r) => `${r.state}|${r.projectId}|${r.reviewItemId}`));
   return { kind: 'REVIEW_REMINDER', severity: out.rows.some((r) => r.state === 'STALE_EVIDENCE') ? 'MEDIUM' : 'LOW', count: Math.min(Math.max(out.total, out.rows.length), 1_000_000), refs: [cond], sourceId: `hvr-${h24(`${occurredAtUtc.slice(0, 10)}|${cond}`)}`, occurredAtUtc };
+}
+
+export const CAMPAIGN_DUE_SOON_MS = 3 * 24 * 3_600_000;
+/** G10 campaign deadlines (same REVIEW_REMINDER kind): ACTIVE campaigns with undecided items that are overdue or due within 3 days. Count = undecided items; the ref is a digest of the campaign ids and their overdue/due-soon flag.
+ *  No titles, no people. HIGH when anything is overdue, else LOW. null = nothing due. */
+export function alertFromCampaignDeadlines(list: CampaignList, nowMs: number, occurredAtUtc: string): AlertEvent | null {
+  const due: string[] = []; let undecided = 0; let overdue = false;
+  for (const r of list.rows) {
+    if (r.state !== 'ACTIVE' || !(r.itemsDecided < r.itemsTotal)) continue; const at = Date.parse(r.dueAtUtc); if (Number.isNaN(at) || at > nowMs + CAMPAIGN_DUE_SOON_MS) continue;
+    const late = at < nowMs; overdue = overdue || late; undecided += r.itemsTotal - r.itemsDecided; due.push(`${r.campaignId}|${late ? 'O' : 'D'}`);
+  }
+  if (due.length === 0) return null;
+  const cond = conditionRef('REVIEW_REMINDER_CAMPAIGN', due);
+  return { kind: 'REVIEW_REMINDER', severity: overdue ? 'HIGH' : 'LOW', count: Math.min(undecided, 1_000_000), refs: [cond], sourceId: `cmp-${h24(`${occurredAtUtc.slice(0, 10)}|${cond}`)}`, occurredAtUtc };
 }
