@@ -3,7 +3,7 @@
 Status: RATCHETED BASELINE, generated from `atlassian/forge-app/tools/audit/v3_1/allowlists/silent_failure_ast_baseline_r77.json` (do not edit the table by hand: run
 `node tools/audit/v3_1/lib/silent_failure_ast_baseline.mjs --update` from `atlassian/forge-app`, then assess every new site; `tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts` fails on a new site, on growth, and on a stale document).
 
-Total sites: 158
+Total sites: 157
 
 ## What a "site" is, and what this list is NOT
 
@@ -24,7 +24,7 @@ and calls that do not touch the failure are not accounting.
 |---|---|---|
 | P0 | Confirmed defect fixed in this change (failing-first test) | 2 fixed, not in the baseline |
 | P1 | Evidence / export / deletion / licence / security / audit path, reachable from a manifest handler, no reviewed justification: could cause false completion, lost evidence, a wrong entitlement or a security decision if a caller mishandles the typed answer | 0 |
-| P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 26 |
+| P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 25 |
 | P3 | Stored-data read / index / resolver fallbacks, installation id, status tiles, telemetry and UI cosmetics, and code not reachable from a manifest handler | 112 |
 | P4 | Test-environment import fallbacks, standalone scripts, accepted detector false positive | 20 |
 
@@ -75,7 +75,7 @@ No site is left at priority P1. The ratchet still requires every P1 file path to
 
 Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not carried into receipt notes yet.
 
-## Fixed from P2 (15 sites removed from the baseline)
+## Fixed from P2 (16 sites removed from the baseline)
 
 | Site (function) | Outcome now | Test |
 |---|---|---|
@@ -89,6 +89,7 @@ Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not ca
 | `phase6/snapshot_storage.ts` storageListByPrefix, listRuns, listSnapshots | `storageListByPrefixOutcome`; list results carry `list_error` (empty list is not proof of absence) and `unreadable_items` | same test |
 | `infra/storageWriteGuard.ts` wrapMethod | a method that cannot be wrapped is counted in `guardStats().unwrappedMethods` | same test |
 | `infra/enterprise/licenseApiAdapter.ts` safeGet, safeSet | cache read/write faults are appended to the answer's reason (`:CACHE_READ_FAILED`, `:CACHE_WRITE_FAILED`); a healthy cache changes nothing | same test |
+| `domain/enterprise/reporting/dashboardService.ts` safe, exportAvailabilityOf | `safeOutcome` returns a value or `{code:READER_FAILED}`; a failed exceptions read makes the risks section `ERROR READER_FAILED` (was: risks shown without the accepted-risk overlay); a failed exportable-run read is `exportAvailability.code = READER_FAILED` with an unknown text (was: no run to export) | `tests/domain/enterprise/reporting/dashboardReaderFailureTyped.test.ts` (2 of 4 fail on the previous code) |
 
 ## Behaviour change: snapshot run listing (found while fixing P2)
 
@@ -96,7 +97,7 @@ Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not ca
 Reachability: `snapshot_daily`, `snapshot_weekly` and `scheduler_daily_dispatcher` are NOT referenced by the shipped `manifest.yml` (its only scheduled trigger is the enterprise collection pump) nor imported by any shipped entry module; they are reachable only from non-shipped legacy code and tests.
 Fix: a tenant-bound prefix builder (`getSnapshotRunKeyPrefix`, same style as `getSnapshotKeyPrefix`). A second same-day (or same-week) run is now skipped with `skipped: 'ALREADY_RAN'`. When the listing itself fails (`list_error`), the handlers record `IDEMPOTENCY_CHECK_UNAVAILABLE` (warning plus `idempotencyCheck` / `idempotencyCode` in the result) and run anyway: capturing evidence beats silently missing it, and a duplicate run is keyed. Test: `tests/runtime/snapshotIdempotencyListRunsSfR77.test.ts`.
 
-## P2 (26)
+## P2 (25)
 
 | Site | Shape | Note |
 |---|---|---|
@@ -105,7 +106,6 @@ Fix: a tenant-bound prefix builder (`getSnapshotRunKeyPrefix`, same style as `ge
 | `src/domain/enterprise/identityErasure.ts` parseErasureState `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/domain/enterprise/remediationDiscovery/service.ts` decodeListCursor `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/remediationHistory/history.ts` parseHead `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
-| `src/domain/enterprise/reporting/dashboardService.ts` safe `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/reporting/scopedExtractSigning.ts` parse `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/shardedEvidence.ts` parseEnvelope `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/accessIntelService.ts` accountCountsOf `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |

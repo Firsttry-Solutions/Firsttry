@@ -1,7 +1,7 @@
 {
  "schema": "ft.silent-failure-ast-baseline.v1",
  "status": "RATCHETED_BASELINE",
- "total": 158,
+ "total": 157,
  "sites": {
   "src/access-review/locks.ts::withLock::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_HANDLER",
@@ -142,12 +142,6 @@
    "reachable": true
   },
   "src/domain/enterprise/remediationHistory/history.ts::parseHead::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P2",
-   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
-   "reachable": true
-  },
-  "src/domain/enterprise/reporting/dashboardService.ts::safe::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
