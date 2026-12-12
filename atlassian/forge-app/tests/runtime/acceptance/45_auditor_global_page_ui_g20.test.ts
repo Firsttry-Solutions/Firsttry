@@ -23,7 +23,7 @@ async function setup(auditors: 'ON' | 'OFF' = 'ON') {
     const calls: string[] = [];
     mountAuditorAccess(host, (async (key: string, payload: Record<string, unknown>) => { calls.push(key); return as(who.admin === true, who.accountId, key, payload); }) as never, document);
     await flush();
-    return { host, calls, text: () => host.textContent ?? '', workspace: () => host.querySelector('[data-ft-auditor-workspace]'), grants: () => host.querySelector('[data-ft-auditor-grants]'), click: async (sel: string) => { (host.querySelector(sel) as HTMLElement).click(); await flush(); } };
+    return { host, calls, text: () => host.textContent ?? '', workspace: () => host.querySelector('[data-ft-auditor-workspace]'), grants: () => host.querySelector('[data-ft-auditor-grants]'), click: async (sel: string) => { (host.querySelector(sel) as HTMLElement).click(); await flush(); for (let i = 0; i < 100 && (host.querySelector('[data-ft-auw-status]')?.textContent ?? '') === 'Loading...'; i++) await flush(); } };   // bounded wait for the in-flight resolver call to settle (slower hosts need more turns)
   };
   return { a, w, now, as, grant, open };
 }
