@@ -127,10 +127,14 @@ export const exceptionCovers = (e: PeException, ruleId: string, subjectId: strin
 
 // ---- evaluation -----------------------------------------------------------------------------------------------------------------------------------
 export type Remediation = 'CLEAN_UP' | 'REVIEW_FIELD' | 'REVERT_TO_BASELINE' | 'NARROW_ACCESS';
+/** The exact permission holder an access violation concerns, read from the stored evidence. Only a group, project role or named application role can be removed by the governed access lane; "anyone" and any-logged-in cannot. */
+export interface AccessHolder { readonly schemeId: string; readonly permission: string; readonly holderType: string; readonly holderParameter: string }
 export interface Violation {
   readonly ruleId: PeRuleId; readonly section: string; readonly subjectId: string; readonly subjectName: string | null; readonly detail: string;
   /** The kind of remediation the administrator would plan. Only CLEAN_UP has a governed execution lane (trash a custom field); the others are review-only items. */
   readonly remediation: Remediation; readonly executable: boolean; readonly fieldType: string | null;
+  /** Access violations only (PE_NO_PUBLIC_GRANTS): the holder, so the access journey can be asked for ONE exact removal, or refused with the reason. */
+  readonly accessHolder?: AccessHolder;
 }
 export type RuleOutcome = 'PASS' | 'FAIL' | 'NOT_EVALUATED';
 export interface RuleReport { readonly ruleId: PeRuleId; readonly mode: PeMode; readonly outcome: RuleOutcome; readonly reason: string | null; readonly violations: readonly Violation[]; readonly violationTotal: number; readonly coverageLimits: readonly string[] }
@@ -178,6 +182,13 @@ function baselineDrift(i: EvaluationInput, params: { [k: string]: unknown }, mod
   if (vs.length === 0 && limits.length > 0) return notEval('PE_BASELINE_DRIFT', mode, 'SECTIONS_NOT_COMPARABLE', limits);
   void params; return finish('PE_BASELINE_DRIFT', mode, vs, [...limits, 'Permission-scheme GRANTS are not part of the stored inventory (only scheme names and project counts), so this compares the inventory baseline, not who may do what.']);
 }
+/** The holder a public-grant finding concerns, from the stored comparable subset of the same run (no second read). Absent when the project's scheme is unknown. */
+function holderOf(a: CommittedEvidenceDescriptor, ruleId: string, projectId: string): { accessHolder?: AccessHolder } {
+  const proj = a.subset.projects.find((p) => p.projectId === projectId); const acc = a.subset.projectAccess.find((p) => p.projectId === projectId);
+  if (!proj || proj.schemeId === null || !acc) return {};
+  const admin = ruleId === 'OPEN_PROJECT_ADMINISTRATION'; const facts = admin ? acc.administer : acc.browse; const anyone = ruleId === 'PUBLIC_PROJECT_ACCESS' || (admin && facts.anyone);
+  return { accessHolder: { schemeId: proj.schemeId, permission: admin ? 'ADMINISTER_PROJECTS' : 'BROWSE_PROJECTS', holderType: anyone ? 'anyone' : 'applicationRole', holderParameter: '' } };
+}
 const PUBLIC_RULES = ['PUBLIC_PROJECT_ACCESS', 'ANY_LOGGED_IN_BROWSE', 'OPEN_PROJECT_ADMINISTRATION'] as const;
 function noPublicGrants(i: EvaluationInput, mode: PeMode): RuleReport {
   if (i.access === null) return notEval('PE_NO_PUBLIC_GRANTS', mode, 'NO_STORED_ACCESS_EVIDENCE');
@@ -185,7 +196,7 @@ function noPublicGrants(i: EvaluationInput, mode: PeMode): RuleReport {
   const risk: RiskAssessment = assessRisks(pol.value, assessmentOf(i.access));
   const ne = risk.notEvaluated.filter((n) => (PUBLIC_RULES as readonly string[]).includes(n.ruleId));
   const limits = [...ne.map((n) => `${n.ruleId}: ${n.reason}`), ...(risk.projectsNotEvaluated.length > 0 ? [`${risk.projectsNotEvaluated.length} project(s) whose permissions were not read`] : []), 'Only grants visible in stored evidence are judged; the app has no governed write lane for access, so a violation is a review item.'];
-  const vs: Violation[] = risk.findings.filter((f) => (PUBLIC_RULES as readonly string[]).includes(f.ruleId)).map((f) => ({ ruleId: 'PE_NO_PUBLIC_GRANTS' as const, section: 'project', subjectId: `${f.ruleId}:${f.projectId}`, subjectName: f.keyLabel, detail: `${f.ruleId} on project ${f.keyLabel ?? f.projectId}`, remediation: 'NARROW_ACCESS' as const, executable: false, fieldType: null }));
+  const vs: Violation[] = risk.findings.filter((f) => (PUBLIC_RULES as readonly string[]).includes(f.ruleId)).map((f) => ({ ruleId: 'PE_NO_PUBLIC_GRANTS' as const, section: 'project', subjectId: `${f.ruleId}:${f.projectId}`, subjectName: f.keyLabel, detail: `${f.ruleId} on project ${f.keyLabel ?? f.projectId}`, remediation: 'NARROW_ACCESS' as const, executable: false, fieldType: null, ...holderOf(i.access, f.ruleId, f.projectId) }));
   if (vs.length === 0 && limits.length > 1) return notEval('PE_NO_PUBLIC_GRANTS', mode, ne.length > 0 ? `ACCESS_RULES_NOT_EVALUATED:${ne[0].reason}` : 'PROJECT_PERMISSIONS_NOT_READ', limits);
   return finish('PE_NO_PUBLIC_GRANTS', mode, vs, limits);
 }
@@ -222,11 +233,15 @@ export function recommendViolations(i: { policy: PolicyVersion; reports: readonl
       if (r.mode === 'EVALUATION_ONLY') { evaluationOnly++; continue; }
       const sub = SUBJECT.test(v.subjectId) ? v.subjectId : `v_${sha256Hex(v.subjectId).slice(0, 20)}`;
       const executable = v.executable && v.remediation === 'CLEAN_UP';
+      // Access violation: executable ONLY when the holder is one the governed access lane can remove (group, project role or a NAMED application role). Never auto-executed: this is a proposal for the journey.
+      const h = v.accessHolder; const addressable = h !== undefined && h.schemeId !== '' && h.permission !== '' && h.holderParameter !== '' && ['group', 'projectRole', 'applicationRole'].includes(h.holderType);
+      const accessChange = addressable && h ? { op: 'REMOVE_GRANT', schemeId: h.schemeId, permission: h.permission, holderType: h.holderType, holderParameter: h.holderParameter } : null;
+      const notAddressable = h !== undefined && !addressable ? [`ACCESS_HOLDER_NOT_ADDRESSABLE: a holder of type ${h.holderType}${h.holderParameter === '' ? ' without a name' : ''} cannot be removed by the governed access lane; decide it by hand in the platform.`] : [];
       const built = buildRecommendation({
-        kind: 'POLICY_VIOLATION', intent: executable ? 'CLEAN_UP' : 'REVIEW_ONLY', subject: { section: v.section, id: sub, name: v.subjectName },
+        kind: 'POLICY_VIOLATION', intent: executable ? 'CLEAN_UP' : accessChange ? 'NARROW_ACCESS' : 'REVIEW_ONLY', subject: { section: v.section, id: sub, name: v.subjectName },
         basis: { source: 'POLICY_ENFORCEMENT', evidenceHash: sha256Hex(canonicalJson({ policyHash: i.policy.contentHash, rule: v.ruleId, subject: v.subjectId, section: v.section })), fromRef: `policy:${i.policy.policyId}@${i.policy.version}`, toRef: `inventory:${i.inventoryHash.slice(0, 16)}` },
         rationale: `Policy rule ${v.ruleId}: ${v.detail}.`, evidence: [`rule:${v.ruleId}`, `policy:${i.policy.policyId}@${i.policy.version}`, `mode:${r.mode}`, `remediation:${v.remediation}`, `inventory:${i.inventoryHash.slice(0, 16)}`],
-        limitations: [...r.coverageLimits, PE_STATEMENT], ...(executable ? { change: { operation: 'TRASH_FIELD', fieldId: v.subjectId, fieldType: v.fieldType ?? 'unknown' } } : {}),
+        limitations: [...r.coverageLimits, ...notAddressable, PE_STATEMENT], ...(executable ? { change: { operation: 'TRASH_FIELD', fieldId: v.subjectId, fieldType: v.fieldType ?? 'unknown' } } : accessChange ? { change: accessChange } : {}),
         proposedBy: SYSTEM_JOB_ACTOR, nowUtc: i.nowUtc,
       });
       if (isFail(built)) refused.push({ key: violationKey(v), code: built.code }); else recs.push(built.rec);

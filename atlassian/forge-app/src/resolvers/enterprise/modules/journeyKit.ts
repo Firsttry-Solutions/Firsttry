@@ -47,7 +47,7 @@ export async function loadRec(call: EnterpriseCall, id: string): Promise<{ rec: 
 
 export interface Prepared { readonly rec: Recommendation; readonly isNew: boolean; readonly items: readonly EngineItem[]; readonly context?: unknown; readonly extra?: Json }
 export interface JourneyDriver<P extends PresencePort> {
-  readonly name: string; readonly prefix: string; readonly slot: 'opsRestore' | 'opsAccess' | 'opsRecert' | 'opsDeploy'; readonly flag: string; readonly engine: GovernedEngine<any>; readonly kinds: readonly RecommendationKind[];
+  readonly name: string; readonly prefix: string; readonly slot: 'opsRestore' | 'opsAccess' | 'opsRecert' | 'opsDeploy'; readonly flag: string; readonly engine: GovernedEngine<any>; readonly kinds: readonly RecommendationKind[]; /** recommendations of OTHER kinds this journey also takes (a policy access violation) */ readonly alsoAccepts?: (r: Recommendation) => boolean;
   readonly allowedOps: readonly string[]; readonly confirmAction: string; readonly statement: string; readonly proposeFields: readonly string[];
   /** true: the journey wants the item PRESENT after execution (restore); false: ABSENT (removal) */
   readonly wantPresent: boolean;
@@ -160,7 +160,7 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
       const w = wiring(call); if (!w) return bad(call, 'ENTERPRISE_ADAPTER_NOT_WIRED');
       const p = payloadOf(request); if (Object.keys(p).some((k) => k !== 'changeId' && k !== 'recId')) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
       if (p.changeId === undefined && p.recId === undefined) {
-        const ls = await listRecommendations(call.deps.kv); const mine = ls.recommendations.filter((r) => d.kinds.includes(r.proposal.kind));
+        const ls = await listRecommendations(call.deps.kv); const mine = ls.recommendations.filter((r) => d.kinds.includes(r.proposal.kind) || d.alsoAccepts?.(r) === true);
         return ok(call, { ...(await statusOf(w, call)), recommendations: mine.map(recSummary), summary: summarise(mine), invalidRecords: ls.invalid.length, truncated: ls.truncated });
       }
       return run(['changeId', 'recId'], async (q, ctx, w2, c) => {
