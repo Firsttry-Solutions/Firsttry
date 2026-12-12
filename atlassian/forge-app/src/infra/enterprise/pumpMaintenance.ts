@@ -282,7 +282,7 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' && typeof mo !== 'string' && typeof pe !== 'string' ? e : parts.join(' ');
     } },
     { name: 'B.generateBriefings', run: () => generateBriefingsStep(gp()) },
-    ...(p.alerting ? [{ name: 'N.deliverAlerts' as const, run: () => deliverAlertsStep({ kv: p.kv, clock: p.clock, alerting: { ...p.alerting!, kv: p.kv, clock: p.clock } }) }] : []),   // LMR-03: after E and B so a new briefing or escalation is alerted in the same pump
+    ...(p.alerting ? [{ name: 'N.deliverAlerts' as const, run: () => { const hv = gp().humanVerification; return deliverAlertsStep({ kv: p.kv, clock: p.clock, alerting: { ...p.alerting!, kv: p.kv, clock: p.clock }, ...(hv ? { humanVerification: hv } : {}) }); } }] : []),   // LMR-03: after E and B so a new briefing or escalation is alerted in the same pump
     { name: 'C.advanceDueRecurrences', run: async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; } },
   ];
   function gp(): GovernanceStepPorts {
