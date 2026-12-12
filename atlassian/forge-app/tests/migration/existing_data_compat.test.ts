@@ -116,7 +116,7 @@ describe('value formats: records written by the legacy API read back unchanged t
 
   it('delete of a missing key is a no-op (KEY_NOT_FOUND is swallowed), as with the legacy delete', async () => {
     await expect(kvs.delete('ft:never:existed')).resolves.toBeUndefined();
-    await expect(new DistributedLock('t', 'daily', '2026-01-01').release()).resolves.toBeUndefined();
+    await expect(new DistributedLock('t', 'daily', '2026-01-01').release()).resolves.toEqual({ released: false });   // no throw; the outcome now says nothing was held
     await expect(new SnapshotStorage('t', 'c').deleteSnapshot('absent')).resolves.toBe(false);
   });
 });
