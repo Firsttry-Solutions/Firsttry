@@ -382,6 +382,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/access/display.ts`
 
+### src/domain/enterprise/access/groupMembers.ts {#groupmembers-ts}
+
+**Path**: `src/domain/enterprise/access/groupMembers.ts`
+
 ### src/domain/enterprise/access/personAccess.ts {#personaccess-ts}
 
 **Path**: `src/domain/enterprise/access/personAccess.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/decisions/verificationMode.ts {#verificationmode-ts}
 
 **Path**: `src/domain/enterprise/decisions/verificationMode.ts`
-
-### src/domain/enterprise/deletionCoverage.ts {#deletioncoverage-ts}
-
-**Path**: `src/domain/enterprise/deletionCoverage.ts`
 
 
 ## Test Files

@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "981ccdd3ecba0f3ae6070da37bb59132aef04c70",
+  "asOfSha": "26f090e460089c80559da2777b513ab02bc687a7",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -461,7 +461,7 @@
       },
       {
         "name": "access-deepening",
-        "keyCount": 2
+        "keyCount": 3
       },
       {
         "name": "ops-backup-journey",
@@ -476,7 +476,7 @@
         "keyCount": 4
       }
     ],
-    "enterpriseKeyCount": 213,
+    "enterpriseKeyCount": 214,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -628,6 +628,7 @@
       "ft_getExtendedCoverage_v1",
       "ft_getFirstRunGuide_v1",
       "ft_getGovernanceDashboard_v1",
+      "ft_getGroupMembers_v1",
       "ft_getHealthQueue_v1",
       "ft_getHygieneView_v1",
       "ft_getInventorySnapshot_v1",
@@ -790,10 +791,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 290,
+      "srcDomainFiles": 291,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 602,
+    "bundleSize": 603,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
