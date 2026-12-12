@@ -11,19 +11,26 @@ import { mountAuditorAccess } from '../../../src/gadget-ui/src/governance/audito
 const DAY = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
 let seq = 0; const rid = (p: string) => `${p}-request-${String(++seq).padStart(5, '0')}`;
-const flush = async () => { for (let i = 0; i < 25; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); for (let i = 0; i < 25; i++) await Promise.resolve(); };
+const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+const SLOW_MS = Number(process.env.FT_TEST_RESOLVER_DELAY_MS ?? '0');   // artificially delayed resolver (cold start) for the slowed run: FT_TEST_RESOLVER_DELAY_MS=40
 
 async function setup(auditors: 'ON' | 'OFF' = 'ON') {
   const w = await world({ identity: 'ON', auditors }); const a = w.a; const now = () => a.rt.ports.clock.nowMs();
   const as = async (admin: boolean, accountId: string, key: string, payload: Record<string, unknown> = {}) => { a.transport.script = admin ? 'ADMIN' : 'NOT_ADMIN'; try { return await a.call(key, payload, { accountId } as never); } finally { a.transport.script = 'ADMIN'; } };
   const grant = (over: Record<string, unknown> = {}) => as(true, 'SYN_admin', 'ft_auditorGrant_v1', { requestId: rid('grant'), accountId: 'SYN_auditor', classes: ['SNAPSHOTS'], expiresAtUtc: iso(now() + 10 * DAY), ...over });
   /** The page of a person: every UI call is a resolver call made as that person, with no administrator rights unless `admin`. */
-  const open = async (who: { accountId: string; admin?: boolean }) => {
+  const open = async (who: { accountId: string; admin?: boolean }, delayMs = SLOW_MS) => {
     const host = document.createElement('div'); document.body.appendChild(host);
-    const calls: string[] = [];
-    mountAuditorAccess(host, (async (key: string, payload: Record<string, unknown>) => { calls.push(key); return as(who.admin === true, who.accountId, key, payload); }) as never, document);
-    await flush();
-    return { host, calls, text: () => host.textContent ?? '', workspace: () => host.querySelector('[data-ft-auditor-workspace]'), grants: () => host.querySelector('[data-ft-auditor-grants]'), click: async (sel: string) => { (host.querySelector(sel) as HTMLElement).click(); await flush(); for (let i = 0; i < 100 && (host.querySelector('[data-ft-auw-status]')?.textContent ?? '') === 'Loading...'; i++) await flush(); } };   // bounded wait for the in-flight resolver call to settle (slower hosts need more turns)
+    const calls: string[] = []; const pending = new Set<Promise<unknown>>();
+    // Completion is observed, not guessed: every resolver call the UI makes is tracked until it resolves, then the UI's own continuation (render) runs on the next macrotask.
+    const invoke = (key: string, payload: Record<string, unknown>) => {
+      const p = (async () => { if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs)); calls.push(key); return as(who.admin === true, who.accountId, key, payload); })();
+      pending.add(p); void p.then(() => pending.delete(p), () => pending.delete(p)); return p;
+    };
+    const settle = async () => { let quiet = 0; for (let i = 0; i < 2000 && quiet < 3; i++) { if (pending.size > 0) { await Promise.allSettled([...pending]); quiet = 0; } else quiet++; await tick(); } if (pending.size > 0) throw new Error('UI did not settle: a resolver call is still in flight'); };
+    mountAuditorAccess(host, invoke as never, document);
+    await settle();
+    return { host, calls, settle, text: () => host.textContent ?? '', workspace: () => host.querySelector('[data-ft-auditor-workspace]'), grants: () => host.querySelector('[data-ft-auditor-grants]'), click: async (sel: string) => { (host.querySelector(sel) as HTMLElement).click(); await settle(); } };
   };
   return { a, w, now, as, grant, open };
 }
