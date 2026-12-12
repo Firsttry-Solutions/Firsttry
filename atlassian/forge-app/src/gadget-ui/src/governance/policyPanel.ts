@@ -88,7 +88,7 @@ export function mountPolicyPanel(host: HTMLElement, invoke: GovInvoke, doc: Docu
       if (!Number.isInteger(n) || n < 1 || n > 1000) { err.textContent = 'The direct-grant threshold must be a whole number from 1 to 1000.'; return; }
       const expectedVersion = pid === cur.policyId ? latest : 0;
       confirmHost.replaceChildren(renderConfirm(doc, {
-        summary: [`New version ${expectedVersion + 1} of ${pid}`, `Rules: ${rules.join(', ')}`, `Direct-grant threshold ${n}`], consequences: ['A new immutable version is stored and linked to the previous one; it changes nothing until you select it. Creating needs an administrator and an active licence. Nothing is sent until you confirm.'],
+        summary: [`New version ${expectedVersion + 1} of ${pid}`, `Rules: ${rules.join(', ')}`, `Direct-grant threshold ${n}`], consequences: ['A new version is stored (earlier versions are kept) and linked to the previous one; it changes nothing until you select it. Creating needs an administrator and an active licence. Nothing is sent until you confirm.'],
         confirmLabel: 'Confirm and create version', onCancel: () => { confirmHost.replaceChildren(); status.textContent = 'Cancelled. Nothing was created.'; },
         onConfirm: async () => {
           status.textContent = 'Creating...';

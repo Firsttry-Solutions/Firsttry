@@ -120,7 +120,7 @@ export function renderKpiTiles(options: KpiTilesOptions = {}): HTMLElement | nul
         { title: "Data Freshness", field: "freshness" },
         { title: "Scheduler", field: "scheduler" },
         { title: "Last Snapshot", field: "snapshot" },
-        { title: "Read-Only Guarantee", field: "readOnly" },
+        { title: "Read-only access", field: "readOnly" },
         { title: "Data Egress", field: "egress" },
         { title: "Storage Isolation", field: "storage" },
         { title: "Export Readiness", field: "export" }

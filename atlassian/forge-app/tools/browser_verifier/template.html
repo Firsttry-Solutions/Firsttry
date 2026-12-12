@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FirstTry Evidence Pack Verifier (offline, formats 2-6)</title>
+<style>
+body{margin:0;font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#172b4d;background:#fff}main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem}h2{font-size:1.1rem;margin-top:1.6em}h3{font-size:1rem}.card{border:1px solid #dfe1e6;border-radius:8px;padding:14px 16px;margin:14px 0}
+#drop{border:2px dashed #dfe1e6;border-radius:8px;padding:28px 16px;text-align:center;cursor:pointer}#drop:focus,#drop.over{outline:3px solid #0052cc}
+.ok{color:#1f7a3a;font-weight:700}.bad{color:#bf2600;font-weight:700}.warn{color:#8a6d00;font-weight:700}.muted{color:#5e6c84;font-size:.9rem}li{word-break:break-word}
+</style>
+</head>
+<body>
+<main>
+<h1>FirstTry Evidence Pack Verifier</h1>
+<p>Check that an Evidence Pack ZIP matches the digests in its manifest and is internally consistent. Everything happens in this page, on your computer: the file is never uploaded, and this page is blocked from making any network request. It runs the same checks as the verifier command included with FirstTry (formats 2, 3, 4, 5 and 6).</p>
+<div id="drop" tabindex="0" role="button" aria-label="Choose an evidence pack ZIP file"><p><strong>Drop an evidence pack (.zip) here</strong><br><span class="muted">or press Enter / click to choose a file</span></p><input id="file" type="file" accept=".zip,application/zip" hidden></div>
+<div id="result" class="card" role="status" aria-live="polite" hidden></div>
+<h2>What a pass means</h2>
+<p>Every listed file is present with the recorded size and SHA-256 digest, no unlisted file is present, and the structured evidence, tables and report agree with each other. For format 6 a recorded signature is checked against the key it carries; whether you trust that key is a separate question and is reported separately.</p>
+<h2>What a pass does not mean</h2>
+<ul>
+<li>It does not show who created the pack unless a signature is present and you trust its key. Unsigned packs can be rebuilt by anyone who recomputes every digest.</li>
+<li>It does not show that the Jira configuration was unchanged after the evidence was collected, or that the collection was complete beyond what the pack states.</li>
+<li>It does not replace professional audit judgement and is not a compliance result.</li>
+</ul>
+<p class="muted">A pack in a format this page does not know is reported as not checked (neither passed nor failed).</p>
+</main>
+<script>
+(function(){
+'use strict';
+/*SHIM*/
+/*VERIFIER*/
+/*UI*/
+})();
+</script>
+</body>
+</html>

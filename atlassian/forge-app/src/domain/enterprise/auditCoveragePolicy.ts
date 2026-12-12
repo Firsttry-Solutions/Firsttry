@@ -23,7 +23,7 @@ const NOT_AUDITED_BASIS: Readonly<Record<string, string>> = Object.freeze({
   ft_auditorMyAccess_v1: 'SELF_INTROSPECTION: the caller reads its own grant; no evidence leaves', ft_auditorGrantList_v1: 'LEDGER_READ: administrator read of the grant ledger (the grants themselves are MANDATORY-audited when changed)',
   ft_planChange_v1: 'PLANNING_ONLY: computes a change plan; applies nothing',
 });
-const ROUTINE_READ_KEYS: readonly string[] = Object.freeze([
+const ROUTINE_READ_KEYS: readonly string[] = Object.freeze(Array.from(new Set<string>([   // R77: a Set, because merged lines list some read keys more than once (each key must have exactly one policy row)
   'ft_alertInbox_v1', 'ft_auditorAudit_v1', 'ft_auditorExportPage_v1', 'ft_auditorGrantList_v1', 'ft_auditorMyAccess_v1',
   'ft_campCompletion_v1', 'ft_campGet_v1', 'ft_campListItems_v1', 'ft_campListTemplates_v1',
   'ft_campList_v1', 'ft_campProgress_v1', 'ft_campVerifyIntegrity_v1', 'ft_compareInventoryDocument_v1',
@@ -48,7 +48,7 @@ const ROUTINE_READ_KEYS: readonly string[] = Object.freeze([
   'ft_recertStatus_v1',
   // R77 item 14: viewing the policy, its newest evaluation, violations and exceptions reads stored records; nothing is persisted
   'ft_policyEnforceGet_v1',
-]);
+])));
 /** Legacy resolvers of src/gadget-resolver.ts (outside the enterprise registry). */
 const LEGACY_NOT_AUDITED: readonly string[] = Object.freeze([
   'getStatusSnapshot', 'getBuildInfo', 'getBackendBuildIdentity', 'debugSnapshotState',

@@ -4132,7 +4132,7 @@ async function proceedWithBoot() {
           function updateSealStatusDisplay(reviewData: any) {
             if (!reviewData) {
               // [FT_PROOF_UI_SEAL_STATE_RESOLVED] — resolve to NOT_SEALED, never hang in loading
-              sealStatusDiv.textContent = "Not sealed (review is mutable)";
+              sealStatusDiv.textContent = "Not sealed";
               sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               sealReviewButton.style.display = "inline-block";
               sealReviewButton.style.cursor = 'not-allowed';
@@ -4161,13 +4161,13 @@ async function proceedWithBoot() {
                   </div>
                 </div>
                 <div style="color: var(--ft-danger); margin-top: 5px; font-weight: 600;">
-                  ⛔ IMMUTABLE - No mutations allowed
+                  Sealed record (the seal is an application record, not a guarantee against change)
                 </div>
               `;
               sealReviewButton.style.display = "none";
             } else {
               // Review is not sealed - show button
-              sealStatusDiv.textContent = "Not sealed (review is mutable)";
+              sealStatusDiv.textContent = "Not sealed";
               sealReviewButton.style.display = "inline-block";
             }
           }
@@ -4229,7 +4229,7 @@ async function proceedWithBoot() {
                 // Show success message
                 const successMsg =  document.createElement('div');
                 successMsg.style.cssText = 'background: #4CAF50; color: white; padding: 12px; margin-top: 12px; border-radius: 4px; font-size: 14px;';
-                successMsg.textContent = '✓ Review sealed successfully. This review is now immutable.';
+                successMsg.textContent = '✓ Seal recorded. The seal is an application record, not a guarantee against change.';
                 sealReviewButton.parentElement?.appendChild(successMsg);
               } else {
                 // Seal failed
