@@ -275,6 +275,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_opsDeployCollect_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsDeployGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_opsDeployImports_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_opsDeployPostCheck_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_policyEnforceGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `getStatusSnapshot` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
 | `getBuildInfo` | LEGACY | NOT_AUDITED | NONE | - | ROUTINE_READ_OR_DIAGNOSTIC: not persisted |
