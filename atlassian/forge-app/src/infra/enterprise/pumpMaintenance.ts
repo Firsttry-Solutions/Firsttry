@@ -38,6 +38,7 @@ import { reconcileHistoryStep } from './historyPumpStep';
 import { priorityIndexBackfillStep, memoizeCampaignListing } from './priorityIndexBackfillStep';
 import { autoVerificationStep, readHumanVerificationList } from './autoVerificationStep';
 import { deliverAlertsStep } from './alertingStep';
+import { createCampaignReader } from './governanceReaders';
 import type { AlertingDeps } from '../../domain/enterprise/alerting/engine';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 import { DEFAULT_FEATURES, type FeatureSwitches, type FeatureSwitchName } from '../../domain/enterprise/collection/controlFlags';
@@ -282,7 +283,7 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' && typeof mo !== 'string' && typeof pe !== 'string' ? e : parts.join(' ');
     } },
     { name: 'B.generateBriefings', run: () => generateBriefingsStep(gp()) },
-    ...(p.alerting ? [{ name: 'N.deliverAlerts' as const, run: () => deliverAlertsStep({ kv: p.kv, clock: p.clock, alerting: { ...p.alerting!, kv: p.kv, clock: p.clock } }) }] : []),   // LMR-03: after E and B so a new briefing or escalation is alerted in the same pump
+    ...(p.alerting ? [{ name: 'N.deliverAlerts' as const, run: () => deliverAlertsStep({ kv: p.kv, clock: p.clock, alerting: { ...p.alerting!, kv: p.kv, clock: p.clock }, ...(gov && camp ? { reviewDeadlines: async () => { const r = await createCampaignReader({ governance: gov, campaigns: camp }).campaigns(); return r.available ? { available: true as const, rows: r.value.rows } : { available: false as const }; } } : {}) }) }] : []),   // LMR-03: after E and B so a new briefing or escalation is alerted in the same pump
     { name: 'C.advanceDueRecurrences', run: async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; } },
   ];
   function gp(): GovernanceStepPorts {
