@@ -117,7 +117,7 @@ export async function raiseAlert(d: AlertingDeps, raw: unknown): Promise<RaiseOu
   const rec: InboxRecord = { schemaVersion: 1, alertId, kind: e.kind, severity: e.severity, count: e.count, refs: e.refs, occurredAtUtc: e.occurredAtUtc, raisedAtUtc: iso(d.clock.nowMs()), acknowledgedAtUtc: null, groupId, ...(suppressedNow ? { suppressed: true } : {}), ...(decision?.action === 'CHANGED' ? { changed: true } : {}) };
   // CRASH SAFETY: the external delivery is queued BEFORE the inbox record (create-only, keyed by the deterministic alert id). A crash between the two writes leaves the entry queued; the replay finds the inbox
   // record absent, recomputes the same decision, sees ALREADY_QUEUED and writes the inbox record: delivery is queued exactly once. (The reverse order lost the delivery: a replay saw the inbox record and stopped.)
-  let external: RaiseOutcome['external'] = 'NOT_CONFIGURED';
+  let external: RaiseOutcome['external'];
   if (suppressedNow) external = 'SUPPRESSED';
   else if (egressState(d) !== 'AVAILABLE') external = egressFlagOn(d) ? 'NOT_CONFIGURED' : 'EGRESS_OFF';
   else {
