@@ -6,6 +6,7 @@ import { KIND_LABEL } from '../../../../src/domain/enterprise/alerting/model';
 import { alertOutboxPrefix, alertGroupPrefix, alertInboxPrefix } from '../../../../src/domain/enterprise/storageKeys';
 import { readFileSync } from 'node:fs';
 import YAML from 'yaml';
+import { deliverAlertsStep } from '../../../../src/infra/enterprise/alertingStep';
 import { alertFromDrift, alertFromLedger } from '../../../../src/domain/enterprise/alerting/sources';
 import { world, fakeDelivery, evt, SLACK_URL } from '../../../support/alerting/alertingFakes.mts';
 
@@ -112,5 +113,23 @@ describe('engine', () => {
   });
   it('NEGATIVE: suppression never deletes: inbox record count equals alerts raised', async () => {
     const w = world(); for (let i = 0; i < 12; i++) await raiseAlert(w.deps, evt({ sourceId: `src-${i}000`, occurredAtUtc: `2026-06-01T11:${String(i).padStart(2, '0')}:00.000Z` })); const l = await listInbox(w.deps, 50); expect(l.status === 'OK' && l.total).toBe(12);
+  });
+});
+
+describe('G10 reviewer reminders (existing alerting engine, human-verification list as the source)', () => {
+  const rows = (n: number, state: 'AWAITING_ATTESTATION' | 'STALE_EVIDENCE' = 'AWAITING_ATTESTATION') => Array.from({ length: n }, (_, i) => ({ reviewItemId: `rvw-${i}`, projectId: `SECRETPROJ${i}`, state, evidence: { recordId: 'r', contentHash: 'h' }, collectedAtUtc: '2026-06-01T00:00:00.000Z' }));
+  const reader = (r: any, available = true) => ({ async needed() { return available ? { available: true, value: { rows: r, total: r.length, incomplete: false, incompleteReasons: [] } } : { available: false, reason: 'NOT_WIRED' }; } }) as any;
+  const run = (w: ReturnType<typeof world>, hv: any) => deliverAlertsStep({ kv: w.kv, clock: w.clock, alerting: w.deps, humanVerification: hv });
+  it('waiting reviews raise ONE reminder in the in-app inbox (counts and a digest only); the same condition on the same day is not re-raised; a changed set is a new alert', async () => {
+    const w = world(); await run(w, reader(rows(3))); await run(w, reader(rows(3))); let l = await listInbox(w.deps, 10);
+    expect(l.status === 'OK' && l.items.filter((x) => x.kind === 'REVIEW_REMINDER')).toHaveLength(1); expect(l.status === 'OK' && l.items[0]).toMatchObject({ kind: 'REVIEW_REMINDER', severity: 'LOW', count: 3 });
+    await run(w, reader(rows(4, 'STALE_EVIDENCE'))); l = await listInbox(w.deps, 10); expect(l.status === 'OK' && l.items.filter((x) => x.kind === 'REVIEW_REMINDER')).toHaveLength(2); expect(l.status === 'OK' && l.items.some((x) => x.severity === 'MEDIUM')).toBe(true);
+    expect(JSON.stringify([...w.kv.m.entries()])).not.toMatch(/SECRETPROJ|rvw-/);
+    w.clock.ms += 25 * 3_600_000; await run(w, reader(rows(4, 'STALE_EVIDENCE'))); l = await listInbox(w.deps, 10); expect(l.status === 'OK' && l.items.filter((x) => x.kind === 'REVIEW_REMINDER')).toHaveLength(3);   // next day: reminded again
+  });
+  it('NEGATIVE: nothing waiting = no reminder; reader unavailable = no reminder and no failure; reader throwing is a FAILED step, never swallowed; egress stays OFF', async () => {
+    const w = world(); await run(w, reader([])); await run(w, reader([], false)); const l = await listInbox(w.deps, 10); expect(l.status === 'OK' && l.total).toBe(0);
+    await expect(run(w, { async needed() { throw new Error('KV_DOWN'); } } as any)).rejects.toThrow(/ALERTING_FAILURES/);
+    await run(w, reader(rows(1))); expect([...w.kv.m.keys()].some((k) => k.startsWith(alertOutboxPrefix()))).toBe(false);
   });
 });

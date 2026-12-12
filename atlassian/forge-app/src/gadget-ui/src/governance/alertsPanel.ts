@@ -7,7 +7,7 @@
  */
 import { BTN, SECTION, TABLE, CELL, arr, el, refuseNote, refusalText, stateNote, str, type GovInvoke } from './adminCommon';
 
-const KIND_TEXT: Readonly<Record<string, string>> = Object.freeze({ BRIEFING_READY: 'A briefing is ready', ESCALATION_RAISED: 'Findings were escalated', DRIFT_DETECTED: 'Changes were detected' });
+const KIND_TEXT: Readonly<Record<string, string>> = Object.freeze({ BRIEFING_READY: 'A briefing is ready', ESCALATION_RAISED: 'Findings were escalated', DRIFT_DETECTED: 'Changes were detected', REVIEW_REMINDER: 'Reviews are waiting for a reviewer' });
 const EGRESS_TEXT: Readonly<Record<string, string>> = Object.freeze({
   OFF: 'External delivery is switched off. Alerts stay in this inbox and nothing is sent anywhere.',
   NO_ADAPTER: 'External delivery is not part of this deployment. Alerts stay in this inbox and nothing is sent anywhere.',

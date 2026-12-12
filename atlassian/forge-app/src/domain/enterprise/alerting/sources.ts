@@ -7,7 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { Briefing } from '../briefing/types';
-import type { LedgerOutput } from '../briefing/ports';
+import type { LedgerOutput, HumanVerificationOutput } from '../briefing/ports';
 /** Structural subset of a continuous-drift event: ONLY the fields this module may read. The entity (an account id, e-mail or scheme id) and the explanation are deliberately not part of the type, so they cannot be copied. */
 export interface DriftEventFields { readonly eventId: string; readonly severity: 'low' | 'medium' | 'high'; readonly snapshotHash: string }
 import { isSeverity, severityRank, type Severity } from '../severity';
@@ -32,4 +32,10 @@ export function alertFromDrift(drifts: readonly DriftEventFields[], occurredAtUt
   if (drifts.length === 0) return null;
   const snap = drifts[0].snapshotHash;
   return { kind: 'DRIFT_DETECTED', severity: worst(drifts.map((d) => (d.severity === 'high' ? 'HIGH' : d.severity === 'medium' ? 'MEDIUM' : 'LOW'))), count: drifts.length, refs: [conditionRef('DRIFT_DETECTED', drifts.map((d) => d.eventId))], sourceId: `drf-${h24(`${snap}|${drifts.map((d) => d.eventId).sort().join(',')}`)}`, occurredAtUtc };
+}
+/** G10 reviewer reminder: reviews awaiting independent attestation (or whose evidence went stale) -> ONE reminder per day and condition. Counts and a digest only (no project, item or person). null = nothing waiting. */
+export function alertFromHumanVerification(out: HumanVerificationOutput, occurredAtUtc: string): AlertEvent | null {
+  if (out.rows.length === 0) return null;
+  const cond = conditionRef('REVIEW_REMINDER', out.rows.map((r) => `${r.state}|${r.projectId}|${r.reviewItemId}`));
+  return { kind: 'REVIEW_REMINDER', severity: out.rows.some((r) => r.state === 'STALE_EVIDENCE') ? 'MEDIUM' : 'LOW', count: Math.min(Math.max(out.total, out.rows.length), 1_000_000), refs: [cond], sourceId: `hvr-${h24(`${occurredAtUtc.slice(0, 10)}|${cond}`)}`, occurredAtUtc };
 }

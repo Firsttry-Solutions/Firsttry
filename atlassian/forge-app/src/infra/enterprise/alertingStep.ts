@@ -5,12 +5,13 @@
  */
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
-import { alertFromBriefing, alertFromLedger } from '../../domain/enterprise/alerting/sources';
+import { alertFromBriefing, alertFromHumanVerification, alertFromLedger } from '../../domain/enterprise/alerting/sources';
 import { dispatchDue, raiseAlert, trimInbox, type AlertingDeps, egressState } from '../../domain/enterprise/alerting/engine';
 import { createKvBriefingStore, createLedgerReader, type StepBody } from './systemGovernanceSteps';
 import { verifyBriefing } from '../../domain/enterprise/briefing/store';
+import type { HumanVerificationReader } from '../../domain/enterprise/briefing/ports';
 
-export interface AlertingStepPorts { readonly kv: KvStore; readonly clock: Clock; readonly alerting: AlertingDeps; readonly behindEvidence?: () => Promise<boolean> }
+export interface AlertingStepPorts { readonly kv: KvStore; readonly clock: Clock; readonly alerting: AlertingDeps; readonly behindEvidence?: () => Promise<boolean>; readonly humanVerification?: HumanVerificationReader }
 export async function deliverAlertsStep(p: AlertingStepPorts): Promise<StepBody> {
   const iso = new Date(p.clock.nowMs()).toISOString();
   const tally = { raised: 0, duplicate: 0, rejected: 0, storeFailed: 0, queued: 0, queueFailed: 0 };
@@ -24,6 +25,9 @@ export async function deliverAlertsStep(p: AlertingStepPorts): Promise<StepBody>
     const l = await createLedgerReader(p.kv, p.behindEvidence ?? (async () => false)).reader.exceptions();
     if (l.available) { const e = alertFromLedger(l.value, iso); if (e) note(await raiseAlert(p.alerting, e)); }
   } catch { sourceFailures.push('LEDGER_SOURCE'); }
+  if (p.humanVerification) {   // G10: reviewer reminders from the SAME revalidated list the gadget and the briefing read (stored evidence only)
+    try { const h = await p.humanVerification.needed(); if (h.available) { const e = alertFromHumanVerification(h.value, iso); if (e) note(await raiseAlert(p.alerting, e)); } } catch { sourceFailures.push('REVIEW_SOURCE'); }
+  }
   let trimmed = 'trim=ok'; try { const t = await trimInbox(p.alerting); trimmed = `trimmed=${t.removed}${t.failed ? ` trimFailed=${t.failed}` : ''}`; if (t.failed) sourceFailures.push('INBOX_TRIM'); } catch { sourceFailures.push('INBOX_TRIM'); }
   const d = await dispatchDue(p.alerting);
   const detail = `inbox raised=${tally.raised} duplicate=${tally.duplicate} rejected=${tally.rejected} storeFailed=${tally.storeFailed} ${trimmed}; egress=${egressState(p.alerting)} dispatch=${d.status} sent=${d.sent} retried=${d.retried} dead=${d.deadLettered} deferred=${d.deferred} rateLimited=${d.rateLimited} storageFailures=${d.storageFailures}${d.reason ? ` reason=${d.reason}` : ''}`;
