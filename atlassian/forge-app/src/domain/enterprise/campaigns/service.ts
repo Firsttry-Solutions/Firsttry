@@ -269,8 +269,8 @@ export function createCampaignService(deps: ServiceDeps) {
     if (deps.attribution && sortedApprovers.length > 0) {
       approverSlots = [];
       for (let i = 0; i < sortedApprovers.length; i++) {
-        const pr = await deps.attribution.prepare({ recordId: rootId, slotId: `apv-${i}`, purpose: APPROVER_PURPOSE }, sortedApprovers[i]).catch(() => null);
-        if (pr === null) return fail1('ATTRIBUTION_STORE_UNAVAILABLE');
+        const pr = await deps.attribution.prepare({ recordId: rootId, slotId: `apv-${i}`, purpose: APPROVER_PURPOSE }, sortedApprovers[i]).catch(() => 'PREPARE_FAILED' as const);
+        if (pr === null || pr === 'PREPARE_FAILED') return fail1('ATTRIBUTION_STORE_UNAVAILABLE', pr === 'PREPARE_FAILED' ? ['ATTRIBUTION_PREPARE_FAILED'] : undefined);
         approverSlots.push({ slotId: `apv-${i}`, commitment: pr.commitment });
       }
     }
@@ -421,8 +421,8 @@ export function createCampaignService(deps: ServiceDeps) {
     if (plan.assignment.assignee.kind === 'ACTOR' && !deps.attribution) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);   // R77 FPRINT: never write the identity into the hashed record (legacy v1); ROLE_SLOT assignment needs no identity and still works
     if (plan.assignment.assignee.kind === 'ACTOR' && deps.attribution) {
       const nextId = deriveRecordId('REVIEW_ITEM', itemIdempotencyKey(ip.campaign.recordId, ip.itemKey, ip.seq + 1));
-      const pr = await deps.attribution.prepare({ recordId: nextId, slotId: ASSIGNEE_SLOT, purpose: ASSIGNEE_PURPOSE }, plan.assignment.assignee.ref).catch(() => null);
-      if (pr === null) return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);   // fail closed: never fall back to hashing the identity
+      const pr = await deps.attribution.prepare({ recordId: nextId, slotId: ASSIGNEE_SLOT, purpose: ASSIGNEE_PURPOSE }, plan.assignment.assignee.ref).catch(() => 'PREPARE_FAILED' as const);
+      if (pr === null || pr === 'PREPARE_FAILED') return fail1('ATTRIBUTION_STORE_UNAVAILABLE', c.evidence.contentHash);   // fail closed: never fall back to hashing the identity
       // R77 FUTUREINT: the contributor cell is written BEFORE the item revision (create-only, idempotent); failure refuses the assignment, so no assignee can exist without a cell.
       try {
         const key = await deps.attribution.keyFor(plan.assignment.assignee.ref);

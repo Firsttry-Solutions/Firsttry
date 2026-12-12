@@ -243,7 +243,8 @@ export async function verifyAttributionBound(rec: GovernanceRecord, v1Link: unkn
   const cell = await bound.getBound(rec.recordId);
   if (cell !== null && cell !== undefined) {
     const stored = cell as { actorRef?: unknown };
-    const key = typeof stored.actorRef === 'string' ? await bound.keyFor(stored.actorRef).catch(() => null) : null;
+    const key = typeof stored.actorRef === 'string' ? await bound.keyFor(stored.actorRef).catch(() => 'KEY_STORE_ERROR' as const) : null;
+    if (key === 'KEY_STORE_ERROR') return 'ATTRIBUTION_UNVERIFIED';   // a key store that threw is unverifiable, not a mismatch
     const vd = verifyBoundAttribution(histCtx(bound.scopeDigest, rec.recordId), rec.contentHash, p.attributionCommitment as string, cell, key);
     if (vd.state === 'ATTRIBUTED') return rec.actor.ref === vd.actorRef ? 'ATTRIBUTED' : 'ATTRIBUTION_MISMATCH';   // the envelope actor must be the linked person
     return vd.state === 'ATTRIBUTION_LINK_MISSING' ? 'ATTRIBUTION_UNVERIFIED' : vd.state;

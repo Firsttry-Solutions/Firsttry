@@ -3,7 +3,7 @@
 Status: RATCHETED BASELINE, generated from `atlassian/forge-app/tools/audit/v3_1/allowlists/silent_failure_ast_baseline_r77.json` (do not edit the table by hand: run
 `node tools/audit/v3_1/lib/silent_failure_ast_baseline.mjs --update` from `atlassian/forge-app`, then assess every new site; `tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts` fails on a new site, on growth, and on a stale document).
 
-Total sites: 185
+Total sites: 173
 
 ## What a "site" is, and what this list is NOT
 
@@ -23,7 +23,7 @@ and calls that do not touch the failure are not accounting.
 | Priority | Meaning | Sites |
 |---|---|---|
 | P0 | Confirmed defect fixed in this change (failing-first test) | 2 fixed, not in the baseline |
-| P1 | Evidence / export / deletion / licence / security / audit path, reachable from a manifest handler, no reviewed justification: could cause false completion, lost evidence, a wrong entitlement or a security decision if a caller mishandles the typed answer | 12 |
+| P1 | Evidence / export / deletion / licence / security / audit path, reachable from a manifest handler, no reviewed justification: could cause false completion, lost evidence, a wrong entitlement or a security decision if a caller mishandles the typed answer | 0 |
 | P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 41 |
 | P3 | Stored-data read / index / resolver fallbacks, installation id, status tiles, telemetry and UI cosmetics, and code not reachable from a manifest handler | 112 |
 | P4 | Test-environment import fallbacks, standalone scripts, accepted detector false positive | 20 |
@@ -35,7 +35,7 @@ and calls that do not touch the failure are not accounting.
 | `src/infra/kvlock.ts` acquireLock, lost-race read-back | When the conditional take-over failed and the lock record then could not be read back, the failure was swallowed (`.catch(() => undefined)`) and the caller was told HELD, i.e. "another collection or deletion is running", which was never observed. | Read-back goes through `attempt()`; an unreadable record is `UNAVAILABLE`. Test `tests/runtime/silent_failure_controls_r77.test.ts` (fails on the previous code). File added to the hard scope list. |
 | `src/resolvers/ft_deleteSnapshots_v1.ts` tranche closure, progress record | The tranche resume-cursor record was deleted in a catch that ignored failure; if it survived, the tranche was still reported `TRANCHE_DELETED` although a stored record outlived the deletion. | Deleted through `attempt()`; a failure returns PARTIAL / FINALISE_FAILED and leaves the job open for the next run. Test in `tests/retention/protocol.test.ts` (fails on the previous code). |
 
-## Fixed from P1 in the SF-P1 change (36 sites removed from the baseline)
+## Fixed from P1 in the SF-P1 change (48 sites removed from the baseline, none left)
 
 Each fix returns an explicit structured outcome (typed result / sentinel with a code) that is read by the caller or surfaced in the response; none adds a waiver or touches the detector. Failing-first tests are named.
 
@@ -58,27 +58,22 @@ Each fix returns an explicit structured outcome (typed result / sentinel with a 
 | `infra/enterprise/remediationActorErasure.ts` unattributeRecordKey | an unparseable record cell is counted in `recordsUnreadable` | `tests/runtime/actorErasureUnreadableRecordSfR77.test.ts` |
 | `infra/enterprise/freeTextRedactionService.ts` resumePendingRedactions | a failed item resume is an explicit UNREADABLE result (counted as still pending; behaviour unchanged) | existing redaction suites |
 | `infra/enterprise/shardedEvidenceDocument.ts` evidenceDocument | `evidenceDocumentOutcome` returns `{ok:false, code}` | `tests/runtime/shardedEvidenceOutcomeSfR77.test.ts` |
+| `domain/enterprise/auditRetention.ts` parseRetentionStats | `parseRetentionStatsOutcome` returns `OK`/`ABSENT`/`UNREADABLE` with `STATS_SHAPE_INVALID` / `STATS_UNPARSEABLE`; the old function is a wrapper | `tests/runtime/silentFailureRemainingP1SfR77.test.ts` |
+| `domain/enterprise/campaigns/priorityIndex.ts` verifyShard | `verifyShardOutcome` returns `{ok:false, code:'SHARD_ABSENT'\|'SHARD_UNPARSEABLE'\|'SHARD_INVALID'}`; the old function is a wrapper | same test |
+| `domain/enterprise/campaigns/service.ts` createCampaignAs, assignItem | a throwing attribution `prepare` is `PREPARE_FAILED` and fails closed as `ATTRIBUTION_STORE_UNAVAILABLE` (reason `ATTRIBUTION_PREPARE_FAILED` on create) | `tests/domain/enterprise/campaigns/fingerprintFailClosedR77.test.ts` (existing) |
+| `domain/enterprise/legacyMonitoringInventory.ts` inventoryLegacyMonitoringConfig | a value whose size cannot be measured reports shape `UNPARSEABLE` | same new test |
+| `domain/enterprise/remediationHistory/history.ts` verifyAttributionBound | a key store that throws yields `ATTRIBUTION_UNVERIFIED` | existing remediation history suites |
+| `infra/enterprise/actors.ts` prepare | returns `{status:'PREPARED'\|'SKIPPED'}` or `{status:'FAILED', code}` | same new test |
+| `infra/enterprise/attributionMigrationService.ts` migrateOne | an unreadable sealed key is `SKIP:BINDING_KEY_UNAVAILABLE` and is not verified against a null key | existing migration suites |
+| `infra/enterprise/deps.ts` attribution | `attributionWriterOutcome` returns `READY` or `FAILED` with a code | existing wiring suites |
+| `infra/enterprise/identityWiring.ts` identityErasureExtras, signer | `identityErasureExtrasOutcome` returns `READY` / `NOT_CONFIGURED` / `FAILED` with a code; signer distinguishes `NO_KEY` from `FAILED` | same new test |
+| `trust/proofBundleReader.ts` findLatestProofBundleDir | `findLatestProofBundleDirOutcome` returns `FOUND` / `NONE` / `FAILED` with a code; the old function is a wrapper | same new test |
 
-## P1: fix next (12)
+## P1 (0)
 
-Each row: site (file, enclosing function, finding kind, shape) and consequence class.
+No site is left at priority P1. The ratchet still requires every P1 file path to be listed here when a P1 site reappears (a new site gets no priority and fails the ratchet).
 
-| Site | Shape | Consequence class |
-|---|---|---|
-| `src/domain/enterprise/auditRetention.ts` parseRetentionStats (CATCH) `1` | EMPTY_HANDLER | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/campaigns/priorityIndex.ts` verifyShard (CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/campaigns/service.ts` assignItem (PROMISE_CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/campaigns/service.ts` createCampaignAs (PROMISE_CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/legacyMonitoringInventory.ts` inventoryLegacyMonitoringConfig (CATCH) `1` | CONSTANT_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/remediationHistory/history.ts` verifyAttributionBound (PROMISE_CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/infra/enterprise/actors.ts` prepare (CATCH) `1` | EMPTY_HANDLER | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/attributionMigrationService.ts` migrateOne (PROMISE_CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/deps.ts` attribution (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/identityWiring.ts` identityErasureExtras (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/identityWiring.ts` signer (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/trust/proofBundleReader.ts` findLatestProofBundleDir (CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-
-Full consequence text per site is in the baseline JSON (`consequence`). Still open inside P1: `identityWiring` (signer, identityErasureExtras), `deps.attribution`, `actors.prepare`, `attributionMigrationService`, the campaigns services, `legacyMonitoringInventory`, `remediationHistory`, `auditRetention.parseRetentionStats`, `proofBundleReader`. The `listOptional` / `safeSet` best-effort listing codes are P2 and not carried into receipt notes yet.
+Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not carried into receipt notes yet.
 
 ## P2 (41)
 

@@ -61,10 +61,11 @@ async function migrateOne(p: MigrationPorts, id: string): Promise<Outcome> {
   const b: BoundLink | null = bound === null || 'erased' in bound ? null : bound;
   if (v1 === null) return b !== null ? 'ALREADY_BOUND' : 'SKIP:V1_LINK_UNREADABLE';
   const m = v1LinkMatchesRecord(v1, rec, commitment); if (!('link' in m)) return `SKIP:${m.code}`;
-  let key = await p.keys.get(m.link.actorRef).catch(() => null);
+  let keyReadFailed = false;
+  let key = await p.keys.get(m.link.actorRef).catch(() => { keyReadFailed = true; return null; });
   if (b !== null) {   // a bound cell exists: only a sealed, verifying one may finish the migration; never overwritten
     if (b.actorRef !== m.link.actorRef || b.nonce !== m.link.nonce || b.purpose !== HIST_PURPOSE) return 'SKIP:BOUND_LINK_INVALID';
-    if (b.mac !== null) { if (verifyBoundAttribution(ctx, rec.contentHash, commitment as string, b, key).state !== 'ATTRIBUTED') return 'SKIP:BOUND_LINK_INVALID'; await p.links.erase(id); await p.afterStep?.('V1_DISPOSED'); return 'ALREADY_BOUND'; }
+    if (b.mac !== null) { if (keyReadFailed) return 'SKIP:BINDING_KEY_UNAVAILABLE'; if (verifyBoundAttribution(ctx, rec.contentHash, commitment as string, b, key).state !== 'ATTRIBUTED') return 'SKIP:BOUND_LINK_INVALID'; await p.links.erase(id); await p.afterStep?.('V1_DISPOSED'); return 'ALREADY_BOUND'; }
   } else {
     try { key = await p.keys.getOrCreate(m.link.actorRef); } catch { return 'SKIP:BINDING_KEY_UNAVAILABLE'; }
     const fresh: BoundLink = Object.freeze({ v: 2, recordId: id, slotId: HIST_SLOT, actorRef: m.link.actorRef, nonce: m.link.nonce, purpose: HIST_PURPOSE, mac: null });

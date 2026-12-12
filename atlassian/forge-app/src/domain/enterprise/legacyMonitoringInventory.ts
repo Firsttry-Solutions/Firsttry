@@ -66,10 +66,11 @@ export async function inventoryLegacyMonitoringConfig(reader: LegacyMonitoringRe
       continue;
     }
     if (raw === undefined || raw === null) { rows.push({ familyId: fam.id, key: fam.key, present: false, readable: true, errorClass: null, shape: 'ABSENT', domainCount: 0, hasSlackWebhook: false, hasGenericWebhook: false, approxBytes: 0, action: 'NONE' }); continue; }
-    const approxBytes = ((): number => { try { return typeof raw === 'string' ? raw.length : JSON.stringify(raw).length; } catch { return 0; } })();
+    let sizeUnreadable = false;
+    const approxBytes = ((): number => { try { return typeof raw === 'string' ? raw.length : JSON.stringify(raw).length; } catch { sizeUnreadable = true; return 0; } })();   // a value that cannot even be serialised is reported UNPARSEABLE, not as a 0-byte record
     const parsed = parseMaybeJson(raw);
     let shape: LegacyMonitoringShape = 'OTHER', domainCount = 0, slack = false, generic = false;
-    if (!parsed.ok) shape = 'UNPARSEABLE';
+    if (!parsed.ok || sizeUnreadable) shape = 'UNPARSEABLE';
     else if (Array.isArray(parsed.value)) { shape = 'DOMAIN_LIST'; domainCount = parsed.value.filter((d) => typeof d === 'string').length; }
     else if (parsed.value && typeof parsed.value === 'object') {
       const o = parsed.value as { allowedDomains?: unknown; webhooks?: { slackWebhookUrl?: unknown; genericWebhookUrl?: unknown } };

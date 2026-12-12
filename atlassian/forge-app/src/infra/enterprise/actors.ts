@@ -9,6 +9,7 @@
  *                 state is SECRET_UNAVAILABLE (never regenerated silently). Tests inject synthetic providers.
  * No raw accountId, name or e-mail is stored, logged or put in an error or state value (fixed codes only).
  */
+import { errorFields } from '../../shared/safeLog';
 import { derivePseudonym, NO_ACTOR, type ActorHmac, type ActorRef } from '../../domain/enterprise/actorRef';
 import type { ActorState } from '../../resolvers/enterprise/authority';
 
@@ -33,7 +34,7 @@ export interface ActorService {
   /** R76 IDENT: true only when the deployment-level pilot flag ENTERPRISE_IDENTITY_PERSISTENCE=ON is set (no manifest sets it; the customer consent is the production path). */
   legacyEnabled?(): boolean;
   /** R68: called once per invocation before `resolve`/`derive` when persistence is ON (flag, or `consented` from the customer consent record); a failure leaves the state SECRET_UNAVAILABLE (never throws). */
-  prepare(consented?: boolean): Promise<void>;
+  prepare(consented?: boolean): Promise<{ status: 'PREPARED' | 'SKIPPED' } | { status: 'FAILED'; code: string }>;
   /** `ephemeral` is the per-invocation HMAC used for authorisation when nothing may be persisted. `consented` = the customer consent record of this invocation is ENABLED for the current text. */
   resolve(accountId: unknown, ephemeral: ActorHmac, consented?: boolean): ActorResolution;
   /**
@@ -54,7 +55,7 @@ export function createActorService(deps: { flags: IdentityFlags; installSecret: 
   };
   return Object.freeze({
     legacyEnabled: () => deps.flags.identityPersistenceEnabled(),
-    prepare: async (consented?: boolean): Promise<void> => { if (!on(consented) || deps.installSecret === null || typeof deps.installSecret.prepare !== 'function') return; try { await deps.installSecret.prepare(); } catch { /* reported as SECRET_UNAVAILABLE by resolve(): actorHmac() refuses until a prepare succeeded */ } },
+    prepare: async (consented?: boolean): Promise<{ status: 'PREPARED' | 'SKIPPED' } | { status: 'FAILED'; code: string }> => { if (!on(consented) || deps.installSecret === null || typeof deps.installSecret.prepare !== 'function') return { status: 'SKIPPED' }; try { await deps.installSecret.prepare(); return { status: 'PREPARED' }; } catch (prepareError) { return { status: 'FAILED', code: errorFields(prepareError).errorCode || 'SECRET_PREPARE_FAILED' }; /* also reported as SECRET_UNAVAILABLE by resolve(): actorHmac() refuses until a prepare succeeded */ } },
     deriveForErasure: async (accountId: unknown) => {
       if (typeof accountId !== 'string' || accountId === 'unknown' || !ACCOUNT_INPUT.test(accountId)) return { status: 'INVALID_ACCOUNT' as const };
       const p = deps.installSecret; if (p === null) return { status: 'NO_SECRET' as const };

@@ -62,22 +62,10 @@
     "catch_empty": 1
    }
   },
-  "src/domain/enterprise/auditRetention.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_empty": 1
-   }
-  },
   "src/domain/enterprise/campaigns/priorityIndex.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 2
-   }
-  },
-  "src/domain/enterprise/campaigns/service.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 2
+    "catch_silent_failure": 1
    }
   },
   "src/domain/enterprise/exceptions/ledgerStore.ts": {
@@ -95,7 +83,7 @@
   "src/domain/enterprise/remediationHistory/history.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 2
+    "catch_silent_failure": 1
    }
   },
   "src/domain/enterprise/reporting/dashboardService.ts": {
@@ -198,13 +186,6 @@
   "src/infra/enterprise/actors.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 1,
-    "catch_empty": 1
-   }
-  },
-  "src/infra/enterprise/attributionMigrationService.ts": {
-   "reachable": true,
-   "findings": {
     "catch_silent_failure": 1
    }
   },
@@ -220,12 +201,6 @@
     "catch_silent_failure": 2
    }
   },
-  "src/infra/enterprise/deps.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
   "src/infra/enterprise/freeTextDiscovery.ts": {
    "reachable": true,
    "findings": {
@@ -236,12 +211,6 @@
    "reachable": true,
    "findings": {
     "catch_silent_failure": 1
-   }
-  },
-  "src/infra/enterprise/identityWiring.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 2
    }
   },
   "src/infra/enterprise/inventoryService.ts": {
@@ -476,12 +445,6 @@
   },
   "src/test_phase4_standalone.ts": {
    "reachable": false,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/trust/proofBundleReader.ts": {
-   "reachable": true,
    "findings": {
     "catch_silent_failure": 1
    }

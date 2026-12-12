@@ -1,7 +1,7 @@
 {
  "schema": "ft.silent-failure-ast-baseline.v1",
  "status": "RATCHETED_BASELINE",
- "total": 185,
+ "total": 173,
  "sites": {
   "src/access-review/locks.ts::withLock::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_HANDLER",
@@ -123,34 +123,10 @@
    "consequence": "EVIDENCE COMPLETENESS. A failed Phase 4 timeline read is swallowed (\"may not be available yet\"): the trust snapshot is generated without the timeline and nothing says it is partial.",
    "reachable": true
   },
-  "src/domain/enterprise/auditRetention.ts::parseRetentionStats::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_HANDLER",
-   "priority": "P1",
-   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
-   "reachable": true
-  },
-  "src/domain/enterprise/campaigns/priorityIndex.ts::verifyShard::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
-   "reachable": true
-  },
   "src/domain/enterprise/campaigns/priorityIndex.ts::parseManifest::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
-   "reachable": true
-  },
-  "src/domain/enterprise/campaigns/service.ts::createCampaignAs::PROMISE_CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
-   "reachable": true
-  },
-  "src/domain/enterprise/campaigns/service.ts::assignItem::PROMISE_CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
    "reachable": true
   },
   "src/domain/enterprise/exceptions/ledgerStore.ts::decodeCursor::CATCH_DISCARDS_FAILURE#1": {
@@ -165,12 +141,6 @@
    "consequence": "[reviewed AUDIT-ALLOW reason present in source] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
    "reachable": true
   },
-  "src/domain/enterprise/legacyMonitoringInventory.ts::inventoryLegacyMonitoringConfig::CATCH_DISCARDS_FAILURE#1": {
-   "why": "CONSTANT_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
-   "reachable": true
-  },
   "src/domain/enterprise/remediationDiscovery/service.ts::decodeListCursor::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
@@ -181,12 +151,6 @@
    "why": "EMPTY_RETURN",
    "priority": "P2",
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
-   "reachable": true
-  },
-  "src/domain/enterprise/remediationHistory/history.ts::verifyAttributionBound::PROMISE_CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
    "reachable": true
   },
   "src/domain/enterprise/reporting/dashboardService.ts::safe::CATCH_DISCARDS_FAILURE#1": {
@@ -399,18 +363,6 @@
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
    "reachable": true
   },
-  "src/infra/enterprise/actors.ts::prepare::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_HANDLER",
-   "priority": "P1",
-   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
-  "src/infra/enterprise/attributionMigrationService.ts::migrateOne::PROMISE_CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
   "src/infra/enterprise/attributionStore.ts::get::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
@@ -441,12 +393,6 @@
    "consequence": "[reviewed AUDIT-ALLOW reason present in source] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
    "reachable": true
   },
-  "src/infra/enterprise/deps.ts::attribution::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
   "src/infra/enterprise/extendedDatasetCollector.ts::body::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
@@ -463,18 +409,6 @@
    "why": "EMPTY_RETURN",
    "priority": "P2",
    "consequence": "[reviewed AUDIT-ALLOW reason present in source] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
-  "src/infra/enterprise/identityWiring.ts::identityErasureExtras::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
-  "src/infra/enterprise/identityWiring.ts::signer::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
    "reachable": true
   },
   "src/infra/enterprise/inventoryService.ts::read::CATCH_DISCARDS_FAILURE#1": {
@@ -1106,12 +1040,6 @@
    "priority": "P3",
    "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
    "reachable": false
-  },
-  "src/trust/proofBundleReader.ts::findLatestProofBundleDir::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P1",
-   "consequence": "EVIDENCE / INTEGRITY / EXPORT SOURCE. Parse failure returns null / an empty value or a typed sentinel on a read of evidence, integrity or export data. Fail-closed where the caller checks the null; a caller that renders an empty result as \"no evidence\" or \"no findings\" would be a lost-evidence claim. The evidenceVault sites carry reviewed AUDIT-ALLOW reasons (documented contracts).",
-   "reachable": true
   }
  }
 }
