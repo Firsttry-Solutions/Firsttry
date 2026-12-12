@@ -230,12 +230,12 @@ describe('dispatch: delivery, retry, dead letter, rate limit, failure accounting
 describe('sources reuse the existing modules and copy no personal data', () => {
   it('drift events: entity (account id / e-mail) is never copied; only counts and the worst severity', () => {
     const drifts = [{ eventId: 'e1', timestampUtc: '2026-06-01T00:00:00Z', type: 'new_global_admin', entity: 'jane.doe@example.com', severity: 'high', explanation: 'Jane Doe became admin', snapshotHash: 'a'.repeat(64) }, { eventId: 'e2', timestampUtc: '2026-06-01T00:00:00Z', type: 'admin_removed', entity: '557058:abc', severity: 'low', explanation: 'x', snapshotHash: 'a'.repeat(64) }] as any;
-    const e = alertFromDrift(drifts, '2026-06-01T11:00:00.000Z')!; expect(e).toMatchObject({ kind: 'DRIFT_DETECTED', severity: 'HIGH', count: 2, refs: [] }); expect(JSON.stringify(e)).not.toMatch(/jane|557058|admin/i); expect(validateAlertEvent(e).ok).toBe(true); expect(alertFromDrift([], 'x')).toBeNull();
+    const e = alertFromDrift(drifts, '2026-06-01T11:00:00.000Z')!; expect(e).toMatchObject({ kind: 'DRIFT_DETECTED', severity: 'HIGH', count: 2, refs: [expect.stringMatching(/^cnd-[0-9a-f]{20}$/)] }); expect(JSON.stringify(e)).not.toMatch(/jane|557058|admin/i); expect(validateAlertEvent(e).ok).toBe(true); expect(alertFromDrift([], 'x')).toBeNull();
   });
   it('ledger: only escalated items count; ids are not copied; no escalation = no alert', () => {
     const ref = { recordId: 'exl-' + 'a'.repeat(24), contentHash: 'b'.repeat(64) }; const item = (esc: boolean, sev: string) => ({ findingId: 'proj-KEY:finding', projectId: 'SECRETPROJ', state: 'OPEN', severity: sev, group: 1, escalation: esc, changed: false, evidence: ref });
     const out = { items: [item(true, 'MEDIUM'), item(true, 'CRITICAL'), item(false, 'CRITICAL')], quietTotal: 0, coverageState: 'COMPLETE', unknownScopeCount: 0, ledgerRef: ref };
-    const e = alertFromLedger(out, '2026-06-01T11:00:00.000Z')!; expect(e).toMatchObject({ kind: 'ESCALATION_RAISED', severity: 'CRITICAL', count: 2, refs: [] }); expect(JSON.stringify(e)).not.toContain('SECRETPROJ'); expect(validateAlertEvent(e).ok).toBe(true);
+    const e = alertFromLedger(out, '2026-06-01T11:00:00.000Z')!; expect(e).toMatchObject({ kind: 'ESCALATION_RAISED', severity: 'CRITICAL', count: 2, refs: [expect.stringMatching(/^cnd-[0-9a-f]{20}$/)] }); expect(JSON.stringify(e)).not.toContain('SECRETPROJ'); expect(validateAlertEvent(e).ok).toBe(true);
     expect(alertFromLedger({ ...out, items: [item(false, 'HIGH')] }, 'x')).toBeNull();
   });
   it('briefing: id and statement count only', () => {

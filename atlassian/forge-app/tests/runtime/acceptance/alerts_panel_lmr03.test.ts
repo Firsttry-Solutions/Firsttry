@@ -42,6 +42,13 @@ describe('alerts panel (real mount + real resolvers)', () => {
     await raiseAlert(alerting, evt({ sourceId: 'src-0001', occurredAtUtc: '2026-06-01T11:00:00.000Z' })); await raiseAlert(alerting, evt({ sourceId: 'src-0002', occurredAtUtc: '2026-06-01T11:01:00.000Z' })); await raiseAlert(alerting, evt({ sourceId: 'src-0003', occurredAtUtc: '2026-06-01T11:02:00.000Z', severity: 'CRITICAL', count: 8 }));
     const p = open(); await flush(); expect(p.querySelector('[data-ft-alert-group]')!.textContent).toMatch(/3 alerts \(1 repeat suppressed\).*worst CRITICAL.*1 change reported at once/); expect(p.textContent).toMatch(/changed since the last alert/); expect((p.textContent ?? '').match(/repeat, not sent again/g)).toHaveLength(1);
   });
+  it('CRITICAL VISIBILITY through the real resolver and panel: an old unresolved CRITICAL alert stays visible, counted and acknowledgeable when 30 newer lower-severity alerts exist', async () => {
+    const { a, open, secrets } = mk(); const alerting = { kv: a.deps.kv, secrets, clock: a.deps.clock, env: (a.deps as any).alerting.env } as never;
+    await raiseAlert(alerting, evt({ severity: 'CRITICAL', sourceId: 'src-crit1', occurredAtUtc: '2026-05-01T00:00:00.000Z' }));
+    for (let i = 0; i < 30; i++) await raiseAlert(alerting, evt({ severity: 'LOW', count: i + 1, sourceId: `src-${String(i).padStart(4, '0')}`, occurredAtUtc: `2026-06-01T10:${String(i).padStart(2, '0')}:00.000Z` }));
+    let p = open(); await flush(); expect(p.querySelector('[data-ft-alerts-critical-head]')!.textContent).toMatch(/^1 critical alert not yet acknowledged/); expect(p.querySelectorAll('[data-ft-alert-critical]')).toHaveLength(1); expect(p.querySelectorAll('[data-ft-alert]').length).toBe(20);   // the latest list is capped at 20 and does not contain it
+    q<HTMLButtonElement>(p, '[data-ft-alert-critical] [data-ft-alert-ack]').click(); await flush(); p = open(); await flush(); expect(p.querySelector('[data-ft-alerts-critical-head]')).toBeNull();
+  });
   it('a non-administrator gets a visible refusal, not an empty inbox', async () => {
     const { open } = mk({ admin: false }); const p = open(); await flush();
     expect(q(p, '[data-ft-alerts-inbox] [data-ft-state]').getAttribute('data-ft-state')).toMatch(/UNAUTHORISED_OR_REFUSED|ERROR/); expect(p.querySelector('[data-ft-alert]')).toBeNull();

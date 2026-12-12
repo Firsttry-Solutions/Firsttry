@@ -40,17 +40,27 @@ export function mountAlertsPanel(host: HTMLElement, invoke: GovInvoke, doc: Docu
       inboxHost.appendChild(el(doc, 'p', { style: 'font-size:12px;margin:2px 0;', 'data-ft-alerts-suppressed-note': '1' }, 'Repeats of an unchanged condition inside one day are grouped and not sent again. A change in severity or count is always reported at once. Repeats stay in the list below, marked; nothing is deleted.'));
     }
     if (r.data.groupsState === 'UNAVAILABLE') inboxHost.appendChild(el(doc, 'p', { style: 'font-size:12px;margin:2px 0;', 'data-ft-alerts-groups-unavailable': '1' }, 'The grouped view could not be loaded. The alerts below are complete.'));
-    if (!items.length) return;
+    const build = (list: any[], attr: string): HTMLElement => {
     const t = el(doc, 'table', { style: TABLE }); const head = el(doc, 'tr', {}); for (const c of ['When (UTC)', 'What', 'Severity', 'Count', '']) head.appendChild(el(doc, 'th', { style: CELL, scope: 'col' }, c)); t.appendChild(head);
-    for (const it of items) {
-      const tr = el(doc, 'tr', { 'data-ft-alert': str(it.alertId, 60) });
+    for (const it of list) {
+      const tr = el(doc, 'tr', { [attr]: str(it.alertId, 60) });
       for (const v of [str(it.occurredAtUtc, 30), (KIND_TEXT[str(it.kind, 40)] ?? 'Alert') + (it.suppressed ? ' (repeat, not sent again)' : '') + (it.changed ? ' (changed since the last alert)' : ''), str(it.severity, 10), String(Number(it.count) || 0)]) tr.appendChild(el(doc, 'td', { style: CELL }, v));
       const td = el(doc, 'td', { style: CELL });
       if (it.acknowledgedAtUtc) td.textContent = 'Acknowledged';
       else { const b = el(doc, 'button', { type: 'button', style: BTN, 'data-ft-alert-ack': str(it.alertId, 60) }, 'Acknowledge'); b.addEventListener('click', async () => { if (b.disabled) return; b.disabled = true; let a: any; try { a = await invoke('ft_alertInbox_v1', { action: 'ACK', alertId: it.alertId }); } catch { a = null; } if (a?.ok) void loadInbox(); else { b.disabled = false; td.appendChild(el(doc, 'span', { role: 'alert', style: 'font-size:12px;' }, refusalText(a, 'The alert could not be acknowledged. Try again.'))); } }); td.appendChild(b); }
       tr.appendChild(td); t.appendChild(tr);
     }
-    inboxHost.appendChild(t);
+      return t;
+    };
+    const crit = arr(r.data.critical); const critN = Number(r.data.criticalUnresolved) || 0;
+    if (critN > 0) {
+      inboxHost.appendChild(el(doc, 'h4', { style: 'margin:8px 0 4px;font-size:13px;', 'data-ft-alerts-critical-head': String(critN) }, `${critN} critical alert${critN === 1 ? '' : 's'} not yet acknowledged`));
+      inboxHost.appendChild(build(crit, 'data-ft-alert-critical'));
+      if (critN > crit.length) inboxHost.appendChild(el(doc, 'p', { style: 'font-size:12px;margin:2px 0;', 'data-ft-alerts-critical-more': '1' }, `Showing the newest ${crit.length}. Acknowledge some to see the rest.`));
+    }
+    if (!items.length) return;
+    inboxHost.appendChild(el(doc, 'h4', { style: 'margin:8px 0 4px;font-size:13px;' }, 'Latest alerts'));
+    inboxHost.appendChild(build(items, 'data-ft-alert'));
   };
 
   const loadDestination = async (): Promise<void> => {

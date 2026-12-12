@@ -20,6 +20,7 @@ import {
 } from './model';
 import type { Severity } from '../severity';
 import { decideFatigue, digestOf, groupIdOf, isGroupState, type DigestLine, type GroupState } from './fatigue';
+import { KIND_LABEL, type AlertKind } from './model';
 
 export const ALERT_EGRESS_FLAG = 'ENTERPRISE_ALERT_EGRESS';
 export const ALERT_SECRET_KEY = `${SECRET_KEY_PREFIXES.ALERT_WEBHOOK}1`;
@@ -132,30 +133,24 @@ export async function raiseAlert(d: AlertingDeps, raw: unknown): Promise<RaiseOu
   let created: 'CREATED' | 'EXISTS';
   try { created = await createOnly(d.kv, inboxKey, rec, ttlFor('ALERTING')); } catch { return { status: 'STORE_FAILED', code: 'INBOX_WRITE_FAILED', alertId, external }; }
   let fatigue: NonNullable<RaiseOutcome['fatigue']> = decision ? (decision.action === 'SUPPRESS' ? 'SUPPRESSED' : decision.action === 'CHANGED' ? 'CHANGED' : 'SENT') : 'UNTRACKED';
-  if (created === 'CREATED' && decision) { try { await d.kv.set(alertGroupKey(groupId), decision.next, { ttl: ttlFor('ALERTING') }); } catch { fatigue = 'UNTRACKED'; } }   // counted only for a newly stored alert, so a replay never double-counts
+  if (created === 'CREATED' && decision && decision.action !== 'SUPPRESS') { try { await d.kv.set(alertGroupKey(groupId), decision.next, { ttl: ttlFor('ALERTING') }); } catch { fatigue = 'UNTRACKED'; } }   // counted only for a newly stored alert, so a replay never double-counts
   return { status: created === 'CREATED' ? 'RAISED' : 'DUPLICATE', alertId, external, fatigue };
 }
 
 // ---- inbox -----------------------------------------------------------------------------------------------------------------------------------------
 const isInbox = (r: unknown): r is InboxRecord => !!r && typeof r === 'object' && (r as InboxRecord).schemaVersion === 1 && typeof (r as InboxRecord).alertId === 'string' && typeof (r as InboxRecord).kind === 'string';
-export type InboxList = { status: 'OK'; items: readonly InboxRecord[]; total: number; unacknowledged: number; unreadable: number; truncated: boolean } | { status: 'UNAVAILABLE' };
+export type InboxList = { status: 'OK'; items: readonly InboxRecord[]; total: number; unacknowledged: number; unreadable: number; truncated: boolean; criticalUnresolved: number; critical: readonly InboxRecord[]; groups: readonly DigestLine[] } | { status: 'UNAVAILABLE' };
 export async function listInbox(d: Pick<AlertingDeps, 'kv'>, limit: unknown): Promise<InboxList> {
   const n = Number.isInteger(limit) && (limit as number) > 0 ? Math.min(limit as number, ALERT_LIMITS.inboxListMax) : 20;
   try {
     const l = await listAll(d.kv, alertInboxPrefix(), ALERT_LIMITS.inboxScanMax);
     const keys = l.keys.slice().sort().reverse();   // keys are time-ordered
-    const items: InboxRecord[] = []; let unreadable = 0; let unack = 0;
-    for (const k of keys) { const r = await d.kv.get(k); if (!isInbox(r)) { unreadable++; continue; } if (r.acknowledgedAtUtc === null) unack++; if (items.length < n) items.push(r); }
-    return { status: 'OK', items, total: keys.length, unacknowledged: unack, unreadable, truncated: l.truncated };
-  } catch { return { status: 'UNAVAILABLE' }; }
-}
-/** One digest line per group (hashed group ids, fixed labels, counts and worst severity only). Unreadable group records are counted, never shown. */
-export type GroupDigest = { status: 'OK'; lines: readonly DigestLine[]; unreadable: number; truncated: boolean } | { status: 'UNAVAILABLE' };
-export async function listGroupDigest(d: Pick<AlertingDeps, 'kv'>, labelOf: (kind: string) => string): Promise<GroupDigest> {
-  try {
-    const l = await listAll(d.kv, alertGroupPrefix(), 100); const groups: GroupState[] = []; let unreadable = 0;
-    for (const k of l.keys) { const g = await d.kv.get(k); if (isGroupState(g)) groups.push(g); else unreadable++; }
-    return { status: 'OK', lines: digestOf(groups, labelOf), unreadable, truncated: l.truncated };
+    const items: InboxRecord[] = []; const critical: InboxRecord[] = []; const valid: InboxRecord[] = []; let unreadable = 0; let unack = 0; let critTotal = 0;
+    for (const k of keys) {
+      const r = await d.kv.get(k); if (!isInbox(r)) { unreadable++; continue; } valid.push(r); if (r.acknowledgedAtUtc === null) unack++; if (items.length < n) items.push(r);
+      if (r.severity === 'CRITICAL' && r.acknowledgedAtUtc === null) { critTotal++; if (critical.length < ALERT_LIMITS.inboxListMax) critical.push(r); }   // unresolved CRITICAL alerts are listed separately, so newer low-severity alerts can never push them out of view
+    }
+    return { status: 'OK', items, total: keys.length, unacknowledged: unack, unreadable, truncated: l.truncated, criticalUnresolved: critTotal, critical, groups: digestOf(valid, (k) => KIND_LABEL[k as AlertKind] ?? 'Alert') };
   } catch { return { status: 'UNAVAILABLE' }; }
 }
 export type AckResult = { status: 'ACKNOWLEDGED' | 'ALREADY_ACKNOWLEDGED' | 'NOT_FOUND' | 'FAILED' };
@@ -174,8 +169,10 @@ export async function acknowledgeAlert(d: AlertingDeps, alertId: unknown): Promi
 export async function trimInbox(d: Pick<AlertingDeps, 'kv'>): Promise<{ removed: number; failed: number }> {
   let removed = 0; let failed = 0;
   const l = await listAll(d.kv, alertInboxPrefix(), ALERT_LIMITS.inboxScanMax); const keys = l.keys.slice().sort();
-  const over = keys.length - ALERT_LIMITS.inboxCap;
-  for (let i = 0; i < over; i++) { try { await d.kv.delete(keys[i]); removed++; } catch { failed++; } }
+  let over = keys.length - ALERT_LIMITS.inboxCap;
+  for (let i = 0; i < keys.length && over > 0; i++) {   // oldest first; an unresolved CRITICAL alert is never trimmed (the cap is a soft bound for those)
+    try { const r = await d.kv.get(keys[i]); if (isInbox(r) && r.severity === 'CRITICAL' && r.acknowledgedAtUtc === null) { continue; } await d.kv.delete(keys[i]); removed++; over--; } catch { failed++; over--; }
+  }
   return { removed, failed };
 }
 

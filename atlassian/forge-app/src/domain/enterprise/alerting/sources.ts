@@ -14,6 +14,9 @@ import { isSeverity, severityRank, type Severity } from '../severity';
 import type { AlertEvent } from './model';
 
 const h24 = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 24);
+/** Condition identity: ONE opaque ref, a domain-separated digest of the sorted affected-item ids. Different affected items give a different ref (so a materially different condition is never folded into a repeat);
+ *  the ids themselves are never copied, and the ref cannot be reversed to a project, finding or person. */
+const conditionRef = (domain: string, ids: readonly string[]): string => `cnd-${createHash('sha256').update(`ft-alert-cond:v1|${domain}|${[...new Set(ids)].sort().join('\n')}`, 'utf8').digest('hex').slice(0, 20)}`;
 const worst = (xs: readonly string[]): Severity => { let w: Severity = 'INFO'; for (const x of xs) if (isSeverity(x) && severityRank(x) > severityRank(w)) w = x; return w; };
 export function alertFromBriefing(b: Briefing): AlertEvent {
   const count = b.sections.reduce((n, s) => n + s.statements.length, 0);
@@ -23,10 +26,10 @@ export function alertFromBriefing(b: Briefing): AlertEvent {
 export function alertFromLedger(out: LedgerOutput, occurredAtUtc: string): AlertEvent | null {
   const esc = out.items.filter((i) => i.escalation);
   if (esc.length === 0) return null;
-  return { kind: 'ESCALATION_RAISED', severity: worst(esc.map((i) => i.severity)), count: esc.length, refs: [], sourceId: `exl-${h24(`${out.ledgerRef.recordId}|${out.ledgerRef.contentHash}`)}`, occurredAtUtc };
+  return { kind: 'ESCALATION_RAISED', severity: worst(esc.map((i) => i.severity)), count: esc.length, refs: [conditionRef('ESCALATION_RAISED', esc.map((i) => `${i.projectId}|${i.findingId}`))], sourceId: `exl-${h24(`${out.ledgerRef.recordId}|${out.ledgerRef.contentHash}`)}`, occurredAtUtc };
 }
 export function alertFromDrift(drifts: readonly DriftEventFields[], occurredAtUtc: string): AlertEvent | null {
   if (drifts.length === 0) return null;
   const snap = drifts[0].snapshotHash;
-  return { kind: 'DRIFT_DETECTED', severity: worst(drifts.map((d) => (d.severity === 'high' ? 'HIGH' : d.severity === 'medium' ? 'MEDIUM' : 'LOW'))), count: drifts.length, refs: [], sourceId: `drf-${h24(`${snap}|${drifts.map((d) => d.eventId).sort().join(',')}`)}`, occurredAtUtc };
+  return { kind: 'DRIFT_DETECTED', severity: worst(drifts.map((d) => (d.severity === 'high' ? 'HIGH' : d.severity === 'medium' ? 'MEDIUM' : 'LOW'))), count: drifts.length, refs: [conditionRef('DRIFT_DETECTED', drifts.map((d) => d.eventId))], sourceId: `drf-${h24(`${snap}|${drifts.map((d) => d.eventId).sort().join(',')}`)}`, occurredAtUtc };
 }
