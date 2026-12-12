@@ -77,7 +77,7 @@ describe('inbox through the registry', () => {
   it('LIST / ACK round trip; invalid payloads refused; the response carries counts and ids only', async () => {
     const { a } = mk(); const d: any = { kv: a.deps.kv, secrets: (a.deps as any).alerting.secrets, clock: a.deps.clock, env: (a.deps as any).alerting.env };
     expect(await raiseAlert(d, evt())).toMatchObject({ status: 'RAISED' });
-    const l = await call(a, 'ft_alertInbox_v1', { action: 'LIST', limit: 5 }); expect(l.data.items).toHaveLength(1); expect(Object.keys(l.data.items[0]).sort()).toEqual(['acknowledgedAtUtc', 'alertId', 'count', 'kind', 'occurredAtUtc', 'raisedAtUtc', 'refs', 'schemaVersion', 'severity']);
+    const l = await call(a, 'ft_alertInbox_v1', { action: 'LIST', limit: 5 }); expect(l.data.items).toHaveLength(1); expect(Object.keys(l.data.items[0]).sort()).toEqual(['acknowledgedAtUtc', 'alertId', 'count', 'groupId', 'kind', 'occurredAtUtc', 'raisedAtUtc', 'refs', 'schemaVersion', 'severity']);
     expect(await call(a, 'ft_alertInbox_v1', { action: 'ACK', alertId: l.data.items[0].alertId })).toMatchObject({ ok: true, data: { status: 'ACKNOWLEDGED' } });
     expect(await call(a, 'ft_alertInbox_v1', { action: 'ACK', alertId: 'zz' })).toMatchObject({ ok: false, code: 'INVALID_INPUT' }); expect(await call(a, 'ft_alertInbox_v1', { action: 'LIST', x: 1 })).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
     expect(await call(a, 'ft_alertInbox_v1', { action: 'ACK', alertId: 'e'.repeat(24) })).toMatchObject({ ok: false, code: 'NOT_FOUND' });

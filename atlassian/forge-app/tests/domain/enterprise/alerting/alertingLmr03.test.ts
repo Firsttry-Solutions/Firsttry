@@ -129,8 +129,8 @@ describe('secret handling', () => {
 
 describe('clear: removes destination, secret, pending deliveries and dead letters in every licence state; reports failures', () => {
   it('clears everything it owns and keeps the in-product inbox', async () => {
-    const w = world({ flag: 'ON', delivery: fakeDelivery(() => ({ status: 'PERMANENT', code: 'HTTP_404' })) }); await setOk(w); await raiseAlert(w.deps, evt()); await raiseAlert(w.deps, evt({ sourceId: 'src-0002' }));
-    await dispatchDue(w.deps); expect([...w.kv.m.keys()].some((k) => k.startsWith(alertDeadPrefix()))).toBe(true); await raiseAlert(w.deps, evt({ sourceId: 'src-0003' }));
+    const w = world({ flag: 'ON', delivery: fakeDelivery(() => ({ status: 'PERMANENT', code: 'HTTP_404' })) }); await setOk(w); const nf = { ...w.deps, fatigue: { windowMs: 0 } }; await raiseAlert(nf, evt()); await raiseAlert(nf, evt({ sourceId: 'src-0002' }));
+    await dispatchDue(w.deps); expect([...w.kv.m.keys()].some((k) => k.startsWith(alertDeadPrefix()))).toBe(true); await raiseAlert(nf, evt({ sourceId: 'src-0003' }));
     const r = await clearDestination(w.deps, 1); expect(r).toMatchObject({ status: 'CLEARED', removedDead: 2, removedOutbox: 1 });
     expect(w.secrets.m.size).toBe(0); expect(w.kv.m.has(alertConfigKey())).toBe(false); expect([...w.kv.m.keys()].filter((k) => k.startsWith(alertInboxPrefix()))).toHaveLength(3);
   });
@@ -198,8 +198,8 @@ describe('dispatch: delivery, retry, dead letter, rate limit, failure accounting
     const ob = [...w.kv.m.entries()].find(([k]) => k.startsWith(alertOutboxPrefix()))![1] as any; expect(Date.parse(ob.nextAttemptAtUtc) - w.clock.ms).toBe(120_000);
   });
   it('rate limit: at most 30 sends per hour; the rest wait (counted) and go out in the next hour', async () => {
-    const d = fakeDelivery(); const w = world({ flag: 'ON', delivery: d }); await setOk(w);
-    for (let i = 0; i < 40; i++) await raiseAlert(w.deps, evt({ sourceId: `src-${String(i).padStart(4, '0')}` }));
+    const d = fakeDelivery(); const w = world({ flag: 'ON', delivery: d }); await setOk(w); const nf = { ...w.deps, fatigue: { windowMs: 0 } };   // grouping off: this test is about the hourly send limit
+    for (let i = 0; i < 40; i++) await raiseAlert(nf, evt({ sourceId: `src-${String(i).padStart(4, '0')}` }));
     const r1 = await dispatchDue(w.deps); const r2 = await dispatchDue(w.deps); expect(r1.sent + r2.sent).toBe(ALERT_LIMITS.maxPerHour); expect(r2.rateLimited + r1.rateLimited).toBeGreaterThan(0); expect(d.sent).toHaveLength(30);
     w.clock.ms += HOUR; await dispatchDue(w.deps); expect(d.sent).toHaveLength(40);
   });

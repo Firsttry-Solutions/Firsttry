@@ -31,11 +31,20 @@ export function mountAlertsPanel(host: HTMLElement, invoke: GovInvoke, doc: Docu
     inboxHost.replaceChildren();
     inboxHost.setAttribute('data-ft-state', items.length ? 'READY' : 'EMPTY');
     inboxHost.appendChild(el(doc, 'p', { style: 'font-size:12px;margin:6px 0;', 'data-ft-alerts-count': '1' }, items.length ? `${Number(r.data.unacknowledged) || 0} unacknowledged of ${Number(r.data.total) || items.length} alerts.` : 'No alerts yet. When a briefing is ready or findings are escalated, an alert appears here.'));
+    const groups = arr(r.data.groups);
+    if (groups.length) {
+      inboxHost.appendChild(el(doc, 'h4', { style: 'margin:8px 0 4px;font-size:13px;' }, 'Grouped alerts'));
+      const gl = el(doc, 'ul', { style: 'font-size:12px;margin:4px 0;padding-left:18px;', 'data-ft-alerts-groups': '1' });
+      for (const g of groups) gl.appendChild(el(doc, 'li', { 'data-ft-alert-group': str(g.groupId, 40), 'data-ft-alert-suppressed': String(Number(g.suppressed) || 0) }, str(g.line, 200)));
+      inboxHost.appendChild(gl);
+      inboxHost.appendChild(el(doc, 'p', { style: 'font-size:12px;margin:2px 0;', 'data-ft-alerts-suppressed-note': '1' }, 'Repeats of an unchanged condition inside one day are grouped and not sent again. A change in severity or count is always reported at once. Repeats stay in the list below, marked; nothing is deleted.'));
+    }
+    if (r.data.groupsState === 'UNAVAILABLE') inboxHost.appendChild(el(doc, 'p', { style: 'font-size:12px;margin:2px 0;', 'data-ft-alerts-groups-unavailable': '1' }, 'The grouped view could not be loaded. The alerts below are complete.'));
     if (!items.length) return;
     const t = el(doc, 'table', { style: TABLE }); const head = el(doc, 'tr', {}); for (const c of ['When (UTC)', 'What', 'Severity', 'Count', '']) head.appendChild(el(doc, 'th', { style: CELL, scope: 'col' }, c)); t.appendChild(head);
     for (const it of items) {
       const tr = el(doc, 'tr', { 'data-ft-alert': str(it.alertId, 60) });
-      for (const v of [str(it.occurredAtUtc, 30), KIND_TEXT[str(it.kind, 40)] ?? 'Alert', str(it.severity, 10), String(Number(it.count) || 0)]) tr.appendChild(el(doc, 'td', { style: CELL }, v));
+      for (const v of [str(it.occurredAtUtc, 30), (KIND_TEXT[str(it.kind, 40)] ?? 'Alert') + (it.suppressed ? ' (repeat, not sent again)' : '') + (it.changed ? ' (changed since the last alert)' : ''), str(it.severity, 10), String(Number(it.count) || 0)]) tr.appendChild(el(doc, 'td', { style: CELL }, v));
       const td = el(doc, 'td', { style: CELL });
       if (it.acknowledgedAtUtc) td.textContent = 'Acknowledged';
       else { const b = el(doc, 'button', { type: 'button', style: BTN, 'data-ft-alert-ack': str(it.alertId, 60) }, 'Acknowledge'); b.addEventListener('click', async () => { if (b.disabled) return; b.disabled = true; let a: any; try { a = await invoke('ft_alertInbox_v1', { action: 'ACK', alertId: it.alertId }); } catch { a = null; } if (a?.ok) void loadInbox(); else { b.disabled = false; td.appendChild(el(doc, 'span', { role: 'alert', style: 'font-size:12px;' }, refusalText(a, 'The alert could not be acknowledged. Try again.'))); } }); td.appendChild(b); }

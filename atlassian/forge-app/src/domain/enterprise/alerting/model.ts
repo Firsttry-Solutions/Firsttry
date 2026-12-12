@@ -86,7 +86,7 @@ export function validateWebhookUrl(raw: unknown, kind: unknown): { ok: true; url
 export const maskedDestination = (host: string): string => `https://${host}/…`;
 
 // ---- records ---------------------------------------------------------------------------------------------------------------------------------------
-export interface InboxRecord { readonly schemaVersion: 1; readonly alertId: string; readonly kind: AlertKind; readonly severity: Severity; readonly count: number; readonly refs: readonly string[]; readonly occurredAtUtc: string; readonly raisedAtUtc: string; readonly acknowledgedAtUtc: string | null }
+export interface InboxRecord { readonly schemaVersion: 1; readonly alertId: string; readonly kind: AlertKind; readonly severity: Severity; readonly count: number; readonly refs: readonly string[]; readonly occurredAtUtc: string; readonly raisedAtUtc: string; readonly acknowledgedAtUtc: string | null; readonly groupId?: string; readonly suppressed?: boolean; readonly changed?: boolean }
 export interface OutboxRecord { readonly schemaVersion: 1; readonly alertId: string; readonly event: AlertEvent; readonly queuedAtUtc: string; readonly attempts: number; readonly nextAttemptAtUtc: string; readonly lastCode: string | null }
 export interface DeadLetterRecord { readonly schemaVersion: 1; readonly alertId: string; readonly kind: AlertKind; readonly severity: Severity; readonly count: number; readonly queuedAtUtc: string; readonly deadAtUtc: string; readonly attempts: number; readonly reasonCode: string }
 export const MIN_SEVERITIES: readonly Severity[] = Object.freeze(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']);

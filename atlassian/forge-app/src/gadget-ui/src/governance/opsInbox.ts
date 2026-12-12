@@ -6,6 +6,15 @@
 export type OpsInboxInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
 const reason = (r: any, fallback: string): string => { const c = String((r && (r.code || r.message)) || ''); const x = Array.isArray(r?.reasons) && r.reasons.length ? ` ${String(r.reasons[0]).slice(0, 60)}` : ''; return c ? `${fallback} (${c.slice(0, 60)}${x})` : fallback; };
 
+/** Fixed plain-language guidance per intent: what to do, what it could disturb, how it is verified. No estimates and no promises; the live plan and the independent read-back are the authority. */
+const GUIDE: Readonly<Record<string, { todo: string; risk: string; verify: string }>> = Object.freeze({
+  CLEAN_UP: { todo: 'Review the item, then use the guided clean-up: it plans moving the configuration item to the trash and a different administrator approves it.', risk: 'Anything still using the item (screens, workflows, saved filters) may be affected; the plan lists the effects it can see and says which it cannot.', verify: 'Counted as fixed only after an independent re-read of the configuration shows the change.' },
+  REVIEW_ONLY: { todo: 'Review by hand in your Jira administration; this app has no governed change for this item.', risk: 'Not applicable: nothing is changed by this app.', verify: 'Not counted as fixed until a later stored snapshot shows the condition gone.' },
+  RESTORE: { todo: 'Restore the configuration to the saved state through the guided restore.', risk: 'Work done since the change may rely on the new configuration.', verify: 'Counted as fixed only after an independent re-read matches the saved state.' },
+  REVERT: { todo: 'Revert the change through the guided revert.', risk: 'Work done since the change may rely on the new configuration.', verify: 'Counted as fixed only after an independent re-read confirms the revert.' },
+  NARROW_ACCESS: { todo: 'Narrow the access by hand in your Jira administration after reviewing who relies on it.', risk: 'Narrowing can remove access people currently use; check with the project owner first.', verify: 'Not counted as fixed until a later stored snapshot shows the access narrowed.' },
+  REVOKE_ACCESS: { todo: 'Revoke the access after the recertification decision, with a different administrator approving.', risk: 'The person loses access that may be in use.', verify: 'Counted as fixed only after an independent re-read shows the access gone.' },
+});
 export function wireOpsInbox(invoke: OpsInboxInvoke, doc: Document = document, host: HTMLElement | null = doc.body): HTMLElement | null {
   if (!host) return null;
   const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, attrs: Record<string, string> = {}): HTMLElementTagNameMap[K] => { const e = doc.createElement(tag); if (text !== undefined) e.textContent = text; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
@@ -21,8 +30,12 @@ export function wireOpsInbox(invoke: OpsInboxInvoke, doc: Document = document, h
     if ((d.items ?? []).length === 0) { body.appendChild(mk('p', 'No recommendations. Nothing is pending.', { id: 'ft-oi-empty' })); }
     for (const it of d.items ?? []) {
       const row = mk('div', undefined, { 'data-ft-oi-item': String(it.recId), style: 'border:1px solid var(--ft-border);padding:6px 10px;margin:6px 0;' });
-      row.appendChild(mk('p', `${String(it.kind)} ${String(it.subject?.id ?? '')}${it.subject?.name ? ` "${String(it.subject.name)}"` : ''}: ${String(it.state)}. ${String(it.rationale ?? '').slice(0, 200)} Counts as a clean-up: ${it.countsAsRemediation ? 'yes (verified)' : 'no'}.`));
-      if ((it.limitations ?? []).length) row.appendChild(mk('p', `Not covered: ${(it.limitations as string[]).slice(0, 3).join('; ').slice(0, 300)}`));
+      row.appendChild(mk('p', `${String(it.kind)} ${String(it.subject?.id ?? '')}${it.subject?.name ? ` "${String(it.subject.name)}"` : ''}: ${String(it.state)}. Counts as a clean-up: ${it.countsAsRemediation ? 'yes (verified)' : 'no'}.`));
+      const why = String(it.rationale ?? '').trim(); row.appendChild(mk('p', why ? `Why this was raised: ${why.slice(0, 200)}` : 'Why this was raised: no reason was recorded for this item, so treat it as a lead to look at, not a finding.', { 'data-ft-oi-why': '1' }));
+      const g = GUIDE[String(it.intent)] ?? GUIDE.REVIEW_ONLY; const eh = String(it.evidenceHash ?? '');
+      row.appendChild(mk('p', `Evidence: stored inventory evidence ${/^[0-9a-f]{64}$/.test(eh) ? eh.slice(0, 12) : 'not recorded'}, ${Number(it.evidenceRefs) || 0} reference(s).`, { 'data-ft-oi-evidence': '1' }));
+      row.appendChild(mk('p', `What to do: ${g.todo}`, { 'data-ft-oi-todo': '1' })); row.appendChild(mk('p', `Dependencies and disruption: ${g.risk}`, { 'data-ft-oi-risk': '1' })); row.appendChild(mk('p', `How it is verified: ${g.verify}`, { 'data-ft-oi-verify': '1' }));
+      row.appendChild(mk('p', (it.limitations ?? []).length ? `Not covered: ${(it.limitations as string[]).slice(0, 3).join('; ').slice(0, 300)}` : 'Not covered: no limit was recorded for this item. It rests on stored evidence only, so anything not stored was not checked.', { 'data-ft-oi-notcovered': '1' }));
       const acts: string[] = it.actions ?? [];
       if (acts.includes('APPROVE')) row.appendChild(btn('Approve (records the decision; changes nothing in Jira)', `ft-oi-approve-${String(it.recId)}`, async () => { const r = await invoke('ft_opsInboxApprove_v1', { recId: it.recId }); say(r?.ok ? String(r.data.statement) : reason(r, 'Not approved.')); await refresh(); }));
       if (acts.includes('REJECT')) row.appendChild(btn('Reject', `ft-oi-reject-${String(it.recId)}`, async () => { const r = await invoke('ft_opsInboxReject_v1', { recId: it.recId }); say(r?.ok ? String(r.data.statement) : reason(r, 'Not rejected.')); await refresh(); }));

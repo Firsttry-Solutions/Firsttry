@@ -11,7 +11,7 @@
 import type { KvStore } from '../kvPort';
 import type { Clock } from '../sharedContracts';
 import { isAlreadyExists } from '../publication';
-import { ttlFor, alertInboxKey, alertInboxPrefix, alertOutboxKey, alertOutboxPrefix, alertDeadKey, alertDeadPrefix, alertConfigKey, alertStatsKey, alertRateKey } from '../storageKeys';
+import { ttlFor, alertInboxKey, alertInboxPrefix, alertOutboxKey, alertOutboxPrefix, alertDeadKey, alertDeadPrefix, alertConfigKey, alertStatsKey, alertRateKey, alertGroupKey, alertGroupPrefix } from '../storageKeys';
 import { SECRET_KEY_PREFIXES } from '../deletionCoverage';
 import { severityRank } from '../severity';
 import {
@@ -19,6 +19,7 @@ import {
   type AlertConfigRecord, type AlertStats, type DeadLetterRecord, type DestinationKind, type InboxRecord, type OutboxRecord,
 } from './model';
 import type { Severity } from '../severity';
+import { decideFatigue, digestOf, groupIdOf, isGroupState, type DigestLine, type GroupState } from './fatigue';
 
 export const ALERT_EGRESS_FLAG = 'ENTERPRISE_ALERT_EGRESS';
 export const ALERT_SECRET_KEY = `${SECRET_KEY_PREFIXES.ALERT_WEBHOOK}1`;
@@ -30,6 +31,8 @@ export interface AlertingDeps {
   readonly env: () => Readonly<Record<string, string | undefined>>;
   /** Present only when the egress variant wires an adapter. Absent in the shipped build. */
   readonly delivery?: DeliveryPort;
+  /** Fatigue-control overrides (tests only; the shipped wiring uses the defaults in fatigue.ts). windowMs 0 switches grouping off. */
+  readonly fatigue?: { readonly windowMs?: number };
 }
 export const egressFlagOn = (d: Pick<AlertingDeps, 'env'>): boolean => { try { return d.env()[ALERT_EGRESS_FLAG] === 'ON'; } catch { return false; } };
 /** 'OFF' (flag off), 'NO_ADAPTER' (flag on but the egress variant is not deployed), 'AVAILABLE'. */
@@ -96,21 +99,29 @@ export async function clearDestination(d: AlertingDeps, expectedSeq?: unknown): 
 }
 
 // ---- raise (inbox always; outbox only when external delivery is fully configured) ------------------------------------------------------------------------
-export interface RaiseOutcome { status: 'RAISED' | 'DUPLICATE' | 'REJECTED' | 'STORE_FAILED'; code?: string; alertId?: string; external: 'NOT_CONFIGURED' | 'BELOW_MIN_SEVERITY' | 'QUEUED' | 'ALREADY_QUEUED' | 'QUEUE_FAILED' | 'EGRESS_OFF' }
+export interface RaiseOutcome { status: 'RAISED' | 'DUPLICATE' | 'REJECTED' | 'STORE_FAILED'; code?: string; alertId?: string; external: 'NOT_CONFIGURED' | 'BELOW_MIN_SEVERITY' | 'QUEUED' | 'ALREADY_QUEUED' | 'QUEUE_FAILED' | 'EGRESS_OFF' | 'SUPPRESSED'; fatigue?: 'SENT' | 'SUPPRESSED' | 'CHANGED' | 'UNTRACKED' }
 export async function raiseAlert(d: AlertingDeps, raw: unknown): Promise<RaiseOutcome> {
   const v = validateAlertEvent(raw);
   if (v.ok === false) return { status: 'REJECTED', code: v.code, external: 'NOT_CONFIGURED' };
   const e = v.event; const alertId = alertIdOf(e.kind, e.sourceId);
-  const rec: InboxRecord = { schemaVersion: 1, alertId, kind: e.kind, severity: e.severity, count: e.count, refs: e.refs, occurredAtUtc: e.occurredAtUtc, raisedAtUtc: iso(d.clock.nowMs()), acknowledgedAtUtc: null };
   const inboxKey = alertInboxKey(e.occurredAtUtc, alertId);
   // read first: a replay (the pump re-harvests every run) must cost a read, not a write attempt; create-only below still closes the race
   let present: unknown; let readOk = true;
   try { present = await d.kv.get(inboxKey); } catch { readOk = false; }   // an unreadable key falls through: create-only decides
   if (readOk && present !== undefined && present !== null) return { status: 'DUPLICATE', alertId, external: 'NOT_CONFIGURED' };
+  // fatigue control: group + status. An unreadable group record fails OPEN (the alert is sent) and is reported as UNTRACKED; nothing is ever dropped from the inbox.
+  const groupId = groupIdOf(e.kind); let prior: GroupState | null = null; let tracked = true;
+  try { const g = await d.kv.get(alertGroupKey(groupId)); if (isGroupState(g)) prior = g; else if (g !== undefined && g !== null) tracked = false; } catch { tracked = false; }
+  const decision = tracked ? decideFatigue(prior, e.kind, e, d.clock.nowMs(), d.fatigue ?? {}) : null;
+  const suppressedNow = decision?.action === 'SUPPRESS';
+  const rec: InboxRecord = { schemaVersion: 1, alertId, kind: e.kind, severity: e.severity, count: e.count, refs: e.refs, occurredAtUtc: e.occurredAtUtc, raisedAtUtc: iso(d.clock.nowMs()), acknowledgedAtUtc: null, groupId, ...(suppressedNow ? { suppressed: true } : {}), ...(decision?.action === 'CHANGED' ? { changed: true } : {}) };
   let created: 'CREATED' | 'EXISTS';
   try { created = await createOnly(d.kv, inboxKey, rec, ttlFor('ALERTING')); } catch { return { status: 'STORE_FAILED', code: 'INBOX_WRITE_FAILED', alertId, external: 'NOT_CONFIGURED' }; }
   let external: RaiseOutcome['external'] = 'NOT_CONFIGURED';
-  if (created === 'CREATED') {   // a replayed event never queues a second delivery
+  let fatigue: NonNullable<RaiseOutcome['fatigue']> = decision ? (decision.action === 'SUPPRESS' ? 'SUPPRESSED' : decision.action === 'CHANGED' ? 'CHANGED' : 'SENT') : 'UNTRACKED';
+  if (created === 'CREATED' && decision) { try { await d.kv.set(alertGroupKey(groupId), decision.next, { ttl: ttlFor('ALERTING') }); } catch { fatigue = 'UNTRACKED'; } }   // counted only for a newly stored alert, so a replay never double-counts
+  if (created === 'CREATED' && suppressedNow) external = 'SUPPRESSED';
+  else if (created === 'CREATED') {   // a replayed event never queues a second delivery
     if (egressState(d) !== 'AVAILABLE') external = egressFlagOn(d) ? 'NOT_CONFIGURED' : 'EGRESS_OFF';
     else {
       const cfg = await readConfig(d.kv);
@@ -122,7 +133,7 @@ export async function raiseAlert(d: AlertingDeps, raw: unknown): Promise<RaiseOu
       }
     }
   }
-  return { status: created === 'CREATED' ? 'RAISED' : 'DUPLICATE', alertId, external };
+  return { status: created === 'CREATED' ? 'RAISED' : 'DUPLICATE', alertId, external, fatigue };
 }
 
 // ---- inbox -----------------------------------------------------------------------------------------------------------------------------------------
@@ -136,6 +147,15 @@ export async function listInbox(d: Pick<AlertingDeps, 'kv'>, limit: unknown): Pr
     const items: InboxRecord[] = []; let unreadable = 0; let unack = 0;
     for (const k of keys) { const r = await d.kv.get(k); if (!isInbox(r)) { unreadable++; continue; } if (r.acknowledgedAtUtc === null) unack++; if (items.length < n) items.push(r); }
     return { status: 'OK', items, total: keys.length, unacknowledged: unack, unreadable, truncated: l.truncated };
+  } catch { return { status: 'UNAVAILABLE' }; }
+}
+/** One digest line per group (hashed group ids, fixed labels, counts and worst severity only). Unreadable group records are counted, never shown. */
+export type GroupDigest = { status: 'OK'; lines: readonly DigestLine[]; unreadable: number; truncated: boolean } | { status: 'UNAVAILABLE' };
+export async function listGroupDigest(d: Pick<AlertingDeps, 'kv'>, labelOf: (kind: string) => string): Promise<GroupDigest> {
+  try {
+    const l = await listAll(d.kv, alertGroupPrefix(), 100); const groups: GroupState[] = []; let unreadable = 0;
+    for (const k of l.keys) { const g = await d.kv.get(k); if (isGroupState(g)) groups.push(g); else unreadable++; }
+    return { status: 'OK', lines: digestOf(groups, labelOf), unreadable, truncated: l.truncated };
   } catch { return { status: 'UNAVAILABLE' }; }
 }
 export type AckResult = { status: 'ACKNOWLEDGED' | 'ALREADY_ACKNOWLEDGED' | 'NOT_FOUND' | 'FAILED' };

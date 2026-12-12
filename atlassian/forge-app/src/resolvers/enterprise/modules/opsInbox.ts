@@ -20,7 +20,7 @@ const KIND_OK = (r: Recommendation): boolean => r.proposal.kind.startsWith('DRIF
 const planTag = (r: Recommendation): string | null => r.proposal.evidence.find((e) => e.startsWith('plan:')) ?? null;
 const ORDER: Readonly<Record<string, number>> = { PROPOSED: 0, APPROVED: 1, EXECUTED_UNVERIFIED: 2, EXECUTION_FAILED: 2, VERIFICATION_FAILED: 2, HANDED_OFF: 2, REGRESSED: 3, VERIFIED: 4, PROVEN: 4, MONITORING: 4, REJECTED: 5, EXPIRED: 5 };
 const actionsOf = (r: Recommendation): string[] => { const s = r.lifecycle.state; const plan = planTag(r) !== null; const a: string[] = []; if (s === 'PROPOSED') { a.push('REJECT'); if (!plan) a.push('APPROVE'); } if (plan && (s === 'PROPOSED' || s === 'APPROVED')) a.push('CANCEL'); return a; };
-const item = (r: Recommendation) => ({ ...recSummary(r), source: r.proposal.basis.source, intent: r.proposal.intent, rationale: r.proposal.rationale, hasPlan: planTag(r) !== null, actions: actionsOf(r), countsAsRemediation: countsAsRemediation(r) });
+const item = (r: Recommendation) => ({ ...recSummary(r), source: r.proposal.basis.source, intent: r.proposal.intent, rationale: r.proposal.rationale, evidenceHash: r.proposal.basis.evidenceHash, evidenceRefs: r.proposal.evidence.length, hasPlan: planTag(r) !== null, actions: actionsOf(r), countsAsRemediation: countsAsRemediation(r) });
 
 /** Guard for the keys that need an attributable administrator but NOT the execution adapter. */
 const lite = (allowed: readonly string[], fn: (p: Json, ctx: NonNullable<ReturnType<typeof contextOf>>, call: EnterpriseCall) => Promise<unknown>): EnterpriseHandler => async (request, call) => {

@@ -30,6 +30,18 @@ describe('alerts panel (real mount + real resolvers)', () => {
     q<HTMLButtonElement>(p, '[data-ft-alert-ack]').click(); await flush(); expect(p.textContent).toMatch(/Acknowledged/); expect(p.querySelector('[data-ft-alert-ack]')).toBeNull();
     expect(secrets.m.size).toBe(0);
   });
+  it('fatigue: repeats are grouped into one digest line with the suppressed count, marked in the list (nothing deleted); no names in the panel', async () => {
+    const { a, open, secrets } = mk(); const alerting = { kv: a.deps.kv, secrets, clock: a.deps.clock, env: (a.deps as any).alerting.env } as never;
+    for (let i = 0; i < 3; i++) await raiseAlert(alerting, evt({ sourceId: `src-${i}000`, occurredAtUtc: `2026-06-01T11:0${i}:00.000Z` }));
+    const p = open(); await flush(); const g = p.querySelectorAll('[data-ft-alert-group]'); expect(g).toHaveLength(1); expect(g[0].textContent).toMatch(/3 alerts \(2 repeats suppressed\)/); expect(g[0].getAttribute('data-ft-alert-suppressed')).toBe('2');
+    expect(p.querySelectorAll('[data-ft-alert]').length).toBe(3); expect((p.textContent ?? '').match(/repeat, not sent again/g)).toHaveLength(2); expect(p.querySelector('[data-ft-alerts-suppressed-note]')!.textContent).toMatch(/nothing is deleted/);
+    expect(p.textContent).not.toMatch(/@|accountId|customfield|PROJ/);
+  });
+  it('fatigue: a worsening condition is shown at once, never folded into the repeat count', async () => {
+    const { a, open, secrets } = mk(); const alerting = { kv: a.deps.kv, secrets, clock: a.deps.clock, env: (a.deps as any).alerting.env } as never;
+    await raiseAlert(alerting, evt({ sourceId: 'src-0001', occurredAtUtc: '2026-06-01T11:00:00.000Z' })); await raiseAlert(alerting, evt({ sourceId: 'src-0002', occurredAtUtc: '2026-06-01T11:01:00.000Z' })); await raiseAlert(alerting, evt({ sourceId: 'src-0003', occurredAtUtc: '2026-06-01T11:02:00.000Z', severity: 'CRITICAL', count: 8 }));
+    const p = open(); await flush(); expect(p.querySelector('[data-ft-alert-group]')!.textContent).toMatch(/3 alerts \(1 repeat suppressed\).*worst CRITICAL.*1 change reported at once/); expect(p.textContent).toMatch(/changed since the last alert/); expect((p.textContent ?? '').match(/repeat, not sent again/g)).toHaveLength(1);
+  });
   it('a non-administrator gets a visible refusal, not an empty inbox', async () => {
     const { open } = mk({ admin: false }); const p = open(); await flush();
     expect(q(p, '[data-ft-alerts-inbox] [data-ft-state]').getAttribute('data-ft-state')).toMatch(/UNAUTHORISED_OR_REFUSED|ERROR/); expect(p.querySelector('[data-ft-alert]')).toBeNull();

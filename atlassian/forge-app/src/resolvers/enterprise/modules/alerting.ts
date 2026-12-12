@@ -8,7 +8,8 @@
  * SET and CLEAR are MANDATORY-audited (auditedKeys: ALERT_DESTINATION_CHANGED / ALERT_DESTINATION_CLEARED); the event is non-identifying and holds no destination data.
  */
 import type { EnterpriseCall, EnterpriseResolverModule } from '../registry';
-import { acknowledgeAlert, alertStatus, clearDestination, listInbox, setDestination, type AlertingDeps } from '../../../domain/enterprise/alerting/engine';
+import { acknowledgeAlert, alertStatus, clearDestination, listGroupDigest, listInbox, setDestination, type AlertingDeps } from '../../../domain/enterprise/alerting/engine';
+import { KIND_LABEL, type AlertKind } from '../../../domain/enterprise/alerting/model';
 
 type Json = Record<string, unknown>;
 const payloadOf = (request: unknown): Json => { const p = request && typeof request === 'object' ? (request as { payload?: unknown }).payload : undefined; return p && typeof p === 'object' && !Array.isArray(p) ? (p as Json) : {}; };
@@ -30,7 +31,7 @@ export function createAlertingModule(): EnterpriseResolverModule {
   async function inbox(request: unknown, call: EnterpriseCall) {
     const p = payloadOf(request); const d = deps(call);
     if (!d) return bad(call, 'ALERTING_NOT_WIRED', MSG.ALERTING_NOT_WIRED);
-    if (p.action === 'LIST' && closed(p, ['action', 'limit'])) { const r = await listInbox(d, p.limit); return r.status === 'OK' ? ok(call, r) : bad(call, 'INBOX_UNAVAILABLE', MSG.INBOX_UNAVAILABLE, { retryable: true }); }
+    if (p.action === 'LIST' && closed(p, ['action', 'limit'])) { const r = await listInbox(d, p.limit); if (r.status !== 'OK') return bad(call, 'INBOX_UNAVAILABLE', MSG.INBOX_UNAVAILABLE, { retryable: true }); const g = await listGroupDigest(d, (k) => KIND_LABEL[k as AlertKind] ?? 'Alert'); return ok(call, { ...r, groups: g.status === 'OK' ? g.lines : [], groupsState: g.status === 'OK' ? (g.unreadable > 0 || g.truncated ? 'PARTIAL' : 'OK') : 'UNAVAILABLE' }); }
     if (p.action === 'ACK' && closed(p, ['action', 'alertId'])) {
       const r = await acknowledgeAlert(d, p.alertId);
       if (r.status === 'INVALID_INPUT') return bad(call, 'INVALID_INPUT', MSG.INVALID_INPUT);
