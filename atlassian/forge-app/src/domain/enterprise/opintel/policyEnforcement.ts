@@ -128,7 +128,7 @@ export const exceptionCovers = (e: PeException, ruleId: string, subjectId: strin
 // ---- evaluation -----------------------------------------------------------------------------------------------------------------------------------
 export type Remediation = 'CLEAN_UP' | 'REVIEW_FIELD' | 'REVERT_TO_BASELINE' | 'NARROW_ACCESS';
 /** The exact permission holder an access violation concerns, read from the stored evidence. Only a group, project role or named application role can be removed by the governed access lane; "anyone" and any-logged-in cannot. */
-export interface AccessHolder { readonly schemeId: string; readonly permission: string; readonly holderType: string; readonly holderParameter: string }
+export interface AccessHolder { readonly schemeId: string; readonly permission: string; readonly holderType: string; readonly holderParameter: string; /** impact from the stored evidence of the same run: projects read that use this scheme (the rest are unknown) */ readonly projectsOnScheme?: number; readonly projectsRead?: number }
 export interface Violation {
   readonly ruleId: PeRuleId; readonly section: string; readonly subjectId: string; readonly subjectName: string | null; readonly detail: string;
   /** The kind of remediation the administrator would plan. Only CLEAN_UP has a governed execution lane (trash a custom field); the others are review-only items. */
@@ -187,7 +187,7 @@ function holderOf(a: CommittedEvidenceDescriptor, ruleId: string, projectId: str
   const proj = a.subset.projects.find((p) => p.projectId === projectId); const acc = a.subset.projectAccess.find((p) => p.projectId === projectId);
   if (!proj || proj.schemeId === null || !acc) return {};
   const admin = ruleId === 'OPEN_PROJECT_ADMINISTRATION'; const facts = admin ? acc.administer : acc.browse; const anyone = ruleId === 'PUBLIC_PROJECT_ACCESS' || (admin && facts.anyone);
-  return { accessHolder: { schemeId: proj.schemeId, permission: admin ? 'ADMINISTER_PROJECTS' : 'BROWSE_PROJECTS', holderType: anyone ? 'anyone' : 'applicationRole', holderParameter: '' } };
+  return { accessHolder: { schemeId: proj.schemeId, permission: admin ? 'ADMINISTER_PROJECTS' : 'BROWSE_PROJECTS', holderType: anyone ? 'anyone' : 'anyLoggedIn', holderParameter: '-', projectsOnScheme: a.subset.projects.filter((p) => p.schemeId === proj.schemeId).length, projectsRead: a.subset.projectAccess.length } };
 }
 const PUBLIC_RULES = ['PUBLIC_PROJECT_ACCESS', 'ANY_LOGGED_IN_BROWSE', 'OPEN_PROJECT_ADMINISTRATION'] as const;
 function noPublicGrants(i: EvaluationInput, mode: PeMode): RuleReport {
@@ -234,13 +234,14 @@ export function recommendViolations(i: { policy: PolicyVersion; reports: readonl
       const sub = SUBJECT.test(v.subjectId) ? v.subjectId : `v_${sha256Hex(v.subjectId).slice(0, 20)}`;
       const executable = v.executable && v.remediation === 'CLEAN_UP';
       // Access violation: executable ONLY when the holder is one the governed access lane can remove (group, project role or a NAMED application role). Never auto-executed: this is a proposal for the journey.
-      const h = v.accessHolder; const addressable = h !== undefined && h.schemeId !== '' && h.permission !== '' && h.holderParameter !== '' && ['group', 'projectRole', 'applicationRole'].includes(h.holderType);
+      const h = v.accessHolder; const addressable = h !== undefined && h.schemeId !== '' && h.permission !== '' && h.holderParameter !== '' && ['group', 'projectRole', 'applicationRole', 'anyone', 'anyLoggedIn'].includes(h.holderType) && (['anyone', 'anyLoggedIn'].includes(h.holderType) ? h.holderParameter === '-' : true);
       const accessChange = addressable && h ? { op: 'REMOVE_GRANT', schemeId: h.schemeId, permission: h.permission, holderType: h.holderType, holderParameter: h.holderParameter } : null;
+      const impact = h !== undefined && addressable && h.projectsOnScheme !== undefined ? [`impact:projects-on-scheme=${h.projectsOnScheme};projects-read=${h.projectsRead ?? 0};unread-projects-unknown`] : [];
       const notAddressable = h !== undefined && !addressable ? [`ACCESS_HOLDER_NOT_ADDRESSABLE: a holder of type ${h.holderType}${h.holderParameter === '' ? ' without a name' : ''} cannot be removed by the governed access lane; decide it by hand in the platform.`] : [];
       const built = buildRecommendation({
         kind: 'POLICY_VIOLATION', intent: executable ? 'CLEAN_UP' : accessChange ? 'NARROW_ACCESS' : 'REVIEW_ONLY', subject: { section: v.section, id: sub, name: v.subjectName },
         basis: { source: 'POLICY_ENFORCEMENT', evidenceHash: sha256Hex(canonicalJson({ policyHash: i.policy.contentHash, rule: v.ruleId, subject: v.subjectId, section: v.section })), fromRef: `policy:${i.policy.policyId}@${i.policy.version}`, toRef: `inventory:${i.inventoryHash.slice(0, 16)}` },
-        rationale: `Policy rule ${v.ruleId}: ${v.detail}.`, evidence: [`rule:${v.ruleId}`, `policy:${i.policy.policyId}@${i.policy.version}`, `mode:${r.mode}`, `remediation:${v.remediation}`, `inventory:${i.inventoryHash.slice(0, 16)}`],
+        rationale: `Policy rule ${v.ruleId}: ${v.detail}.`, evidence: [`rule:${v.ruleId}`, ...impact, `policy:${i.policy.policyId}@${i.policy.version}`, `mode:${r.mode}`, `remediation:${v.remediation}`, `inventory:${i.inventoryHash.slice(0, 16)}`],
         limitations: [...r.coverageLimits, ...notAddressable, PE_STATEMENT], ...(executable ? { change: { operation: 'TRASH_FIELD', fieldId: v.subjectId, fieldType: v.fieldType ?? 'unknown' } } : accessChange ? { change: accessChange } : {}),
         proposedBy: SYSTEM_JOB_ACTOR, nowUtc: i.nowUtc,
       });

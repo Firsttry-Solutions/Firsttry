@@ -9,7 +9,7 @@
  * Reversal is NOT automated and NOT universal: the compensating action is the C5/C6 re-add of the exact grant or group actor recorded in the plan, as a new governed plan; it restores that grant only, not any access a person lost meanwhile.
  */
 import { createJiraConfigRestoreAdapter, type JiraResponse } from '../write-config-restore/jiraConfigRestorePort';
-import type { PermissionSchemeWritePort } from '../../src/domain/enterprise/writes/permissionScheme';
+import { grantMatches, isPublicHolder, type PermissionSchemeWritePort } from '../../src/domain/enterprise/writes/permissionScheme';
 import type { ProjectRoleWritePort } from '../../src/domain/enterprise/writes/projectRoleActors';
 import type { RestoreAccessPort } from '../../src/domain/enterprise/writes/restoreAccessSafety';
 import type { PortOutcome } from '../../src/domain/enterprise/writes/writePort';
@@ -48,12 +48,12 @@ export function createJiraAccessRemovalAdapter(deps: RemovalAdapterDeps): Remova
     async addGrant(): Promise<PortOutcome<null>> { return { status: 'FORBIDDEN' }; },   // removal only; a compensating re-add runs through the restore adapter as a new governed plan
     async removeGrant(schemeId, grant, key): Promise<PortOutcome<null>> {
       if (!SCHEME.test(schemeId)) throw new Error('WRITE_PATH_NOT_ALLOWED');
-      if (grant.holder.type !== 'group' && grant.holder.type !== 'projectRole' && grant.holder.type !== 'applicationRole') return { status: 'FORBIDDEN' };   // a person or any other holder is never addressable
+      if (grant.holder.type !== 'group' && grant.holder.type !== 'projectRole' && grant.holder.type !== 'applicationRole' && !isPublicHolder(grant.holder.type)) return { status: 'FORBIDDEN' };   // a person or any other holder is never addressable
       let r: JiraResponse; try { r = await send('GET', `/rest/api/3/permissionscheme/${schemeId}/permission`); } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
       const f = classify(r, deps.nowMs); if (f) return f;
       let b: { permissions?: { id?: unknown; permission?: unknown; holder?: { type?: unknown; parameter?: unknown } }[] } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
       if (!b || !Array.isArray(b.permissions) || !b.permissions.every((x) => x && typeof x.permission === 'string' && x.holder && typeof x.holder.type === 'string')) return { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' };
-      const hits = b.permissions.filter((x) => x.permission === grant.permission && x.holder?.type === grant.holder.type && String(x.holder?.parameter ?? '') === grant.holder.parameter);
+      const hits = b.permissions.filter((x) => grantMatches(x, grant));
       if (hits.length === 0) return { status: 'OK', value: null };   // already absent: read-before-write; the engine's read-back still decides
       if (hits.length > 1) return { status: 'CONFLICT' };   // ambiguous: never guess which grant to delete
       const id = hits[0].id; if ((typeof id !== 'number' && typeof id !== 'string') || !/^[0-9]{1,12}$/.test(String(id))) return { status: 'ERROR', transient: false, detail: 'GRANT_ID_INVALID' };

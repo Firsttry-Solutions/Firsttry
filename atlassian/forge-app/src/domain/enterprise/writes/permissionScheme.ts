@@ -16,9 +16,20 @@ export const PERMISSION_MAX_ITEMS_PER_DAY = 10;
 export const HOLDER_TYPES = Object.freeze(['group', 'projectRole', 'applicationRole'] as const);
 /** Administrator-class permissions: this capability never ADDS them (privilege escalation). Removal of them is allowed only under the same last-holder guard as any other permission. */
 export const ADMIN_CLASS_PERMISSIONS: readonly string[] = Object.freeze(['ADMINISTER', 'ADMINISTER_PROJECTS', 'SYSTEM_ADMIN']);
-export interface Grant { readonly permission: string; readonly holder: { readonly type: typeof HOLDER_TYPES[number]; readonly parameter: string } }
+/** Holder kinds that exist ONLY for the governed REMOVAL of a public grant (R76-03): "anyone" and "any logged-in user" are never added (privilege escalation) and only the access-removal capability accepts them. Their parameter is the fixed marker PUBLIC_PARAM. */
+export const PUBLIC_HOLDER_TYPES = Object.freeze(['anyone', 'anyLoggedIn'] as const);
+export const PUBLIC_PARAM = '-';
+export const isPublicHolder = (t: unknown): boolean => (PUBLIC_HOLDER_TYPES as readonly unknown[]).includes(t);
+export interface Grant { readonly permission: string; readonly holder: { readonly type: typeof HOLDER_TYPES[number] | typeof PUBLIC_HOLDER_TYPES[number]; readonly parameter: string } }
+/** Does one raw scheme grant (as the platform lists it, with its own id) denote exactly this grant? The platform lists "anyone" as type anyone and "any logged-in" as an application role WITHOUT a parameter. */
+export function grantMatches(raw: { permission?: unknown; holder?: { type?: unknown; parameter?: unknown } }, want: Grant): boolean {
+  if (raw.permission !== want.permission) return false; const t = raw.holder?.type; const p = String(raw.holder?.parameter ?? '');
+  if (want.holder.type === 'anyone') return t === 'anyone';
+  if (want.holder.type === 'anyLoggedIn') return t === 'applicationRole' && p === '';
+  return t === want.holder.type && p === want.holder.parameter;
+}
 /** What a read of one scheme returns for one grant. Person grants are reduced to a COUNT by the adapter; their identifiers never cross this port. */
-export interface SchemeView { readonly exists: boolean; readonly name: string; readonly grantPresent: boolean; readonly holdersForPermission: number; readonly personHoldersForPermission: number; readonly grantsDigest: string }
+export interface SchemeView { readonly exists: boolean; readonly name: string; readonly grantPresent: boolean; readonly holdersForPermission: number; readonly personHoldersForPermission: number; readonly grantsDigest: string; /** how many listed grants denote exactly this grant, and the platform id of the one when there is exactly one (the id the removal deletes) */ readonly matchCount?: number; readonly matchedGrantId?: string | null }
 /** Reads plus exactly two writes (add one grant, remove one grant). No scheme create, rename or delete method exists. */
 export interface PermissionSchemeWritePort {
   readScheme(schemeId: string, grant: Grant): Promise<PortOutcome<SchemeView>>;
@@ -37,7 +48,7 @@ export const PERMISSION_EFFECTS: readonly Effect[] = Object.freeze([
 ] as const);
 
 const SCHEME_ID = /^[0-9]{1,10}$/; const PERMISSION = /^[A-Z][A-Z0-9_]{1,63}$/; const PARAM = /^[A-Za-z0-9 _.:-]{1,100}$/;
-export function normalisePermissionItem(raw: unknown): { ok: true; item: TargetItem } | { ok: false; code: string } {
+export function normalisePermissionItem(raw: unknown, allowPublicRemoval = false): { ok: true; item: TargetItem } | { ok: false; code: string } {
   if (!isPlainObject(raw) || !hasOnlyKeys(raw, ['op', 'schemeId', 'permission', 'holder'])) return { ok: false, code: 'ITEM_INVALID' };
   const { op, schemeId, permission, holder } = raw;
   if (op !== 'ADD_GRANT' && op !== 'REMOVE_GRANT') return { ok: false, code: 'OP_UNSUPPORTED' };
@@ -45,7 +56,8 @@ export function normalisePermissionItem(raw: unknown): { ok: true; item: TargetI
   if (typeof permission !== 'string' || !PERMISSION.test(permission)) return { ok: false, code: 'PERMISSION_INVALID' };
   if (!isPlainObject(holder) || !hasOnlyKeys(holder, ['type', 'parameter'])) return { ok: false, code: 'HOLDER_INVALID' };
   if (holder.type === 'user') return { ok: false, code: 'PERSON_HOLDER_REFUSED' };
-  if (!(HOLDER_TYPES as readonly unknown[]).includes(holder.type)) return { ok: false, code: 'HOLDER_TYPE_REFUSED' };
+  if (isPublicHolder(holder.type)) { if (!allowPublicRemoval) return { ok: false, code: 'HOLDER_TYPE_REFUSED' }; if (op !== 'REMOVE_GRANT') return { ok: false, code: 'PUBLIC_HOLDER_REMOVAL_ONLY' }; if (holder.parameter !== PUBLIC_PARAM) return { ok: false, code: 'HOLDER_INVALID' }; }
+  else if (!(HOLDER_TYPES as readonly unknown[]).includes(holder.type)) return { ok: false, code: 'HOLDER_TYPE_REFUSED' };
   if (typeof holder.parameter !== 'string' || !PARAM.test(holder.parameter)) return { ok: false, code: 'HOLDER_INVALID' };
   const change: Json = { op, schemeId, grant: { permission, holder: { type: holder.type as string, parameter: holder.parameter } } };
   return { ok: true, item: { ref: `permissionscheme:${schemeId}:${permission}:${holder.type}:${holder.parameter.replace(/ /g, '_')}`, change, label: '' } };
@@ -63,12 +75,13 @@ const spec: CapabilitySpec<PermissionSchemeWritePort> = {
   },
   async read(port, item): Promise<PortOutcome<TargetImage>> {
     const c = asChange(item); const r = await port.readScheme(c.schemeId, c.grant); if (r.status !== 'OK') return r;
-    const v = r.value; return { status: 'OK', value: { exists: v.exists, label: v.name, image: { grantPresent: v.grantPresent, holders: v.holdersForPermission, personHolders: v.personHoldersForPermission, grantsDigest: v.grantsDigest } } };
+    const v = r.value; return { status: 'OK', value: { exists: v.exists, label: v.name, image: { grantPresent: v.grantPresent, holders: v.holdersForPermission, personHolders: v.personHoldersForPermission, grantsDigest: v.grantsDigest, matchCount: v.matchCount ?? (v.grantPresent ? 1 : 0), matchedGrantId: v.matchedGrantId ?? null } } };
   },
   precondition(item, live): string | null {
-    const c = asChange(item); const im = live.image as { grantPresent: boolean; holders: number };
+    const c = asChange(item); const im = live.image as { grantPresent: boolean; holders: number; matchCount?: number };
     if (c.op === 'ADD_GRANT') { if (ADMIN_CLASS_PERMISSIONS.includes(c.grant.permission)) return 'PRIVILEGE_ESCALATION_REFUSED'; return im.grantPresent ? 'ALREADY_APPLIED' : null; }
     if (!im.grantPresent) return 'GRANT_NOT_PRESENT';
+    if ((im.matchCount ?? 1) > 1) return 'GRANT_AMBIGUOUS';
     return im.holders <= 1 ? 'LAST_HOLDER_REFUSED' : null;
   },
   isApplied(item, live): boolean { const present = (live.image as { grantPresent: boolean }).grantPresent; return asChange(item).op === 'ADD_GRANT' ? present : !present; },
