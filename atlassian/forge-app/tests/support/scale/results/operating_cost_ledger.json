@@ -32,7 +32,7 @@
       "set": 137
      },
      "largestValueBytes": 15822,
-     "wallMs": 156
+     "wallMs": 109
     },
     {
      "eStatus": "DONE",
@@ -54,7 +54,7 @@
       "transact": 1
      },
      "largestValueBytes": 31433,
-     "wallMs": 100
+     "wallMs": 97
     },
     {
      "eStatus": "DONE",
@@ -76,7 +76,7 @@
       "transact": 1
      },
      "largestValueBytes": 47044,
-     "wallMs": 93
+     "wallMs": 68
     },
     {
      "eStatus": "DONE",
@@ -99,7 +99,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 79
+     "wallMs": 63
     },
     {
      "eStatus": "DONE",
@@ -118,7 +118,7 @@
       "query": 9
      },
      "largestValueBytes": 73183,
-     "wallMs": 4
+     "wallMs": 2
     }
    ],
    "steadyPump": {
@@ -156,7 +156,7 @@
      "get": 254
     },
     "largestValueBytes": 73183,
-    "wallMs": 11
+    "wallMs": 14
    },
    "ledgerNamespaceBytes": 1284578,
    "ledgerKeys": 508,
@@ -180,7 +180,7 @@
      "set": 3
     },
     "largestValueBytes": 73183,
-    "wallMs": 31
+    "wallMs": 22
    },
    "secondRunPumpsToConverge": 5,
    "secondRunPumps": [
@@ -204,7 +204,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 86
+     "wallMs": 98
     },
     {
      "eStatus": "DONE",
@@ -226,7 +226,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 87
+     "wallMs": 89
     },
     {
      "eStatus": "DONE",
@@ -248,7 +248,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 74
+     "wallMs": 67
     },
     {
      "eStatus": "DONE",
@@ -271,7 +271,7 @@
       "transact": 1
      },
      "largestValueBytes": 73183,
-     "wallMs": 99
+     "wallMs": 113
     },
     {
      "eStatus": "DONE",

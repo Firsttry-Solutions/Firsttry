@@ -84,7 +84,7 @@
   },
   "storage": {
     "namespace": "ft:gov:v1:",
-    "familyCount": 36,
+    "familyCount": 37,
     "families": [
       {
         "id": "ACTOR_LINK",
@@ -225,6 +225,13 @@
         "ttlClass": "AUDIT_PERIOD_MAX_365D",
         "ttlDays": 365,
         "retentionClass": "AUDIT_EVENTS"
+      },
+      {
+        "id": "IMPORTED_SOURCE",
+        "prefix": "ft:gov:v1:isrc:",
+        "ttlClass": "RAW_90D",
+        "ttlDays": 90,
+        "retentionClass": "RAW_EVIDENCE_CHUNKS"
       },
       {
         "id": "JOB_ENTITY",
@@ -469,6 +476,7 @@
           "CONFIG_SNAPSHOT",
           "DATASET_CHUNK",
           "EXTENDED_DATASET",
+          "IMPORTED_SOURCE",
           "RUN_CHECKPOINT"
         ]
       },
