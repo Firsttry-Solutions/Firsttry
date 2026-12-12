@@ -99,6 +99,18 @@
       "changes": "permissions.scopes (delete:permission:jira, write:project-role:jira and reads)",
       "doc": "docs/enterprise/OPEXEC_R77.md"
     },
+    "ops-deploy": {
+      "manifest": "variants/write-config-restore/manifest.write-config-restore.variant.yml",
+      "adapters": [
+        "variants/write-config-restore/jiraConfigRestorePort.ts",
+        "variants/write-config-restore/forgeTransport.ts",
+        "variants/ops-restore/restoreAccessPolicy.ts",
+        "variants/ops-deploy/deploySource.ts"
+      ],
+      "overlay": "variants/ops-deploy/overlay.json",
+      "changes": "permissions.scopes (write:permission, write:project-role, write:field and reads); wires deps.opsDeploy; a configured source tenant and trust policy are required before any plan is accepted",
+      "doc": "docs/enterprise/OPEXEC_R77.md"
+    },
     "write-access-removal": {
       "manifest": "variants/write-access-removal/manifest.write-access-removal.variant.yml",
       "adapters": [

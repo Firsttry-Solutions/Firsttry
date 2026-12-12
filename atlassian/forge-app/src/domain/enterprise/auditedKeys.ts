@@ -30,6 +30,9 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_recertObserve_v1: 'RECERT_OBSERVATION_RECORDED', ft_recertDecide_v1: 'RECERT_DECISION_RECORDED', ft_recertApproveRisk_v1: 'RECERT_RISK_APPROVED',
   // R77 item 14 POLICY ENFORCEMENT: every state-changing key (the evaluation is a pump step that changes no configuration)
   ft_policyEnforceDefine_v1: 'POLICY_ENFORCE_POLICY_DEFINED', ft_policyEnforceExceptionRequest_v1: 'POLICY_ENFORCE_EXCEPTION_REQUESTED', ft_policyEnforceExceptionApprove_v1: 'POLICY_ENFORCE_EXCEPTION_APPROVED', ft_policyEnforcePropose_v1: 'POLICY_ENFORCE_PROPOSED_TO_JOURNEY',
+  ft_opsDeployPropose_v1: 'OPS_DEPLOY_PLAN_REQUESTED', ft_opsDeployApprove_v1: 'OPS_DEPLOY_APPROVAL_REQUESTED', ft_opsDeployExecute_v1: 'OPS_DEPLOY_EXECUTION_REQUESTED', ft_opsDeployVerify_v1: 'OPS_DEPLOY_VERIFICATION_REQUESTED', ft_opsDeployMonitor_v1: 'OPS_DEPLOY_MONITORING_REQUESTED',
+  ft_opsDeployImport_v1: 'OPS_DEPLOY_SOURCE_IMPORT_REQUESTED', ft_opsDeployImportRevoke_v1: 'OPS_DEPLOY_SOURCE_IMPORT_REVOKED',
+  ft_opsDeployCancel_v1: 'OPS_DEPLOY_CANCEL_REQUESTED', ft_opsDeployEnable_v1: 'OPS_DEPLOY_SWITCH_ON', ft_opsDeployDisable_v1: 'OPS_DEPLOY_SWITCH_OFF',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED', ft_evidenceRetention_v1: 'EVIDENCE_RETENTION_CHANGED',
@@ -61,6 +64,10 @@ export const AUDIT_ONLY_WHEN: Readonly<Record<string, (payload: Record<string, u
   ft_writeRestoreFieldExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_opsJourneyExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_opsBulkExecute_v1: (p) => p.mode === 'EXECUTE',
+  ft_opsRestoreExecute_v1: (p) => p.mode === 'EXECUTE',
+  ft_opsAccessExecute_v1: (p) => p.mode === 'EXECUTE',
+  ft_opsRecertExecute_v1: (p) => p.mode === 'EXECUTE',
+  ft_opsDeployExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_evidenceRetention_v1: (p) => p.action === 'SET',
   ft_privacyFreeText_v1: (p) => p.action === 'REDACT',
 });

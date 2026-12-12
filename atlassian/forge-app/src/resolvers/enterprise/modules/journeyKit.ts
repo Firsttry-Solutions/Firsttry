@@ -12,7 +12,7 @@ import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from
 import type { ChangeRecord, GovernedEngine, PlanView, Refusal } from '../../../domain/enterprise/writes/governedWriteEngine';
 import { writeFlagEnabled, type WriteChangeStore, type WriteContext } from '../../../domain/enterprise/writes/writePort';
 import { approve, countsAsRemediation, expireIfDue, handoffOf, isFail, markHandedOff, recordExecution, recordMonitoring, recordProof, recordVerification, reject, summarise, type Recommendation, type RecommendationKind } from '../../../domain/enterprise/opintel/controlEngine';
-import { itemOfRecommendation, itemOk, readPresence, type EngineItem, type PresencePort } from '../../../domain/enterprise/opintel/journeyItems';
+import { itemOfRecommendation, itemOk, readPresence, type EngineItem, type ItemOutcome, type PresencePort } from '../../../domain/enterprise/opintel/journeyItems';
 import { listRecommendations, loadRecommendation, saveRecommendationVersion } from '../../../infra/enterprise/opintelStore';
 
 export type Json = Record<string, unknown>;
@@ -47,11 +47,15 @@ export async function loadRec(call: EnterpriseCall, id: string): Promise<{ rec: 
 
 export interface Prepared { readonly rec: Recommendation; readonly isNew: boolean; readonly items: readonly EngineItem[]; readonly context?: unknown; readonly extra?: Json }
 export interface JourneyDriver<P extends PresencePort> {
-  readonly name: string; readonly prefix: string; readonly slot: 'opsRestore' | 'opsAccess' | 'opsRecert'; readonly flag: string; readonly engine: GovernedEngine<any>; readonly kinds: readonly RecommendationKind[];
+  readonly name: string; readonly prefix: string; readonly slot: 'opsRestore' | 'opsAccess' | 'opsRecert' | 'opsDeploy'; readonly flag: string; readonly engine: GovernedEngine<any>; readonly kinds: readonly RecommendationKind[];
   readonly allowedOps: readonly string[]; readonly confirmAction: string; readonly statement: string; readonly proposeFields: readonly string[];
   /** true: the journey wants the item PRESENT after execution (restore); false: ABSENT (removal) */
   readonly wantPresent: boolean;
-  collect(call: EnterpriseCall, w: JourneyWiring<P>, ctx: WriteContext): Promise<Fail | { readonly data: Json }>;
+  /** extra payload fields the collect step accepts (default none) */
+  readonly collectFields?: readonly string[];
+  /** how a recommendation maps to its engine item (default: the same-site ADD/REMOVE glue limited to `allowedOps`) */
+  readonly itemOf?: (r: Recommendation) => ItemOutcome;
+  collect(call: EnterpriseCall, w: JourneyWiring<P>, ctx: WriteContext, p: Json): Promise<Fail | { readonly data: Json }>;
   /** Builds or loads the recommendation and the engine items of a proposal; refuses with an explicit failure. Nothing is stored or written here. */
   prepare(p: Json, ctx: WriteContext, w: JourneyWiring<P>, call: EnterpriseCall): Promise<Fail | Prepared>;
   /** Extra evidence required BEFORE a verification is recorded (recertification: a later complete observation). A failure here records nothing. */
@@ -77,7 +81,8 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
     try { return await fn(p, ctx, w, call); } catch (e) { void e; return bad(call, 'JOURNEY_STEP_FAILED', ['UNEXPECTED_ERROR_NOTHING_ASSUMED']); }   // reported as a value: never "done"
   };
   /** the plan reference the engine gives the item this recommendation asks for (binds a plan to its recommendation) */
-  const expectedRef = (r: Recommendation): string | null => { const o = itemOfRecommendation(r, d.allowedOps); return itemOk(o) ? o.ref : null; };
+  const itemOf = (r: Recommendation): ItemOutcome => (d.itemOf ? d.itemOf(r) : itemOfRecommendation(r, d.allowedOps));
+  const expectedRef = (r: Recommendation): string | null => { const o = itemOf(r); return itemOk(o) ? o.ref : null; };
   const refOk = (r: Recommendation, v: PlanView): boolean => { const e = expectedRef(r); return e !== null && v.items.length === 1 && v.items[0].ref === e; };
   const statusOf = async (w: JourneyWiring<P>, call: EnterpriseCall) => {
     const flagOn = writeFlagEnabled(call.deps.flagEnv?.() ?? {}, d.flag); const switchOn = flagOn ? await w.killSwitchAllows() : false;
@@ -86,7 +91,7 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
   const switchHandler = (enable: boolean): EnterpriseHandler => run([], async (_p, _ctx, w, call) => { if (!writeFlagEnabled(call.deps.flagEnv?.() ?? {}, d.flag)) return bad(call, 'WRITE_DISABLED'); return ok(call, { switchOn: await w.setSwitch(enable) }); });
 
   const resolvers: Record<string, EnterpriseHandler> = {
-    [K('Collect')]: run([], async (_p, ctx, w, call) => { const c = await d.collect(call, w, ctx); return 'out' in c ? c.out : ok(call, c.data); }),
+    [K('Collect')]: run([...(d.collectFields ?? [])], async (p, ctx, w, call) => { const c = await d.collect(call, w, ctx, p); return 'out' in c ? c.out : ok(call, c.data); }),
     [K('Propose')]: run([...d.proposeFields, 'acknowledgeEffects'], async (p, ctx, w, call) => {
       const prep = await d.prepare(p, ctx, w, call); if ('out' in prep) return prep.out;
       const due = expireIfDue(prep.rec, nowUtc(call)); if (isFail(due)) return bad(call, due.code); if (due.changed) { await save(call, due.rec); return bad(call, 'RECOMMENDATION_EXPIRED'); }
@@ -127,9 +132,9 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
       const deps = depsOf(w, call); const l = await loadRec(call, str(p.recId)); if ('out' in l) return l.out;
       const g = await d.engine.get(deps, ctx, { changeId: str(p.changeId) }); if (g.ok !== true) return refusal(call, g as Refusal);
       if (!refOk(l.rec, g.view)) return bad(call, 'RECOMMENDATION_PLAN_MISMATCH');
-      const io = itemOfRecommendation(l.rec, d.allowedOps); if (!itemOk(io)) return bad(call, io.code);
-      const rb = await readPresence(deps.port as P, io.engineItem); if (rb.status !== 'OK') return bad(call, 'READ_BACK_UNAVAILABLE', [rb.status], { note: 'Nothing was verified. Try again.' });
-      let extra: Json = {}; let extraHolds = true; if (d.extraVerify && l.rec.lifecycle.state === 'EXECUTED_UNVERIFIED') { const x = await d.extraVerify(l.rec, io.engineItem, w, call); if ('out' in x) return x.out; extra = x.evidence; extraHolds = x.holds !== false; }
+      const io = itemOf(l.rec); if (!itemOk(io)) return bad(call, io.code);
+      const rb = await readPresence(deps.port as P, io.readItem ?? io.engineItem); if (rb.status !== 'OK') return bad(call, 'READ_BACK_UNAVAILABLE', [rb.status], { note: 'Nothing was verified. Try again.' });
+      let extra: Json = {}; let extraHolds = true; if (d.extraVerify && l.rec.lifecycle.state === 'EXECUTED_UNVERIFIED') { const x = await d.extraVerify(l.rec, io.readItem ?? io.engineItem, w, call); if ('out' in x) return x.out; extra = x.evidence; extraHolds = x.holds !== false; }
       const v = recordVerification(l.rec, { observedEvidenceHash: rb.value.evidenceHash, observedAtUtc: nowUtc(call), independent: true, conditionHolds: rb.value.present === d.wantPresent && extraHolds }, nowUtc(call)); if (isFail(v)) return bad(call, v.code, [v.detail.slice(0, 80)]);
       let rec = v.rec; const errs: (string | null)[] = [await save(call, rec)];
       if (rec.lifecycle.state === 'VERIFIED') { const pr = recordProof(rec, g.view.changeId, nowUtc(call)); if (!isFail(pr)) { rec = pr.rec; errs.push(await save(call, rec)); } }
@@ -139,8 +144,8 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
     }),
     // MONITOR: recurrence. A later read; the condition no longer holding regresses the record.
     [K('Monitor')]: run(['recId'], async (p, _ctx, w, call) => {
-      const l = await loadRec(call, str(p.recId)); if ('out' in l) return l.out; const io = itemOfRecommendation(l.rec, d.allowedOps); if (!itemOk(io)) return bad(call, io.code);
-      const rb = await readPresence(w.port(), io.engineItem); if (rb.status !== 'OK') return bad(call, 'READ_BACK_UNAVAILABLE', [rb.status]);
+      const l = await loadRec(call, str(p.recId)); if ('out' in l) return l.out; const io = itemOf(l.rec); if (!itemOk(io)) return bad(call, io.code);
+      const rb = await readPresence(w.port(), io.readItem ?? io.engineItem); if (rb.status !== 'OK') return bad(call, 'READ_BACK_UNAVAILABLE', [rb.status]);
       const holds = rb.value.present === d.wantPresent;
       const m = recordMonitoring(l.rec, { conditionStillHolds: holds, observedAtUtc: nowUtc(call) }, nowUtc(call)); if (isFail(m)) return bad(call, m.code, [m.detail.slice(0, 80)]);
       const e = await save(call, m.rec); if (e) return bad(call, 'RECOMMENDATION_NOT_STORED', [e]);

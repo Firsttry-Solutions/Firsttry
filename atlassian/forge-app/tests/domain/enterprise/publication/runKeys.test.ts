@@ -12,7 +12,7 @@ import {
 } from '../../../../src/domain/enterprise/runKeys';
 import { publishDatasets } from '../../../../src/domain/enterprise/publication';
 import {
-  KEY_FAMILIES, DELETION_COVERAGE, alertInboxKey, auditRecordWatermarkKey, extendedDatasetKey, configSnapshotHeaderKey, writeChangeSlotKey, auditHeadKey, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, transformCertKey, erasureJobKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, licenceCacheKey, controlRecordKey,
+  KEY_FAMILIES, DELETION_COVERAGE, alertInboxKey, auditRecordWatermarkKey, extendedDatasetKey, configSnapshotHeaderKey, importedSourceKey, writeChangeSlotKey, auditHeadKey, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, transformCertKey, erasureJobKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, licenceCacheKey, controlRecordKey,
   type KeyFamilyId,
 } from '../../../../src/domain/enterprise/storageKeys';
 import { RECORD_KINDS, createGovernanceRecord } from '../../../../src/domain/enterprise/governanceRecord';
@@ -54,6 +54,7 @@ async function populated(w = mkWorld()) {
     await kv.set(auditRecordWatermarkKey(), { stub: 'Jira audit-record watermark (R77, flag-gated family)' }, ttl);
     await kv.set(writeChangeSlotKey('wc_' + 'a'.repeat(32), 1), { stub: 'write change slot (R77 WRITE C2, flag-gated family)' }, ttl);
     await kv.set(configSnapshotHeaderKey('0123456789abcdef', 'snap_0123456789abcdef'), { stub: 'verified configuration snapshot header (R77, flag-gated family)' }, { ttl: { unit: 'DAYS', value: 90 } });
+    await kv.set(importedSourceKey('0123456789abcdef', 'snap_0123456789abcdef'), { stub: 'imported source snapshot (R77 OPS-DEPLOY, flag-gated family)' }, { ttl: { unit: 'DAYS', value: 90 } });
     await kv.set(alertInboxKey('2026-01-01T00:00:00.000Z', 'alr_' + 'a'.repeat(24)), { stub: 'alert inbox record (LMR-03)' }, { ttl: { unit: 'DAYS', value: 90 } });
     await kv.set(extendedDatasetKey('workflows'), { stub: 'extended dataset result (R77, flag-gated family)' }, { ttl: { unit: 'DAYS', value: 90 } });
     await kv.set(remediationLinkKey('rvw_' + 'a'.repeat(32)), { stub: 'remediation link ledger' }, ttl);

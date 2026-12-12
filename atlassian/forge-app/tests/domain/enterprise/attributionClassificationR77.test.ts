@@ -30,7 +30,7 @@ describe('attribution classification of write keys', () => {
   for (const [k, why] of Object.entries(NONE_WITH_REASON)) it(`${k} stays NONE (${why})`, () => { const a = attributionOf(k); if (a !== undefined) expect(a).toBe('NONE'); });
   it('every ops journey / recert / policy-enforce write step is PERSON_ATTRIBUTED (invariant over the real registry)', () => {
     const writes: string[] = [];
-    for (const m of ENTERPRISE_MODULES) for (const k of Object.keys(m.classification)) if (/^ft_ops(Journey|Bulk|Restore|Access|Recert)(Propose|Approve|Execute|Verify|Monitor|Cancel|Enable|Disable)_v1$/.test(k) || /^ft_opsInbox(Approve|Reject|Cancel)_v1$/.test(k)) writes.push(k);
+    for (const m of ENTERPRISE_MODULES) for (const k of Object.keys(m.classification)) if (/^ft_ops(Journey|Bulk|Restore|Access|Recert|Deploy)(Propose|Approve|Execute|Verify|Monitor|Cancel|Enable|Disable)_v1$/.test(k) || /^ft_opsInbox(Approve|Reject|Cancel)_v1$/.test(k)) writes.push(k);
     expect(writes.length).toBeGreaterThan(20);
     for (const k of writes) expect(attributionOf(k), k).toBe('PERSON_ATTRIBUTED_WRITE');
   });

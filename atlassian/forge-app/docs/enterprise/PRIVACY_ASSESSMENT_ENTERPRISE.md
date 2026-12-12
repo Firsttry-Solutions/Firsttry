@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-27 elements. Classification: MCB 17, NON_BLOCKING 10.
+28 elements. Classification: MCB 18, NON_BLOCKING 10.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -52,6 +52,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-22 | Persisted audit trail (R76): installation-wide hash-chained events of material operations, with an erasable attribution link | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-23 | Jira audit-record attribution (R77; flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF; nothing is written while off) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-26 | Verified configuration snapshots (R77 restoration; flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF; nothing is written while off or unwired) | NOT_PERSONAL | MCB | ADMINISTRATOR |
+| DE-28 | Imported source snapshots (R77 OPS-DEPLOY; flag ENTERPRISE_WRITE_TARGET_CHANGE, default OFF; nothing is written while off, unwired or without an owner-configured source tenant and trust policy) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 | DE-25 | Governed change records of the field restore (R77 WRITE C2; flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF; nothing is written while off or unwired) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-24 | Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 | DE-27 | In-product alert inbox and optional external alert destination (LMR-03; the destination is OFF by default: nothing leaves Forge while the flag ENTERPRISE_ALERT_EGRESS is off or no delivery adapter is wired, which the shipped build does not do) | NOT_PERSONAL | MCB | ADMINISTRATOR |
@@ -389,6 +390,20 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Deletion: An administrator-started deletion (the "delete all stored evidence" tool, R66 integration A) enumerates this family by prefix and deletes it on this development tree; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Released version 3.0.0 did not enumerate 13 legacy plain-KVS families (see legacyStorageFamilies.ts); the corrected tool is not released. There is no person data to erase by identity.
 - Export: Not exported in this release.
 - Who can read: The restore workflow for the administrators of the installation (no resolver or screen exists yet).
+- Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-28 Imported source snapshots (R77 OPS-DEPLOY; flag ENTERPRISE_WRITE_TARGET_CHANGE, default OFF; nothing is written while off, unwired or without an owner-configured source tenant and trust policy)
+
+- What it is: Per imported snapshot: the signed header of ANOTHER site (its scope digest, labels, collection time, per-object reference and descriptor digest, signature), the configuration descriptors of its recorded objects (ids and group, role and permission keys only), the verified provenance (signer key id, signature format, key standing), the import and expiry times and a revocation tombstone (snapshot id only). A document that holds an account id, e-mail address or person-named key is refused before anything is stored.
+- Personal data: NOT_PERSONAL
+- Classification: MCB. Condition: Written only when the owner has configured the source tenant and trust policy, the flag is ON and an administrator imports a document whose signature, tenant, environment, digest, age and descriptors all verify. Without a policy every import is refused.
+- Key families: IMPORTED_SOURCE
+- Where stored: KVS family IMPORTED_SOURCE (ft:gov:v1:isrc:<source scope16>:<snapshot id> and :x:<snapshot id>), create-only.
+- Retention: Raw evidence class: storage TTL 90 days; an import is also unusable after its own expiry (the source snapshot maximum age, at most 7 days) and an administrator can revoke it at any time. Removed by delete-all.
+- Deletion: An administrator-started deletion (the "delete all stored evidence" tool, R66 integration A) enumerates this family by prefix and deletes it on this development tree; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Released version 3.0.0 did not enumerate 13 legacy plain-KVS families (see legacyStorageFamilies.ts); the corrected tool is not released. There is no person data to erase by identity.
+- Export: Not exported in this release.
+- Who can read: The deployment workflow for the administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
 - Leaves Forge: Never.
 

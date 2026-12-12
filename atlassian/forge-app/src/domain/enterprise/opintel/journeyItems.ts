@@ -12,7 +12,7 @@ import type { FieldRestoreWritePort, PortOutcome } from '../writes/writePort';
 
 export type ItemComponent = 'C2_FIELD' | 'C5_PERMISSION' | 'C6_ROLE_ACTOR';
 export interface EngineItem { readonly component: ItemComponent; readonly item: Readonly<Record<string, unknown>> }
-export type ItemOutcome = { readonly ok: true; readonly engineItem: EngineItem; readonly ref: string; readonly op: string } | { readonly ok: false; readonly code: string };
+export type ItemOutcome = { readonly ok: true; readonly engineItem: EngineItem; readonly ref: string; readonly op: string; /** the object whose presence an independent read checks, when it is not the engine item itself (a cross-environment change reads the TARGET object) */ readonly readItem?: EngineItem } | { readonly ok: false; readonly code: string };
 /** Type guard (the project's tsconfig is not strict: `!o.ok` does not narrow). */
 export const itemOk = (o: ItemOutcome): o is Extract<ItemOutcome, { ok: true }> => o.ok === true;
 const FIELD = /^customfield_[0-9]{1,10}$/;

@@ -141,6 +141,10 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   // R77 OPINTEL recertification data source (table OPS_RECERT_LAPSE_CLASS in resolvers/enterprise/modules/opsRecert.ts, pinned equal by a test)
   // R77 item 14 POLICY ENFORCEMENT: the table is POLICY_ENFORCE_LAPSE_CLASS in resolvers/enterprise/modules/policyEnforce.ts, pinned equal by a test
   ft_policyEnforceGet_v1: 'EVIDENCE_ACCESS', ft_policyEnforceDefine_v1: 'NEW_PAID_WORK', ft_policyEnforceExceptionRequest_v1: 'NEW_PAID_WORK', ft_policyEnforceExceptionApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_policyEnforcePropose_v1: 'NEW_PAID_WORK',
+  // R77 OPS-DEPLOY (cross-environment deployment journey; default OFF, not wired in production): table is OPS_DEPLOY_LAPSE_CLASS in resolvers/enterprise/modules/opsDeploy.ts, pinned equal by a test
+  ft_opsDeployCollect_v1: 'FREE_FLOOR', ft_opsDeployGet_v1: 'EVIDENCE_ACCESS', ft_opsDeployPropose_v1: 'NEW_PAID_WORK', ft_opsDeployApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsDeployExecute_v1: 'NEW_PAID_WORK', ft_opsDeployVerify_v1: 'CONTINUE_AUTHORISED_WORK', ft_opsDeployMonitor_v1: 'NEW_PAID_WORK', ft_opsDeployEnable_v1: 'NEW_PAID_WORK', ft_opsDeployDisable_v1: 'FREE_FLOOR', ft_opsDeployCancel_v1: 'FREE_FLOOR',
+  // R77 OPS-DEPLOY snapshot import (table is OPS_DEPLOY_IMPORT_LAPSE_CLASS in resolvers/enterprise/modules/opsDeployImport.ts, pinned equal by a test)
+  ft_opsDeployImport_v1: 'NEW_PAID_WORK', ft_opsDeployImports_v1: 'EVIDENCE_ACCESS', ft_opsDeployImportRevoke_v1: 'FREE_FLOOR',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',
