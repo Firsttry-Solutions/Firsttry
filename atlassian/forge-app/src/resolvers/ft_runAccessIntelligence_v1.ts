@@ -21,7 +21,7 @@
 import api from '@forge/api';
 import { acquireLock, releaseLock } from '../infra/kvlock';
 import { deletionInProgress, revokeDeletionConfirmation } from './ft_deleteSnapshots_v1';
-import { commitWithRetention, readLive, liveHistory, purgeExpiredSnapshots } from '../infra/retention';
+import { commitWithRetention, readLive, liveHistory, purgeExpiredSnapshotsOutcome } from '../infra/retention';
 import { kvs } from '@forge/kvs';
 // @ts-ignore route() is exported from @forge/api but TS definitions may lag
 const { route } = require('@forge/api') as typeof import('@forge/api');
@@ -318,7 +318,8 @@ export const handler = async (request: any): Promise<any> => {
     console.log(`[FT_ACCESS_SCAN_COMPLETE] Snapshot saved: ${snapshotId}, hash: ${snapshot.canonicalHash}`);
 
     // Opportunistic retention housekeeping (no scheduled job): remove snapshot payloads written before TTLs existed that are now past retention.
-    await purgeExpiredSnapshots();
+    const purgeOutcome = await purgeExpiredSnapshotsOutcome();
+    if (purgeOutcome.status === 'FAILED') console.warn(JSON.stringify({ marker: '[FT_RETENTION_PURGE_OUTCOME]', status: purgeOutcome.status, code: purgeOutcome.code, removed: purgeOutcome.removed }));
 
     // Determine risk tier
     const riskTier = snapshot.riskModel.finalRiskScore > 0.7 ? 'HIGH' : snapshot.riskModel.finalRiskScore > 0.4 ? 'MEDIUM' : 'LOW';

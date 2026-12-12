@@ -47,7 +47,7 @@ const MESSAGES: Record<ExportErrorCode, string> = {
 };
 
 export type SourceFailureCode = 'EXPORT_SOURCE_UNAVAILABLE' | 'EXPORT_NOT_COMMITTED' | 'EXPORT_LEGACY_RUN' | 'RAW_EXPIRED_UNDER_POLICY';
-export type SourceLoad = { ok: true; input: PackV5Input; code?: undefined; detail?: undefined } | { ok: false; code: SourceFailureCode; detail?: string[]; input?: undefined };
+export type SourceLoad = { ok: true; input: PackV5Input; /** Non-fatal facts the source observed while loading (for example KEY_HISTORY_NOT_RECORDED). */ diagnostics?: string[]; code?: undefined; detail?: undefined } | { ok: false; code: SourceFailureCode; detail?: string[]; input?: undefined };
 /** Why a chunk the manifest lists is not stored: it passed the raw retention class (not an incident) or it is missing within the window (a fault). */
 export type MissingWhy = 'RAW_EXPIRED_UNDER_POLICY' | 'UNEXPECTED_MISSING_EVIDENCE';
 export interface ExportSource {

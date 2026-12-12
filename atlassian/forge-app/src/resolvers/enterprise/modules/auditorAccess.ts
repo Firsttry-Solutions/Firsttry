@@ -199,8 +199,8 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
     // R76G: with the signing flag ON the delegated extract is signed over its FINAL filtered content (flag ON without a usable key: an explicit UNSIGNED signature file with the reason, never silent). Flag OFF: unchanged.
     const cov = deps.packCoverage ? deps.packCoverage(grant.tenantId, scope) : undefined;
     if (cov) {
-      let material: { seedHex: string; generation: number } | null = null; try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { material = null; }
-      extract = { ...extract, files: signScopedFiles(extract.files, extract.manifest.scopeDigest, { installationDigest: cov.installationDigest, material, unsignedReason: cov.unsignedReason ?? 'SIGNING_KEY_UNAVAILABLE', ...(cov.signingEnvironment ? { environment: cov.signingEnvironment } : {}) }) };
+      let material: { seedHex: string; generation: number } | null = null; let keyReadFailed = false; try { material = cov.signingMaterial ? await cov.signingMaterial() : null; } catch { keyReadFailed = true; }   // a key that cannot be READ is a different unsigned reason from a key that is not provisioned
+      extract = { ...extract, files: signScopedFiles(extract.files, extract.manifest.scopeDigest, { installationDigest: cov.installationDigest, material, unsignedReason: cov.unsignedReason ?? (keyReadFailed ? 'SIGNING_KEY_READ_FAILED' : 'SIGNING_KEY_UNAVAILABLE'), ...(cov.signingEnvironment ? { environment: cov.signingEnvironment } : {}) }) };
       if (material && cov.onKeyUse) { await Promise.resolve(cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation))).catch(() => false); }   // the key-history record is best effort; the signature itself stays valid and the export proceeds
     }
     const planned = planScopedExtract(extract);

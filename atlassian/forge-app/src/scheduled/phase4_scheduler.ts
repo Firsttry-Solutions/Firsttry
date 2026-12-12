@@ -13,7 +13,7 @@
 
 import { storage } from '@forge/api';
 import {
-  detectChanges,
+  detectChangesOutcome,
   appendChanges,
   getSchedulerState,
   updateSchedulerState,
@@ -85,7 +85,9 @@ export async function runDaily(request: any, context: any): Promise<void> {
     }
 
     // Detect changes from Phase 2 deltas
-    const detectedEvents = await detectChanges(cloudId, currentMetrics);
+    const detection = await detectChangesOutcome(cloudId, currentMetrics);
+    if ('code' in detection) throw new Error(`PHASE4_DETECT_FAILED:${detection.code}`);   // recorded as a failed run, never as "no changes"
+    const detectedEvents = detection.changes;
 
     // Append changes to timeline (if any)
     if (detectedEvents.length > 0) {
@@ -98,15 +100,12 @@ export async function runDaily(request: any, context: any): Promise<void> {
     }
 
     // Update metrics snapshot for next run's delta detection
-    await updateMetricsSnapshot(cloudId, currentMetrics);
+    const snapshotSaved = await updateMetricsSnapshot(cloudId, currentMetrics);
 
-    // Mark run as successful
-    result = {
-      success: true,
-      changesDetected: detectedEvents.length,
-      events: detectedEvents,
-      executedAt,
-    };
+    // Mark run as successful unless the next delta baseline could not be saved (the next run would re-detect the same changes)
+    result = snapshotSaved.saved
+      ? { success: true, changesDetected: detectedEvents.length, events: detectedEvents, executedAt }
+      : { success: false, changesDetected: detectedEvents.length, events: detectedEvents, errorReason: `PHASE4_METRICS_SNAPSHOT_NOT_SAVED:${snapshotSaved.code}`, executedAt };
 
     await updateSchedulerState(cloudId, result);
 

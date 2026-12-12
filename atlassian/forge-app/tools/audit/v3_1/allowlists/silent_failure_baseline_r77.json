@@ -56,28 +56,10 @@
     "catch_silent_failure": 3
    }
   },
-  "src/core/audit_snapshot/generateTrustSnapshot.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_empty": 1
-   }
-  },
-  "src/domain/enterprise/auditRetention.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_empty": 1
-   }
-  },
   "src/domain/enterprise/campaigns/priorityIndex.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 2
-   }
-  },
-  "src/domain/enterprise/campaigns/service.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 2
+    "catch_silent_failure": 1
    }
   },
   "src/domain/enterprise/exceptions/ledgerStore.ts": {
@@ -95,7 +77,7 @@
   "src/domain/enterprise/remediationHistory/history.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 2
+    "catch_silent_failure": 1
    }
   },
   "src/domain/enterprise/reporting/dashboardService.ts": {
@@ -198,13 +180,6 @@
   "src/infra/enterprise/actors.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 1,
-    "catch_empty": 1
-   }
-  },
-  "src/infra/enterprise/attributionMigrationService.ts": {
-   "reachable": true,
-   "findings": {
     "catch_silent_failure": 1
    }
   },
@@ -214,50 +189,13 @@
     "catch_silent_failure": 1
    }
   },
-  "src/infra/enterprise/auditCallSite.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
   "src/infra/enterprise/auditStore.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 5
-   }
-  },
-  "src/infra/enterprise/customerVerificationPolicy.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_inert": 2
-   }
-  },
-  "src/infra/enterprise/deletionVerification.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 2,
-    "then_error_swallow": 1
-   }
-  },
-  "src/infra/enterprise/deps.ts": {
-   "reachable": true,
-   "findings": {
     "catch_silent_failure": 1
-   }
-  },
-  "src/infra/enterprise/exportSource.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_empty": 1
    }
   },
   "src/infra/enterprise/freeTextDiscovery.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/infra/enterprise/freeTextRedactionService.ts": {
    "reachable": true,
    "findings": {
     "catch_silent_failure": 1
@@ -269,12 +207,6 @@
     "catch_silent_failure": 1
    }
   },
-  "src/infra/enterprise/identityWiring.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 2
-   }
-  },
   "src/infra/enterprise/inventoryService.ts": {
    "reachable": true,
    "findings": {
@@ -284,7 +216,7 @@
   "src/infra/enterprise/packCoverageWiring.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 7
+    "catch_silent_failure": 1
    }
   },
   "src/infra/enterprise/privacyMaintenanceStep.ts": {
@@ -294,18 +226,6 @@
    }
   },
   "src/infra/enterprise/remediationActorErasure.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/infra/enterprise/remediationHistoryReader.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/infra/enterprise/shardedEvidenceDocument.ts": {
    "reachable": true,
    "findings": {
     "catch_silent_failure": 1
@@ -328,12 +248,6 @@
    "findings": {
     "catch_empty": 2,
     "catch_silent_failure": 2
-   }
-  },
-  "src/jobs/v565/snapshotMasterEnqueueAdapter.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_empty": 1
    }
   },
   "src/jobs/v565/snapshotScheduleKickoff.ts": {
@@ -360,22 +274,16 @@
     "catch_silent_failure": 1
    }
   },
-  "src/phase4/timeline.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 3
-   }
-  },
   "src/phase6/distributed_lock.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 2
+    "catch_silent_failure": 1
    }
   },
   "src/phase6/snapshot_storage.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 5
+    "catch_silent_failure": 2
    }
   },
   "src/phase7/drift_storage.ts": {
@@ -466,20 +374,8 @@
     "catch_silent_failure": 3
    }
   },
-  "src/security/resolveTenantKey.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
   "src/shared/evidenceMetrics.ts": {
    "reachable": false,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/shared/snapshotIntegrity.ts": {
-   "reachable": true,
    "findings": {
     "catch_silent_failure": 1
    }
@@ -487,7 +383,6 @@
   "src/status/collectSnapshotCore.ts": {
    "reachable": true,
    "findings": {
-    "catch_empty": 1,
     "catch_silent_failure": 1
    }
   },
@@ -525,12 +420,6 @@
   },
   "src/test_phase4_standalone.ts": {
    "reachable": false,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/trust/proofBundleReader.ts": {
-   "reachable": true,
    "findings": {
     "catch_silent_failure": 1
    }

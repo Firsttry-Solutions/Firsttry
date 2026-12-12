@@ -374,7 +374,7 @@ async function runBatchCore(job: any): Promise<any> {
         return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total + edel, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
       }
       const more = (job.enterprise as EnterpriseAuthorisation).moreRuns;
-      return { __outcome: { lite }, ok: true, status: 'TRANCHE_DELETED', deleted: total + edel, remaining: 0, moreCollections: more, enterprise: { deleted: edel, done: true }, reason: `The oldest part of the stored enterprise evidence is deleted (${edel} records). ${more} more run(s) remain: select "Review what will be deleted" again to continue until everything is deleted.` };
+      return { __outcome: { lite }, ok: true, status: 'TRANCHE_DELETED', deleted: total + edel, remaining: 0, ...(lite.redeleteFailed > 0 ? { redeleteFailed: lite.redeleteFailed } : {}), moreCollections: more, enterprise: { deleted: edel, done: true }, reason: `The oldest part of the stored enterprise evidence is deleted (${edel} records). ${more} more run(s) remain: select "Review what will be deleted" again to continue until everything is deleted.` };
     }
   }
   // Everything authorised by key is gone. Look for records that survive outside the authorisation (strict membership plus a query sweep).
@@ -431,10 +431,11 @@ async function runBatchCore(job: any): Promise<any> {
 
 // ---- R76 continuation A: verification, secrets, close, receipt ---------------------------------------------------------------------------------------
 
-let keyStoreError: unknown = null;   // why the signing key store is unavailable (the receipt then says it is unsigned)
-const keyStore = (): ReceiptKeyStore | null => { try { return typeof (kvs as any).getSecret === 'function' ? createReceiptKeyStore(forgeSecretPort(kvs as any), { bytes: (n: number) => Uint8Array.from(randomBytes(n)) }) : null; } catch (e) {
-  keyStoreError = e; return null;
+/** The signing key store plus WHY it is unavailable (code is null when the platform simply has no secret store). The receipt then says it is unsigned and names the code. */
+const keyStoreOutcome = (): { store: ReceiptKeyStore | null; code: string | null } => { try { return { store: typeof (kvs as any).getSecret === 'function' ? createReceiptKeyStore(forgeSecretPort(kvs as any), { bytes: (n: number) => Uint8Array.from(randomBytes(n)) }) : null, code: null }; } catch (e) {
+  return { store: null, code: errorFields(e).errorCode || 'KEY_STORE_UNAVAILABLE' };
 } };
+const keyStore = (): ReceiptKeyStore | null => keyStoreOutcome().store;
 
 /** Keys the operation KNOWS it deleted (strongly consistent direct reads must find them absent): the write-ahead manifest, the authorised legacy list, and (FULL) the pointers, the chain head and the deterministic singleton keys. */
 async function knownKeysOf(job: any, scope: 'FULL' | 'TRANCHE'): Promise<{ keys: string[]; manifestKeys: number; complete: boolean }> {
@@ -445,12 +446,12 @@ async function knownKeysOf(job: any, scope: 'FULL' | 'TRANCHE'): Promise<{ keys:
 }
 
 /** Selective deletion: one direct-read pass over the keys it deleted; a key found present is deleted again and re-read once. No settle (the rest of the data is meant to remain). */
-async function directLite(job: any): Promise<VerificationBlock> {
+async function directLite(job: any): Promise<VerificationBlock & { redeleteFailed: number }> {
   const rt = enterpriseRuntime(); const known = await knownKeysOf(job, 'TRANCHE');
   const first = await directVerifyKeys(rt.kv, known.keys); let present = first.present;
   const redeleteFailed: string[] = [];
   if (present.length > 0) { for (const k of present) { try { await rt.kv.delete(k); } catch { redeleteFailed.push(k); } } present = (await directVerifyKeys(rt.kv, present)).present; console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DIRECT_REDELETE', found: first.present.length, deleteFailed: redeleteFailed.length, stillPresent: present.length })); }
-  return { listingPasses: 1, settleMs: 0, directKeysChecked: first.checked, directKeysPresent: present.length, manifestKeys: known.manifestKeys, manifestComplete: known.complete, secretsChecked: 0, secretsPresent: 0, signingKeyDeleted: null };
+  return { listingPasses: 1, settleMs: 0, directKeysChecked: first.checked, directKeysPresent: present.length, manifestKeys: known.manifestKeys, manifestComplete: known.complete, secretsChecked: 0, secretsPresent: 0, signingKeyDeleted: null, redeleteFailed: redeleteFailed.length };
 }
 
 interface VerifyRec { jobId: string; stage: 'LIST1' | 'SETTLE' | 'VERIFIED'; attempts: number; cursor: number; present: string[]; t1: number | null; lateWrites: number }
@@ -485,36 +486,36 @@ async function verifyStage(job: any, ctx: { deleted: number }): Promise<{ respon
   try {
     const deadline = Date.now() + BUDGET_MS;
     /** One pass: direct reads (resumable), then the listings. */
-    const pass = async (): Promise<{ kind: 'MORE' } | { kind: 'DIRTY'; n: number } | { kind: 'CLEAN'; after: PopulationCounts }> => {
+    const pass = async (): Promise<{ kind: 'MORE' } | { kind: 'DIRTY'; n: number; deleteFailed: number } | { kind: 'CLEAN'; after: PopulationCounts }> => {
       // pass 1 reads EVERY known key; pass 2 re-reads an evenly spaced sample of at most RECHECK_MAX_KEYS (the read quota is per minute; the settled listing of pass 2 covers the rest)
       const keysForPass = v.stage === 'LIST1' ? known.keys : sampleEvenly(known.keys, RECHECK_MAX_KEYS);
       const d = await directVerifyKeys(rt.kv, keysForPass, { from: v.cursor, deadlineMs: deadline, maxKeys: VERIFY_READS_PER_INVOCATION });
       v.present.push(...d.present.filter((k) => !v.present.includes(k))); v.cursor = d.next;
       if (d.next < keysForPass.length) { await save(); return { kind: 'MORE' }; }
-      if (v.present.length > 0) { const n = v.present.length; const lateDeleteFailed: string[] = []; for (const k of v.present.slice(0, 200)) { try { await rt.kv.delete(k); } catch { lateDeleteFailed.push(k); } } console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'LATE_WRITES', found: n, deleteFailed: lateDeleteFailed.length })); return { kind: 'DIRTY', n }; }
+      if (v.present.length > 0) { const n = v.present.length; const lateDeleteFailed: string[] = []; for (const k of v.present.slice(0, 200)) { try { await rt.kv.delete(k); } catch { lateDeleteFailed.push(k); } } console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'LATE_WRITES', found: n, deleteFailed: lateDeleteFailed.length })); return { kind: 'DIRTY', n, deleteFailed: lateDeleteFailed.length }; }
       const after = await enumeratePopulation(rt, { verifyListed: true });
       const dirty = dirtyFamilies(after);
-      if (dirty.length > 0) return { kind: 'DIRTY', n: dirty.reduce((a, f) => a + Number(after.families[f] ?? 0), 0) };
+      if (dirty.length > 0) return { kind: 'DIRTY', n: dirty.reduce((a, f) => a + Number(after.families[f] ?? 0), 0), deleteFailed: 0 };
       return { kind: 'CLEAN', after };
     };
-    const restart = async (n: number): Promise<{ response: any } | { outcome: VerifiedOutcome }> => {
+    const restart = async (n: number, deleteFailed = 0): Promise<{ response: any } | { outcome: VerifiedOutcome }> => {
       const attempts = v.attempts + 1; const late = v.lateWrites + n;
       if (attempts >= MAX_VERIFY_ATTEMPTS) {
         const after = await enumeratePopulation(rt, { verifyListed: true }); const m = known;
         return { outcome: { after, verification: { listingPasses: 2, settleMs: sm, directKeysChecked: m.keys.length, directKeysPresent: 0, manifestKeys: m.manifestKeys, manifestComplete: m.complete, secretsChecked: 0, secretsPresent: 0, signingKeyDeleted: null }, signing: null, gaveUp: true, dirtyCount: Math.max(1, dirtyFamilies(after).length) } };
       }
       v = freshVerify(job.jobId, attempts, late); await save();
-      return { response: { ok: true, status: 'IN_PROGRESS', deletionState: 'PARTIAL_DELETION', phase: 'DELETING' as DeletionPhase, reasonCode: 'RECORDS_WRITTEN_DURING_DELETION', deleted: ctx.deleted, remaining: Math.max(1, n), reason: 'Records were (re)written while the deletion ran. They are being removed; select "Resume deletion" to repeat the verification.' } };
+      return { response: { ok: true, status: 'IN_PROGRESS', deletionState: 'PARTIAL_DELETION', phase: 'DELETING' as DeletionPhase, reasonCode: 'RECORDS_WRITTEN_DURING_DELETION', deleted: ctx.deleted, remaining: Math.max(1, n), ...(deleteFailed > 0 ? { lateDeleteFailed: deleteFailed } : {}), reason: 'Records were (re)written while the deletion ran. They are being removed; select "Resume deletion" to repeat the verification.' } };
     };
     const first = await pass();
     if (first.kind === 'MORE') return pendingResponse('VERIFYING', ctx.deleted, 'Verifying that every deleted record is gone. Select "Resume deletion" to continue the verification.');
-    if (first.kind === 'DIRTY') return restart(first.n);
+    if (first.kind === 'DIRTY') return restart(first.n, first.deleteFailed);
     if (v.stage === 'LIST1') {
       v.stage = 'SETTLE'; v.t1 = Date.now(); v.cursor = 0; v.present = []; await save();
       if (sm > 0) return pendingResponse('AWAITING_SETTLE', ctx.deleted, `Deletion finished; waiting ${Math.ceil(sm / 1000)} s for storage listings to settle before the second verification pass. Select "Resume deletion" after that.`, { retryAfterSeconds: Math.ceil(sm / 1000) });
       const second = await pass();
       if (second.kind === 'MORE') return pendingResponse('VERIFYING', ctx.deleted, 'Verifying that every deleted record is gone. Select "Resume deletion" to continue the verification.');
-      if (second.kind === 'DIRTY') return restart(second.n);
+      if (second.kind === 'DIRTY') return restart(second.n, second.deleteFailed);
       v.stage = 'VERIFIED'; v.cursor = 0; await save();
       return { outcome: { after: second.after, verification: { listingPasses: 2, settleMs: sm, directKeysChecked: known.keys.length, directKeysPresent: 0, manifestKeys: known.manifestKeys, manifestComplete: known.complete, secretsChecked: 0, secretsPresent: 0, signingKeyDeleted: null }, signing: null, gaveUp: false, dirtyCount: 0 } };
     }
@@ -523,11 +524,11 @@ async function verifyStage(job: any, ctx: { deleted: number }): Promise<{ respon
     return { outcome: { after: first.after, verification: { listingPasses: 2, settleMs: sm, directKeysChecked: known.keys.length, directKeysPresent: 0, manifestKeys: known.manifestKeys, manifestComplete: known.complete, secretsChecked: 0, secretsPresent: 0, signingKeyDeleted: null }, signing: null, gaveUp: false, dirtyCount: 0 } };
   } catch (e) {
     if ((e as { code?: unknown })?.code === 'FORGE_INVOCATION_KILLED') throw e;
-    if (isRateLimited(e)) { let saveError: unknown = null; try { await save(); } catch (se) { saveError = se; } console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'VERIFY_RATE_LIMITED', saved: saveError === null })); return pendingResponse('VERIFYING', ctx.deleted, 'The storage request quota was reached during verification. Nothing was lost; select "Resume deletion" after a minute.', { retryAfterSeconds: 60 }); }
+    if (isRateLimited(e)) { let saveError: unknown = null; try { await save(); } catch (se) { saveError = se; } console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'VERIFY_RATE_LIMITED', saved: saveError === null })); return pendingResponse('VERIFYING', ctx.deleted, 'The storage request quota was reached during verification. Nothing was lost; select "Resume deletion" after a minute.', { retryAfterSeconds: 60, ...(saveError === null ? {} : { stateSaved: false, stateSaveCode: errorFields(saveError).errorCode }) }); }
     v.attempts += 1; let saveFailure: unknown = null; try { await save(); } catch (se) { saveFailure = se; }
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'VERIFICATION_ERROR', attempts: v.attempts, saved: saveFailure === null, code: errorFields(e).errorCode }));
     if (v.attempts >= MAX_VERIFY_ATTEMPTS) return { outcome: { after: { families: {} }, verification: { listingPasses: 0, settleMs: sm, directKeysChecked: 0, directKeysPresent: 0, manifestKeys: known.manifestKeys, manifestComplete: false, secretsChecked: 0, secretsPresent: 0, signingKeyDeleted: null }, signing: null, gaveUp: false, dirtyCount: 0 } };
-    return { response: { ok: true, status: 'IN_PROGRESS', deletionState: 'VERIFICATION_FAILED', phase: 'VERIFYING' as DeletionPhase, reasonCode: 'VERIFICATION_FAILED', deleted: ctx.deleted, remaining: 1, reason: 'The verification could not complete (storage error). Nothing was lost; select "Resume deletion" to retry.' } };
+    return { response: { ok: true, status: 'IN_PROGRESS', deletionState: 'VERIFICATION_FAILED', phase: 'VERIFYING' as DeletionPhase, reasonCode: 'VERIFICATION_FAILED', deleted: ctx.deleted, remaining: 1, ...(saveFailure === null ? {} : { stateSaved: false, stateSaveCode: errorFields(saveFailure).errorCode }), reason: 'The verification could not complete (storage error). Nothing was lost; select "Resume deletion" to retry.' } };
   }
 }
 
@@ -627,13 +628,15 @@ const handle = async (request: any): Promise<any> => {
       const d = await buildDataset(tenantPrefixesOf(request));
       if (!d.complete) return logCall(action, fail('DATASET_TOO_LARGE_TO_VERIFY', 'The stored evidence could not be enumerated completely enough to authorise a deletion, so none is offered. Try again shortly; nothing was changed.'));
       const token = newToken();
-      let signingInfoError: unknown = null;
-      const signingInfo = await (async () => { try { const i = await keyStore()?.info(); return i ? { keyId: i.keyId, generation: i.generation, fingerprint: i.fingerprint } : null; } catch (infoError) {
-        signingInfoError = infoError; return null;
+      const ko = keyStoreOutcome();
+      const signingInfoResult = await (async (): Promise<{ info: { keyId: string; generation: number; fingerprint: string } | null; code: string | null }> => { try { const i = await ko.store?.info(); return { info: i ? { keyId: i.keyId, generation: i.generation, fingerprint: i.fingerprint } : null, code: null }; } catch (infoError) {
+        return { info: null, code: errorFields(infoError).errorCode || 'SIGNING_INFO_UNAVAILABLE' };
       } })();
+      const signingInfo = signingInfoResult.info;
+      const signingUnavailableCode = ko.code ?? signingInfoResult.code ?? (signingInfo ? null : (ko.store?.readError?.() ?? null));
       const receiptBefore = (await enumeratePopulation(enterpriseRuntime())).families;
       await kvs.set(DELETE_TOKEN_KEY, { receiptBefore, tokenHash: bindHash(token, adminId), issuedAtMs: nowMs, expiresAtMs: nowMs + TOKEN_MS, fingerprint: d.fingerprint, keys: d.keys, hashes: d.hashes, ptr: d.ptr, legacy: d.legacy, mode: d.mode, completeness: d.completeness, range: d.range, ...(d.enterprise ? { enterprise: d.enterprise.auth } : {}) }, { ttl: { unit: 'MINUTES', value: 10 } });
-      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, ...(d.enterprise ? { enterprise: { runCount: d.enterprise.runCount, keyCount: d.enterprise.keyCount, moreRuns: d.enterprise.moreRuns, mode: d.enterprise.auth.mode } } : {}), confirmationToken: token, expiresInMinutes: 10, settleSeconds: Math.ceil(settleMs() / 1000), ...(signingInfo ? { receiptSigning: signingInfo } : {}) }, { snapshots: d.snapshotCount,  });
+      return logCall(action, { ok: true, status: 'PREVIEW', snapshotCount: d.snapshotCount, countComplete: true, mode: d.mode, completeness: d.completeness, moreCollections: d.moreCollections, ...(d.enterprise ? { enterprise: { runCount: d.enterprise.runCount, keyCount: d.enterprise.keyCount, moreRuns: d.enterprise.moreRuns, mode: d.enterprise.auth.mode } } : {}), confirmationToken: token, expiresInMinutes: 10, settleSeconds: Math.ceil(settleMs() / 1000), ...(signingInfo ? { receiptSigning: signingInfo } : signingUnavailableCode ? { receiptSigningUnavailableCode: signingUnavailableCode } : {}) }, { snapshots: d.snapshotCount,  });
     }
 
     if (action === 'CONTINUE') {

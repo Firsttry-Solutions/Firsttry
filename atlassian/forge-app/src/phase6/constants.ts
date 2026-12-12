@@ -230,3 +230,11 @@ export const WEEKLY_SNAPSHOT_DATASETS = [
   'field_requirements',     // Requirement flags
   'automation_definitions', // Full definitions as allowed
 ] as const;
+
+/**
+ * Storage key prefix for listing snapshot runs. Same style as getSnapshotKeyPrefix (tenant-bound, trailing colon, no empty segment): the earlier listing built
+ * getSnapshotRunKey(tenantId, ''), which makeStorageKey rejects, so listRuns could never see a stored run.
+ */
+export function getSnapshotRunKeyPrefix(tenantId: string): string {
+  return `${makeStorageKey(tenantId, "phase6_snapshot_run")}:`;
+}

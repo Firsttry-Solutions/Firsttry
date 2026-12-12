@@ -82,8 +82,8 @@ describe('no silent downgrade', () => {
   it('flag ON but no usable signing key: explicit UNSIGNED format 6 with the reason in the signature file; the verifier reports NOT_SIGNED and --require-signed rejects', async () => {
     const w = await seedExportWorld('nokey', 'installation-nokey', { signedExport: 'ON', signing: { secrets: { async get() { throw new Error('storage down'); }, async createOnly() { throw new Error('storage down'); }, async delete() { /* none */ } } as any } });
     const r = await exportBytes(w); expect(r.zip).not.toBeNull();
-    const sf = JSON.parse(readZip(r.zip!).entries.get('coverage-signature.json')!.toString()); expect(sf).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_KEY_UNAVAILABLE' });
-    expect(verify(r.zip!).dimensions.AUTHENTICITY).toMatchObject({ status: 'NOT_SIGNED', reason: 'SIGNING_KEY_UNAVAILABLE' });
+    const sf = JSON.parse(readZip(r.zip!).entries.get('coverage-signature.json')!.toString()); expect(sf).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_KEY_READ_FAILED' });
+    expect(verify(r.zip!).dimensions.AUTHENTICITY).toMatchObject({ status: 'NOT_SIGNED', reason: 'SIGNING_KEY_READ_FAILED' });
     const v = verify(r.zip!, { requireSigned: true }); expect(v.ok).toBe(false);
   });
 });
@@ -131,7 +131,7 @@ describe('delegated scoped extract: signed over the FINAL filtered content, veri
     expect(await w2.a.call('ft_auditorGrant_v1', { requestId: 'grant-request-90002', accountId: 'SYN_auditor', classes: CLASSES, exportAllowed: true, expiresAtUtc: new Date(now + 86_400_000).toISOString() }, { accountId: 'SYN_admin_0001' })).toMatchObject({ ok: true });
     w2.a.transport.script = 'NOT_ADMIN'; const r = await exportBytes(w2, { accountId: 'SYN_auditor', key: ['ft_auditorExportOpen_v1', 'ft_auditorExportPage_v1'] }); expect(r.zip).not.toBeNull();
     const f = Object.fromEntries([...readZip(r.zip!).entries.entries()]) as Record<string, Buffer>;
-    expect(JSON.parse(f['coverage-signature.json'].toString())).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_KEY_UNAVAILABLE' });
+    expect(JSON.parse(f['coverage-signature.json'].toString())).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_KEY_READ_FAILED' });
     expect(verifyScopedExtract(f).authenticity).toBe('NOT_SIGNED'); expect(verifyScopedExtract(f, { requireSigned: true }).ok).toBe(false);
   }, 600_000);
 });

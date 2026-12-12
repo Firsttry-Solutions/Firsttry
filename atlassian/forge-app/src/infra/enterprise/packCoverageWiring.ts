@@ -7,6 +7,7 @@
  *    undefined and the export stays the disclosed format 5. With the flag ON and no usable key the pack is the explicit UNSIGNED format 6 (reason SIGNING_KEY_UNAVAILABLE), never silently format 5;
  *  - pinned heads / pending counts: the audit trail head and pending-intent count, the pending identity transformation certificates (UNKNOWN is null, never 0).
  */
+import { errorFields } from '../../shared/safeLog';
 import { installationScopeDigest } from '../../domain/enterprise/attributionBinding';
 import { KEY_FAMILIES, auditHeadKey } from '../../domain/enterprise/storageKeys';
 import { recordActivation, recordRevocation, exportKeyHistory } from '../../domain/enterprise/keyHistory';
@@ -48,7 +49,8 @@ export interface PackCoverageWiring {
 
 export const ADMIN_SCOPE_DECLARATION: ScopeDeclaration = Object.freeze({ classes: Object.freeze(['SNAPSHOTS', 'PACKS', 'AUDIT_HISTORY', 'REMEDIATION_HISTORY']) as readonly string[], projectIds: 'ALL', campaignIds: 'ALL', viewerRestricted: false, delegationRef: null });
 
-async function migrationPending(kv: KvStore): Promise<number | null> {
+type PendingReadOutcome = { ok: true; n: number } | { ok: false; code: string };
+async function migrationPendingOutcome(kv: KvStore): Promise<PendingReadOutcome> {
   try {
     let cursor: string | null = null; let n = 0;
     do {
@@ -56,23 +58,27 @@ async function migrationPending(kv: KvStore): Promise<number | null> {
       for (const k of page.keys) { const raw = await kv.get(k); const o = typeof raw === 'string' ? JSON.parse(raw) : raw; if (!o || (o as { state?: string }).state !== 'COMPLETE') n++; }
       cursor = page.nextCursor ?? null;
     } while (cursor !== null);
-    return n;
-  } catch { return null; }
+    return { ok: true, n };
+  } catch { return { ok: false, code: 'MIGRATION_PENDING_UNREADABLE' }; }
 }
 
 /** Heads and pending counts of THIS moment (the export source reads them before and after the build set and retries or fails on a change). */
 /** The audit events an export session itself causes (its own mandatory intent / event): they are not pending operations OF THE EVIDENCE and must not make the plan differ between open and page. */
 export const EXPORT_OWN_AUDIT_KINDS: readonly string[] = Object.freeze(['EVIDENCE_EXPORT_OPENED', 'DELEGATION_USED_EXPORT']);
-export function packHeadsReader(w: Pick<PackCoverageWiring, 'kv' | 'audit'>): (ctx?: { periodEndUtc: string }) => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts }> {
+export function packHeadsReader(w: Pick<PackCoverageWiring, 'kv' | 'audit'>): (ctx?: { periodEndUtc: string }) => Promise<{ pinnedHeads: readonly PinnedHead[]; pending: PendingCounts; unknown?: readonly string[] }> {
   return async (ctx) => {
-    const heads: PinnedHead[] = [];
+    const heads: PinnedHead[] = []; const unknown: string[] = [];
     let auditPending: number | null = null;
     if (w.audit) {
-      const h = await (ctx ? w.audit.headAsOf(ctx.periodEndUtc) : w.audit.head()).catch(() => null);
-      if (h) heads.push({ ledger: 'AUDIT', head: h.seq === 0 ? null : h.headHash, count: h.count });
-      auditPending = await w.audit.pendingCountOrNull({ excludeKinds: EXPORT_OWN_AUDIT_KINDS }).catch(() => null);
+      const hr = await (ctx ? w.audit.headAsOf(ctx.periodEndUtc) : w.audit.head()).then((v) => ({ ok: true as const, v }), () => ({ ok: false as const, code: 'AUDIT_HEAD_UNREADABLE' }));
+      if ('code' in hr) unknown.push(hr.code); else if (hr.v) heads.push({ ledger: 'AUDIT', head: hr.v.seq === 0 ? null : hr.v.headHash, count: hr.v.count });
+      else unknown.push('AUDIT_HEAD_UNAVAILABLE');
+      const pr = await w.audit.pendingCountOrNull({ excludeKinds: EXPORT_OWN_AUDIT_KINDS }).then((v) => ({ ok: true as const, v }), () => ({ ok: false as const, code: 'AUDIT_PENDING_UNREADABLE' }));
+      if ('code' in pr) unknown.push(pr.code); else { auditPending = pr.v; if (pr.v === null) unknown.push('AUDIT_PENDING_UNAVAILABLE'); }
     }
-    return { pinnedHeads: heads, pending: { auditPending, migrationPending: await migrationPending(w.kv) } };
+    const mp = await migrationPendingOutcome(w.kv);
+    if ('code' in mp) unknown.push(mp.code);
+    return { pinnedHeads: heads, pending: { auditPending, migrationPending: 'n' in mp ? mp.n : null }, ...(unknown.length > 0 ? { unknown } : {}) };
   };
 }
 
@@ -84,11 +90,11 @@ export const CHAIN_SEGMENT_MAX = 1000;
  * from the anchor of the pack. At most CHAIN_SEGMENT_MAX entries: a longer chain is cut at its OLD end (`startsAtGenesis` false: TRUNCATED_BEFORE_FIRST_ENTRY, disclosed). Entries older than the 90-day chain retention
  * are gone: the first live entry then has a non-genesis predecessor and `startsAtGenesis` is false. null = the link entry is not (or no longer) in the live chain, or the chain is not contiguous: the section is declared ABSENT.
  */
-export function chainSegmentReader(w: Pick<PackCoverageWiring, 'chainEntries' | 'nowMs'>): ((link: { chainIndex: number; entryHash: string }) => Promise<ChainSegmentInput | null>) | undefined {
+export function chainSegmentReader(w: Pick<PackCoverageWiring, 'chainEntries' | 'nowMs'>): ((link: { chainIndex: number; entryHash: string }) => Promise<ChainSegmentInput | null | { unavailable: string }>) | undefined {
   const read = w.chainEntries; if (!read) return undefined;
   return async (link) => {
     let live: ReadonlyArray<{ chainIndex: number; previousHash: string; snapshotHash: string; chainHash: string }>;
-    try { live = await read(w.nowMs()); } catch { return null; }
+    try { live = await read(w.nowMs()); } catch { return { unavailable: 'CHAIN_SEGMENT_READ_FAILED' }; }   // a chain that could not be READ is reported as such, not as 'not in the live chain'
     const sorted = [...live].sort((a, b) => a.chainIndex - b.chainIndex);
     const at = sorted.findIndex((e) => e.chainIndex === link.chainIndex && e.chainHash === link.entryHash);
     if (at < 0) return null;
@@ -100,9 +106,21 @@ export function chainSegmentReader(w: Pick<PackCoverageWiring, 'chainEntries' | 
   };
 }
 
+function installationDigestOutcome(installationId: string): { digest: string } | { code: string } {
+  try { return { digest: installationScopeDigest(installationId) }; } catch (digestError) { return { code: errorFields(digestError).errorCode || 'DIGEST_FAILED' }; }
+}
+export type PackCoverageDepsOutcome = { status: 'READY'; deps: PackCoverageDeps } | { status: 'NO_INSTALLATION' } | { status: 'DIGEST_FAILED'; code: string };
+/** Structured form: why no coverage deps exist (no installation id, or the installation digest could not be derived). */
+export function packCoverageDepsOutcome(w: PackCoverageWiring, installationId: string | null, scope: ScopeDeclaration): PackCoverageDepsOutcome {
+  if (installationId === null) return { status: 'NO_INSTALLATION' };
+  const d = installationDigestOutcome(installationId); if ('code' in d) return { status: 'DIGEST_FAILED', code: d.code };
+  const deps = createPackCoverageDeps(w, installationId, scope);
+  return deps ? { status: 'READY', deps } : { status: 'DIGEST_FAILED', code: 'DEPS_NOT_BUILT' };
+}
 export function createPackCoverageDeps(w: PackCoverageWiring, installationId: string | null, scope: ScopeDeclaration): PackCoverageDeps | undefined {
   if (installationId === null) return undefined;
-  let installationDigest: string; try { installationDigest = installationScopeDigest(installationId); } catch { return undefined; }
+  const dg = installationDigestOutcome(installationId); if ('code' in dg) return undefined;   // the structured reason is available from packCoverageDepsOutcome
+  const installationDigest = dg.digest;
   // R77 C4: the declared-coverage manifest (format 6) is ALWAYS produced. Signing stays behind ENTERPRISE_SIGNED_EXPORT (default OFF): OFF => explicit UNSIGNED, reason NOT_SIGNED_SIGNING_DISABLED; no key is loaded or created.
   if (!w.enabled()) { const segOff = chainSegmentReader(w); return { installationDigest, scope, heads: packHeadsReader(w), ...(segOff ? { chainSegment: segOff } : {}), unsignedReason: UNSIGNED_REASON_SIGNING_DISABLED }; }
   const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null;
@@ -113,7 +131,7 @@ export function createPackCoverageDeps(w: PackCoverageWiring, installationId: st
     heads: packHeadsReader(w),
     ...(seg ? { chainSegment: seg } : {}),
     ...(environment ? { signingEnvironment: environment } : { unsignedReason: 'SIGNING_ENVIRONMENT_UNSET' }),
-    signingMaterial: async () => { if (!keys || !environment) return null; try { await keys.prepare(); return await keys.load(); } catch { return null; } },   // no valid environment label: no key is loaded or created
+    signingMaterial: async () => { if (!keys || !environment) return null; await keys.prepare(); return await keys.load(); },   // no valid environment label: no key is loaded or created; a key that cannot be READ throws and the export declares SIGNING_KEY_READ_FAILED
     ...(w.keyHistory ? { onKeyUse: async (info) => { const store = w.keyHistory as KeyHistoryStore; await updateKeyHistory(store, (r) => (r.keys.some((k) => k.keyId === info.keyId) ? r : recordActivation(r, info, new Date(w.nowMs()).toISOString(), environment ?? undefined))); } } : {}),
   };
 }
@@ -138,7 +156,7 @@ export function createSigningKeyView(w: PackCoverageWiring): () => Promise<Signi
     const enabled = w.enabled(); const environment = w.signingEnvironment ? w.signingEnvironment() : null;
     const keys = w.secrets ? createReceiptKeyStore(w.secrets, w.random) : null;
     let info: SigningKeyInfo | null = null; let unreadable = false;
-    if (keys) { info = await keys.info().catch(() => null); unreadable = keys.readError() !== null; }
+    if (keys) { let infoThrew = false; info = await keys.info().catch(() => { infoThrew = true; return null; }); unreadable = infoThrew || keys.readError() !== null; }
     let history: SigningKeyView['history'] = null; let historyReadable = false; let historyExport: SigningKeyView['historyExport'] = null;
     if (w.keyHistory) { try { const r = await w.keyHistory.read(); history = r.keys.map((k) => ({ keyId: k.keyId, fingerprint: k.fingerprint, generation: k.generation, environment: k.environment ?? null, activatedAtUtc: k.activatedAtUtc, retiredAtUtc: k.retiredAtUtc, revokedAtUtc: k.revokedAtUtc, revocationReason: k.revocationReason, revocationStrict: k.revocationStrict })); historyReadable = true; historyExport = exportKeyHistory(r) as SigningKeyView['historyExport']; } catch { history = null; } }
     const state: SigningState = !enabled ? 'SIGNING_OFF' : !environment ? 'ENVIRONMENT_UNSET' : unreadable ? 'KEY_UNREADABLE' : !info ? 'NO_KEY_YET' : 'READY';

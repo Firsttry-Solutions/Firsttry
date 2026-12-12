@@ -94,7 +94,8 @@ export async function enqueueSnapshotMaster(args: EnqueueArgs): Promise<void> {
     console.log("FT_PROOF_ADAPTER_WIRED_v1 ok=true jobId=" + jobId + " snapshotId=" + (snapshot?.snapshot_id || "none"));
   } catch (e: any) {
     // Mark job as FAILED before re-throwing
-    try { await setJobStatus(args.jobId, "FAILED"); } catch { /* best-effort */ }
-    throw new Error("FT_FAIL_ADAPTER_ENQUEUE_FAILED msg=" + capReason(String(e?.message || e)));
+    let statusNotWritten = false;
+    try { await setJobStatus(args.jobId, "FAILED"); } catch { statusNotWritten = true; }   // best effort, but the caller is told when the job record may still read as running
+    throw new Error("FT_FAIL_ADAPTER_ENQUEUE_FAILED" + (statusNotWritten ? " jobStatus=FAILED_NOT_WRITTEN" : "") + " msg=" + capReason(String(e?.message || e)));
   }
 }

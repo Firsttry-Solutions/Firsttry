@@ -81,16 +81,19 @@ export class DistributedLock {
    * Release the lock
    * Safe to call even if lock was not held
    */
-  async release(): Promise<void> {
+  async release(): Promise<{ released: boolean; code?: string }> {
     try {
       // Only delete if the lock value matches (to avoid releasing others' locks)
       const currentLock = await kvs.get(this.lockKey);
       
       if (currentLock === this.lockValue) {
         await kvs.delete(this.lockKey);
+        return { released: true };
       }
+      return { released: false };   // not held by this instance (expired or taken over): nothing deleted
     } catch (error) {
       console.error(`[DistributedLock] Failed to release lock: ${errorFields(error).errorClass}`);
+      return { released: false, code: errorFields(error).errorCode || 'LOCK_RELEASE_FAILED' };   // the lock stays until its TTL
     }
   }
 

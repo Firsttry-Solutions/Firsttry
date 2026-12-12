@@ -12,6 +12,7 @@
  *   authorize    REAL   authContext.ts (central decision + sealed request-scoped context).
  * Still NOT provided here: the Custom Entity / governance storage adapters (other builders) and the real per-install actor secret.
  */
+import { errorFields } from '../../shared/safeLog';
 import { identityErasureExtras } from './identityWiring';
 import { createAttributionWriter, createBindingKeyStore, createSlotLinkStore } from './attributionStore';
 import { installationScopeDigest } from '../../domain/enterprise/attributionBinding';
@@ -118,6 +119,11 @@ export const AUDITOR_ACCESS_FLAG_NAME = 'ENTERPRISE_AUDITOR_ACCESS';
 /** Default OFF: anything but the exact value ON is OFF. */
 export const AUDITOR_ACCESS_ENABLED = (env: Readonly<Record<string, string | undefined>> | undefined): boolean => env !== undefined && env !== null && typeof env === 'object' && env[AUDITOR_ACCESS_FLAG_NAME] === 'ON';
 
+export type AttributionWriterOutcome = { status: 'READY'; writer: ReturnType<typeof createAttributionWriter> } | { status: 'FAILED'; code: string };
+/** Structured form of the attribution writer wiring: a store or digest failure is FAILED with a code (the dependency then reads as absent, so attributed writes fail closed). */
+export function attributionWriterOutcome(forge: ForgePorts, installationId: string): AttributionWriterOutcome {
+  try { const kv = forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith); return { status: 'READY', writer: createAttributionWriter(installationScopeDigest(installationId), createSlotLinkStore(kv), createBindingKeyStore(forge.attributionSecrets as SecretPort, forge.random)) }; } catch (wiringError) { return { status: 'FAILED', code: errorFields(wiringError).errorCode || 'ATTRIBUTION_WIRING_FAILED' }; }
+}
 export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   if (!forge || typeof forge.beginsWith !== 'function' || typeof forge.requestMyPermissionsAsUser !== 'function' || !forge.random || typeof forge.random.bytes !== 'function') throw new Error('FORGE_PORTS_INVALID');
   const flags = identityFlagsFromEnv(forge.env ?? {});
@@ -135,7 +141,7 @@ export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const deps: EnterpriseDeps = {
     kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith),   // forgeRuntime passes a lazy store
     ...(forge.attributionSecrets ? { identityExtras: (installationId: string | null) => identityErasureExtras({ secrets: forge.attributionSecrets, random: forge.random, kv: forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith), installationId, nowMs: () => (forge.clock ?? { nowMs: () => Date.now() }).nowMs() }) } : {}),
-    ...(forge.attributionSecrets ? { attribution: (installationId: string) => { try { const kv = forge.kvStore ?? forgeKvsAdapter(forge.kvs, forge.beginsWith); return createAttributionWriter(installationScopeDigest(installationId), createSlotLinkStore(kv), createBindingKeyStore(forge.attributionSecrets as SecretPort, forge.random)); } catch { return null; } } } : {}),
+    ...(forge.attributionSecrets ? { attribution: (installationId: string) => { const o = attributionWriterOutcome(forge, installationId); return o.status === 'READY' ? o.writer : null; } } : {}),
     clock: forge.clock ?? { nowMs: () => Date.now() },
     sealer: () => createInvocationSealer(provider),
     licensingEnabled: (forge.licenceBuild ?? LICENCE_FALLBACK_BUILD).enabled === true,

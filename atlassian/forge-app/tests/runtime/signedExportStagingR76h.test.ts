@@ -212,11 +212,11 @@ describe('failure recovery: no partial state, explicit UNSIGNED, interrupted exp
     const bogus = await seedExportWorld('bogus', 'installation-bogus-env', { signedExport: 'ON', signing: { secrets: memPort().port, keyHistory: createInMemoryKeyHistoryStore() }, extra: { extraEnv: { ENTERPRISE_SIGNING_ENVIRONMENT: 'prod' }, signingEnvironment: null } as any });
     expect(JSON.parse(readZip((await exportBytes(bogus)).zip!).entries.get('coverage-signature.json')!.toString())).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_ENVIRONMENT_UNSET' });
   }, 600_000);
-  it('signing key missing or unreadable, or a malformed provisioned seed: explicit UNSIGNED SIGNING_KEY_UNAVAILABLE, never a silent generated key and never format 5', async () => {
+  it('signing key missing or unreadable, or a malformed provisioned seed: explicit UNSIGNED SIGNING_KEY_READ_FAILED, never a silent generated key and never format 5', async () => {
     for (const [tag, extra] of [['badseed', { extraEnv: { ENTERPRISE_SIGNING_SEED_HEX: 'not-a-seed' } }], ['badgen', { extraEnv: { ENTERPRISE_SIGNING_SEED_HEX: A.seed, ENTERPRISE_SIGNING_SEED_GENERATION: '99' } }]] as const) {
       const b = memPort(); const w = await seedExportWorld(tag, `installation-${tag}`, { signedExport: 'ON', signing: { secrets: b.port, keyHistory: createInMemoryKeyHistoryStore() }, extra: extra as any });
       const z = (await exportBytes(w)).zip!; expect(JSON.parse(readZip(z).entries.get('manifest.json')!.toString()).formatVersion).toBe(6);
-      expect(JSON.parse(readZip(z).entries.get('coverage-signature.json')!.toString())).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_KEY_UNAVAILABLE' }); expect([...b.m.keys()]).toEqual([]);
+      expect(JSON.parse(readZip(z).entries.get('coverage-signature.json')!.toString())).toMatchObject({ status: 'UNSIGNED', reason: 'SIGNING_KEY_READ_FAILED' }); expect([...b.m.keys()]).toEqual([]);
     }
   }, 600_000);
   it('mid-rotation storage failure: creating the next generation fails => rotation rejected, the current key unchanged and still signs, history unchanged (no partial state); a failed cleanup of the older generation leaves one consistent highest key', async () => {

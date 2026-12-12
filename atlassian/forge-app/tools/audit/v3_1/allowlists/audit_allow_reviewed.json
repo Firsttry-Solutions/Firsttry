@@ -38,10 +38,6 @@
    "reason": "an unreadable consent is reported as RECORD_UNREADABLE (persistence OFF), never as consent"
   },
   {
-   "file": "src/infra/enterprise/licenseApiAdapter.ts",
-   "reason": "a cache read failure is a miss; the adapter then fails closed (reservation, UNKNOWN)"
-  },
-  {
    "file": "src/resolvers/debugSnapshotState.ts",
    "reason": "Returns structured error response with valid=false"
   },
@@ -56,10 +52,6 @@
   {
    "file": "src/resolvers/ft_runAccessIntelligence_v1.ts",
    "reason": "confirmation revoke is best effort under the lock; the dataset fingerprint check still refuses a stale confirmation"
-  },
-  {
-   "file": "src/infra/storageWriteGuard.ts",
-   "reason": "a lazy or frozen test double that cannot be read or assigned is left unwrapped; guardStorageClient reports it by returning false"
   },
   {
    "file": "src/resolvers/ft_deleteSnapshots_v1.ts",

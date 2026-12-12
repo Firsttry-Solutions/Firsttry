@@ -23,14 +23,14 @@ export class UndeclaredStorageWriteError extends Error {
   readonly code = 'FT_UNDECLARED_STORAGE_WRITE';
   constructor(readonly shape: string) { super(`FT_UNDECLARED_STORAGE_WRITE: a persistent write to an undeclared storage key space (${shape}); register the key in the storage registry`); this.name = 'UndeclaredStorageWriteError'; }
 }
-export interface GuardStats { mode: GuardMode; checked: number; undeclared: number; byShape: Record<string, number>; overflow: number; markerFailures: number; detectStageExpired: boolean }
+export interface GuardStats { mode: GuardMode; checked: number; undeclared: number; byShape: Record<string, number>; overflow: number; markerFailures: number; /** methods that could not be wrapped (read or assigned): such a method is NOT guarded */ unwrappedMethods: number; detectStageExpired: boolean }
 
-const stats: GuardStats = { mode: 'DETECT', checked: 0, undeclared: 0, byShape: {}, overflow: 0, markerFailures: 0, detectStageExpired: false };
+const stats: GuardStats = { mode: 'DETECT', checked: 0, undeclared: 0, byShape: {}, overflow: 0, markerFailures: 0, unwrappedMethods: 0, detectStageExpired: false };
 let markerPersist: ((shapes: string[]) => void) | null = null;
 let expiryLogged = false;
 let sink: (line: string) => void = (l) => console.warn(l);
 export const guardStats = (): GuardStats => ({ ...stats, byShape: { ...stats.byShape }, detectStageExpired: stats.mode === 'DETECT' && detectStageExpired() });
-export function resetGuardStats(): void { stats.checked = 0; stats.undeclared = 0; stats.byShape = {}; stats.overflow = 0; stats.markerFailures = 0; expiryLogged = false; }
+export function resetGuardStats(): void { stats.checked = 0; stats.undeclared = 0; stats.byShape = {}; stats.overflow = 0; stats.markerFailures = 0; stats.unwrappedMethods = 0; expiryLogged = false; }
 export function setGuardLogSink(f: ((line: string) => void) | null): void { sink = f ?? ((l) => console.warn(l)); }
 
 export function defaultGuardMode(env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}): GuardMode {
@@ -122,7 +122,7 @@ export function guardStorageClient(client: AnyObj | null | undefined, getMode: (
       const fn = orig as (...a: any[]) => any;
       client[name] = new Proxy(fn, { apply: (t, thisArg, args) => apply(t, thisArg, args) });
       const o = ORIGINALS.get(client) ?? {}; o[name] = (...a: any[]) => fn.apply(client, a); ORIGINALS.set(client, o); wrappedAny = true;
-    } catch { /* AUDIT-ALLOW: a lazy or frozen test double that cannot be read or assigned is left unwrapped; guardStorageClient reports it by returning false */ }
+    } catch { stats.unwrappedMethods++; /* a lazy or frozen double that cannot be read or assigned is left unwrapped; counted in guardStats().unwrappedMethods and reflected in guardStorageClient's return */ }
   };
   wrapMethod('set', (t, th, [key, ...rest]) => rejecting(() => { check({ kind: 'KVS', key }, getMode()); return fenced(key, () => Reflect.apply(t, th, [key, ...rest])); }));
   wrapMethod('setSecret', (t, th, [key, ...rest]) => rejecting(() => { check({ kind: 'SECRET', key }, getMode()); return Reflect.apply(t, th, [key, ...rest]); }));

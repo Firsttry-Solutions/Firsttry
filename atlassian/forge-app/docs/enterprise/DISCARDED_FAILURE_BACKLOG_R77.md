@@ -3,7 +3,7 @@
 Status: RATCHETED BASELINE, generated from `atlassian/forge-app/tools/audit/v3_1/allowlists/silent_failure_ast_baseline_r77.json` (do not edit the table by hand: run
 `node tools/audit/v3_1/lib/silent_failure_ast_baseline.mjs --update` from `atlassian/forge-app`, then assess every new site; `tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts` fails on a new site, on growth, and on a stale document).
 
-Total sites: 221
+Total sites: 158
 
 ## What a "site" is, and what this list is NOT
 
@@ -23,8 +23,8 @@ and calls that do not touch the failure are not accounting.
 | Priority | Meaning | Sites |
 |---|---|---|
 | P0 | Confirmed defect fixed in this change (failing-first test) | 2 fixed, not in the baseline |
-| P1 | Evidence / export / deletion / licence / security / audit path, reachable from a manifest handler, no reviewed justification: could cause false completion, lost evidence, a wrong entitlement or a security decision if a caller mishandles the typed answer | 48 |
-| P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 41 |
+| P1 | Evidence / export / deletion / licence / security / audit path, reachable from a manifest handler, no reviewed justification: could cause false completion, lost evidence, a wrong entitlement or a security decision if a caller mishandles the typed answer | 0 |
+| P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 26 |
 | P3 | Stored-data read / index / resolver fallbacks, installation id, status tiles, telemetry and UI cosmetics, and code not reachable from a manifest handler | 112 |
 | P4 | Test-environment import fallbacks, standalone scripts, accepted detector false positive | 20 |
 
@@ -35,68 +35,71 @@ and calls that do not touch the failure are not accounting.
 | `src/infra/kvlock.ts` acquireLock, lost-race read-back | When the conditional take-over failed and the lock record then could not be read back, the failure was swallowed (`.catch(() => undefined)`) and the caller was told HELD, i.e. "another collection or deletion is running", which was never observed. | Read-back goes through `attempt()`; an unreadable record is `UNAVAILABLE`. Test `tests/runtime/silent_failure_controls_r77.test.ts` (fails on the previous code). File added to the hard scope list. |
 | `src/resolvers/ft_deleteSnapshots_v1.ts` tranche closure, progress record | The tranche resume-cursor record was deleted in a catch that ignored failure; if it survived, the tranche was still reported `TRANCHE_DELETED` although a stored record outlived the deletion. | Deleted through `attempt()`; a failure returns PARTIAL / FINALISE_FAILED and leaves the job open for the next run. Test in `tests/retention/protocol.test.ts` (fails on the previous code). |
 
-## P1: fix next (48)
+## Fixed from P1 in the SF-P1 change (48 sites removed from the baseline, none left)
 
-Each row: site (file, enclosing function, finding kind, shape) and consequence class.
+Each fix returns an explicit structured outcome (typed result / sentinel with a code) that is read by the caller or surfaced in the response; none adds a waiver or touches the detector. Failing-first tests are named.
 
-| Site | Shape | Consequence class |
+| Site (function) | Outcome now | Test |
 |---|---|---|
-| `src/domain/enterprise/auditRetention.ts` parseRetentionStats (CATCH) `1` | EMPTY_HANDLER | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/campaigns/priorityIndex.ts` verifyShard (CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/campaigns/service.ts` assignItem (PROMISE_CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/campaigns/service.ts` createCampaignAs (PROMISE_CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/legacyMonitoringInventory.ts` inventoryLegacyMonitoringConfig (CATCH) `1` | CONSTANT_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/domain/enterprise/remediationHistory/history.ts` verifyAttributionBound (PROMISE_CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/infra/enterprise/actors.ts` prepare (CATCH) `1` | EMPTY_HANDLER | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/attributionMigrationService.ts` migrateOne (PROMISE_CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/auditCallSite.ts` withMandatoryAudit (PROMISE_CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/auditStore.ts` append (CATCH) `1` | NON_ACCOUNTING_STATEMENTS | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/auditStore.ts` clearIntent (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/auditStore.ts` countPending (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/auditStore.ts` headAsOf (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/auditStore.ts` pendingCountOrNull (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/auditStore.ts` scrubAttribution (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/customerVerificationPolicy.ts` changeAttributionSealingOf (CATCH) `1` | CONSTANT_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/customerVerificationPolicy.ts` proposeVerificationPolicy (CATCH) `1` | NON_ACCOUNTING_STATEMENTS | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/customerVerificationPolicy.ts` proposeVerificationPolicy (CATCH) `2` | NON_ACCOUNTING_STATEMENTS | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/deletionVerification.ts` count (CATCH) `1` | CONSTANT_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/deletionVerification.ts` countAuthorisedRunKeys (CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/deletionVerification.ts` countSecretsPresent (CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/deletionVerification.ts` directVerifyKeys (CATCH) `1` | CONSTANT_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/deletionVerification.ts` enumeratePopulation (PROMISE_THEN_REJECTION) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/deps.ts` attribution (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/exportSource.ts` load (CATCH) `1` | EMPTY_HANDLER | EVIDENCE / EXPORT |
-| `src/infra/enterprise/freeTextRedactionService.ts` resumePendingRedactions (PROMISE_CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/identityWiring.ts` identityErasureExtras (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/identityWiring.ts` signer (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/licenseApiAdapter.ts` hold (CATCH) `1` | EMPTY_RETURN | LICENCE / ENTITLEMENT |
-| `src/infra/enterprise/packCoverageWiring.ts` chainSegmentReader (CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/packCoverageWiring.ts` createPackCoverageDeps (CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/packCoverageWiring.ts` createSigningKeyView (PROMISE_CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/packCoverageWiring.ts` migrationPending (CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/packCoverageWiring.ts` packHeadsReader (PROMISE_CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/packCoverageWiring.ts` packHeadsReader (PROMISE_CATCH) `2` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/packCoverageWiring.ts` signingMaterial (CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/enterprise/remediationActorErasure.ts` unattributeRecordKey (CATCH) `1` | EMPTY_RETURN | AUDIT / IDENTITY / ERASURE |
-| `src/infra/enterprise/shardedEvidenceDocument.ts` evidenceDocument (CATCH) `1` | EMPTY_RETURN | EVIDENCE / EXPORT |
-| `src/infra/retention.ts` purgeExpiredSnapshots (CATCH) `1` | LOG_ONLY | RETENTION / DELETION CONFIRMATION / LOCK |
-| `src/resolvers/ft_deleteSnapshots_v1.ts` directLite (CATCH) `1` | NON_ACCOUNTING_STATEMENTS | DELETION PATH |
-| `src/resolvers/ft_deleteSnapshots_v1.ts` handle (CATCH) `1` | EMPTY_RETURN | DELETION PATH |
-| `src/resolvers/ft_deleteSnapshots_v1.ts` keyStore (CATCH) `1` | EMPTY_RETURN | DELETION PATH |
-| `src/resolvers/ft_deleteSnapshots_v1.ts` pass (CATCH) `1` | NON_ACCOUNTING_STATEMENTS | DELETION PATH |
-| `src/resolvers/ft_deleteSnapshots_v1.ts` verifyStage (CATCH) `1` | NON_ACCOUNTING_STATEMENTS | DELETION PATH |
-| `src/resolvers/ft_deleteSnapshots_v1.ts` verifyStage (CATCH) `2` | NON_ACCOUNTING_STATEMENTS | DELETION PATH |
-| `src/security/resolveTenantKey.ts` resolveTenantKeyOrNull (CATCH) `1` | EMPTY_RETURN | SECURITY / AUTH |
-| `src/shared/snapshotIntegrity.ts` computeSnapshotIntegrityHash (CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
-| `src/trust/proofBundleReader.ts` findLatestProofBundleDir (CATCH) `1` | EMPTY_RETURN | EVIDENCE / INTEGRITY / EXPORT SOURCE |
+| `infra/retention.ts` purgeExpiredSnapshots | `purgeExpiredSnapshotsOutcome` returns `{status:'OK'\|'FAILED', removed, code?}`; the access-scan resolver consumes it (warn marker on FAILED); the count wrapper is unchanged | `tests/retention/purge_outcome_sf_r77.test.ts` |
+| `infra/enterprise/auditStore.ts` append | the dead `unattributed` flag is now returned (`unattributed: true` on an APPENDED result whose binding failed) | `tests/runtime/auditAppendUnattributedSfR77.test.ts` |
+| `infra/enterprise/auditStore.ts` clearIntent, countPending, pendingCountOrNull, headAsOf | `clearIntent` returns `{ok}\|{ok:false, code:'INTENT_NOT_CLEARED'}`; the pending counters and `headAsOf` are built on typed outcomes (public null contract unchanged) | `tests/runtime/auditStoreSilentFailureSfR77.test.ts` |
+| `infra/enterprise/auditStore.ts` scrubAttribution | an unparseable link cell is counted as `unreadable` (added to the erasure job's conflicts) instead of skipped silently | same test |
+| `infra/enterprise/auditCallSite.ts` withMandatoryAudit | when the FAILED event could not be persisted the intent is KEPT so reconcile records it (previously it was cleared, losing the event) | same test |
+| `infra/enterprise/licenseApiAdapter.ts` hold | a failed cooldown extension after HTTP 429 is reported in the reason (`HTTP_429_COOLDOWN_NOT_EXTENDED`) | `tests/domain/enterprise/licenceHoldFailureSfR77.test.ts` |
+| `resolvers/ft_deleteSnapshots_v1.ts` keyStore, handle | the dead `keyStoreError` / `signingInfoError` stores are gone; the preview returns `receiptSigningUnavailableCode` (from the key store, `info()` or `readError()`) | `tests/runtime/deleteSnapshotsSilentFailureSfR77.test.ts` |
+| `resolvers/ft_deleteSnapshots_v1.ts` directLite, pass, verifyStage x2 | failed re-deletes (`redeleteFailed`, `lateDeleteFailed`) and failed verification-state saves (`stateSaved:false`, `stateSaveCode`) are carried in the response; receipts are unchanged | `tests/runtime/deleteVerifyFailuresSfR77.test.ts` |
+| `security/resolveTenantKey.ts` resolveTenantKeyOrNull | `resolveTenantKeyOutcome` returns `{ok:false, code}` | `tests/security/silentFailureOutcomesSfR77.test.ts` |
+| `shared/snapshotIntegrity.ts` computeSnapshotIntegrityHash | `computeSnapshotIntegrityOutcome` returns `{ok:false, code}` | same test |
+| `infra/enterprise/exportSource.ts` load | a signing key that cannot be READ yields unsigned reason `SIGNING_KEY_READ_FAILED` (was the generic no-key reason); a key-history write failure and unreadable ledger heads / pending counters are returned as `diagnostics` of the load result | `tests/domain/enterprise/reporting/runtimeE/exportSourceCoverage.test.ts` |
+| `infra/enterprise/deletionVerification.ts` count, countSecretsPresent, countAuthorisedRunKeys, directVerifyKeys, enumeratePopulation | `*Outcome` forms carry codes; `PopulationCounts.codes` names unenumerable families; `directVerifyKeys` returns `unreadable` | `tests/mutation_controls/deletionVerificationSfR77.test.ts` |
+| `infra/enterprise/customerVerificationPolicy.ts` changeAttributionSealingOf, proposeVerificationPolicy x2 | an unreadable link store is `UNREADABLE` (public attribution mapping unchanged); an orphan link that could not be erased is reported (`ORPHAN_LINK_NOT_ERASED` / `orphanLinkNotErased` on the thrown error) | `tests/runtime/verificationPolicySilentFailureSfR77.test.ts` |
+| `infra/enterprise/packCoverageWiring.ts` migrationPending, packHeadsReader x2, chainSegmentReader, createPackCoverageDeps, signingMaterial, createSigningKeyView | heads reader returns `unknown` codes; chain reader returns `{unavailable:'CHAIN_SEGMENT_READ_FAILED'}` (the section reason in the signed manifest); `signingMaterial` propagates a read failure; `packCoverageDepsOutcome` explains missing deps; key view marks a throwing key store KEY_UNREADABLE | `tests/runtime/packCoverageWiringSilentFailureSfR77.test.ts` |
+| `infra/enterprise/remediationActorErasure.ts` unattributeRecordKey | an unparseable record cell is counted in `recordsUnreadable` | `tests/runtime/actorErasureUnreadableRecordSfR77.test.ts` |
+| `infra/enterprise/freeTextRedactionService.ts` resumePendingRedactions | a failed item resume is an explicit UNREADABLE result (counted as still pending; behaviour unchanged) | existing redaction suites |
+| `infra/enterprise/shardedEvidenceDocument.ts` evidenceDocument | `evidenceDocumentOutcome` returns `{ok:false, code}` | `tests/runtime/shardedEvidenceOutcomeSfR77.test.ts` |
+| `domain/enterprise/auditRetention.ts` parseRetentionStats | `parseRetentionStatsOutcome` returns `OK`/`ABSENT`/`UNREADABLE` with `STATS_SHAPE_INVALID` / `STATS_UNPARSEABLE`; the old function is a wrapper | `tests/runtime/silentFailureRemainingP1SfR77.test.ts` |
+| `domain/enterprise/campaigns/priorityIndex.ts` verifyShard | `verifyShardOutcome` returns `{ok:false, code:'SHARD_ABSENT'\|'SHARD_UNPARSEABLE'\|'SHARD_INVALID'}`; the old function is a wrapper | same test |
+| `domain/enterprise/campaigns/service.ts` createCampaignAs, assignItem | a throwing attribution `prepare` is `PREPARE_FAILED` and fails closed as `ATTRIBUTION_STORE_UNAVAILABLE` (reason `ATTRIBUTION_PREPARE_FAILED` on create) | `tests/domain/enterprise/campaigns/fingerprintFailClosedR77.test.ts` (existing) |
+| `domain/enterprise/legacyMonitoringInventory.ts` inventoryLegacyMonitoringConfig | a value whose size cannot be measured reports shape `UNPARSEABLE` | same new test |
+| `domain/enterprise/remediationHistory/history.ts` verifyAttributionBound | a key store that throws yields `ATTRIBUTION_UNVERIFIED` | existing remediation history suites |
+| `infra/enterprise/actors.ts` prepare | returns `{status:'PREPARED'\|'SKIPPED'}` or `{status:'FAILED', code}` | same new test |
+| `infra/enterprise/attributionMigrationService.ts` migrateOne | an unreadable sealed key is `SKIP:BINDING_KEY_UNAVAILABLE` and is not verified against a null key | existing migration suites |
+| `infra/enterprise/deps.ts` attribution | `attributionWriterOutcome` returns `READY` or `FAILED` with a code | existing wiring suites |
+| `infra/enterprise/identityWiring.ts` identityErasureExtras, signer | `identityErasureExtrasOutcome` returns `READY` / `NOT_CONFIGURED` / `FAILED` with a code; signer distinguishes `NO_KEY` from `FAILED` | same new test |
+| `trust/proofBundleReader.ts` findLatestProofBundleDir | `findLatestProofBundleDirOutcome` returns `FOUND` / `NONE` / `FAILED` with a code; the old function is a wrapper | same new test |
 
-Full consequence text per site is in the baseline JSON (`consequence`). Highest-value first fixes inside P1: (1) ft_deleteSnapshots_v1.ts: carry the attempt() codes of the best-effort listing, the progress cursor and the signing-key lookups into the response / receipt notes and delete the dead `keyStoreError` / `signingInfoError` stores (the listOptional comment promises receipt notes that do not exist); (2) infra/retention.ts purgeExpiredSnapshots: return a structured outcome and have the caller report a failed purge; (3) auditStore.append: report an event whose attribution binding failed instead of a dead `unattributed` flag; (4) licenseApiAdapter / licenceEvidence: surface the cache failure code on the answer.
+## P1 (0)
 
-## P2 (41)
+No site is left at priority P1. The ratchet still requires every P1 file path to be listed here when a P1 site reappears (a new site gets no priority and fails the ratchet).
+
+Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not carried into receipt notes yet.
+
+## Fixed from P2 (15 sites removed from the baseline)
+
+| Site (function) | Outcome now | Test |
+|---|---|---|
+| `core/audit_snapshot/generateTrustSnapshot.ts` generateTrustSnapshot (Phase 4 read) | an unreadable timeline is the issue `PHASE4_TIMELINE_READ_FAILED` (was reported as a missing snapshot) | `tests/runtime/silentFailureP2SnapshotSfR77.test.ts` |
+| `jobs/v565/snapshotMasterEnqueueAdapter.ts` enqueueSnapshotMaster | when the FAILED job status cannot be written the thrown error carries `jobStatus=FAILED_NOT_WRITTEN` | same test |
+| `infra/enterprise/auditStore.ts` readEntry | `readEntryOutcome` separates ABSENT from UNREADABLE; replay reports `MARKER_EVENT_UNREADABLE` and the head-as-of search `ENTRY_UNREADABLE` (the old codes stay for a missing cell) | `tests/runtime/auditStoreSilentFailureSfR77.test.ts` |
+| `infra/enterprise/remediationHistoryReader.ts` readLedger | an unreadable ledger cell makes the item UNAVAILABLE (was read as an item without a ledger) | `tests/runtime/silentFailureP2ReadersSfR77.test.ts` |
+| `status/collectSnapshotCore.ts` collectSnapshotCore (error record) | a failed run whose error record could not be stored throws with `errorPersisted:false` | same test |
+| `phase4/timeline.ts` detectChanges, updateSchedulerState, updateMetricsSnapshot | `detectChangesOutcome` returns `{ok:false, code}` (the scheduler records a failed run instead of "no changes"); the two writers return `{saved:false, code}`; an unsaved metrics baseline marks the run `PHASE4_METRICS_SNAPSHOT_NOT_SAVED` | `tests/runtime/silentFailureP2StorageSfR77.test.ts` |
+| `phase6/distributed_lock.ts` release | returns `{released, code?}` (a failed delete or a lock not held is visible) | same test |
+| `phase6/snapshot_storage.ts` storageListByPrefix, listRuns, listSnapshots | `storageListByPrefixOutcome`; list results carry `list_error` (empty list is not proof of absence) and `unreadable_items` | same test |
+| `infra/storageWriteGuard.ts` wrapMethod | a method that cannot be wrapped is counted in `guardStats().unwrappedMethods` | same test |
+| `infra/enterprise/licenseApiAdapter.ts` safeGet, safeSet | cache read/write faults are appended to the answer's reason (`:CACHE_READ_FAILED`, `:CACHE_WRITE_FAILED`); a healthy cache changes nothing | same test |
+
+## Behaviour change: snapshot run listing (found while fixing P2)
+
+`SnapshotRunStorage.listRuns` built its listing prefix with an empty key segment (`getSnapshotRunKey(tenant, '')`), which the key builder rejects, so it always returned an empty list and the "already ran" idempotency check of `scheduled/snapshot_daily.ts` and `snapshot_weekly.ts` could never see a stored run.
+Reachability: `snapshot_daily`, `snapshot_weekly` and `scheduler_daily_dispatcher` are NOT referenced by the shipped `manifest.yml` (its only scheduled trigger is the enterprise collection pump) nor imported by any shipped entry module; they are reachable only from non-shipped legacy code and tests.
+Fix: a tenant-bound prefix builder (`getSnapshotRunKeyPrefix`, same style as `getSnapshotKeyPrefix`). A second same-day (or same-week) run is now skipped with `skipped: 'ALREADY_RAN'`. When the listing itself fails (`list_error`), the handlers record `IDEMPOTENCY_CHECK_UNAVAILABLE` (warning plus `idempotencyCheck` / `idempotencyCode` in the result) and run anyway: capturing evidence beats silently missing it, and a duplicate run is keyed. Test: `tests/runtime/snapshotIdempotencyListRunsSfR77.test.ts`.
+
+## P2 (26)
 
 | Site | Shape | Note |
 |---|---|---|
-| `src/core/audit_snapshot/generateTrustSnapshot.ts` generateTrustSnapshot `#1` | EMPTY_HANDLER | EVIDENCE COMPLETENESS |
 | `src/domain/enterprise/campaigns/priorityIndex.ts` parseManifest `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/exceptions/ledgerStore.ts` decodeCursor `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/identityErasure.ts` parseErasureState `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
@@ -110,33 +113,19 @@ Full consequence text per site is in the baseline JSON (`consequence`). Highest-
 | `src/infra/enterprise/actors.ts` stable `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/attributionStore.ts` get `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/auditStore.ts` parsePending `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
-| `src/infra/enterprise/auditStore.ts` readEntry `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/changesService.ts` readDesc `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/decisionLinkMigrationService.ts` peekKey `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/extendedDatasetCollector.ts` body `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/freeTextDiscovery.ts` parse `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/identityConsentStore.ts` readConsentSafe `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/inventoryService.ts` read `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
-| `src/infra/enterprise/licenseApiAdapter.ts` safeGet `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
-| `src/infra/enterprise/licenseApiAdapter.ts` safeSet `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/policyUpgradeService.ts` readDecision `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/provisionedSigningSeed.ts` provisionedFingerprint `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/remediationActorErasure.ts` safeParse `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
-| `src/infra/enterprise/remediationHistoryReader.ts` readLedger `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
-| `src/infra/storageWriteGuard.ts` wrapMethod `#1` | EMPTY_HANDLER | reviewed AUDIT-ALLOW reason present in source |
-| `src/jobs/v565/snapshotMasterEnqueueAdapter.ts` enqueueSnapshotMaster `#1` | EMPTY_HANDLER | SCHEDULING / PIPELINE STATE |
-| `src/phase4/timeline.ts` detectChanges `#1` | EMPTY_RETURN | STORED-DATA READ / INDEX |
-| `src/phase4/timeline.ts` updateMetricsSnapshot `#1` | LOG_ONLY | STORED-DATA READ / INDEX |
-| `src/phase4/timeline.ts` updateSchedulerState `#1` | LOG_ONLY | STORED-DATA READ / INDEX |
-| `src/phase6/distributed_lock.ts` release `#1` | LOG_ONLY | STORED-DATA READ / INDEX |
-| `src/phase6/snapshot_storage.ts` listRuns `#1` | LOG_ONLY | STORED-DATA READ / INDEX |
-| `src/phase6/snapshot_storage.ts` listSnapshots `#1` | LOG_ONLY | STORED-DATA READ / INDEX |
-| `src/phase6/snapshot_storage.ts` storageListByPrefix `#1` | EMPTY_RETURN | STORED-DATA READ / INDEX |
 | `src/resolvers/ft_deleteSnapshots_v1.ts` listOptional `#1` | EMPTY_HANDLER | reviewed AUDIT-ALLOW reason present in source |
 | `src/resolvers/ft_deleteSnapshots_v1.ts` runBatchCore `#1` | EMPTY_HANDLER | reviewed AUDIT-ALLOW reason present in source |
 | `src/resolvers/ft_runAccessIntelligence_v1.ts` handler `#1` | EMPTY_HANDLER | reviewed AUDIT-ALLOW reason present in source |
 | `src/status/collectSnapshotCore.ts` collectSnapshotCore `#1` | EMPTY_HANDLER | COLLECTION STATUS |
-| `src/status/collectSnapshotCore.ts` collectSnapshotCore `#2` | LOG_ONLY | COLLECTION STATUS |
 
 ## P3 (112 sites in 48 files)
 

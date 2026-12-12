@@ -128,11 +128,17 @@ export function validateRetentionRecord(v: unknown): { ok: true; value: AuditRet
   if (o.changedAtUtc !== null && (typeof o.changedAtUtc !== 'string' || Number.isNaN(Date.parse(o.changedAtUtc)))) return { ok: false, error: 'TIME' };
   return { ok: true, value: Object.freeze({ seq: o.seq as number, ttlDays: s.value.ttlDays, cap: s.value.cap, changedAtUtc: o.changedAtUtc as string | null }) };
 }
-export function parseRetentionStats(text: string | null): RetentionStats {
-  if (text === null) return EMPTY_RETENTION_STATS;
-  try { const o = JSON.parse(text); if (o && Number.isInteger(o.droppedByCap) && o.droppedByCap >= 0 && Number.isInteger(o.droppedByAge) && o.droppedByAge >= 0 && (o.lastTrimAtUtc === null || typeof o.lastTrimAtUtc === 'string')) return Object.freeze({ droppedByCap: o.droppedByCap, droppedByAge: o.droppedByAge, lastTrimAtUtc: o.lastTrimAtUtc }); } catch { /* unreadable: counted as none, never invented */ }
-  return EMPTY_RETENTION_STATS;
+export type RetentionStatsOutcome = { status: 'OK' | 'ABSENT'; stats: RetentionStats } | { status: 'UNREADABLE'; code: string; stats: RetentionStats };
+/** Structured form: an unreadable or malformed counters cell is UNREADABLE with a code (the counters then fall back to the explicit empty counters, never invented). */
+export function parseRetentionStatsOutcome(text: string | null): RetentionStatsOutcome {
+  if (text === null) return { status: 'ABSENT', stats: EMPTY_RETENTION_STATS };
+  try {
+    const o = JSON.parse(text);
+    if (o && Number.isInteger(o.droppedByCap) && o.droppedByCap >= 0 && Number.isInteger(o.droppedByAge) && o.droppedByAge >= 0 && (o.lastTrimAtUtc === null || typeof o.lastTrimAtUtc === 'string')) return { status: 'OK', stats: Object.freeze({ droppedByCap: o.droppedByCap, droppedByAge: o.droppedByAge, lastTrimAtUtc: o.lastTrimAtUtc }) };
+    return { status: 'UNREADABLE', code: 'STATS_SHAPE_INVALID', stats: EMPTY_RETENTION_STATS };
+  } catch (parseError) { return { status: 'UNREADABLE', code: parseError instanceof Error ? 'STATS_UNPARSEABLE' : 'STATS_UNREADABLE', stats: EMPTY_RETENTION_STATS }; }
 }
+export function parseRetentionStats(text: string | null): RetentionStats { return parseRetentionStatsOutcome(text).stats; }
 
 /** R77: what a PROPOSED setting would truly deliver at the observed rate (null rate: an upper bound). `satisfiesTtl` is false when the cap, not the age limit, decides: the proposal is flagged with this value, never advertised as its configured age. */
 export function projectEffective(s: AuditRetentionSettings, eventsPerDay: number | null): { effectiveDays: number; isUpperBound: boolean; bindingLimit: 'CAP' | 'TTL' | 'NONE_OBSERVED'; satisfiesTtl: boolean | null } {
