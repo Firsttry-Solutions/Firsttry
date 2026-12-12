@@ -76,6 +76,7 @@ export function renderPolicyUpgradePanel(h: PolicyUpgradeHandlers): { root: HTML
       return;
     }
     body.appendChild(el('p', { 'data-ft-pu-summary': '1', style: 'margin:4px 0;font-size:13px;' }, str(d.summary, 500)));
+    if (d.declineRecordStatus === 'UNREADABLE') body.appendChild(el('p', { 'data-ft-pu-decline-unreadable': '1', role: 'status', style: 'margin:4px 0;font-size:12px;' }, 'An earlier decision on this update is stored but could not be read, so the update is shown again.'));
     body.appendChild(el('p', { style: 'margin:4px 0;font-size:12px;' }, `Your selected policy: ${label} (digest ${short(sel.contentHash)}). Latest FirstTry policy digest ${short(lat.contentHash)}. Security checks your selected version does not include:`));
     body.appendChild(ruleList(d.missingRules));
     const row = el('div', { role: 'group', 'aria-label': 'Policy update actions' });

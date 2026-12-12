@@ -62,28 +62,12 @@
    "reason": "probe-key cleanup only; the probe verdict above is already computed from the read-back and a leftover nonce key is harmless"
   },
   {
-   "file": "src/infra/enterprise/changesService.ts",
-   "reason": "an unreadable or expired run is reported by every caller as BASELINE_NOT_READABLE or RUN_NOT_READABLE and is never compared"
-  },
-  {
-   "file": "src/infra/enterprise/accessIntelService.ts",
-   "reason": "an unreadable run is returned to the caller as NOT_COMPARABLE with reason RUN_NOT_READABLE and is never compared"
-  },
-  {
-   "file": "src/infra/enterprise/accessIntelService.ts",
-   "reason": "an unreadable run is counted in the unreadable total and reported by the caller, never silently dropped"
-  },
-  {
    "file": "src/resolvers/enterprise/modules/collection.ts",
    "reason": "a failed read of the newest committed run leaves the preflight on the scheduled-run status already computed above; no run is claimed"
   },
   {
    "file": "src/infra/enterprise/decisionLinkMigrationService.ts",
    "reason": "an unreadable binding key is treated as absent; the caller then calls getOrCreate and returns SKIP:BINDING_KEY_UNAVAILABLE on failure"
-  },
-  {
-   "file": "src/infra/enterprise/policyUpgradeService.ts",
-   "reason": "a malformed stored decision cell is not a decision record; the same null is returned for an invalid or mismatching record (no decision found)"
   },
   {
    "file": "src/infra/enterprise/provisionedSigningSeed.ts",

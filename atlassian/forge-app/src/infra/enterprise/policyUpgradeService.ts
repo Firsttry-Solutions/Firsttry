@@ -44,6 +44,8 @@ export interface UpgradeState {
   readonly diff: PolicyDiff | null;
   readonly notice: NoticeState;
   readonly declined: { readonly decidedAtUtc: string } | null;
+  /** UNREADABLE: a stored decline record exists but is damaged, so whether this offer was declined is unknown (the offer is shown again). */
+  readonly declineRecord?: 'UNREADABLE';
 }
 
 const decisionRecordKey = (decision: UpgradeDecision, selectionHash: string, offeredHash: string): { key: string; recordId: string; idempotencyKey: string } => {
@@ -51,17 +53,19 @@ const decisionRecordKey = (decision: UpgradeDecision, selectionHash: string, off
   const recordId = deriveRecordId('POLICY_EVAL', idempotencyKey);
   return { key: recordKey('POLICY_EVAL', recordId), recordId, idempotencyKey };
 };
-async function readDecision(kv: KvStore, decision: UpgradeDecision, selectionHash: string, offeredHash: string): Promise<GovernanceRecord | null> {
+type DecisionRead = { status: 'FOUND'; record: GovernanceRecord } | { status: 'ABSENT' } | { status: 'UNREADABLE'; code: 'DECISION_CELL_MALFORMED' | 'DECISION_RECORD_INVALID' };
+/** A decision cell that exists but is not a valid record of this exact decision is UNREADABLE (never reported as "no decision"). */
+async function readDecisionOutcome(kv: KvStore, decision: UpgradeDecision, selectionHash: string, offeredHash: string): Promise<DecisionRead> {
   const k = decisionRecordKey(decision, selectionHash, offeredHash);
-  const cell = await kv.get(k.key); if (cell === undefined) return null;
-  let raw: unknown = cell; if (typeof cell === 'string') { try { raw = JSON.parse(cell); } catch {
-    // AUDIT-ALLOW: a malformed stored decision cell is not a decision record; the same null is returned for an invalid or mismatching record (no decision found)
-    return null;
-  } }   // R77 ATTR: an erased (unattributed) record is rewritten as a canonical JSON string
+  const cell = await kv.get(k.key); if (cell === undefined) return { status: 'ABSENT' };
+  let raw: unknown = cell; if (typeof cell === 'string') { try { raw = JSON.parse(cell); } catch { return { status: 'UNREADABLE', code: 'DECISION_CELL_MALFORMED' }; } }   // R77 ATTR: an erased (unattributed) record is rewritten as a canonical JSON string
   const v = validateGovernanceRecord(raw);
-  if (!v.ok || v.value.recordId !== k.recordId || v.value.kind !== 'POLICY_EVAL') return null;
+  if (!v.ok || v.value.recordId !== k.recordId || v.value.kind !== 'POLICY_EVAL') return { status: 'UNREADABLE', code: 'DECISION_RECORD_INVALID' };
   const p = v.value.payload as { event?: unknown; decision?: unknown };
-  return p.event === UPGRADE_DECISION_EVENT && p.decision === decision ? v.value : null;
+  return p.event === UPGRADE_DECISION_EVENT && p.decision === decision ? { status: 'FOUND', record: v.value } : { status: 'UNREADABLE', code: 'DECISION_RECORD_INVALID' };
+}
+async function readDecision(kv: KvStore, decision: UpgradeDecision, selectionHash: string, offeredHash: string): Promise<GovernanceRecord | null> {
+  const o = await readDecisionOutcome(kv, decision, selectionHash, offeredHash); return o.status === 'FOUND' ? o.record : null;
 }
 
 /** Read-only. Never throws for an unreadable selection (that is EXPLICIT_UNRESOLVED, with the evaluation's own fallback reason). */
@@ -72,9 +76,9 @@ export async function readUpgradeState(kv: KvStore, latest: PolicyVersion = late
   const selection = cur.status === 'OK' ? cur.selection : null;
   if (classification !== 'EXPLICIT') return { classification, selectionStatus: cur.status, selectionSeq: selection?.seq ?? null, selectionHash: selection?.contentHash ?? null, resolved, selection, latest, diff: null, notice: 'NONE', declined: null };
   const diff = diffPolicies(resolved.policy, latest);
-  const declinedRec = diff.upgradeAvailable && selection ? await readDecision(kv, 'DECLINE', selection.contentHash, latest.contentHash) : null;
-  const declined = declinedRec ? { decidedAtUtc: declinedRec.createdAtUtc } : null;
-  return { classification, selectionStatus: 'OK', selectionSeq: selection?.seq ?? null, selectionHash: selection?.contentHash ?? null, resolved, selection, latest, diff, notice: noticeStateOf({ classification, diff, declinedThisOffer: declined !== null }), declined };
+  const declineRead: DecisionRead = diff.upgradeAvailable && selection ? await readDecisionOutcome(kv, 'DECLINE', selection.contentHash, latest.contentHash) : { status: 'ABSENT' };
+  const declined = declineRead.status === 'FOUND' ? { decidedAtUtc: declineRead.record.createdAtUtc } : null;
+  return { classification, selectionStatus: 'OK', selectionSeq: selection?.seq ?? null, selectionHash: selection?.contentHash ?? null, resolved, selection, latest, diff, notice: noticeStateOf({ classification, diff, declinedThisOffer: declined !== null }), declined, ...(declineRead.status === 'UNREADABLE' ? { declineRecord: 'UNREADABLE' as const } : {}) };
 }
 
 const ruleLine = (r: PolicyDiff['added'][number]) => ({ ruleId: r.ruleId, ruleVersion: r.ruleVersion, severity: r.severity, title: r.title, summary: r.summary, indicative: r.indicative });
@@ -91,6 +95,7 @@ export function noticeView(st: UpgradeState) {
     severityChanges: st.diff ? [...st.diff.severityChanges] : [],
     customisedRuleIds: st.diff ? [...st.diff.customisedRuleIds] : [],
     declinedAtUtc: st.declined ? st.declined.decidedAtUtc : null,
+    declineRecordStatus: st.declineRecord ?? null,   // UNREADABLE: a damaged stored decline; the offer is shown again
     summary: summaryText(st),
   };
 }

@@ -156,6 +156,11 @@ export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; na
 }
 
 /** The deep descriptor of a run: the committed descriptor plus the evaluated projects' permission facts, so the EXISTING drift engine compares grants as well as projects and accounts. */
+export type DeepDescriptorOutcome = { status: 'OK'; descriptor: CommittedEvidenceDescriptor } | { status: 'UNREADABLE'; code: 'RUN_NOT_READABLE' };
+/** A run whose chunks expired, no longer verify or are missing is UNREADABLE (typed, so the caller reports it and never compares it). */
+export async function deepDescriptorOutcome(kv: KvStore, runId: string, nowIso: string): Promise<DeepDescriptorOutcome> {
+  try { const d = await deepDescriptor(kv, runId, nowIso); return d ? { status: 'OK', descriptor: d } : { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; } catch { return { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; }
+}
 export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string): Promise<CommittedEvidenceDescriptor | null> {
   const base = await descriptorOfRun(kv, runId, nowIso); if (!base) return null;
   const snap = await materializeShardedSnapshot(kv, runId); if (snap.status !== 'OK') return null;
@@ -195,7 +200,7 @@ async function deepDrift(kv: KvStore, nowIso: string) {
   const newer = deep[0], older = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext);
   if (!older) return { status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', deepRuns: deep.length };
   // A run whose stored chunks expired or no longer verify must not turn the whole view into an error: it is reported as not readable and nothing is compared.
-  const read = async (runId: string) => { try { return await deepDescriptor(kv, runId, nowIso); } catch { return null; } };
+  const read = async (runId: string) => { const o = await deepDescriptorOutcome(kv, runId, nowIso); return o.status === 'OK' ? o.descriptor : null; };
   const a = await read(older.rec.runId), b = await read(newer.rec.runId);
   if (!a || !b) return { status: 'NOT_AVAILABLE' as const, reason: 'RUN_NOT_READABLE', deepRuns: deep.length };
   const d = computeDrift(a, b);
