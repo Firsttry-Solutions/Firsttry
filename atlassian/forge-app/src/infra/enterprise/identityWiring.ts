@@ -23,6 +23,11 @@ export function identityErasureExtrasOutcome(a: { secrets: SecretPort | undefine
   const sc = scopeDigestOutcome(a.installationId); if ('code' in sc) return { status: 'FAILED', code: sc.code };
   return { status: 'READY', extras: identityErasureExtras(a) };
 }
+export type ReceiptSignerOutcome = { status: 'READY'; sign: (d: string) => ReturnType<typeof signRedaction> } | { status: 'NO_KEY' } | { status: 'FAILED'; code: string };
+/** Structured form of the receipt signer: NO_KEY (nothing provisioned) is distinct from FAILED (the key store could not be read or provisioned). */
+export async function receiptSignerOutcome(receiptKeys: { prepare(): Promise<unknown>; load(): Promise<{ seedHex: string; generation: number } | null | undefined> }, scope: string): Promise<ReceiptSignerOutcome> {
+  try { await receiptKeys.prepare(); const m = await receiptKeys.load(); return m ? { status: 'READY', sign: (d: string) => signRedaction(d, scope, m.seedHex, m.generation) } : { status: 'NO_KEY' }; } catch (signerError) { return { status: 'FAILED', code: errorFields(signerError).errorCode || 'SIGNING_KEY_READ_FAILED' }; }
+}
 export function identityErasureExtras(a: { secrets: SecretPort | undefined; random: RandomPort; kv: KvStore; installationId: string | null; nowMs: () => number }): IdentityExtras {
   if (!a.secrets || a.installationId === null) return {};
   const sc = scopeDigestOutcome(a.installationId); if ('code' in sc) return {};   // identityErasureExtrasOutcome names the code
@@ -31,6 +36,6 @@ export function identityErasureExtras(a: { secrets: SecretPort | undefined; rand
   const writer = createAttributionWriter(scope, createSlotLinkStore(a.kv), keys);
   const receiptKeys = createReceiptKeyStore(a.secrets, a.random);
   const signer = async () => { const o = await signerOutcome(); return o.status === 'READY' ? o.sign : null; };
-  const signerOutcome = async (): Promise<{ status: 'READY'; sign: (d: string) => ReturnType<typeof signRedaction> } | { status: 'NO_KEY' } | { status: 'FAILED'; code: string }> => { try { await receiptKeys.prepare(); const m = await receiptKeys.load(); return m ? { status: 'READY', sign: (d: string) => signRedaction(d, scope, m.seedHex, m.generation) } : { status: 'NO_KEY' }; } catch (signerError) { return { status: 'FAILED', code: errorFields(signerError).errorCode || 'SIGNING_KEY_READ_FAILED' }; } };
+  const signerOutcome = () => receiptSignerOutcome(receiptKeys, scope);
   return { bindingKeys: keys, scopeDigest: scope, transform: { kv: a.kv, ckv: createCampaignKv(a.kv), nowMs: a.nowMs, writer, signer } };
 }

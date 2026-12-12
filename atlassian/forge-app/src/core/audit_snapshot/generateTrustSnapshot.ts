@@ -53,10 +53,11 @@ export async function generateTrustSnapshot(cloudId: string, clock: Clock = Syst
 
     // Load Phase 4 timeline (append-only)
     let phase4Timeline: any = null;
+    let phase4ReadFailed = false;
     try {
       phase4Timeline = await getTimeline(cloudId);
     } catch {
-      // Phase 4 may not be available yet
+      phase4ReadFailed = true;   // reported below as a read failure, distinct from "not available yet"
     }
 
     // Track which phases are present
@@ -91,8 +92,8 @@ export async function generateTrustSnapshot(cloudId: string, clock: Clock = Syst
     if (!phase4Timeline) {
       issues.push({
         source: 'phase4',
-        reason: 'Latest snapshot not available.',
-        errorCode: 'MISSING_PHASE_SNAPSHOT',
+        reason: phase4ReadFailed ? 'Timeline could not be read.' : 'Latest snapshot not available.',
+        errorCode: phase4ReadFailed ? 'PHASE4_TIMELINE_READ_FAILED' : 'MISSING_PHASE_SNAPSHOT',
       });
     }
 

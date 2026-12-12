@@ -310,7 +310,6 @@
    "src/infra/enterprise/campaignEvidence.ts": 1,
    "src/infra/enterprise/exportSource.ts": 1,
    "src/infra/enterprise/remediationActorErasure.ts": 1,
-   "src/resolvers/enterprise/modules/auditorAccess.ts": 1,
    "src/resolvers/enterprise/modules/collection.ts": 1,
    "src/resolvers/enterprise/modules/inventory.ts": 1,
    "src/resolvers/enterprise/modules/remediation.ts": 1,

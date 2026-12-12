@@ -3,7 +3,7 @@
 Status: RATCHETED BASELINE, generated from `atlassian/forge-app/tools/audit/v3_1/allowlists/silent_failure_ast_baseline_r77.json` (do not edit the table by hand: run
 `node tools/audit/v3_1/lib/silent_failure_ast_baseline.mjs --update` from `atlassian/forge-app`, then assess every new site; `tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts` fails on a new site, on growth, and on a stale document).
 
-Total sites: 173
+Total sites: 171
 
 ## What a "site" is, and what this list is NOT
 
@@ -24,7 +24,7 @@ and calls that do not touch the failure are not accounting.
 |---|---|---|
 | P0 | Confirmed defect fixed in this change (failing-first test) | 2 fixed, not in the baseline |
 | P1 | Evidence / export / deletion / licence / security / audit path, reachable from a manifest handler, no reviewed justification: could cause false completion, lost evidence, a wrong entitlement or a security decision if a caller mishandles the typed answer | 0 |
-| P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 41 |
+| P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 39 |
 | P3 | Stored-data read / index / resolver fallbacks, installation id, status tiles, telemetry and UI cosmetics, and code not reachable from a manifest handler | 112 |
 | P4 | Test-environment import fallbacks, standalone scripts, accepted detector false positive | 20 |
 
@@ -75,11 +75,17 @@ No site is left at priority P1. The ratchet still requires every P1 file path to
 
 Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not carried into receipt notes yet.
 
-## P2 (41)
+## Fixed from P2 (2 sites removed from the baseline)
+
+| Site (function) | Outcome now | Test |
+|---|---|---|
+| `core/audit_snapshot/generateTrustSnapshot.ts` generateTrustSnapshot (Phase 4 read) | an unreadable timeline is the issue `PHASE4_TIMELINE_READ_FAILED` (was reported as a missing snapshot) | `tests/runtime/silentFailureP2SnapshotSfR77.test.ts` |
+| `jobs/v565/snapshotMasterEnqueueAdapter.ts` enqueueSnapshotMaster | when the FAILED job status cannot be written the thrown error carries `jobStatus=FAILED_NOT_WRITTEN` | same test |
+
+## P2 (39)
 
 | Site | Shape | Note |
 |---|---|---|
-| `src/core/audit_snapshot/generateTrustSnapshot.ts` generateTrustSnapshot `#1` | EMPTY_HANDLER | EVIDENCE COMPLETENESS |
 | `src/domain/enterprise/campaigns/priorityIndex.ts` parseManifest `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/exceptions/ledgerStore.ts` decodeCursor `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/identityErasure.ts` parseErasureState `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
@@ -107,7 +113,6 @@ Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not ca
 | `src/infra/enterprise/remediationActorErasure.ts` safeParse `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/remediationHistoryReader.ts` readLedger `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/storageWriteGuard.ts` wrapMethod `#1` | EMPTY_HANDLER | reviewed AUDIT-ALLOW reason present in source |
-| `src/jobs/v565/snapshotMasterEnqueueAdapter.ts` enqueueSnapshotMaster `#1` | EMPTY_HANDLER | SCHEDULING / PIPELINE STATE |
 | `src/phase4/timeline.ts` detectChanges `#1` | EMPTY_RETURN | STORED-DATA READ / INDEX |
 | `src/phase4/timeline.ts` updateMetricsSnapshot `#1` | LOG_ONLY | STORED-DATA READ / INDEX |
 | `src/phase4/timeline.ts` updateSchedulerState `#1` | LOG_ONLY | STORED-DATA READ / INDEX |

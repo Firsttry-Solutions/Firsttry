@@ -1,7 +1,7 @@
 {
  "schema": "ft.silent-failure-ast-baseline.v1",
  "status": "RATCHETED_BASELINE",
- "total": 173,
+ "total": 171,
  "sites": {
   "src/access-review/locks.ts::withLock::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_HANDLER",
@@ -116,12 +116,6 @@
    "priority": "P3",
    "consequence": "[not reachable from any manifest handler by the static import graph] SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
    "reachable": false
-  },
-  "src/core/audit_snapshot/generateTrustSnapshot.ts::generateTrustSnapshot::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_HANDLER",
-   "priority": "P2",
-   "consequence": "EVIDENCE COMPLETENESS. A failed Phase 4 timeline read is swallowed (\"may not be available yet\"): the trust snapshot is generated without the timeline and nothing says it is partial.",
-   "reachable": true
   },
   "src/domain/enterprise/campaigns/priorityIndex.ts::parseManifest::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
@@ -512,12 +506,6 @@
    "priority": "P3",
    "consequence": "[not reachable from any manifest handler by the static import graph] STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
    "reachable": false
-  },
-  "src/jobs/v565/snapshotMasterEnqueueAdapter.ts::enqueueSnapshotMaster::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_HANDLER",
-   "priority": "P2",
-   "consequence": "SCHEDULING / PIPELINE STATE. A failed state write or read is logged and the run continues: stale or missing scheduled evidence (a tenant not refreshed, a missed daily / weekly aggregate, a migration that did not run) with no operator-visible signal beyond the log. No false completion of a customer-facing claim was found.",
-   "reachable": true
   },
   "src/jobs/v565/snapshotScheduleKickoff.ts::run::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_HANDLER",

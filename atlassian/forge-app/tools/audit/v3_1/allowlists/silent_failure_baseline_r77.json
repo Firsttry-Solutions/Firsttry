@@ -56,12 +56,6 @@
     "catch_silent_failure": 3
    }
   },
-  "src/core/audit_snapshot/generateTrustSnapshot.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_empty": 1
-   }
-  },
   "src/domain/enterprise/campaigns/priorityIndex.ts": {
    "reachable": true,
    "findings": {
@@ -260,12 +254,6 @@
    "findings": {
     "catch_empty": 2,
     "catch_silent_failure": 2
-   }
-  },
-  "src/jobs/v565/snapshotMasterEnqueueAdapter.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_empty": 1
    }
   },
   "src/jobs/v565/snapshotScheduleKickoff.ts": {
