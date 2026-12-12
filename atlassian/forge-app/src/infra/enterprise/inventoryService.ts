@@ -156,13 +156,16 @@ export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; na
 }
 
 /** The deep descriptor of a run: the committed descriptor plus the evaluated projects' permission facts, so the EXISTING drift engine compares grants as well as projects and accounts. */
-export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string): Promise<CommittedEvidenceDescriptor | null> {
+/** `schemeIds`: fill each project's permission scheme id from the stored grant analysis of the SAME run (policy enforcement only: it must name the exact scheme of a grant). Default OFF so every comparison keeps its existing subset and hash. */
+export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string, opts: { readonly schemeIds?: boolean } = {}): Promise<CommittedEvidenceDescriptor | null> {
   const base = await descriptorOfRun(kv, runId, nowIso); if (!base) return null;
   const snap = await materializeShardedSnapshot(kv, runId); if (snap.status !== 'OK') return null;
   const g = snap.snapshot.accessGrants as { projects: ProjectAccess[] };
   const idByKey = new Map(base.subset.projects.map((p) => [p.keyLabel, p.projectId]));
   const projectAccess = g.projects.flatMap((p) => { const id = idByKey.get(p.key); return id ? [{ projectId: id, browse: permissionFactsOf(p.browse), administer: permissionFactsOf(p.administer) }] : []; }).sort((a, b) => (a.projectId < b.projectId ? -1 : 1));
-  const subset = validateComparableSubset({ ...base.subset, projectAccess });
+  const schemeOf = new Map(g.projects.map((p) => [p.key, p.schemeId]));
+  const projects = opts.schemeIds === true ? base.subset.projects.map((p) => { const sid = p.keyLabel === null ? undefined : schemeOf.get(p.keyLabel); return typeof sid === 'string' && /^[0-9]{1,10}$/.test(sid) ? { ...p, schemeId: sid } : p; }) : base.subset.projects;
+  const subset = validateComparableSubset({ ...base.subset, projects, projectAccess });
   if (!subset.ok) return null;
   return { ...base, subset: subset.value, subsetHash: comparableSubsetHash(subset.value), ref: { ...base.ref, contentHash: comparableSubsetHash(subset.value) } };
 }

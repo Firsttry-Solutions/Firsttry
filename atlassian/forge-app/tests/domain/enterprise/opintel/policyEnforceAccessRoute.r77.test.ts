@@ -24,12 +24,15 @@ const report = (vs: Violation[], mode: RuleReport['mode'] = 'ENFORCE_WITH_APPROV
 const viol = (over: Partial<Violation> = {}): Violation => ({ ruleId: 'PE_NO_PUBLIC_GRANTS', section: 'project', subjectId: 'PUBLIC_PROJECT_ACCESS:100', subjectName: 'PUB', detail: 'x', remediation: 'NARROW_ACCESS', executable: false, fieldType: null, ...over });
 
 describe('R76-03: access violations carry the exact holder they concern', () => {
-  it('the evaluator names the scheme, permission and holder type from the stored evidence (anyone / any logged in), and still raises a REVIEW item with the blocker named: the access lane cannot address those holders', () => {
+  it('the evaluator names the scheme, permission and holder from the stored evidence (anyone / any logged in); the grant is addressable by the access lane, with the impact from the same run', () => {
     const p = policy('ENFORCE_WITH_APPROVAL'); const [r] = evaluateEnforcementPolicy({ policy: p, current: inventory(), baseline: null, access: descriptor([{ permission: 'BROWSE_PROJECTS', holder: { type: 'anyone' } }]), nowMs: NOW });
-    expect(r.outcome).toBe('FAIL'); expect(r.violations[0].accessHolder).toEqual({ schemeId: '7', permission: 'BROWSE_PROJECTS', holderType: 'anyone', holderParameter: '' });
-    const out = recs(p, [r]); expect(out.recommendations).toHaveLength(1); const rec = out.recommendations[0];
-    expect(rec.proposal.intent).toBe('REVIEW_ONLY'); expect(rec.proposal.change).toBeNull(); expect(rec.proposal.limitations.join(' ')).toMatch(/ACCESS_HOLDER_NOT_ADDRESSABLE/);
-    const o = itemOfRecommendation(rec, REMOVE_OPS); expect(itemOk(o)).toBe(false);
+    expect(r.outcome).toBe('FAIL'); expect(r.violations[0].accessHolder).toMatchObject({ schemeId: '7', permission: 'BROWSE_PROJECTS', holderType: 'anyone', holderParameter: '-', projectsOnScheme: 1, projectsRead: 1 });
+    const rec = recs(p, [r]).recommendations[0]; expect(rec.proposal.intent).toBe('NARROW_ACCESS'); expect(rec.proposal.change).toEqual({ op: 'REMOVE_GRANT', schemeId: '7', permission: 'BROWSE_PROJECTS', holderType: 'anyone', holderParameter: '-' }); expect(itemOk(itemOfRecommendation(rec, REMOVE_OPS))).toBe(true);
+  });
+  it('a finding whose holder cannot be identified (no scheme known, unnamed or foreign holder type) stays a REVIEW item with the blocker named', () => {
+    const rec = recs(policy('ENFORCE_WITH_APPROVAL'), [report([viol({ accessHolder: { schemeId: '7', permission: 'BROWSE_PROJECTS', holderType: 'user', holderParameter: 'x' } }), viol({ subjectId: 'ANY_LOGGED_IN_BROWSE:100' })])]).recommendations;
+    expect(rec).toHaveLength(2); const withHolder = rec.find((r) => r.proposal.limitations.join(' ').includes('ACCESS_HOLDER_NOT_ADDRESSABLE'))!; expect(withHolder.proposal.intent).toBe('REVIEW_ONLY'); expect(withHolder.proposal.change).toBeNull();
+    const none = rec.find((r) => !r.proposal.limitations.join(' ').includes('ACCESS_HOLDER_NOT_ADDRESSABLE'))!; expect(none.proposal.intent).toBe('REVIEW_ONLY'); expect(itemOk(itemOfRecommendation(none, REMOVE_OPS))).toBe(false);
   });
   it('a holder the lane CAN address (group, role, application role with a name) becomes NARROW_ACCESS with one exact REMOVE_GRANT change, proposed by the system job; nothing is executed here', () => {
     const p = policy('ENFORCE_WITH_APPROVAL'); const v = viol({ accessHolder: { schemeId: '7', permission: 'BROWSE_PROJECTS', holderType: 'group', holderParameter: 'temp-contractors' } });
@@ -40,7 +43,7 @@ describe('R76-03: access violations carry the exact holder they concern', () => 
   it('EVALUATION_ONLY raises nothing even for an addressable holder; a person-shaped or empty holder is never made executable', () => {
     const v = viol({ accessHolder: { schemeId: '7', permission: 'BROWSE_PROJECTS', holderType: 'group', holderParameter: 'g' } });
     expect(recs(policy('EVALUATION_ONLY'), [report([v], 'EVALUATION_ONLY')]).recommendations).toEqual([]);
-    for (const bad of [{ holderType: 'user', holderParameter: 'x' }, { holderType: 'group', holderParameter: '' }, { holderType: 'applicationRole', holderParameter: '' }]) {
+    for (const bad of [{ holderType: 'user', holderParameter: 'x' }, { holderType: 'group', holderParameter: '' }, { holderType: 'anyone', holderParameter: '' }, { holderType: 'anyLoggedIn', holderParameter: 'x' }]) {
       const rec = recs(policy('ENFORCE_WITH_APPROVAL'), [report([viol({ accessHolder: { schemeId: '7', permission: 'BROWSE_PROJECTS', ...bad } as never })])]).recommendations[0]; expect(rec.proposal.intent, JSON.stringify(bad)).toBe('REVIEW_ONLY'); expect(rec.proposal.change).toBeNull();
     }
   });

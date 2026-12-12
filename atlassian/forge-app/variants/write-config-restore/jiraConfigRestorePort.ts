@@ -11,7 +11,7 @@
  */
 import { sha256Hex } from '../../src/domain/enterprise/canonical';
 import { MAX_ASSOCIATION_IDS, type FieldAssociations, type FieldRestoreWritePort, type FieldState, type PortOutcome } from '../../src/domain/enterprise/writes/writePort';
-import type { Grant, PermissionSchemeWritePort, SchemeView } from '../../src/domain/enterprise/writes/permissionScheme';
+import { grantMatches, type Grant, type PermissionSchemeWritePort, type SchemeView } from '../../src/domain/enterprise/writes/permissionScheme';
 import type { ProjectRoleWritePort, RoleView } from '../../src/domain/enterprise/writes/projectRoleActors';
 import { parseRetryAfter } from '../../src/domain/enterprise/collection/retryAfter';
 import type { HolderKind, RestoreAccessPolicy, RestoreAccessPort } from '../../src/domain/enterprise/writes/restoreAccessSafety';
@@ -117,7 +117,7 @@ export function createJiraConfigRestoreAdapter(deps: RestoreAdapterDeps): Restor
 
   // ---- permission scheme grants (ADD only)
   interface RawGrant { permission?: unknown; holder?: { type?: unknown; parameter?: unknown; value?: unknown } }
-  const matches = (g: RawGrant, want: Grant): boolean => g.permission === want.permission && g.holder?.type === want.holder.type && String(g.holder?.parameter ?? '') === want.holder.parameter;
+  const matches = (g: RawGrant, want: Grant): boolean => grantMatches(g, want);
   async function readSchemeView(schemeId: string, grant: Grant): Promise<PortOutcome<SchemeView>> {
     if (!SCHEME_ID.test(schemeId)) throw new Error('WRITE_PATH_NOT_ALLOWED');
     try {
@@ -127,7 +127,7 @@ export function createJiraConfigRestoreAdapter(deps: RestoreAdapterDeps): Restor
       const gb = (await json(g)) as { permissions?: RawGrant[] } | null | undefined; if (!gb || !Array.isArray(gb.permissions) || !gb.permissions.every((x) => x && typeof x.permission === 'string' && x.holder && typeof x.holder.type === 'string')) return READ_INCOMPLETE;   // an unparseable grant list is not "no grants"
       const forPerm = gb.permissions.filter((x) => x.permission === grant.permission); const persons = forPerm.filter((x) => x.holder?.type === 'user').length;
       const lines = forPerm.filter((x) => x.holder?.type !== 'user').map((x) => `${String(x.holder?.type)}|${String(x.holder?.parameter ?? '')}`).sort();   // person holders never enter the digest: only their number does
-      return { status: 'OK', value: { exists: true, name: typeof sb?.name === 'string' ? sb.name : '', grantPresent: gb.permissions.some((x) => matches(x, grant)), holdersForPermission: forPerm.length, personHoldersForPermission: persons, grantsDigest: sha256Hex(`ft-scheme-grants:v1\n${grant.permission}\n${lines.join('\n')}\n#persons=${persons}`).slice(0, 32) } };
+      return { status: 'OK', value: { exists: true, name: typeof sb?.name === 'string' ? sb.name : '', grantPresent: gb.permissions.some((x) => matches(x, grant)), matchCount: gb.permissions.filter((x) => matches(x, grant)).length, matchedGrantId: ((): string | null => { const h = gb.permissions.filter((x) => matches(x, grant)); const id = (h[0] as { id?: unknown } | undefined)?.id; return h.length === 1 && (typeof id === 'number' || typeof id === 'string') ? String(id) : null; })(), holdersForPermission: forPerm.length, personHoldersForPermission: persons, grantsDigest: sha256Hex(`ft-scheme-grants:v1\n${grant.permission}\n${lines.join('\n')}\n#persons=${persons}`).slice(0, 32) } };
     } catch (e) { if (isPathError(e)) throw e; return FAIL_AMBIGUOUS; }
   }
   const permissions: PermissionSchemeWritePort = {

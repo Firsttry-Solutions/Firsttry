@@ -55,7 +55,7 @@ export async function evaluatePolicyEnforcementStep(p: PolicyStepPorts): Promise
   let access: CommittedEvidenceDescriptor | null = null;
   const runId = current.payload.source.runId;
   if (policy.rules.some((r) => r.ruleId === 'PE_NO_PUBLIC_GRANTS') && runId !== null) // Production default: the committed deep run's stored analysis (per-project browse/administer facts of the run the snapshot was taken from), via the existing deepDescriptor. Datasets that are not COMPLETE keep the rule NOT_EVALUATED.
-    access = await (p.describeRun ?? deepDescriptor)(p.kv, runId, new Date(nowMs).toISOString());
+    access = await (p.describeRun ?? ((kv, id, at) => deepDescriptor(kv, id, at, { schemeIds: true })))(p.kv, runId, new Date(nowMs).toISOString());
 
   const reports: RuleReport[] = evaluateEnforcementPolicy({ policy, current, baseline, access, nowMs });
   const nowUtc = new Date(at).toISOString();

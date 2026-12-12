@@ -47,7 +47,7 @@ function normaliseRemovalItem(raw: unknown): { ok: true; item: TargetItem } | { 
   if (!isPlainObject(raw) || !hasOnlyKeys(raw, ['component', 'item'])) return { ok: false, code: 'ITEM_INVALID' };
   const c = raw.component as RemovalComponent; if (!(REMOVAL_COMPONENTS as readonly unknown[]).includes(c)) return { ok: false, code: 'COMPONENT_UNSUPPORTED' };
   if (isPlainObject(raw.item) && raw.item.op !== (c === 'C5_PERMISSION' ? 'REMOVE_GRANT' : 'REMOVE_GROUP_ACTOR')) return { ok: false, code: 'REMOVAL_ONLY' };   // an add is a restore, a different capability
-  const n = c === 'C5_PERMISSION' ? normalisePermissionItem(raw.item) : normaliseRoleItem(raw.item); if ('code' in n) return n;
+  const n = c === 'C5_PERMISSION' ? normalisePermissionItem(raw.item, true) : normaliseRoleItem(raw.item); if ('code' in n) return n;
   return { ok: true, item: { ref: `${c}:${n.item.ref}`, change: { component: c, inner: n.item.change } as unknown as Json, label: '' } };
 }
 const sub = (c: RemovalComponent) => (c === 'C5_PERMISSION' ? permissionSchemeSpec : projectRoleSpec);

@@ -24,12 +24,16 @@ async function setup(over: Record<string, unknown>) {
 const run = (a: any) => evaluatePolicyEnforcementStep({ kv: a.rt.kv, clock: a.rt.ports.clock });
 
 describe('PE_NO_PUBLIC_GRANTS over a real committed deep run', () => {
-  it('planted public / any-logged-in projects are found by the EXISTING risk rules as review violations; project keys only, no person data; nothing is executable', async () => {
+  it('planted public / any-logged-in projects are found by the EXISTING risk rules as review violations; project keys only, no person data; nothing is executed here', async () => {
     const a = await setup({ planted: { publicProjects: 3, anyLoggedIn: 2, directUser: 1 } }); const r = await run(a); expect(r).toMatch(/fail=1 notEvaluated=0/);
     const ev = (await latestEvaluation(a.rt.kv))!.record as any; const rule = ev.rules[0]; expect(rule).toMatchObject({ ruleId: 'PE_NO_PUBLIC_GRANTS', outcome: 'FAIL' }); expect(rule.violationTotal).toBeGreaterThanOrEqual(5);
     expect(ev.violations.some((v: any) => /^PUBLIC_PROJECT_ACCESS:/.test(v.subjectId))).toBe(true); expect(ev.violations.some((v: any) => /^ANY_LOGGED_IN_BROWSE:/.test(v.subjectId))).toBe(true);
     expect(ev.violations.every((v: any) => v.remediation === 'NARROW_ACCESS' && v.executable === false)).toBe(true);
-    const recs = (await listRecommendations(a.rt.kv)).recommendations.filter((x) => x.proposal.kind === 'POLICY_VIOLATION'); expect(recs.length).toBeGreaterThanOrEqual(5); expect(recs.every((x) => x.proposal.intent === 'REVIEW_ONLY' && x.lifecycle.state === 'PROPOSED')).toBe(true);
+    const recs = (await listRecommendations(a.rt.kv)).recommendations.filter((x) => x.proposal.kind === 'POLICY_VIOLATION'); expect(recs.length).toBeGreaterThanOrEqual(5); expect(recs.every((x) => x.lifecycle.state === 'PROPOSED')).toBe(true);
+    // R76-03: the grant is identified from the SAME run (scheme id from the stored grant analysis): each finding is a PROPOSED removal of one exact public grant for the access journey (never executed here); a finding whose scheme is unknown stays a review item
+    const removals = recs.filter((x) => x.proposal.intent === 'NARROW_ACCESS'); expect(removals.length).toBeGreaterThanOrEqual(5);
+    expect(removals.every((x) => x.proposal.change?.op === 'REMOVE_GRANT' && /^[0-9]{1,10}$/.test(String(x.proposal.change?.schemeId)) && ['anyone', 'anyLoggedIn'].includes(String(x.proposal.change?.holderType)) && x.proposal.change?.holderParameter === '-')).toBe(true);
+    expect(recs.filter((x) => x.proposal.intent !== 'NARROW_ACCESS').every((x) => x.proposal.intent === 'REVIEW_ONLY')).toBe(true);
     expect(JSON.stringify([ev, recs])).not.toMatch(/SYN_|accountId/); expect(await run(a)).toEqual({ skip: 'ALREADY_EVALUATED' });
   }, 300000);
   it('a tenant with no public grants is a PASS only because the data was complete; withdrawing a dataset the rule needs makes it NOT_EVALUATED, never a PASS', async () => {

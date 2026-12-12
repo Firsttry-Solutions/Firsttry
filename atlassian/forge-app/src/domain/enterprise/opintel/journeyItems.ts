@@ -17,7 +17,7 @@ export type ItemOutcome = { readonly ok: true; readonly engineItem: EngineItem; 
 export const itemOk = (o: ItemOutcome): o is Extract<ItemOutcome, { ok: true }> => o.ok === true;
 const FIELD = /^customfield_[0-9]{1,10}$/;
 const s = (v: unknown): string => (typeof v === 'string' ? v : '');
-const HOLDERS: readonly string[] = ['group', 'projectRole', 'applicationRole'];
+const HOLDERS: readonly string[] = ['group', 'projectRole', 'applicationRole', 'anyone', 'anyLoggedIn'];
 export const ADD_OPS: readonly string[] = Object.freeze(['RESTORE_FIELD', 'ADD_GRANT', 'ADD_GROUP_ACTOR']);
 export const REMOVE_OPS: readonly string[] = Object.freeze(['REMOVE_GRANT', 'REMOVE_GROUP_ACTOR']);
 
@@ -29,7 +29,7 @@ export function itemOfRecommendation(r: Recommendation, allowed: readonly string
   if (op === 'RESTORE_FIELD') { const id = s(c?.fieldId) || r.proposal.subject.id; return FIELD.test(id) ? { ok: true, engineItem: { component: 'C2_FIELD', item: { fieldId: id } }, ref: `C2_FIELD:field:${id}`, op } : { ok: false, code: 'FIELD_ID_INVALID' }; }
   if (op === 'ADD_GRANT' || op === 'REMOVE_GRANT') {
     const type = s(c?.holderType), param = s(c?.holderParameter), scheme = s(c?.schemeId), perm = s(c?.permission);
-    if (!HOLDERS.includes(type)) return { ok: false, code: 'HOLDER_TYPE_NOT_SUPPORTED' };   // anyone, a person, anything else: not addressable by the ports
+    if (!HOLDERS.includes(type) || ((type === 'anyone' || type === 'anyLoggedIn') && (op === 'ADD_GRANT' || param !== '-'))) return { ok: false, code: 'HOLDER_TYPE_NOT_SUPPORTED' };   // a person or anything else is not addressable; a public holder is removal-only   // anyone, a person, anything else: not addressable by the ports
     if (scheme === '' || perm === '' || param === '') return { ok: false, code: 'CHANGE_INCOMPLETE' };
     return { ok: true, engineItem: { component: 'C5_PERMISSION', item: { op, schemeId: scheme, permission: perm, holder: { type, parameter: param } } }, ref: `C5_PERMISSION:permissionscheme:${scheme}:${perm}:${type}:${param.replace(/ /g, '_')}`, op };
   }
