@@ -32,6 +32,10 @@ DISPLAY_REDACTION (readers hide) < EXPORT_REDACTION (packs omit) < STORAGE_RESTR
 | RECOMMENDATION_LIFECYCLE_ACTORS | `exl:rec:r` (EXCEPTION_LEDGER) | `lifecycle.proposedBy`, `approval.approvedBy`, `history[].actor` | outside the proposal hash | SEALED_REDACTION | replaced in place; proposal hash and recommendation id unchanged |
 | RECERT_DECISION_ACTOR | `exl:rcd` (EXCEPTION_LEDGER) | `decidedBy` | inside the record hash | SEALED_REDACTION | original record hash retained; seal over the redacted record |
 | RECERT_APPROVAL_ACTOR | `exl:rca` (EXCEPTION_LEDGER) | `approvedBy` | outside the approval hash | SEALED_REDACTION | second-person approval of an ACCEPT_RISK decision; replaced in place, the approval hash and its binding to the decision hash are unchanged |
+| POLICY_DEFINITION_ACTOR | `exl:pep` (EXCEPTION_LEDGER) | `definedBy` | outside the policy content hash | SEALED_REDACTION | the administrator who defined a policy version; replaced in place, the content hash is unchanged |
+| POLICY_EXCEPTION_ACTOR | `exl:pex` (EXCEPTION_LEDGER) | `requestedBy` | inside the request hash | SEALED_REDACTION | original request hash (and exception id) retained; seal over the redacted record; the exception keeps its state |
+| POLICY_EXCEPTION_APPROVAL_ACTOR | `exl:pea` (EXCEPTION_LEDGER) | `approvedBy` | outside the approval hash | SEALED_REDACTION | second-person approval of a policy exception; replaced in place, its binding to the request hash is unchanged |
+| POLICY_PROMOTION_LINK_ACTOR | `exl:pel` (EXCEPTION_LEDGER) | `promotedBy` | outside every hash | SEALED_REDACTION | link from a violation recommendation to the journey recommendation it was proposed as; replaced in place |
 | ERASURE_JOB_TARGET | `erj` | open-job `targetRef` | plain | BY_CONSTRUCTION | removed when the job closes |
 | SUBJECT_BINDING_KEY | secret store | per-subject binding key | n/a | KEY_DELETE | new (C6.3) |
 | INSTALL_ACTOR_SECRET | secret store | pseudonym HMAC secret | n/a | n/a | destroyed only by delete-all; see privacy analysis |

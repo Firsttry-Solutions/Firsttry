@@ -28,6 +28,8 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_opsBackupExport_v1: 'OPS_BACKUP_EXPORTED', ft_opsBackupRecommend_v1: 'OPS_BACKUP_RESTORE_QUEUED', ft_opsBackupRun_v1: 'OPS_BACKUP_SNAPSHOT_REQUESTED',
   ft_opsLicenceQueue_v1: 'OPS_LICENCE_REVIEW_QUEUED', ft_opsLicenceDecide_v1: 'OPS_LICENCE_REVIEW_DECIDED',
   ft_recertObserve_v1: 'RECERT_OBSERVATION_RECORDED', ft_recertDecide_v1: 'RECERT_DECISION_RECORDED', ft_recertApproveRisk_v1: 'RECERT_RISK_APPROVED',
+  // R77 item 14 POLICY ENFORCEMENT: every state-changing key (the evaluation is a pump step that changes no configuration)
+  ft_policyEnforceDefine_v1: 'POLICY_ENFORCE_POLICY_DEFINED', ft_policyEnforceExceptionRequest_v1: 'POLICY_ENFORCE_EXCEPTION_REQUESTED', ft_policyEnforceExceptionApprove_v1: 'POLICY_ENFORCE_EXCEPTION_APPROVED', ft_policyEnforcePropose_v1: 'POLICY_ENFORCE_PROPOSED_TO_JOURNEY',
   // R76 AUDIT3: the remaining privileged mutations and exports of the coverage policy (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md)
   ft_auditorRevoke_v1: 'DELEGATION_REVOKED', ft_auditorScopeReduce_v1: 'DELEGATION_SCOPE_REDUCED', ft_exportOpen_v1: 'EVIDENCE_EXPORT_OPENED',
   ft_storageRunRetention_v1: 'EVIDENCE_RETENTION_RUN_REQUESTED', ft_setCollectionFlags_v1: 'COLLECTION_FLAGS_CHANGED', ft_auditRetention_v1: 'AUDIT_RETENTION_CHANGED', ft_manageSigningKey_v1: 'SIGNING_KEY_CHANGED', ft_evidenceRetention_v1: 'EVIDENCE_RETENTION_CHANGED',

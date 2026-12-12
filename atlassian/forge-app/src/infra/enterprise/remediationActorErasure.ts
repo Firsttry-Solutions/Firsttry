@@ -29,6 +29,7 @@ const VPC_LINK_ID = /^vpc_[0-9a-f]{32}$/;
 import { exlEscalationKey, exlPolicyKey } from '../../domain/enterprise/storageKeys';
 import { isGovernedChange, redactChange, redactRecommendation, refsIn, type Json } from '../../domain/enterprise/identitySeal';
 import { redactApproval, redactDecision } from '../../domain/enterprise/opintel/recertSource';
+import { redactPolicyApproval, redactPolicyDefinition, redactPolicyException, redactPolicyLink } from '../../domain/enterprise/opintel/policyEnforcement';
 import { lineageRootOf, resumePendingLineage, transformLineage, type TransformPorts } from './identityTransformationService';
 
 /** Re-exported for the resumable stepper below. */
@@ -141,6 +142,8 @@ export function scrubExlValue(v: unknown, ref: string | null): { value: unknown;
 const EXL = KEY_FAMILIES.EXCEPTION_LEDGER.prefix;
 export const SEALED_PREFIXES: readonly { readonly prefix: string; readonly classId: string; readonly family: 'WRITE_CHANGE' | 'EXCEPTION_LEDGER' }[] = Object.freeze([
   { prefix: KEY_FAMILIES.WRITE_CHANGE.prefix, classId: 'WRITE_CHANGE_PLAN_ACTORS', family: 'WRITE_CHANGE' }, { prefix: `${EXL}rec:r:`, classId: 'RECOMMENDATION_LIFECYCLE_ACTORS', family: 'EXCEPTION_LEDGER' }, { prefix: `${EXL}rcd:`, classId: 'RECERT_DECISION_ACTOR', family: 'EXCEPTION_LEDGER' }, { prefix: `${EXL}rca:`, classId: 'RECERT_APPROVAL_ACTOR', family: 'EXCEPTION_LEDGER' },
+  // R77 item 14 POLICY ENFORCEMENT: policy definition (definedBy), exception request (requestedBy, inside the request hash: sealed), exception approval (approvedBy) and promotion link (promotedBy)
+  { prefix: `${EXL}pep:`, classId: 'POLICY_DEFINITION_ACTOR', family: 'EXCEPTION_LEDGER' }, { prefix: `${EXL}pex:`, classId: 'POLICY_EXCEPTION_ACTOR', family: 'EXCEPTION_LEDGER' }, { prefix: `${EXL}pea:`, classId: 'POLICY_EXCEPTION_APPROVAL_ACTOR', family: 'EXCEPTION_LEDGER' }, { prefix: `${EXL}pel:`, classId: 'POLICY_PROMOTION_LINK_ACTOR', family: 'EXCEPTION_LEDGER' },
 ]);
 const sealedOf = (key: string) => SEALED_PREFIXES.find((x) => key.startsWith(x.prefix)) ?? null;
 const asObject = (v: unknown): Json | null => { const x = typeof v === 'string' ? safeParse(v) : v; return x && typeof x === 'object' && !Array.isArray(x) ? (x as Json) : null; };
@@ -150,6 +153,10 @@ export function redactSealed(key: string, v: unknown, ref: string | null): { val
   if (f.classId === 'WRITE_CHANGE_PLAN_ACTORS') return isGovernedChange(o) ? redactChange(o, ref) : null;
   if (f.classId === 'RECOMMENDATION_LIFECYCLE_ACTORS') return redactRecommendation(o, ref);
   if (f.classId === 'RECERT_APPROVAL_ACTOR') return redactApproval(o, ref);
+  if (f.classId === 'POLICY_DEFINITION_ACTOR') return redactPolicyDefinition(o, ref);
+  if (f.classId === 'POLICY_EXCEPTION_ACTOR') return redactPolicyException(o, ref);
+  if (f.classId === 'POLICY_EXCEPTION_APPROVAL_ACTOR') return redactPolicyApproval(o, ref);
+  if (f.classId === 'POLICY_PROMOTION_LINK_ACTOR') return redactPolicyLink(o, ref);
   return redactDecision(o, ref);
 }
 async function scrubSealedKey(deps: ErasureDeps, key: string, ref: string | null, rep: ActorErasureReport): Promise<void> {

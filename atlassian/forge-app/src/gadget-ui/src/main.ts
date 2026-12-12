@@ -380,6 +380,7 @@ import { wireOpsInbox } from './governance/opsInbox';
 import { wireOpsRestoreJourneys } from './governance/opsRestoreJourney';
 import { wireOpsBackupJourneys } from './governance/opsBackupJourney';
 import { wireOpsRecert } from './governance/opsRecert';
+import { wirePolicyEnforce } from './governance/policyEnforce';
 import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
 import { mountGovernanceSections } from './governanceSections';
 import { mountAccessIntelligence } from './accessIntelligence';
@@ -3394,6 +3395,7 @@ async function proceedWithBoot() {
         wireOpsBulk((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 2: bulk clean-up screens (closed section; execution adapter not wired in the shell)
         wireOpsRestoreJourneys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-RESTORE / OPS-ACCESS / OPS-RECERT: three closed sections, request nothing until opened; off by default, not wired in the shell
         wireOpsBackupJourneys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-BACKUP / OPS-LICENCE: two closed sections, request nothing until opened; off by default, not wired in the shell
+        wirePolicyEnforce((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 item 14: closed section, requests nothing until opened; policies are detect + propose only
         wireSigningKeys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76H: read-only signing key id / fingerprint / history card (compare with the published list)
         wireEvidenceRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77: raw-evidence retention card (computed coverage, truncation, acknowledgements)
         wireAuditRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 AUDIT3: audit-log retention card (computed effective retention, truncation warning, bounded settings)

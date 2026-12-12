@@ -42,6 +42,7 @@ import type { AlertingDeps } from '../../domain/enterprise/alerting/engine';
 import { evaluateExceptionsStep, generateBriefingsStep, type StepBody, type GovernanceStepPorts } from './systemGovernanceSteps';
 import { DEFAULT_FEATURES, type FeatureSwitches, type FeatureSwitchName } from '../../domain/enterprise/collection/controlFlags';
 import { executeRetentionSweep } from './retentionSweep';
+import { evaluatePolicyEnforcementStep } from './policyEnforceStep';
 import { detectDriftRecommendationsStep } from './opintelDriftStep';
 import { monitorRecurrenceStep } from './opintelMonitorStep';
 import { SYSTEM_AUDIT_POLICY } from '../../domain/enterprise/auditCoveragePolicy';
@@ -275,8 +276,10 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
       const d = await detectDriftRecommendationsStep({ kv: p.kv, clock: p.clock });
       // R77 OPS-JOURNEY 2: recurrence monitoring of verified clean-ups against the newest stored snapshot (idle: one recommendation listing, no write).
       const mo = await monitorRecurrenceStep({ kv: p.kv, clock: p.clock });
-      const parts = [typeof e === 'string' ? e : e === null ? null : `skip:${e.skip}`, typeof d === 'string' ? `drift:${d}` : d === null ? null : `drift-skip:${d.skip}`, typeof mo === 'string' ? `monitor:${mo}` : mo === null ? null : `monitor-skip:${mo.skip}`].filter((x): x is string => x !== null);
-      return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' && typeof mo !== 'string' ? e : parts.join(' ');
+      // R77 item 14: administrator-defined enforcement policy -> violation recommendations (detect + propose only; idle writes nothing).
+      const pe = await evaluatePolicyEnforcementStep({ kv: p.kv, clock: p.clock, ...(p.describeRun ? { describeRun: p.describeRun } : {}) });
+      const parts = [typeof e === 'string' ? e : e === null ? null : `skip:${e.skip}`, typeof d === 'string' ? `drift:${d}` : d === null ? null : `drift-skip:${d.skip}`, typeof mo === 'string' ? `monitor:${mo}` : mo === null ? null : `monitor-skip:${mo.skip}`, typeof pe === 'string' ? `policy:${pe}` : pe === null ? null : `policy-skip:${pe.skip}`].filter((x): x is string => x !== null);
+      return parts.length === 0 ? null : typeof e === 'object' && e !== null && typeof d !== 'string' && typeof mo !== 'string' && typeof pe !== 'string' ? e : parts.join(' ');
     } },
     { name: 'B.generateBriefings', run: () => generateBriefingsStep(gp()) },
     ...(p.alerting ? [{ name: 'N.deliverAlerts' as const, run: () => deliverAlertsStep({ kv: p.kv, clock: p.clock, alerting: { ...p.alerting!, kv: p.kv, clock: p.clock } }) }] : []),   // LMR-03: after E and B so a new briefing or escalation is alerted in the same pump

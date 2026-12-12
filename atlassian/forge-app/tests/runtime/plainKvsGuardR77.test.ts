@@ -65,6 +65,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'infra/enterprise/opintelDriftStep.ts': 1,   // R77 OPINTEL: pair marker, EXCEPTION_LEDGER family (exl:rec:m:), create-only, ttlFor('EXCEPTION_LEDGER')
   'infra/enterprise/opintelStore.ts': 1,   // R77 OPINTEL: recommendation versions, EXCEPTION_LEDGER family (exl:rec:r:), create-only, ttlFor('EXCEPTION_LEDGER')
   'infra/enterprise/opintelRecert.ts': 3,   // R77 OPINTEL recertification data source: observation (exl:rco:), decision ledger (exl:rcd:) and second-person approval (exl:rca:), EXCEPTION_LEDGER family, create-only, ttlFor('EXCEPTION_LEDGER')
+  'infra/enterprise/policyEnforceStore.ts': 1,   // R77 item 14: policy versions, exceptions, approvals, evaluations, markers and links (EXCEPTION_LEDGER sub-prefixes exl:pep/pex/pea/pev/pem/pel), one create-only helper, ttlFor('EXCEPTION_LEDGER')
   'infra/enterprise/pumpMaintenance.ts': 1,
   'infra/enterprise/pumpStatus.ts': 1,
   'infra/enterprise/remediationActorErasure.ts': 2,

@@ -138,6 +138,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   // R77 OPINTEL recertification data source (table OPS_RECERT_SOURCE_LAPSE_CLASS in resolvers/enterprise/modules/opsRecertSource.ts, pinned equal by a test)
   ft_recertObserve_v1: 'FREE_FLOOR', ft_recertStatus_v1: 'EVIDENCE_ACCESS', ft_recertDecide_v1: 'NEW_PAID_WORK', ft_recertApproveRisk_v1: 'CONTINUE_AUTHORISED_WORK',
   // R77 OPINTEL recertification data source (table OPS_RECERT_LAPSE_CLASS in resolvers/enterprise/modules/opsRecert.ts, pinned equal by a test)
+  // R77 item 14 POLICY ENFORCEMENT: the table is POLICY_ENFORCE_LAPSE_CLASS in resolvers/enterprise/modules/policyEnforce.ts, pinned equal by a test
+  ft_policyEnforceGet_v1: 'EVIDENCE_ACCESS', ft_policyEnforceDefine_v1: 'NEW_PAID_WORK', ft_policyEnforceExceptionRequest_v1: 'NEW_PAID_WORK', ft_policyEnforceExceptionApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_policyEnforcePropose_v1: 'NEW_PAID_WORK',
   // remediation
   ft_remDiscover_v1: 'NEW_PAID_WORK',
   ft_remRefresh_v1: 'NEW_PAID_WORK',
