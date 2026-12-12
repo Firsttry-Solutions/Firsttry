@@ -192,7 +192,7 @@
   "src/infra/enterprise/auditStore.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 2
+    "catch_silent_failure": 1
    }
   },
   "src/infra/enterprise/freeTextDiscovery.ts": {
@@ -226,12 +226,6 @@
    }
   },
   "src/infra/enterprise/remediationActorErasure.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
-  "src/infra/enterprise/remediationHistoryReader.ts": {
    "reachable": true,
    "findings": {
     "catch_silent_failure": 1
@@ -395,7 +389,6 @@
   "src/status/collectSnapshotCore.ts": {
    "reachable": true,
    "findings": {
-    "catch_empty": 1,
     "catch_silent_failure": 1
    }
   },

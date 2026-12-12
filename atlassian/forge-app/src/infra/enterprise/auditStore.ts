@@ -73,7 +73,12 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
     let o: unknown; try { o = JSON.parse(c.value); } catch { return 'UNREADABLE'; }
     const h = parseHead(o); return h === null ? 'UNREADABLE' : { head: h, version: c.version };
   };
-  const readEntry = async (seq: number) => { const c = await p.store.get(auditEventKey(seq)); if (c === null) return null; try { return parseEntry(JSON.parse(c.value)); } catch { return null; } };
+  /** Structured read: ABSENT (no cell) is distinct from UNREADABLE (a cell that does not parse or validate). */
+  const readEntryOutcome = async (seq: number) => {
+    const c = await p.store.get(auditEventKey(seq)); if (c === null) return { status: 'ABSENT' as const };
+    try { const e = parseEntry(JSON.parse(c.value)); return e ? { status: 'OK' as const, entry: e } : { status: 'UNREADABLE' as const }; } catch { return { status: 'UNREADABLE' as const }; }
+  };
+  const readEntry = async (seq: number) => { const o = await readEntryOutcome(seq); return o.status === 'OK' ? o.entry : null; };
 
   async function append(input: AuditAppendInput): Promise<AuditAppendResult> {
     const bad = validateAuditInput(input); if (bad) return { status: 'REFUSED', code: bad };
@@ -81,7 +86,7 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
     try {
       for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
         const m = await p.store.get(auditMarkerKey(eventId));
-        if (m !== null) { const seq = (JSON.parse(m.value) as { seq: number }).seq; const e = await readEntry(seq); return e ? { status: 'REPLAY', eventId, seq, entryHash: e.entryHash } : { status: 'UNAVAILABLE', code: 'MARKER_WITHOUT_EVENT' }; }
+        if (m !== null) { const seq = (JSON.parse(m.value) as { seq: number }).seq; const eo = await readEntryOutcome(seq); return eo.status === 'OK' ? { status: 'REPLAY', eventId, seq, entryHash: eo.entry.entryHash } : { status: 'UNAVAILABLE', code: eo.status === 'UNREADABLE' ? 'MARKER_EVENT_UNREADABLE' : 'MARKER_WITHOUT_EVENT' }; }
         const h = await readHead(); if (h === 'UNREADABLE') return { status: 'UNAVAILABLE', code: 'HEAD_UNREADABLE' };   // never fork a chain we cannot read
         const entry = buildEntry(input, { seq: h.head.seq, hash: h.head.headHash });
         const next: AuditHead = { v: 1, seq: entry.seq, headHash: entry.entryHash, firstSeq: h.head.firstSeq, baseHash: h.head.baseHash, firstAtUtc: h.version === null ? entry.occurredAtUtc : h.head.firstAtUtc, truncated: h.head.truncated, count: h.head.count + 1 };
@@ -152,7 +157,7 @@ export function createAuditStore(p: AuditStorePorts): AuditStore {
         const h = await readHead(); if (h === 'UNREADABLE') return { unavailable: 'HEAD_UNREADABLE' }; if (h.head.seq === 0) return { seq: 0, headHash: h.head.headHash, count: 0 };
         const end = Date.parse(endUtc); if (!Number.isFinite(end)) return { unavailable: 'END_INVALID' };
         let lo = h.head.firstSeq, hi = h.head.seq, best: { seq: number; headHash: string } | null = null;
-        while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); const e = await readEntry(mid); if (e === null) return { unavailable: 'ENTRY_MISSING' }; if (Date.parse(e.occurredAtUtc) <= end) { best = { seq: mid, headHash: e.entryHash }; lo = mid + 1; } else hi = mid - 1; }
+        while (lo <= hi) { const mid = Math.floor((lo + hi) / 2); const eo = await readEntryOutcome(mid); if (eo.status !== 'OK') return { unavailable: eo.status === 'UNREADABLE' ? 'ENTRY_UNREADABLE' : 'ENTRY_MISSING' }; const e = eo.entry; if (Date.parse(e.occurredAtUtc) <= end) { best = { seq: mid, headHash: e.entryHash }; lo = mid + 1; } else hi = mid - 1; }
         return best === null ? { seq: h.head.firstSeq - 1, headHash: h.head.baseHash, count: 0 } : { seq: best.seq, headHash: best.headHash, count: best.seq - h.head.firstSeq + 1 };
       } catch { return { unavailable: 'STORAGE_ERROR' }; }
   }

@@ -1,7 +1,7 @@
 {
  "schema": "ft.silent-failure-ast-baseline.v1",
  "status": "RATCHETED_BASELINE",
- "total": 171,
+ "total": 168,
  "sites": {
   "src/access-review/locks.ts::withLock::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_HANDLER",
@@ -369,12 +369,6 @@
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
    "reachable": true
   },
-  "src/infra/enterprise/auditStore.ts::readEntry::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P2",
-   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
   "src/infra/enterprise/changesService.ts::readDesc::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
@@ -442,12 +436,6 @@
    "reachable": true
   },
   "src/infra/enterprise/remediationActorErasure.ts::safeParse::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P2",
-   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
-   "reachable": true
-  },
-  "src/infra/enterprise/remediationHistoryReader.ts::readLedger::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] AUDIT / IDENTITY / ERASURE. Parse or read failure is mapped to a typed absent / UNREADABLE / null answer (several carry a reviewed AUDIT-ALLOW reason). Consequence if a caller treats null as \"nothing there\": an audit record, attribution link or erasure step is skipped without a visible error. auditStore.ts keeps `unattributed` as a dead store: an event whose attribution binding failed is recorded without a link and nothing reports it.",
@@ -910,12 +898,6 @@
    "reachable": false
   },
   "src/status/collectSnapshotCore.ts::collectSnapshotCore::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_HANDLER",
-   "priority": "P2",
-   "consequence": "COLLECTION STATUS. The previous last-error record is not cleared after a successful collection (an old failure with its own timestamp stays visible), a failed error-persist leaves no last-error record, a run-ledger read failure reads as 0 failures (false reassurance on a status tile), a proof-hash fallback is used silently.",
-   "reachable": true
-  },
-  "src/status/collectSnapshotCore.ts::collectSnapshotCore::CATCH_DISCARDS_FAILURE#2": {
    "why": "LOG_ONLY",
    "priority": "P2",
    "consequence": "COLLECTION STATUS. The previous last-error record is not cleared after a successful collection (an old failure with its own timestamp stays visible), a failed error-persist leaves no last-error record, a run-ledger read failure reads as 0 failures (false reassurance on a status tile), a proof-hash fallback is used silently.",

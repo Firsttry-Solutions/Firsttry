@@ -5,7 +5,7 @@ import { InMemoryGovernanceStore } from '../../src/domain/enterprise/decisions';
 import type { StoreWrite, TransactResult } from '../../src/domain/enterprise/decisions/ports';
 import { createAuditStore } from '../../src/infra/enterprise/auditStore';
 import { withMandatoryAudit } from '../../src/infra/enterprise/auditCallSite';
-import { auditHeadKey, auditLinkKey, AUDIT_PENDING_PREFIX } from '../../src/domain/enterprise/storageKeys';
+import { auditEventKey, auditHeadKey, auditLinkKey, AUDIT_PENDING_PREFIX } from '../../src/domain/enterprise/storageKeys';
 import type { AuditAppendInput } from '../../src/domain/enterprise/auditEvent';
 import type { ActorRef } from '../../src/domain/enterprise/actorRef';
 
@@ -71,5 +71,17 @@ describe('audit store silent failures (SF-P1)', () => {
   it('scrubAttribution result has no unreadable field when every cell parses', async () => {
     const r = await mk().audit.scrubAttribution(T, null, 'erasure-test-op-0002');
     expect(r).toEqual({ links: 0, pending: 0, conflicts: 0 });
+  });
+});
+
+describe('audit store entry read (SF-P2)', () => {
+  it('a replayed operation whose stored event is unreadable is MARKER_EVENT_UNREADABLE, a missing one stays MARKER_WITHOUT_EVENT', async () => {
+    const { audit, store } = mk(); const i = inp();
+    const first: any = await audit.append(i); expect(first.status).toBe('APPENDED');
+    expect((await audit.append(i) as any).status).toBe('REPLAY');
+    store.put(auditEventKey(first.seq), '{not json');
+    expect(await audit.append(i)).toMatchObject({ status: 'UNAVAILABLE', code: 'MARKER_EVENT_UNREADABLE' });
+    (store as unknown as { cells: Map<string, unknown> }).cells.delete(auditEventKey(first.seq));
+    expect(await audit.append(i)).toMatchObject({ status: 'UNAVAILABLE', code: 'MARKER_WITHOUT_EVENT' });
   });
 });

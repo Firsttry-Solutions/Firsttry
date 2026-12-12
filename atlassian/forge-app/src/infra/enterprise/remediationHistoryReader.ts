@@ -24,9 +24,10 @@ export interface HistoryReaderDeps {
   readonly subjectOf?: (reviewItemId: string) => Promise<{ subjectId: string; key: string }>;
 }
 
-async function readLedger(store: GovernanceStore, key: string, findingScoped: boolean, id: string): Promise<LinkLedger | null> {
+/** A ledger cell that does not parse or validate is UNREADABLE (never read as "no ledger"); no cell is null. */
+async function readLedger(store: GovernanceStore, key: string, findingScoped: boolean, id: string): Promise<LinkLedger | null | 'UNREADABLE'> {
   const cell = await store.get(key); if (!cell) return null;
-  try { const l = JSON.parse(cell.value) as LinkLedger; return l && l.v === 1 && (findingScoped || l.reviewItemId === id) && Array.isArray(l.links) && Array.isArray(l.events) ? l : null; } catch { return null; }
+  try { const l = JSON.parse(cell.value) as LinkLedger; return l && l.v === 1 && (findingScoped || l.reviewItemId === id) && Array.isArray(l.links) && Array.isArray(l.events) ? l : 'UNREADABLE'; } catch { return 'UNREADABLE'; }
 }
 
 export function createRemediationHistoryReader(d: HistoryReaderDeps): RemediationHistoryReadPort {
@@ -42,7 +43,9 @@ export function createRemediationHistoryReader(d: HistoryReaderDeps): Remediatio
             const sub = d.subjectOf ? await d.subjectOf(id) : { subjectId: id, key: ledgerKey(id) };
             if (done.has(sub.subjectId)) continue; done.add(sub.subjectId);
             const cell = await store.get(historyHeadKey(sub.subjectId));
-            const ledger = await readLedger(store, sub.key, sub.subjectId !== id, id);
+            const ledgerRead = await readLedger(store, sub.key, sub.subjectId !== id, id);
+            if (ledgerRead === 'UNREADABLE') { out.push({ reviewItemId: id, findingId: '', projectId: null, state: 'UNAVAILABLE', eventCount: null, headHash: null, events: [], pending: 0 }); continue; }   // an unreadable ledger is a fault, not an absent one
+            const ledger = ledgerRead;
             const pend = async (): Promise<number> => (ledger ? (await historyStatus(store, sub.subjectId, ledger)).pending : 0);
             if (!cell) { const n = await pend(); if (ledger && n > 0) out.push({ reviewItemId: id, findingId: ledger.findingId, projectId: ledger.projectId, state: 'OK', eventCount: 0, headHash: null, events: [], pending: n }); continue; }
             let head: { entries?: unknown[]; lastAtUtc?: string; segment?: number } | null = null; try { head = JSON.parse(cell.value); } catch { head = null; }

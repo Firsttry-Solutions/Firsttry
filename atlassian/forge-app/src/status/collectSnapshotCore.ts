@@ -30,6 +30,8 @@ export interface CollectedSnapshot {
     detail?: string;
   }>;
   schemaVersion: 1;
+  /** present (true) only when the previous collection error could not be cleared after a successful run */
+  lastErrorClearFailed?: true;
 }
 
 export interface CollectionError {
@@ -246,13 +248,14 @@ export async function collectSnapshotCore(
     // STAGE 7: Clear any previous error
     stage = "error_clearing";
     const lastErrorKey = getLastErrorKey(prefix);
+    let lastErrorClearFailed = false;
     try {
       await kvs.delete(lastErrorKey);
     } catch (_) {
-      // Ignore delete errors
+      lastErrorClearFailed = true;   // the snapshot is stored; a stale previous error may still be shown, and the result says so
     }
 
-    return snapshot;
+    return lastErrorClearFailed ? { ...snapshot, lastErrorClearFailed: true } : snapshot;
   } catch (err) {
     // Store error in persistent storage
     const errorCode =
@@ -273,10 +276,12 @@ export async function collectSnapshotCore(
         err instanceof Error ? err.stack : undefined
     };
 
+    let errorPersisted = false;
     if (prefix) {
       const lastErrorKey = getLastErrorKey(prefix);
       try {
         await kvs.set(lastErrorKey, persistedError);
+        errorPersisted = true;
       } catch (_) {
         console.error(`[collectSnapshotCore] Failed to persist error: ${_}`);
       }
@@ -300,6 +305,7 @@ export async function collectSnapshotCore(
       `[collectSnapshotCore] ${stage}/${errorCode}: ${errorMessage}`
     );
     (error as any).code = errorCode;
+    (error as any).errorPersisted = errorPersisted;   // false: the failure record could not be stored, so the status page cannot show it
     throw error;
   }
 }
