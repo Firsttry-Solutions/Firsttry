@@ -28,6 +28,7 @@ import {
 } from './snapshot_model';
 import {
   getSnapshotRunKey,
+  getSnapshotRunKeyPrefix,
   getSnapshotKey,
   getSnapshotKeyPrefix,
   getRetentionPolicyKey,
@@ -127,7 +128,7 @@ export class SnapshotRunStorage {
       // Note: In production, this would use a proper index key.
       // For MVP, we list by prefix (requires async iteration).
       
-      const prefix = getSnapshotRunKey(this.tenantId, '');
+      const prefix = getSnapshotRunKeyPrefix(this.tenantId);
       const listed = await storageListByPrefixOutcome(prefix);
       if ('code' in listed) return { items: [], total_count: 0, page, page_size: pageSize, has_more: false, list_error: listed.code };
       const kvResults = (listed as { items: Array<{ key: string; value: unknown }> }).items;

@@ -90,6 +90,12 @@ Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not ca
 | `infra/storageWriteGuard.ts` wrapMethod | a method that cannot be wrapped is counted in `guardStats().unwrappedMethods` | same test |
 | `infra/enterprise/licenseApiAdapter.ts` safeGet, safeSet | cache read/write faults are appended to the answer's reason (`:CACHE_READ_FAILED`, `:CACHE_WRITE_FAILED`); a healthy cache changes nothing | same test |
 
+## Behaviour change: snapshot run listing (found while fixing P2)
+
+`SnapshotRunStorage.listRuns` built its listing prefix with an empty key segment (`getSnapshotRunKey(tenant, '')`), which the key builder rejects, so it always returned an empty list and the "already ran" idempotency check of `scheduled/snapshot_daily.ts` and `snapshot_weekly.ts` could never see a stored run.
+Reachability: `snapshot_daily`, `snapshot_weekly` and `scheduler_daily_dispatcher` are NOT referenced by the shipped `manifest.yml` (its only scheduled trigger is the enterprise collection pump) nor imported by any shipped entry module; they are reachable only from non-shipped legacy code and tests.
+Fix: a tenant-bound prefix builder (`getSnapshotRunKeyPrefix`, same style as `getSnapshotKeyPrefix`). A second same-day (or same-week) run is now skipped with `skipped: 'ALREADY_RAN'`. When the listing itself fails (`list_error`), the handlers record `IDEMPOTENCY_CHECK_UNAVAILABLE` (warning plus `idempotencyCheck` / `idempotencyCode` in the result) and run anyway: capturing evidence beats silently missing it, and a duplicate run is keyed. Test: `tests/runtime/snapshotIdempotencyListRunsSfR77.test.ts`.
+
 ## P2 (26)
 
 | Site | Shape | Note |

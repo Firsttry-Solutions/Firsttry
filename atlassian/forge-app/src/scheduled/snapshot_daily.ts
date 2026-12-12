@@ -26,7 +26,8 @@ import { errorFields } from '../shared/safeLog';
 /**
  * Core handler logic (extracted to prevent top-level side effects)
  */
-async function dailySnapshotLogic(tenantId: string, cloudId: string): Promise<void> {
+export type SnapshotLogicResult = { skipped?: 'ALREADY_RAN'; idempotencyCheck?: 'IDEMPOTENCY_CHECK_UNAVAILABLE'; idempotencyCode?: string };
+async function dailySnapshotLogic(tenantId: string, cloudId: string): Promise<SnapshotLogicResult> {
   try {
     // Idempotency: use window start date
     const windowStart = new Date();
@@ -42,14 +43,17 @@ async function dailySnapshotLogic(tenantId: string, cloudId: string): Promise<vo
       100
     );
 
-    const alreadyRan = existingRuns.items.some(run =>
+    // A listing that failed cannot show whether the run exists: record IDEMPOTENCY_CHECK_UNAVAILABLE and run anyway (capturing the evidence beats silently missing it; a duplicate is keyed and harmless).
+    const idempotencyUnavailable = typeof existingRuns.list_error === 'string';
+    const alreadyRan = !idempotencyUnavailable && existingRuns.items.some(run =>
       run.scheduled_for.startsWith(windowStartISO)
     );
 
     if (alreadyRan) {
       console.log(`Daily snapshot already ran for ${idempotencyKey}, skipping`);
-      return;
+      return { skipped: 'ALREADY_RAN' };
     }
+    if (idempotencyUnavailable) console.warn(`[snapshot_daily] IDEMPOTENCY_CHECK_UNAVAILABLE code=${existingRuns.list_error}; running`);
 
     // Capture snapshot
     const capturer = new SnapshotCapturer(tenantId, cloudId, 'daily');
@@ -73,6 +77,7 @@ async function dailySnapshotLogic(tenantId: string, cloudId: string): Promise<vo
     }
 
     console.log(`Daily snapshot completed: ${run.run_id}, status=${run.status}`);
+    return idempotencyUnavailable ? { idempotencyCheck: 'IDEMPOTENCY_CHECK_UNAVAILABLE', idempotencyCode: existingRuns.list_error } : {};
   } catch (error) {
     console.error('Daily snapshot handler error:', errorFields(error));
     throw error;
@@ -103,8 +108,8 @@ export async function handle(event: any, context: any) {
   const tenantId = cloudId; // Forge uses cloudId as tenant identifier
 
   try {
-    await dailySnapshotLogic(tenantId, cloudId);
-    return { statusCode: 200, body: 'Daily snapshot completed' };
+    const r = await dailySnapshotLogic(tenantId, cloudId);
+    return { statusCode: 200, body: 'Daily snapshot completed', ...r };
   } catch (error) {
     console.error('Daily snapshot handler error:', errorFields(error));
     return { statusCode: 500, body: `Error: ${error}` };
