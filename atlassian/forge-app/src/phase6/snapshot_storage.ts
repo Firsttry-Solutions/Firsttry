@@ -49,19 +49,24 @@ import { tenantRef, errorFields } from '../shared/safeLog';
  * @param prefix - Key prefix to list
  * @returns Promise with array of { key, value } results
  */
-async function storageListByPrefix(
+async function storageListByPrefixOutcome(
   prefix: string,
-): Promise<Array<{ key: string; value: unknown }>> {
+): Promise<{ ok: true; items: Array<{ key: string; value: unknown }> } | { ok: false; code: string }> {
   try {
-    return await listByPrefix(prefix);
+    return { ok: true, items: await listByPrefix(prefix) };
   } catch (error: any) {
     console.error('[FT_STORAGE_LIST_FAILED]', {
       prefix,
       error: errorFields(error).errorClass || errorFields(error).errorClass,
     });
-    // Fail-closed: return empty list on error
-    return [];
+    return { ok: false, code: errorFields(error).errorCode || 'LIST_FAILED' };
   }
+}
+
+/** Legacy form: an empty list on error. Callers that must not mistake an error for "nothing stored" use the outcome form. */
+async function storageListByPrefix(prefix: string): Promise<Array<{ key: string; value: unknown }>> {
+  const o = await storageListByPrefixOutcome(prefix);
+  return 'items' in o ? o.items : [];
 }
 
 /**
@@ -123,8 +128,10 @@ export class SnapshotRunStorage {
       // For MVP, we list by prefix (requires async iteration).
       
       const prefix = getSnapshotRunKey(this.tenantId, '');
-      const kvResults = await storageListByPrefix(prefix);
-      
+      const listed = await storageListByPrefixOutcome(prefix);
+      if ('code' in listed) return { items: [], total_count: 0, page, page_size: pageSize, has_more: false, list_error: listed.code };
+      const kvResults = (listed as { items: Array<{ key: string; value: unknown }> }).items;
+      let unreadable = 0;
       let runs: SnapshotRun[] = [];
       for (const item of kvResults) {
         try {
@@ -137,7 +144,7 @@ export class SnapshotRunStorage {
             key: item.key,
             error: errorFields(itemErr).errorClass || errorFields(itemErr).errorClass,
           });
-          // Continue processing other items
+          unreadable++;   // counted in the result; the other items are still returned
         }
       }
 
@@ -167,19 +174,21 @@ export class SnapshotRunStorage {
         page,
         page_size: pageSize,
         has_more: end < total,
+        ...(unreadable > 0 ? { unreadable_items: unreadable } : {}),
       };
     } catch (error: any) {
       console.error('[FT_STORAGE_LIST_RUNS_FAILED]', {
         tenantRef: tenantRef(this.tenantId),
         error: errorFields(error).errorClass || errorFields(error).errorClass,
       });
-      // Fail-closed: return empty results on error
+      // Fail-closed: empty results, with the failure named (an empty list here is NOT proof that nothing is stored)
       return {
         items: [],
         total_count: 0,
         page,
         page_size: pageSize,
         has_more: false,
+        list_error: errorFields(error).errorCode || 'LIST_FAILED',
       };
     }
   }
@@ -298,8 +307,10 @@ export class SnapshotStorage {
   ): Promise<SnapshotPageResult<Snapshot>> {
     try {
       const prefix = getSnapshotKeyPrefix(this.tenantId);
-      const kvResults = await storageListByPrefix(prefix);
-      
+      const listed = await storageListByPrefixOutcome(prefix);
+      if ('code' in listed) return { items: [], total_count: 0, page, page_size: pageSize, has_more: false, list_error: listed.code };
+      const kvResults = (listed as { items: Array<{ key: string; value: unknown }> }).items;
+      let unreadable = 0;
       let snapshots: Snapshot[] = [];
       for (const item of kvResults) {
         try {
@@ -312,7 +323,7 @@ export class SnapshotStorage {
             key: item.key,
             error: errorFields(itemErr).errorClass || errorFields(itemErr).errorClass,
           });
-          // Continue processing other snapshots
+          unreadable++;
         }
       }
 
@@ -336,19 +347,21 @@ export class SnapshotStorage {
         page,
         page_size: pageSize,
         has_more: end < total,
+        ...(unreadable > 0 ? { unreadable_items: unreadable } : {}),
       };
     } catch (error: any) {
       console.error('[FT_STORAGE_LIST_SNAPSHOTS_FAILED]', {
         tenantRef: tenantRef(this.tenantId),
         error: errorFields(error).errorClass || errorFields(error).errorClass,
       });
-      // Fail-closed: return empty results on error
+      // Fail-closed: empty results, with the failure named (an empty list here is NOT proof that nothing is stored)
       return {
         items: [],
         total_count: 0,
         page,
         page_size: pageSize,
         has_more: false,
+        list_error: errorFields(error).errorCode || 'LIST_FAILED',
       };
     }
   }

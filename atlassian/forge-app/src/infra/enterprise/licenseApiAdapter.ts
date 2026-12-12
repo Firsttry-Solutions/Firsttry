@@ -81,19 +81,25 @@ export function parseRetryAfterMs(h: string | null | undefined): number {
 export function createLicenseApiAdapter(cfg: LicenseApiAdapterConfig): LicenceFallbackPort {
   const ttl = Math.min(Math.max(cfg.ttlMs ?? MAX_TTL_MS, MIN_REQUEST_INTERVAL_MS), MAX_TTL_MS);
   const staleLimit = Math.min(Math.max(cfg.staleWhileErrorMs ?? DEFAULT_STALE_WHILE_ERROR_MS, 0), LICENCE_STALE_WINDOW_MS);
-  const safeGet = async (): Promise<CacheEntry | undefined> => {
-    try { return await cfg.cache.get(); } catch {
-      // AUDIT-ALLOW: a cache read failure is a miss; the adapter then fails closed (reservation, UNKNOWN)
-      return undefined;
-    }
+  /** Cache faults are noted on the per call `note` and appended to the answer's reason (a cache read failure is still a miss and the adapter still fails closed). */
+  type Note = { readFailed: boolean; writeFailed: boolean };
+  const safeGet = async (note: Note): Promise<CacheEntry | undefined> => {
+    try { return await cfg.cache.get(); } catch { note.readFailed = true; return undefined; }
   };
-  const safeSet = async (e: CacheEntry): Promise<void> => { try { await cfg.cache.set(e); } catch { return; } };   // cache is best effort
+  const safeSet = async (e: CacheEntry, note: Note): Promise<void> => { try { await cfg.cache.set(e); } catch { note.writeFailed = true; } };   // cache is best effort, but the failure is reported
+  const tagged = (res: LicenceFallbackResult, note: Note): LicenceFallbackResult => (note.readFailed || note.writeFailed ? { ...res, reason: res.reason + (note.readFailed ? ':CACHE_READ_FAILED' : '') + (note.writeFailed ? ':CACHE_WRITE_FAILED' : '') } : res);
   const freshnessOf = (c: CacheEntry | undefined, now: number) => (c === undefined ? null : licenceFreshnessOf(now - c.fetchedAtMs, ttl, staleLimit));
   return {
     async fetchLicense(): Promise<LicenceFallbackResult> {
+      const note: Note = { readFailed: false, writeFailed: false };
+      return tagged(await fetchOnce(note), note);
+    },
+  };
+  async function fetchOnce(note: Note): Promise<LicenceFallbackResult> {
+    {
       if (cfg.enabled !== true) return r('UNAVAILABLE', 'ADAPTER_DISABLED');
       const now = cfg.clock.nowMs();
-      const c = await safeGet();
+      const c = await safeGet(note);
       const f = freshnessOf(c, now);
       if (c !== undefined && f === 'FRESH') return r(c.outcome, 'CACHE_FRESH', c.raw, { fromCache: true, observedAtMs: c.fetchedAtMs });
       // Only an OK answer is ever served stale (and then flagged stale); a stale NOT_FOUND or an expired entry is nothing.
@@ -103,7 +109,7 @@ export function createLicenseApiAdapter(cfg: LicenseApiAdapterConfig): LicenceFa
       try { res = await cfg.coordinator.reserve(now, MIN_REQUEST_INTERVAL_MS); } catch { res = { ok: false }; }
       if (!res.ok) return stale('COOLDOWN_OR_RESERVED', 'RATE_LIMITED');
       // Another invocation may have refreshed between our cache read and our reservation.
-      const again = await safeGet();
+      const again = await safeGet(note);
       if (again !== undefined && freshnessOf(again, now) === 'FRESH') return r(again.outcome, 'CACHE_FRESH', again.raw, { fromCache: true, observedAtMs: again.fetchedAtMs });
       const hold = async (ms: number): Promise<{ held: true } | { held: false; code: string }> => { try { await cfg.coordinator.extend(res.token, now + ms); return { held: true }; } catch { return { held: false, code: 'COOLDOWN_NOT_EXTENDED' }; } };   // the reservation itself already holds one interval
       try {
@@ -115,9 +121,9 @@ export function createLicenseApiAdapter(cfg: LicenseApiAdapterConfig): LicenceFa
         // Normalise through the existing engine's parser: a malformed OK value is rejected here so a bad answer is never cached as authority.
         if (i.outcome === 'OK' && readLicenseSnapshot(i.raw).malformed) return stale('MALFORMED_DATA', 'ERROR');
         const minimal = i.outcome === 'OK' ? minimiseLicence(i.raw) : undefined;
-        await safeSet({ fetchedAtMs: now, outcome: i.outcome, raw: minimal });
+        await safeSet({ fetchedAtMs: now, outcome: i.outcome, raw: minimal }, note);
         return r(i.outcome, i.reason, minimal, { observedAtMs: now });
       } catch { return stale('REQUEST_THREW', 'ERROR'); }
-    },
-  };
+    }
+  }
 }

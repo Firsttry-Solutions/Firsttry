@@ -274,22 +274,16 @@
     "catch_silent_failure": 1
    }
   },
-  "src/phase4/timeline.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 3
-   }
-  },
   "src/phase6/distributed_lock.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 2
+    "catch_silent_failure": 1
    }
   },
   "src/phase6/snapshot_storage.ts": {
    "reachable": true,
    "findings": {
-    "catch_silent_failure": 5
+    "catch_silent_failure": 2
    }
   },
   "src/phase7/drift_storage.ts": {

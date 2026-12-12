@@ -1,7 +1,7 @@
 {
  "schema": "ft.silent-failure-ast-baseline.v1",
  "status": "RATCHETED_BASELINE",
- "total": 168,
+ "total": 158,
  "sites": {
   "src/access-review/locks.ts::withLock::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_HANDLER",
@@ -405,18 +405,6 @@
    "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
    "reachable": true
   },
-  "src/infra/enterprise/licenseApiAdapter.ts::safeGet::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P2",
-   "consequence": "[reviewed AUDIT-ALLOW reason present in source] LICENCE / ENTITLEMENT. A cache or coordinator failure becomes a miss or a typed UNAVAILABLE / ERROR answer; the adapter documents fail-closed (reservation, UNKNOWN) and only an OK answer is ever served stale. Wrong entitlement requires the typed answer to be ignored by a caller, which no test shows; the failure CODE is not surfaced.",
-   "reachable": true
-  },
-  "src/infra/enterprise/licenseApiAdapter.ts::safeSet::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P2",
-   "consequence": "[parse / read helper: a malformed or unreadable stored value is treated as absent] LICENCE / ENTITLEMENT. A cache or coordinator failure becomes a miss or a typed UNAVAILABLE / ERROR answer; the adapter documents fail-closed (reservation, UNKNOWN) and only an OK answer is ever served stale. Wrong entitlement requires the typed answer to be ignored by a caller, which no test shows; the failure CODE is not surfaced.",
-   "reachable": true
-  },
   "src/infra/enterprise/policyUpgradeService.ts::readDecision::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
    "priority": "P2",
@@ -446,12 +434,6 @@
    "priority": "P3",
    "consequence": "[not reachable from any manifest handler by the static import graph] [reviewed AUDIT-ALLOW reason present in source] EVIDENCE / EXPORT. Failure becomes a typed null / NOT_ENUMERABLE / unsigned-with-reason answer (deletionVerification states \"null is NOT zero\"). Fail-closed by design where the caller checks it; a caller that coerces null to 0 or an empty list would overstate completeness. Pack key-use history write failure (exportSource) is dropped: the signature stays valid but the key history gap is not disclosed.",
    "reachable": false
-  },
-  "src/infra/storageWriteGuard.ts::wrapMethod::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_HANDLER",
-   "priority": "P2",
-   "consequence": "[reviewed AUDIT-ALLOW reason present in source] RETENTION / DELETION CONFIRMATION / LOCK. A failed purge or a failed revoke is logged or ignored: expired records stay stored (purgeExpiredSnapshots returns only the count removed and its caller ignores it), a deletion confirmation is not revoked (the dataset fingerprint check still refuses a stale one) or a lock is not released (it expires by lease).",
-   "reachable": true
   },
   "src/ingest.ts::ingestEventHandler::CATCH_DISCARDS_FAILURE#1": {
    "why": "LOG_ONLY",
@@ -536,48 +518,6 @@
    "priority": "P3",
    "consequence": "TELEMETRY / UI / DIAGNOSTICS. Metrics, heartbeat, timeline, storage-size and admin page cosmetics, probe output. A failure loses a metric or a panel value; no customer evidence, licence or security decision depends on it.",
    "reachable": false
-  },
-  "src/phase4/timeline.ts::detectChanges::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P2",
-   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
-   "reachable": true
-  },
-  "src/phase4/timeline.ts::updateSchedulerState::CATCH_DISCARDS_FAILURE#1": {
-   "why": "LOG_ONLY",
-   "priority": "P2",
-   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
-   "reachable": true
-  },
-  "src/phase4/timeline.ts::updateMetricsSnapshot::CATCH_DISCARDS_FAILURE#1": {
-   "why": "LOG_ONLY",
-   "priority": "P2",
-   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
-   "reachable": true
-  },
-  "src/phase6/distributed_lock.ts::release::CATCH_DISCARDS_FAILURE#1": {
-   "why": "LOG_ONLY",
-   "priority": "P2",
-   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
-   "reachable": true
-  },
-  "src/phase6/snapshot_storage.ts::storageListByPrefix::CATCH_DISCARDS_FAILURE#1": {
-   "why": "EMPTY_RETURN",
-   "priority": "P2",
-   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
-   "reachable": true
-  },
-  "src/phase6/snapshot_storage.ts::listRuns::CATCH_DISCARDS_FAILURE#1": {
-   "why": "LOG_ONLY",
-   "priority": "P2",
-   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
-   "reachable": true
-  },
-  "src/phase6/snapshot_storage.ts::listSnapshots::CATCH_DISCARDS_FAILURE#1": {
-   "why": "LOG_ONLY",
-   "priority": "P2",
-   "consequence": "STORED-DATA READ / INDEX. A failed list / read / index write returns empty or null: snapshots or aggregates are missing from a view or an index without an error (phase6/snapshot_storage list failure shows no snapshots). The primary records are not lost.",
-   "reachable": true
   },
   "src/phase7/drift_storage.ts::getDriftEventById::CATCH_DISCARDS_FAILURE#1": {
    "why": "EMPTY_RETURN",
