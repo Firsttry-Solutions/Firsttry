@@ -65,12 +65,13 @@ export function createKvWriteChangeStore(kv: KvStore): WriteChangeStore<ChangeRe
  * it on); every later slot is an explicit administrator decision, so turning it off is immediate and leaves a trace. A read that fails or finds a malformed slot is OFF (fail closed).
  */
 export interface WriteSwitch { enabled(): Promise<boolean>; set(enabled: boolean, atMs: number): Promise<boolean> }
-export function createKvWriteSwitch(kv: KvStore): WriteSwitch {
+export function createKvWriteSwitch(kv: KvStore, scope?: string): WriteSwitch {
+  writeSwitchPrefix(scope);   // validates the scope before anything is read or written
   const ttl = ttlFor('WRITE_CHANGE');
   async function latest(): Promise<{ n: number; enabled: boolean } | null> {
-    const prefix = writeSwitchPrefix(); let listedMax = 0; let cursor: string | null = null;
+    const prefix = writeSwitchPrefix(scope); let listedMax = 0; let cursor: string | null = null;
     for (let page = 0; ; page++) { if (page >= MAX_LIST_PAGES) throw new Error('WRITE_STORE_SCAN_BUDGET_EXCEEDED'); const p = await kv.list(prefix, cursor, LIST_PAGE_SIZE); for (const k of p.keys) { const t = k.slice(prefix.length); if (k.startsWith(prefix) && /^\d{10}$/.test(t) && Number(t) > listedMax) listedMax = Number(t); } cursor = p.nextCursor; if (!cursor) break; }
-    let best: { n: number; enabled: boolean } | null = null; const read = async (n: number) => { const v = (await kv.get(writeSwitchSlotKey(n))) as { enabled?: unknown } | null | undefined; return v === undefined || v === null ? null : { n, enabled: v.enabled === true }; };
+    let best: { n: number; enabled: boolean } | null = null; const read = async (n: number) => { const v = (await kv.get(writeSwitchSlotKey(n, scope))) as { enabled?: unknown } | null | undefined; return v === undefined || v === null ? null : { n, enabled: v.enabled === true }; };
     for (let n = Math.max(listedMax, 1); n >= 1 && best === null; n--) { best = await read(n); if (best === null && listedMax - n > 3) break; }
     if (best === null) return null;
     for (let i = 0; i < MAX_FORWARD_PROBES; i++) { const nx = await read(best.n + 1); if (nx === null) return best; best = nx; }
@@ -81,7 +82,7 @@ export function createKvWriteSwitch(kv: KvStore): WriteSwitch {
     async set(enabled, atMs) {
       for (let i = 0; i < RETRIES; i++) {
         const cur = await latest(); if ((cur?.enabled ?? false) === enabled) return enabled;
-        try { await kv.set(writeSwitchSlotKey((cur?.n ?? 0) + 1), { enabled, atMs }, { ttl, failIfExists: true }); return enabled; } catch (e) { if (!isAlreadyExists(e)) throw e; }
+        try { await kv.set(writeSwitchSlotKey((cur?.n ?? 0) + 1, scope), { enabled, atMs }, { ttl, failIfExists: true }); return enabled; } catch (e) { if (!isAlreadyExists(e)) throw e; }
       }
       throw new Error('WRITE_SWITCH_CONTENTION');
     },
