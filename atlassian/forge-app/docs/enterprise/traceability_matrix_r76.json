@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "234be074dd0a0216be0c45d0b44c2f029dc8c2ee",
+  "asOfSha": "914c07982611ac281db3df0af51bed323901239d",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -383,6 +383,10 @@
         "keyCount": 7
       },
       {
+        "name": "write-create-task",
+        "keyCount": 9
+      },
+      {
         "name": "migration",
         "keyCount": 3
       },
@@ -499,7 +503,7 @@
         "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 234,
+    "enterpriseKeyCount": 243,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -798,6 +802,15 @@
       "ft_submitVerification_v1",
       "ft_verifyConfigSnapshot_v1",
       "ft_verifyInventoryDocument_v1",
+      "ft_writeCreateTaskApprove_v1",
+      "ft_writeCreateTaskCancel_v1",
+      "ft_writeCreateTaskDisable_v1",
+      "ft_writeCreateTaskEnable_v1",
+      "ft_writeCreateTaskExecute_v1",
+      "ft_writeCreateTaskGet_v1",
+      "ft_writeCreateTaskLink_v1",
+      "ft_writeCreateTaskPropose_v1",
+      "ft_writeCreateTaskReconcile_v1",
       "ft_writeRestoreFieldApprove_v1",
       "ft_writeRestoreFieldCancel_v1",
       "ft_writeRestoreFieldDisable_v1",
@@ -837,7 +850,7 @@
       "srcDomainFiles": 298,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 618,
+    "bundleSize": 621,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
