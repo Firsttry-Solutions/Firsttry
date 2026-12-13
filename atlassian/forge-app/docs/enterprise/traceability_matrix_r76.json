@@ -100,6 +100,8 @@
       "src/domain/enterprise/actionAttribution.ts": false,
       "src/domain/enterprise/actorLink.ts": false,
       "src/domain/enterprise/actorRef.ts": false,
+      "src/domain/enterprise/alerting/model.ts": false,
+      "src/domain/enterprise/alerting/sources.ts": false,
       "src/domain/enterprise/attestation/ledger.ts": false,
       "src/domain/enterprise/briefing/generate.ts": false,
       "src/domain/enterprise/briefing/scheduled.ts": false,
@@ -148,6 +150,7 @@
       "src/domain/enterprise/inventory/views.ts": false,
       "src/domain/enterprise/licenceFallback.ts": false,
       "src/domain/enterprise/licenceFreshness.ts": false,
+      "src/domain/enterprise/opintel/policyEnforcement.ts": false,
       "src/domain/enterprise/policy/riskRules.ts": false,
       "src/domain/enterprise/policyDefaults.ts": false,
       "src/domain/enterprise/policySelection.ts": false,
@@ -161,6 +164,7 @@
       "src/domain/enterprise/reporting/exportMultipart.ts": false,
       "src/domain/enterprise/reporting/packFormat5.ts": false,
       "src/domain/enterprise/reporting/remediationHistoryExport.ts": false,
+      "src/domain/enterprise/reporting/wire.ts": false,
       "src/domain/enterprise/retention.ts": false,
       "src/domain/enterprise/shardedEvidence.ts": false,
       "src/domain/enterprise/verificationPolicy/policy.ts": false,
@@ -176,7 +180,9 @@
       "src/gadget-ui/src/components/ReviewPanel.ts": false,
       "src/gadget-ui/src/components/VerificationPolicyPanel.ts": false,
       "src/gadget-ui/src/governance/accessCoveragePanel.ts": false,
+      "src/gadget-ui/src/governance/alertsPanel.ts": false,
       "src/gadget-ui/src/governance/auditorAccess.ts": false,
+      "src/gadget-ui/src/governance/auditorEntry.ts": false,
       "src/gadget-ui/src/governance/campaignDetailPanel.ts": false,
       "src/gadget-ui/src/governanceSections.ts": false,
       "src/gadget-ui/src/l0_snapshot_mapper.ts": true,
@@ -184,6 +190,7 @@
       "src/gadget-ui/src/receiptDisplay.ts": false,
       "src/infra/enterprise/actorErasure.ts": false,
       "src/infra/enterprise/actorLinkStore.ts": false,
+      "src/infra/enterprise/alertingStep.ts": false,
       "src/infra/enterprise/attestationService.ts": false,
       "src/infra/enterprise/autoVerificationStep.ts": false,
       "src/infra/enterprise/campaignEvidence.ts": false,
@@ -198,6 +205,7 @@
       "src/infra/enterprise/deletionVerification.ts": false,
       "src/infra/enterprise/deletionWiring.ts": false,
       "src/infra/enterprise/evaluationPolicy.ts": false,
+      "src/infra/enterprise/governanceReaders.ts": false,
       "src/infra/enterprise/historyPumpStep.ts": false,
       "src/infra/enterprise/identityErasureService.ts": false,
       "src/infra/enterprise/inventoryService.ts": false,
@@ -210,6 +218,7 @@
       "src/infra/enterprise/licenceCoordination.ts": false,
       "src/infra/enterprise/licenceForge.ts": false,
       "src/infra/enterprise/licenseApiAdapter.ts": false,
+      "src/infra/enterprise/policyEnforceStep.ts": false,
       "src/infra/enterprise/pumpMaintenance.ts": false,
       "src/infra/enterprise/remediationActorErasure.ts": false,
       "src/infra/enterprise/remediationHistoryReader.ts": false,
@@ -230,6 +239,8 @@
       "src/resolvers/enterprise/modules/decisions.ts": false,
       "src/resolvers/enterprise/modules/governanceViews.ts": false,
       "src/resolvers/enterprise/modules/inventory.ts": false,
+      "src/resolvers/enterprise/modules/opsAccess.ts": false,
+      "src/resolvers/enterprise/modules/opsDeploy.ts": false,
       "src/resolvers/enterprise/modules/policy.ts": false,
       "src/resolvers/enterprise/modules/privacy.ts": false,
       "src/resolvers/enterprise/modules/remediation.ts": false,
@@ -243,26 +254,26 @@
   "summary": {
     "totalRows": 183,
     "byState": {
-      "CANDIDATE_REACHABLE": 94,
-      "IMPLEMENTED_UNREACHABLE": 6,
-      "DEFAULT_OFF": 36,
+      "CANDIDATE_REACHABLE": 96,
+      "IMPLEMENTED_UNREACHABLE": 4,
+      "DEFAULT_OFF": 37,
       "DESIGN_ONLY": 4,
       "PLANNED": 3,
-      "NOT_STARTED": 5,
+      "NOT_STARTED": 4,
       "NOT_A_CUSTOMER_FEATURE": 35
     },
     "byMaturityDimension": {
-      "IMPLEMENTED": 136,
-      "LOCALLY_REACHABLE": 93,
+      "IMPLEMENTED": 137,
+      "LOCALLY_REACHABLE": 95,
       "CI_PROVEN": 0,
       "HOSTED_PROVEN": 0,
       "PRODUCTION_DEPLOYED": 8,
       "CUSTOMER_VALIDATED": 0
     },
     "byHighestMaturity": {
-      "IMPLEMENTED": 43,
-      "LOCALLY_REACHABLE": 85,
-      "NOT_IMPLEMENTED": 47,
+      "IMPLEMENTED": 42,
+      "LOCALLY_REACHABLE": 87,
+      "NOT_IMPLEMENTED": 46,
       "PRODUCTION_DEPLOYED": 8
     },
     "productionDeployedRows": [
@@ -321,10 +332,10 @@
       "FREE_FLOOR + PAID": 6,
       "FREE_FLOOR+PAID (per step)": 5,
       "FREE_FLOOR+PAID (per step) + PAID": 1,
-      "PAID": 32,
+      "PAID": 33,
       "PAID + FREE_FLOOR": 2,
       "PROPOSED: FREE_FLOOR": 1,
-      "PROPOSED: PAID": 8,
+      "PROPOSED: PAID": 7,
       "n/a": 42
     },
     "originalRows139": 139
@@ -898,9 +909,8 @@
       "keysInE01E16Doc": "`ft_getCollectionStatus_v1`, `ft_storagePublishStatus_v1`, `ft_getGovernanceDashboard_v1`",
       "memberRows": 13,
       "derivedStates": {
-        "CANDIDATE_REACHABLE": 9,
+        "CANDIDATE_REACHABLE": 10,
         "DEFAULT_OFF": 1,
-        "IMPLEMENTED_UNREACHABLE": 1,
         "NOT_A_CUSTOMER_FEATURE": 1,
         "NOT_STARTED": 1
       }
@@ -914,10 +924,9 @@
       "keysInE01E16Doc": "`ft_setCollectionFlags_v1` (opt-in, kill switch; paid), hourly pump (maintenance: reconcile drafts, expire exceptions, re-evaluate, advance recurrences), `ft_storageReconcileDrafts_v1`",
       "memberRows": 19,
       "derivedStates": {
-        "CANDIDATE_REACHABLE": 13,
+        "CANDIDATE_REACHABLE": 14,
         "DEFAULT_OFF": 1,
         "DESIGN_ONLY": 1,
-        "IMPLEMENTED_UNREACHABLE": 1,
         "NOT_A_CUSTOMER_FEATURE": 2,
         "PLANNED": 1
       }
@@ -972,8 +981,7 @@
       "keysInE01E16Doc": "12 `ft_camp*` keys (templates, create, materialize, transition, assign, revise, advance recurrence, progress, completion, integrity, lists)",
       "memberRows": 4,
       "derivedStates": {
-        "DEFAULT_OFF": 3,
-        "NOT_STARTED": 1
+        "DEFAULT_OFF": 4
       }
     },
     {
@@ -3405,15 +3413,20 @@
       "primaryEpic": "E02",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_getCollectionJobStatus_v1.",
+      "state": "CANDIDATE_REACHABLE",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_startCollectionJob_v1.",
       "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "PARTIAL",
       "productionDeployed": false,
       "productionTreeCheck": {
         "productionSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
-        "entries": [],
+        "entries": [
+          {
+            "spec": "r:ft_startCollectionJob_v1",
+            "inProductionTree": false
+          }
+        ],
         "treeEntriesPresent": false,
         "implementationFilesInProductionTree": "NONE",
         "r64StatusClaim": "PARTIAL",
@@ -3422,7 +3435,7 @@
       "releasedIn": "NOT VERIFIED IN PRODUCTION 3.0.0 (candidate source and/or not a customer-reachable ungated entry)",
       "maturity": {
         "IMPLEMENTED": true,
-        "LOCALLY_REACHABLE": false,
+        "LOCALLY_REACHABLE": true,
         "CI_PROVEN": false,
         "HOSTED_PROVEN": false,
         "PRODUCTION_DEPLOYED": false,
@@ -3434,8 +3447,23 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getCollectionJobStatus_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts; resolver ft_getCollectionJobStatus_v1 (no gadget caller)",
       "entries": [
+        {
+          "spec": "r:ft_startCollectionJob_v1",
+          "kind": "ENTERPRISE_RESOLVER_KEY",
+          "resolved": true,
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
+            "src/gadget-ui/src/main.ts"
+          ],
+          "class": "ADMIN",
+          "capability": "COLLECT",
+          "tier": "FREE_FLOOR",
+          "attribution": "NONE",
+          "gates": []
+        },
         {
           "spec": "r:ft_getCollectionJobStatus_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
@@ -3452,6 +3480,7 @@
       "authorisation": {
         "tier": "FREE_FLOOR",
         "capabilities": [
+          "COLLECT",
           "VIEW_EVIDENCE"
         ],
         "classes": [
@@ -3471,9 +3500,9 @@
       "hostedEvidence": "NONE",
       "missingFiles": [],
       "knownLimitations": "Real point costs and hourly allowance are an assumption (3,000 points/h harness); hosted area wrap_up_quota.",
-      "remainingWork": "Real point costs and hourly allowance are an assumption (3,000 points/h harness); hosted area wrap_up_quota.",
+      "remainingWork": "Real point costs and hourly allowance are an assumption (3,000 points/h harness); hosted area wrap_up_quota. RECONCILED 2026-12-13: budgets, Retry-After and 429 handling run inside the collection started by ft_startCollectionJob_v1 (same reachability as S04). Synthetic-workflow proven only; real point costs and hourly allowance not hosted proven; production 3.0.0 not claimed.",
       "commercialRelevance": "FREE_FLOOR",
-      "maturityLabel": "IMPLEMENTED"
+      "maturityLabel": "LOCALLY_REACHABLE"
     },
     {
       "id": "C14",
@@ -4271,15 +4300,20 @@
       "primaryEpic": "E03",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "Registered resolver key(s) with no gadget caller (API only, not customer-invokable): ft_getCollectionJobStatus_v1.",
+      "state": "CANDIDATE_REACHABLE",
+      "stateReason": "Candidate source: customer entry point resolves and is not gated: ft_startCollectionJob_v1.",
       "gates": [],
       "status139": "LOCAL_PROVEN",
       "r64Status": "NOT STARTED",
       "productionDeployed": false,
       "productionTreeCheck": {
         "productionSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
-        "entries": [],
+        "entries": [
+          {
+            "spec": "r:ft_startCollectionJob_v1",
+            "inProductionTree": false
+          }
+        ],
         "treeEntriesPresent": false,
         "implementationFilesInProductionTree": "NONE",
         "r64StatusClaim": "NOT STARTED",
@@ -4288,7 +4322,7 @@
       "releasedIn": "NOT VERIFIED IN PRODUCTION 3.0.0 (candidate source and/or not a customer-reachable ungated entry)",
       "maturity": {
         "IMPLEMENTED": true,
-        "LOCALLY_REACHABLE": false,
+        "LOCALLY_REACHABLE": true,
         "CI_PROVEN": false,
         "HOSTED_PROVEN": false,
         "PRODUCTION_DEPLOYED": false,
@@ -4301,16 +4335,19 @@
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "resolver ft_getCollectionJobStatus_v1 (no gadget caller)",
+      "entryPoint": "resolver ft_startCollectionJob_v1 <- gadget firstResultPanel.ts, main.ts",
       "entries": [
         {
-          "spec": "r:ft_getCollectionJobStatus_v1",
+          "spec": "r:ft_startCollectionJob_v1",
           "kind": "ENTERPRISE_RESOLVER_KEY",
           "resolved": true,
-          "reach": "API_ONLY",
-          "callers": [],
+          "reach": "UI",
+          "callers": [
+            "src/gadget-ui/src/governance/firstResultPanel.ts",
+            "src/gadget-ui/src/main.ts"
+          ],
           "class": "ADMIN",
-          "capability": "VIEW_EVIDENCE",
+          "capability": "COLLECT",
           "tier": "FREE_FLOOR",
           "attribution": "NONE",
           "gates": []
@@ -4319,7 +4356,7 @@
       "authorisation": {
         "tier": "FREE_FLOOR",
         "capabilities": [
-          "VIEW_EVIDENCE"
+          "COLLECT"
         ],
         "classes": [
           "ADMIN"
@@ -4337,9 +4374,9 @@
       "hostedEvidence": "NONE",
       "missingFiles": [],
       "knownLimitations": "Real Jira quota behaviour UNVERIFIED hosted.",
-      "remainingWork": "Real Jira quota behaviour UNVERIFIED hosted.",
+      "remainingWork": "Real Jira quota behaviour UNVERIFIED hosted. RECONCILED 2026-12-13: the 429 and Retry-After governor (QuotaGovernor) runs inside the collection runtime started by ft_startCollectionJob_v1 (src/infra/enterprise/collectionRuntime.ts imports it), so the row is reachable through the existing Refresh now path; the earlier entry (ft_getCollectionJobStatus_v1, status read only) understated it. Synthetic-workflow proven only (quotaGovernor and collection acceptance tests); real Jira quota behaviour not hosted proven; production 3.0.0 not claimed.",
       "commercialRelevance": "FREE_FLOOR",
-      "maturityLabel": "IMPLEMENTED"
+      "maturityLabel": "LOCALLY_REACHABLE"
     },
     {
       "id": "S05",
@@ -7272,7 +7309,10 @@
         "src/domain/enterprise/policySelection.ts",
         "src/domain/enterprise/policyDefaults.ts",
         "src/infra/enterprise/evaluationPolicy.ts",
-        "src/resolvers/enterprise/modules/policy.ts"
+        "src/resolvers/enterprise/modules/policy.ts",
+        "src/domain/enterprise/opintel/policyEnforcement.ts",
+        "src/infra/enterprise/policyEnforceStep.ts",
+        "src/resolvers/enterprise/modules/opsAccess.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
@@ -7355,14 +7395,18 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
+        "tests/domain/enterprise/opintel/policyEnforceAccessRoute.r77.test.ts",
         "tests/domain/enterprise/policyVersion.test.ts",
-        "tests/runtime/acceptance/07_policy_controls.test.ts"
+        "tests/infra/enterprise/policyAccessGrantById.r77.test.ts",
+        "tests/infra/enterprise/policyEnforceAccessRoute.r77.test.ts",
+        "tests/runtime/acceptance/07_policy_controls.test.ts",
+        "tests/runtime/acceptance/43_policy_enforce_real_data_r77.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
       "knownLimitations": "API only: no gadget screen calls the policy keys. Authoring and selection are PAID (CONFIGURE); the scheduled evaluation is paid and opt-in.",
-      "remainingWork": "Gadget policy screen (or documented API-only status); hosted behaviour.",
+      "remainingWork": "Gadget policy screen (or documented API-only status); hosted behaviour. RECONCILED 2026-12-13 (eb1efc7c, 8393607d): policy access violations are routed into the ops-access journey (propose only) and a real public-grant finding resolves to one exact grant removed by id; the removal lane is the non-production ops-access-removal variant (variant-wired, default OFF, needs delete:permission:jira which production does not request). Synthetic-workflow proven; not hosted proven, not production available, not customer validated.",
       "commercialRelevance": "FREE_FLOOR + PREMIUM_CANDIDATE",
       "maturityLabel": "LOCALLY_REACHABLE"
     },
@@ -7571,9 +7615,11 @@
       "primaryEpic": "E07",
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
-      "state": "NOT_STARTED",
-      "stateReason": "No implementation and no entry point.",
-      "gates": [],
+      "state": "DEFAULT_OFF",
+      "stateReason": "Customer entry point exists (N.deliverAlerts) but is disabled by default: LICENCE_NOT_ENABLED.",
+      "gates": [
+        "LICENCE_NOT_ENABLED"
+      ],
       "status139": "NOT_STARTED",
       "r64Status": "DEFERRED",
       "productionDeployed": false,
@@ -7581,13 +7627,13 @@
         "productionSha": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
         "entries": [],
         "treeEntriesPresent": false,
-        "implementationFilesInProductionTree": "n/a",
+        "implementationFilesInProductionTree": "NONE",
         "r64StatusClaim": "DEFERRED",
         "r64Consistency": "CONSISTENT"
       },
       "releasedIn": "NOT VERIFIED IN PRODUCTION 3.0.0 (candidate source and/or not a customer-reachable ungated entry)",
       "maturity": {
-        "IMPLEMENTED": false,
+        "IMPLEMENTED": true,
         "LOCALLY_REACHABLE": false,
         "CI_PROVEN": false,
         "HOSTED_PROVEN": false,
@@ -7595,27 +7641,54 @@
         "CUSTOMER_VALIDATED": false
       },
       "implementation": [
-        "docs/enterprise/REQUIREMENTS_EXTENSION_X01_X23.md"
+        "docs/enterprise/REQUIREMENTS_EXTENSION_X01_X23.md",
+        "src/domain/enterprise/alerting/model.ts",
+        "src/domain/enterprise/alerting/sources.ts",
+        "src/gadget-ui/src/governance/alertsPanel.ts",
+        "src/infra/enterprise/alertingStep.ts",
+        "src/infra/enterprise/governanceReaders.ts"
       ],
-      "implInShippedBundle": "n/a",
+      "implInShippedBundle": "ALL",
       "docs": [],
-      "entryPoint": "none",
-      "entries": [],
+      "entryPoint": "pump step N.deliverAlerts",
+      "entries": [
+        {
+          "spec": "p:N.deliverAlerts",
+          "kind": "PUMP_STEP",
+          "resolved": true,
+          "reach": "PUMP",
+          "callers": [],
+          "class": null,
+          "capability": "SYSTEM_DELIVER_ALERTS",
+          "tier": "PAID",
+          "attribution": null,
+          "gates": [
+            "LICENCE_NOT_ENABLED"
+          ]
+        }
+      ],
       "authorisation": {
-        "tier": "PROPOSED: PAID",
-        "capabilities": [],
+        "tier": "PAID",
+        "capabilities": [
+          "SYSTEM_DELIVER_ALERTS"
+        ],
         "classes": [],
         "attribution": [],
         "role": "n/a"
       },
-      "localEvidence": [],
+      "localEvidence": [
+        "tests/domain/enterprise/alerting/alertFatigueR77.test.ts",
+        "tests/infra/enterprise/g10CampaignPumpWiring.test.ts",
+        "tests/infra/enterprise/g10CampaignRealStore.test.ts",
+        "tests/runtime/acceptance/44_g10_campaign_reminders_real_store_r77.test.ts"
+      ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
       "knownLimitations": "No reminders or notifications; owner decision.",
-      "remainingWork": "No reminders or notifications; owner decision.",
-      "commercialRelevance": "ENTERPRISE (proposed premium candidate)",
-      "maturityLabel": "NOT_IMPLEMENTED"
+      "remainingWork": "No reminders or notifications; owner decision. RECONCILED 2026-12-13 (c7a8e5b5, 944df10f): in-app reminders exist. Waiting independent reviews and campaign deadlines (overdue or due within 3 days) raise one in-app REVIEW_REMINDER per condition per day that the alert inbox (ft_alertInbox_v1, LMR-03) shows, and a campaign inventory above the reader cap raises one visible limit notice. Synthetic-workflow proven (real campaign store, real reader, real pump, injected clock). Gated: the alert inbox and pump step are PAID and opt-in. In-app only: external delivery is the non-production alerting-egress variant (variant-wired, default OFF, not a shipped build). Not hosted proven, not production available, not customer validated; the notification channel remains an owner decision.",
+      "commercialRelevance": "ENTERPRISE (premium candidate)",
+      "maturityLabel": "IMPLEMENTED"
     },
     {
       "id": "G11",
@@ -13054,7 +13127,8 @@
         "CUSTOMER_VALIDATED": false
       },
       "implementation": [
-        "src/domain/enterprise/inventory/transfer.ts"
+        "src/domain/enterprise/inventory/transfer.ts",
+        "src/resolvers/enterprise/modules/opsDeploy.ts"
       ],
       "implInShippedBundle": "ALL",
       "docs": [],
@@ -13090,13 +13164,14 @@
         "role": "Jira administrator (live ADMINISTER probe); delegated role slots where granted"
       },
       "localEvidence": [
+        "tests/infra/enterprise/opsDeployPostCheck.r77.test.ts",
         "tests/runtime/acceptance/15_transfer.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",
       "missingFiles": [],
       "knownLimitations": "PARTIAL: LOCAL_PROVEN read-only readiness comparison of an inventory file from another site with this site's latest version (`ft_compareInventoryDocument_v1`): ids never matched across sites, same names are candidates NOT_EQUIVALENT_UNTIL_MAPPED, unreadable...",
-      "remainingWork": "See the status text; hosted evaluation outstanding for every XP row.",
+      "remainingWork": "See the status text; hosted evaluation outstanding for every XP row. RECONCILED 2026-12-13 (a8772283): post-migration verification of items deployed through the journey (ft_opsDeployPostCheck_v1, read-only, existing scopes, gadget opsRestoreJourney.ts) exists in the non-production ops-deploy variant only; synthetic-workflow proven. The default-state entry point for this row remains the read-only inventory comparison. Workflow, screen and scheme comparison still needs new Jira scopes. Variant-wired is not production available; not hosted proven.",
       "commercialRelevance": "FREE_FLOOR",
       "maturityLabel": "LOCALLY_REACHABLE"
     },
@@ -14048,7 +14123,7 @@
       "competitor": [],
       "source": "TRACEABILITY_139_ROWS.md",
       "state": "IMPLEMENTED_UNREACHABLE",
-      "stateReason": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and although the candidate now has a scoped read-only auditor module (src/resolvers/enterprise/modules/auditorAccess.ts: admin-granted GRANTED_AUDITOR audience keys, gated by ENTERPRISE_AUDITOR_ACCESS and identity persistence) a non-administrator has no place to open the app: the manifest declares no jira:globalPage module (needs a manifest change and a version bump), and none of this is in production 3.0.0 or hosted-tested.",
+      "stateReason": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and although the candidate now has a scoped read-only auditor module (src/resolvers/enterprise/modules/auditorAccess.ts: admin-granted GRANTED_AUDITOR audience keys, gated by ENTERPRISE_AUDITOR_ACCESS and identity persistence) a non-administrator has no place to open the app in the shipped manifest: manifest.yml declares no jira:globalPage module (needs a manifest change and a version bump). VARIANT-WIRED (not production): variants/auditor-global-page/manifest.auditor-global-page.variant.yml adds one jira:globalPage module with no scope change, with a dedicated auditor entry (src/gadget-ui/src/governance/auditorEntry.ts, no dashboard boot), proven by non-administrator UI-through-resolver tests and an end-to-end test through the real main.ts (ee17dbc0), and the dashboard readers now fail with typed reasons (0c712686). Variant wiring is not production availability; none of this is in production 3.0.0, hosted proven or customer validated.",
       "gates": [
         "IDENTITY_PERSISTENCE_OFF",
         "LICENCE_NOT_ENABLED"
@@ -14074,7 +14149,10 @@
         "CUSTOMER_VALIDATED": false
       },
       "implementation": [
+        "src/domain/enterprise/reporting/dashboardService.ts",
+        "src/domain/enterprise/reporting/wire.ts",
         "src/gadget-ui/src/governance/auditorAccess.ts",
+        "src/gadget-ui/src/governance/auditorEntry.ts",
         "src/resolvers/enterprise/modules/auditorAccess.ts"
       ],
       "implInShippedBundle": "ALL",
@@ -14131,8 +14209,13 @@
       },
       "localEvidence": [
         "tests/domain/enterprise/auditorAccess.dom.test.ts",
+        "tests/domain/enterprise/reporting/dashboardReaderFailureTyped.test.ts",
+        "tests/release/auditorGlobalPageVariantG20.test.ts",
         "tests/runtime/acceptance/34_delegated_auditor_g20.test.ts",
-        "tests/runtime/acceptance/44_auditor_ui_path_ws1.test.ts"
+        "tests/runtime/acceptance/44_auditor_ui_path_ws1.test.ts",
+        "tests/runtime/acceptance/45_auditor_global_page_ui_g20.test.ts",
+        "tests/runtime/acceptance/46_auditor_entry_point_main_g20.test.ts",
+        "tests/runtime/auditorRoleSemanticsPinG20.test.ts"
       ],
       "ciEvidence": "UNKNOWN",
       "hostedEvidence": "NONE",

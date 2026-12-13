@@ -388,13 +388,13 @@ for (const c of doc139) {
   const id = c[0]; const o = overlay.rows[id];
   if (!o) { err(`NO_OVERLAY ${id}`); continue; }
   const ptr = ticks(c[4]); const evid = ticks(c[5]); const evKeys = uniq([...c[5].matchAll(/ft_\w+_v\d+/g)].map((m) => m[0]));
-  const tests = ptr.filter((p) => /(^|\.\.\/)*tests\//.test(p)).concat(evid.filter((p) => /^tests\//.test(p)));
-  const implementation = ptr.filter((p) => !/(^|\.\.\/)*tests\//.test(p)).concat(evid.filter((p) => /^src\//.test(p)));
+  const tests = ptr.filter((p) => /(^|\.\.\/)*tests\//.test(p)).concat(evid.filter((p) => /^tests\//.test(p))).concat(o.tests ?? []);
+  const implementation = ptr.filter((p) => !/(^|\.\.\/)*tests\//.test(p)).concat(evid.filter((p) => /^src\//.test(p))).concat(o.impl ?? []);   // overlay impl/tests/note append evidence found after the immutable 139-row document was written; the document is never edited
   const specs = [...(o.entries ?? []), ...evKeys.map((k) => `r:${k}`)];
   rows.push(buildRow({
     id, type: o.type, title: c[1], requirement: c[1], problem: epicProblem(o.epics[0]) + (o.type === 'CAPABILITY' ? '' : ''), epics: o.epics, competitor: o.competitor ?? [], source: 'TRACEABILITY_139_ROWS.md',
     status: c[3], r64Status: o.r64Status, entrySpecs: specs, forced: o.forced, implementation: uniq(implementation).sort(), tests, docs: [], tierProposed: o.tierProposed,
-    limitations: c[6], remaining: o.forced ? `${c[6]}` : c[6],
+    limitations: c[6], remaining: [o.forced ? `${c[6]}` : c[6], o.note].filter(Boolean).join(' '),
   }));
 }
 // XP rows
@@ -405,7 +405,7 @@ for (const c of docXP) {
   rows.push(buildRow({
     id, type: o.type ?? 'CAPABILITY', title: c[1], requirement: c[1], problem: epicProblem(o.epics[0]), epics: o.epics, competitor: o.competitor ?? [], source: 'REQUIREMENTS_EXTENSION_X01_X23.md',
     status: status.split(':')[0].trim(), r64Status: null, entrySpecs: o.entries ?? [], forced: o.forced, implementation: o.impl ?? [], tests: o.tests ?? [], docs: [], tierProposed: o.tierProposed,
-    limitations: status.length > 260 ? `${status.slice(0, 257)}...` : status, remaining: 'See the status text; hosted evaluation outstanding for every XP row.',
+    limitations: status.length > 260 ? `${status.slice(0, 257)}...` : status, remaining: ["See the status text; hosted evaluation outstanding for every XP row.", o.note].filter(Boolean).join(" "),
   }));
 }
 // R76 additions
