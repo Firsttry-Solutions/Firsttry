@@ -90,7 +90,8 @@ export async function checkCompensation(call: EnterpriseCall, ctx: WriteContext,
   const no = (code: string, reason: string) => ({ refuse: bad(call, code, [reason], { explanation: 'A restore can be compensated only by a separately proposed, separately approved clean-up of the exact restored field; this request is refused and nothing was changed.' }) });
   const q = plain(c); if (!q || Object.keys(q).some((k) => k !== 'restoreChangeId' && k !== 'restorePlanHash')) return no('COMPENSATION_REQUEST_INVALID', 'SHAPE');
   const id = str(q.restoreChangeId); const hash = str(q.restorePlanHash); if (!CHANGE_ID.test(id) || !HASH64.test(hash)) return no('COMPENSATION_REQUEST_INVALID', 'ID_OR_HASH_SHAPE');
-  let rec: RestoreRecord | null; try { rec = ((await (w.store as unknown as { get(s: string, i: string): Promise<{ record: RestoreRecord } | null> }).get(scopeDigestOf(ctx.tenantId), id))?.record) ?? null; } catch (e) { void e; return no('COMPENSATION_RESTORE_UNREADABLE', 'STORE_READ_FAILED'); }
+  const reader = w.restoreRecords; if (!reader) return no('COMPENSATION_RESTORE_NOT_WIRED', 'NO_RESTORE_RECORD_READER');
+  let rec: RestoreRecord | null; try { rec = (await reader.get(scopeDigestOf(ctx.tenantId), id))?.record ?? null; } catch (e) { void e; return no('COMPENSATION_RESTORE_UNREADABLE', 'STORE_READ_FAILED'); }
   if (!rec || rec.schema !== RESTORE_SCHEMA || rec.plan?.scope !== scopeDigestOf(ctx.tenantId)) return no('COMPENSATION_RESTORE_NOT_FOUND', 'NOT_A_RESTORE_RECORD_OF_THIS_INSTALLATION');   // a record of another capability or installation reads as none
   if (rec.planHash !== hash || restorePlanHashOf(rec.plan) !== rec.planHash || (rec.rollback && rec.rollback.basedOnPlanHash !== rec.planHash)) return no('COMPENSATION_PLAN_HASH_MISMATCH', 'RESTORE_PLAN_HASH');
   if (rec.state !== 'COMPLETED') return no('COMPENSATION_RESTORE_NOT_COMPLETED', rec.state);

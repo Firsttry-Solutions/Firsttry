@@ -34,6 +34,7 @@ export function alertExplainLine(kind: string): string | null {
 const COMPENSATION_TEXT: Readonly<Record<string, string>> = Object.freeze({
   COMPENSATION_REQUEST_INVALID: 'The request was malformed, so nothing was proposed.',
   COMPENSATION_RESTORE_NOT_FOUND: 'The restore this refers to was not found for this installation.',
+  COMPENSATION_RESTORE_NOT_WIRED: 'The restore records cannot be read in this installation, so a compensating clean-up cannot be proposed.',
   COMPENSATION_RESTORE_UNREADABLE: 'The restore record could not be read, so nothing was assumed and nothing was proposed.',
   COMPENSATION_PLAN_HASH_MISMATCH: 'The restore plan no longer matches the hash shown here. Reload the change and try again.',
   COMPENSATION_RESTORE_NOT_COMPLETED: 'Only a completed restore can be followed by a compensating clean-up.',
