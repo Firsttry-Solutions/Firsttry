@@ -201,12 +201,6 @@
     "catch_silent_failure": 1
    }
   },
-  "src/infra/enterprise/inventoryService.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 1
-   }
-  },
   "src/infra/enterprise/packCoverageWiring.ts": {
    "reachable": true,
    "findings": {

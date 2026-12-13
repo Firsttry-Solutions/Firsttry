@@ -3,7 +3,7 @@
 Status: RATCHETED BASELINE, generated from `atlassian/forge-app/tools/audit/v3_1/allowlists/silent_failure_ast_baseline_r77.json` (do not edit the table by hand: run
 `node tools/audit/v3_1/lib/silent_failure_ast_baseline.mjs --update` from `atlassian/forge-app`, then assess every new site; `tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts` fails on a new site, on growth, and on a stale document).
 
-Total sites: 157
+Total sites: 152
 
 ## What a "site" is, and what this list is NOT
 
@@ -24,7 +24,7 @@ and calls that do not touch the failure are not accounting.
 |---|---|---|
 | P0 | Confirmed defect fixed in this change (failing-first test) | 2 fixed, not in the baseline |
 | P1 | Evidence / export / deletion / licence / security / audit path, reachable from a manifest handler, no reviewed justification: could cause false completion, lost evidence, a wrong entitlement or a security decision if a caller mishandles the typed answer | 0 |
-| P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 25 |
+| P2 | Same paths WITH a reviewed AUDIT-ALLOW reason or a parse/read helper, evidence-completeness gaps, scheduler and pipeline state (stale or missing scheduled evidence) | 20 |
 | P3 | Stored-data read / index / resolver fallbacks, installation id, status tiles, telemetry and UI cosmetics, and code not reachable from a manifest handler | 112 |
 | P4 | Test-environment import fallbacks, standalone scripts, accepted detector false positive | 20 |
 
@@ -75,7 +75,7 @@ No site is left at priority P1. The ratchet still requires every P1 file path to
 
 Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not carried into receipt notes yet.
 
-## Fixed from P2 (16 sites removed from the baseline)
+## Fixed from P2 (21 sites removed from the baseline)
 
 | Site (function) | Outcome now | Test |
 |---|---|---|
@@ -90,6 +90,8 @@ Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not ca
 | `infra/storageWriteGuard.ts` wrapMethod | a method that cannot be wrapped is counted in `guardStats().unwrappedMethods` | same test |
 | `infra/enterprise/licenseApiAdapter.ts` safeGet, safeSet | cache read/write faults are appended to the answer's reason (`:CACHE_READ_FAILED`, `:CACHE_WRITE_FAILED`); a healthy cache changes nothing | same test |
 | `domain/enterprise/reporting/dashboardService.ts` safe, exportAvailabilityOf | `safeOutcome` returns a value or `{code:READER_FAILED}`; a failed exceptions read makes the risks section `ERROR READER_FAILED` (was: risks shown without the accepted-risk overlay); a failed exportable-run read is `exportAvailability.code = READER_FAILED` with an unknown text (was: no run to export) | `tests/domain/enterprise/reporting/dashboardReaderFailureTyped.test.ts` (2 of 4 fail on the previous code) |
+| `infra/enterprise/policyUpgradeService.ts` readDecision | `readDecisionOutcome` returns FOUND / ABSENT / UNREADABLE; a damaged stored decline is reported as `declineRecordStatus: UNREADABLE` in the notice (was: read as never declined) and the gadget says so; the offer is still shown again | `tests/runtime/acceptance/policyUpgradeDeclineReadSfP2.test.ts` (fails on the previous code) |
+| `infra/enterprise/inventoryService.ts` read, `changesService.ts` readDesc, `accessIntelService.ts` read, accountCountsOf | `deepDescriptorOutcome` returns OK or UNREADABLE RUN_NOT_READABLE; `accountCountsOf` returns `{unreadable}`; the callers' visible reasons (RUN_NOT_READABLE, unreadable total) are unchanged | `tests/infra/enterprise/deepDescriptorOutcomeSfP2.test.ts`, existing changes / access / drift suites (characterisation, not failing-first) |
 
 ## Behaviour change: snapshot run listing (found while fixing P2)
 
@@ -97,7 +99,7 @@ Note: The `listOptional` / `safeSet` best-effort listing codes are P2 and not ca
 Reachability: `snapshot_daily`, `snapshot_weekly` and `scheduler_daily_dispatcher` are NOT referenced by the shipped `manifest.yml` (its only scheduled trigger is the enterprise collection pump) nor imported by any shipped entry module; they are reachable only from non-shipped legacy code and tests.
 Fix: a tenant-bound prefix builder (`getSnapshotRunKeyPrefix`, same style as `getSnapshotKeyPrefix`). A second same-day (or same-week) run is now skipped with `skipped: 'ALREADY_RAN'`. When the listing itself fails (`list_error`), the handlers record `IDEMPOTENCY_CHECK_UNAVAILABLE` (warning plus `idempotencyCheck` / `idempotencyCode` in the result) and run anyway: capturing evidence beats silently missing it, and a duplicate run is keyed. Test: `tests/runtime/snapshotIdempotencyListRunsSfR77.test.ts`.
 
-## P2 (25)
+## P2 (20)
 
 | Site | Shape | Note |
 |---|---|---|
@@ -108,18 +110,13 @@ Fix: a tenant-bound prefix builder (`getSnapshotRunKeyPrefix`, same style as `ge
 | `src/domain/enterprise/remediationHistory/history.ts` parseHead `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/reporting/scopedExtractSigning.ts` parse `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/domain/enterprise/shardedEvidence.ts` parseEnvelope `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
-| `src/infra/enterprise/accessIntelService.ts` accountCountsOf `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
-| `src/infra/enterprise/accessIntelService.ts` read `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/actors.ts` stable `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/attributionStore.ts` get `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/auditStore.ts` parsePending `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
-| `src/infra/enterprise/changesService.ts` readDesc `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/decisionLinkMigrationService.ts` peekKey `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/extendedDatasetCollector.ts` body `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/freeTextDiscovery.ts` parse `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/infra/enterprise/identityConsentStore.ts` readConsentSafe `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
-| `src/infra/enterprise/inventoryService.ts` read `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
-| `src/infra/enterprise/policyUpgradeService.ts` readDecision `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/provisionedSigningSeed.ts` provisionedFingerprint `#1` | EMPTY_RETURN | reviewed AUDIT-ALLOW reason present in source |
 | `src/infra/enterprise/remediationActorErasure.ts` safeParse `#1` | EMPTY_RETURN | parse / read helper: a malformed or unreadable stored value is treated as absent |
 | `src/resolvers/ft_deleteSnapshots_v1.ts` listOptional `#1` | EMPTY_HANDLER | reviewed AUDIT-ALLOW reason present in source |

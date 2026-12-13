@@ -7,7 +7,7 @@ import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../domain/enterprise/storageKeys';
 import { newestCommittedRuns } from './reportingReaders';
 import { materializeShardedSnapshot } from './shardedSnapshot';
-import { deepDescriptor } from './inventoryService';
+import { deepDescriptorOutcome } from './inventoryService';
 import { computeDrift } from '../../domain/enterprise/drift/driftEngine';
 import { ACK_POLICY_ID, BASELINE_POLICY_ID, MAX_ACKS, MAX_BASELINES, ackStateOf, buildComparedView, createAckEntry, createBaselineEntry, validateAckEntry, validateBaselineEntry, type AckEntry, type AckReason, type BaselineEntry, type ChangesView, type Ends } from '../../domain/enterprise/changes/changesSinceReview';
 
@@ -43,12 +43,7 @@ export async function acksOfBaseline(kv: KvStore, baselineSeq: number | null): P
 type Probe = Awaited<ReturnType<typeof newestCommittedRuns>>['probes'][number];
 const hasDeep = (p: Probe) => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); };
 async function deepProbes(kv: KvStore): Promise<Probe[]> { return (await newestCommittedRuns(kv, 8)).probes.filter(hasDeep); }
-const readDesc = async (kv: KvStore, runId: string, nowIso: string) => {
-  try { return await deepDescriptor(kv, runId, nowIso); } catch {
-    // AUDIT-ALLOW: an unreadable or expired run is reported by every caller as BASELINE_NOT_READABLE or RUN_NOT_READABLE and is never compared
-    return null;
-  }
-};
+const readDesc = async (kv: KvStore, runId: string, nowIso: string) => { const o = await deepDescriptorOutcome(kv, runId, nowIso); return o.status === 'OK' ? o.descriptor : null; };   // an unreadable or expired run is reported by every caller as BASELINE_NOT_READABLE or RUN_NOT_READABLE and is never compared
 
 export interface Computed { view: ChangesView; baseline: BaselineEntry | null; driftHash: string | null; toRunId: string | null; itemCount: number; ackedState: ReturnType<typeof ackStateOf> | null; comparedPermissionRelevant: number }
 /** The comparison of the newest deep run with the baseline (or, without one, with the previous deep run of the same context). */

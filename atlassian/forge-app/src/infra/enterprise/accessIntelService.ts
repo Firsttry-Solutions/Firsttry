@@ -12,7 +12,7 @@ import { chunkReaderOver } from '../../domain/enterprise/publication';
 import { computeDrift } from '../../domain/enterprise/drift/driftEngine';
 import { newestCommittedRuns, type RunProbe } from './reportingReaders';
 import { materializeShardedSnapshot } from './shardedSnapshot';
-import { deepDescriptor, latestRun } from './inventoryService';
+import { deepDescriptorOutcome, latestRun } from './inventoryService';
 import type { ProjectAccess } from '../../domain/enterprise/grantAnalysis';
 import { GRANT_LIMITATIONS } from '../../domain/enterprise/grantAnalysis';
 import { NOT_EVALUATED, PAGE_SIZE, cursorBinding, lensRows, pageOf, parseCursor, factsHashOf, rowsOfProject, type LensQuery } from '../../domain/enterprise/access/accessIntelligence';
@@ -110,12 +110,7 @@ export async function compareAccessRuns(kv: KvStore, req: { fromRunId: string | 
   if (req.fromRunId && req.toRunId) { older = deep.find((x) => x.runId === req.fromRunId); newer = deep.find((x) => x.runId === req.toRunId); if (!older || !newer) return { status: 'RUN_NOT_FOUND' as const, reason: !older ? 'FROM_RUN_NOT_RETAINED_OR_NOT_DEEP' : 'TO_RUN_NOT_RETAINED_OR_NOT_DEEP', runs: runList, historyTruncated: truncated }; if (older.collectedAtUtc >= newer.collectedAtUtc) return { status: 'RANGE_INVALID' as const, reason: 'FROM_MUST_BE_OLDER_THAN_TO', runs: runList, historyTruncated: truncated }; }
   else { newer = deep[0]; older = deep.find((x, i) => i > 0 && x.context === newer!.context); if (!older) return { status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', runs: runList, historyTruncated: truncated }; }
   void probes;
-  const read = async (id: string) => {
-    try { return await deepDescriptor(kv, id, nowIso); } catch {
-      // AUDIT-ALLOW: an unreadable run is returned to the caller as NOT_COMPARABLE with reason RUN_NOT_READABLE and is never compared
-      return null;
-    }
-  };
+  const read = async (id: string) => { const o = await deepDescriptorOutcome(kv, id, nowIso); return o.status === 'OK' ? o.descriptor : null; };   // an unreadable run is returned to the caller as NOT_COMPARABLE with reason RUN_NOT_READABLE and is never compared
   const a = await read(older.runId), b = await read(newer.runId);
   const from = { runId: older.runId, collectedAtUtc: older.collectedAtUtc }, to = { runId: newer.runId, collectedAtUtc: newer.collectedAtUtc };
   if (!a || !b) return { status: 'NOT_COMPARABLE' as const, reason: 'RUN_NOT_READABLE', from, to, runs: runList, historyTruncated: truncated };
@@ -132,25 +127,26 @@ export async function compareAccessRuns(kv: KvStore, req: { fromRunId: string | 
 }
 
 // ---- AI-5 ----------------------------------------------------------------------------------------------------------------------------------------------
-async function accountCountsOf(kv: KvStore, p: OkProbe): Promise<{ state: RunPoint['state']; counts: AccountCounts } | null> {
-  const m = p.manifests.find((x) => x.dataset.datasetKind === 'accounts') as ChunkManifest | undefined; if (!m) return null;
+const UNREADABLE_RUN = { unreadable: 'RUN_NOT_READABLE' as const };
+async function accountCountsOf(kv: KvStore, p: OkProbe): Promise<{ state: RunPoint['state']; counts: AccountCounts } | { unreadable: 'RUN_NOT_READABLE' }> {
+  const m = p.manifests.find((x) => x.dataset.datasetKind === 'accounts') as ChunkManifest | undefined; if (!m) return UNREADABLE_RUN;
   try {
-    const v = await verifyManifestAsync(m, chunkReaderOver(kv)); if (v.status !== 'VERIFIED') return null;
+    const v = await verifyManifestAsync(m, chunkReaderOver(kv)); if (v.status !== 'VERIFIED') return UNREADABLE_RUN;
     const byType = { atlassian: 0, customer: 0, app: 0, other: 0 }, activeByType = { atlassian: 0, customer: 0, app: 0, other: 0 }; let total = 0, active = 0;
     for (let i = 0; i < m.chunkCount; i++) {
-      const env = await kv.get(chunkKey(m.dataset.datasetId, i)) as { items?: Array<{ accountType?: string; active?: boolean }> } | undefined; if (!env || !Array.isArray(env.items)) return null;
+      const env = await kv.get(chunkKey(m.dataset.datasetId, i)) as { items?: Array<{ accountType?: string; active?: boolean }> } | undefined; if (!env || !Array.isArray(env.items)) return UNREADABLE_RUN;
       for (const a of env.items) { const t = a.accountType === 'atlassian' || a.accountType === 'customer' || a.accountType === 'app' ? a.accountType : 'other'; byType[t]++; total++; if (a.active === true) { activeByType[t]++; active++; } }
     }
     const st = String(m.coverage.state); return { state: st === 'COMPLETE' ? 'COMPLETE' : st === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN', counts: { total, active, inactive: total - active, byType, activeByType } };
   } catch {
-    // AUDIT-ALLOW: an unreadable run is counted in the unreadable total and reported by the caller, never silently dropped
-    return null;
+    // an unreadable run is a typed UNREADABLE answer: counted in the unreadable total and reported by the caller, never silently dropped
+    return UNREADABLE_RUN;
   }
 }
 export async function utilisationReview(kv: KvStore) {
   const { probes, truncated } = await newestCommittedRuns(kv, MAX_SERIES, { exhaustive: true });
   const pts: RunPoint[] = []; let unreadable = 0;
-  for (const p of probes) { const c = await accountCountsOf(kv, p); if (c) pts.push({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc, state: c.state, counts: c.counts }); else unreadable++; }
+  for (const p of probes) { const c = await accountCountsOf(kv, p); if ('counts' in c) pts.push({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc, state: c.state, counts: c.counts }); else unreadable++; }
   return { series: seriesOf(pts), unreadableRuns: unreadable, historyTruncated: truncated };
 }
 
