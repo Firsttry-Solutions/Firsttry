@@ -375,6 +375,7 @@ import { wireAuditRetention } from './governance/auditRetention';
 import { wireEvidenceRetention } from './governance/evidenceRetention';
 import { wireSigningKeys } from './governance/signingKeys';
 import { wireWriteRestore } from './governance/writeRestore';
+import { wireWriteTask } from './governance/writeTask';
 import { wireOpsJourney } from './governance/opsJourney';
 import { wireOpsBulk } from './governance/opsBulk';
 import { wireOpsInbox } from './governance/opsInbox';
@@ -3392,6 +3393,7 @@ async function proceedWithBoot() {
         wirePrivacyFreeText((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 PRIV4: free-text scan and certified redaction
         wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
         wireWriteRestore((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 WRITE C2: closed section, requests nothing until opened; off by default, not wired in the shell
+        wireWriteTask((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 WC-C1: closed section, requests nothing until opened; off by default, not wired in the shell
         wireOpsInbox((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 2: recommendation inbox (closed section; free-floor list works in the shipped build)
         wireOpsRecert((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 3: access recertification (closed section; observation, decisions, second-person risk approval)
         wireOpsJourney((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY: closed section, requests nothing until opened; off by default, not wired in the shell
