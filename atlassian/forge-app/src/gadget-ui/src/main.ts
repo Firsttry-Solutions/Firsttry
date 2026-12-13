@@ -12,6 +12,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 // CSP VIOLATION LISTENER (INIT FIRST - must run before any other code)
 // ============================================================================
 import { mountMigrationReadiness } from './migrationReadiness';
+import { bootAuditorEntryIfApplicable } from './governance/auditorEntry';
 import { safeHref, safeAssetName } from './safeHref';
 import { initCSPViolationListener } from "./cspViolationListener";
 initCSPViolationListener();
@@ -3254,6 +3255,8 @@ function onDOMReady() {
         document.body.classList.add("ft-bridge-verified");
         console.log("[UI_BRIDGE_RUNTIME_CHECK] Bridge verified. Proceeding with full initialization.");
         
+        // G20 (non-production auditor-global-page variant only): the auditor page has its own startup path and never runs the administrator dashboard boot.
+        if (await bootAuditorEntryIfApplicable(forgeView as any, (k: string, pl: Record<string, unknown>) => safeInvoke(k, pl, FT_UI_REQ_ID))) return;
         proceedWithBoot();
       } catch (err) {
         console.error("[UI_BRIDGE_RUNTIME_CHECK] Error awaiting bridge probe:", err);
