@@ -351,8 +351,9 @@
    "r64Status": "PARTIAL",
    "type": "CAPABILITY",
    "entries": [
-    "r:ft_getCollectionJobStatus_v1"
-   ]
+    "r:ft_startCollectionJob_v1"
+   ],
+   "note": "RECONCILED 2026-12-13: budgets, Retry-After and 429 handling run inside the collection started by ft_startCollectionJob_v1 (same reachability as S04). Synthetic-workflow proven only; real point costs and hourly allowance not hosted proven; production 3.0.0 not claimed."
   },
   "C14": {
    "epics": [
@@ -536,8 +537,9 @@
    "r64Status": "NOT STARTED",
    "type": "CONSTRAINT",
    "entries": [
-    "r:ft_getCollectionJobStatus_v1"
-   ]
+    "r:ft_startCollectionJob_v1"
+   ],
+   "note": "RECONCILED 2026-12-13: the 429 and Retry-After governor (QuotaGovernor) runs inside the collection runtime started by ft_startCollectionJob_v1 (src/infra/enterprise/collectionRuntime.ts imports it), so the row is reachable through the existing Refresh now path; the earlier entry (ft_getCollectionJobStatus_v1, status read only) understated it. Synthetic-workflow proven only (quotaGovernor and collection acceptance tests); real Jira quota behaviour not hosted proven; production 3.0.0 not claimed."
   },
   "S05": {
    "epics": [
@@ -759,7 +761,24 @@
    ],
    "r64Status": "DEFERRED",
    "type": "CAPABILITY",
-   "tierProposed": "PAID"
+   "tierProposed": "PAID",
+   "entries": [
+    "p:N.deliverAlerts"
+   ],
+   "impl": [
+    "src/domain/enterprise/alerting/model.ts",
+    "src/domain/enterprise/alerting/sources.ts",
+    "src/infra/enterprise/alertingStep.ts",
+    "src/infra/enterprise/governanceReaders.ts",
+    "src/gadget-ui/src/governance/alertsPanel.ts"
+   ],
+   "tests": [
+    "tests/domain/enterprise/alerting/alertFatigueR77.test.ts",
+    "tests/infra/enterprise/g10CampaignPumpWiring.test.ts",
+    "tests/infra/enterprise/g10CampaignRealStore.test.ts",
+    "tests/runtime/acceptance/44_g10_campaign_reminders_real_store_r77.test.ts"
+   ],
+   "note": "RECONCILED 2026-12-13 (c7a8e5b5, 944df10f): in-app reminders exist. Waiting independent reviews and campaign deadlines (overdue or due within 3 days) raise one in-app REVIEW_REMINDER per condition per day that the alert inbox (ft_alertInbox_v1, LMR-03) shows, and a campaign inventory above the reader cap raises one visible limit notice. Synthetic-workflow proven (real campaign store, real reader, real pump, injected clock). Gated: the alert inbox and pump step are PAID and opt-in. In-app only: external delivery is the non-production alerting-egress variant (variant-wired, default OFF, not a shipped build). Not hosted proven, not production available, not customer validated; the notification channel remains an owner decision."
   },
   "G11": {
    "epics": [
@@ -865,7 +884,7 @@
    ],
    "forced": {
     "state": "IMPLEMENTED_UNREACHABLE",
-    "why": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and although the candidate now has a scoped read-only auditor module (src/resolvers/enterprise/modules/auditorAccess.ts: admin-granted GRANTED_AUDITOR audience keys, gated by ENTERPRISE_AUDITOR_ACCESS and identity persistence) a non-administrator has no place to open the app: the manifest declares no jira:globalPage module (needs a manifest change and a version bump), and none of this is in production 3.0.0 or hosted-tested.",
+    "why": "The governance dashboard is reachable only by a Jira administrator (class ADMIN); the row requires read-only auditor access WITHOUT Administer, and although the candidate now has a scoped read-only auditor module (src/resolvers/enterprise/modules/auditorAccess.ts: admin-granted GRANTED_AUDITOR audience keys, gated by ENTERPRISE_AUDITOR_ACCESS and identity persistence) a non-administrator has no place to open the app in the shipped manifest: manifest.yml declares no jira:globalPage module (needs a manifest change and a version bump). VARIANT-WIRED (not production): variants/auditor-global-page/manifest.auditor-global-page.variant.yml adds one jira:globalPage module with no scope change, with a dedicated auditor entry (src/gadget-ui/src/governance/auditorEntry.ts, no dashboard boot), proven by non-administrator UI-through-resolver tests and an end-to-end test through the real main.ts (ee17dbc0), and the dashboard readers now fail with typed reasons (0c712686). Variant wiring is not production availability; none of this is in production 3.0.0, hosted proven or customer validated.",
     "checks": [
      {
       "kind": "present",
@@ -883,9 +902,31 @@
       "paths": [
        "manifest.yml"
       ]
+     },
+     {
+      "kind": "present",
+      "file": "variants/auditor-global-page/manifest.auditor-global-page.variant.yml",
+      "pattern": "jira:globalPage"
+     },
+     {
+      "kind": "present",
+      "file": "src/gadget-ui/src/governance/auditorEntry.ts",
+      "pattern": "."
      }
     ]
-   }
+   },
+   "impl": [
+    "src/gadget-ui/src/governance/auditorEntry.ts",
+    "src/domain/enterprise/reporting/dashboardService.ts",
+    "src/domain/enterprise/reporting/wire.ts"
+   ],
+   "tests": [
+    "tests/release/auditorGlobalPageVariantG20.test.ts",
+    "tests/runtime/acceptance/45_auditor_global_page_ui_g20.test.ts",
+    "tests/runtime/acceptance/46_auditor_entry_point_main_g20.test.ts",
+    "tests/runtime/auditorRoleSemanticsPinG20.test.ts",
+    "tests/domain/enterprise/reporting/dashboardReaderFailureTyped.test.ts"
+   ]
   },
   "P01": {
    "epics": [
@@ -1717,16 +1758,19 @@
     "r:ft_compareInventoryDocument_v1"
    ],
    "impl": [
-    "src/domain/enterprise/inventory/transfer.ts"
+    "src/domain/enterprise/inventory/transfer.ts",
+    "src/resolvers/enterprise/modules/opsDeploy.ts"
    ],
    "tests": [
-    "tests/runtime/acceptance/15_transfer.test.ts"
+    "tests/runtime/acceptance/15_transfer.test.ts",
+    "tests/infra/enterprise/opsDeployPostCheck.r77.test.ts"
    ],
    "competitor": [
     "P02",
     "OPT",
     "CMJ"
-   ]
+   ],
+   "note": "RECONCILED 2026-12-13 (a8772283): post-migration verification of items deployed through the journey (ft_opsDeployPostCheck_v1, read-only, existing scopes, gadget opsRestoreJourney.ts) exists in the non-production ops-deploy variant only; synthetic-workflow proven. The default-state entry point for this row remains the read-only inventory comparison. Workflow, screen and scheme comparison still needs new Jira scopes. Variant-wired is not production available; not hosted proven."
   },
   "XP13": {
    "epics": [
@@ -2102,11 +2146,18 @@
     "src/domain/enterprise/policySelection.ts",
     "src/domain/enterprise/policyDefaults.ts",
     "src/infra/enterprise/evaluationPolicy.ts",
-    "src/resolvers/enterprise/modules/policy.ts"
+    "src/resolvers/enterprise/modules/policy.ts",
+    "src/domain/enterprise/opintel/policyEnforcement.ts",
+    "src/infra/enterprise/policyEnforceStep.ts",
+    "src/resolvers/enterprise/modules/opsAccess.ts"
    ],
    "tests": [
     "tests/domain/enterprise/policyVersion.test.ts",
-    "tests/runtime/acceptance/07_policy_controls.test.ts"
+    "tests/runtime/acceptance/07_policy_controls.test.ts",
+    "tests/domain/enterprise/opintel/policyEnforceAccessRoute.r77.test.ts",
+    "tests/infra/enterprise/policyEnforceAccessRoute.r77.test.ts",
+    "tests/infra/enterprise/policyAccessGrantById.r77.test.ts",
+    "tests/runtime/acceptance/43_policy_enforce_real_data_r77.test.ts"
    ],
    "entries": [
     "r:ft_createPolicyVersion_v1",
@@ -2117,7 +2168,7 @@
    "docs": [],
    "type": "CAPABILITY",
    "limitations": "API only: no gadget screen calls the policy keys. Authoring and selection are PAID (CONFIGURE); the scheduled evaluation is paid and opt-in.",
-   "remaining": "Gadget policy screen (or documented API-only status); hosted behaviour.",
+   "remaining": "Gadget policy screen (or documented API-only status); hosted behaviour. RECONCILED 2026-12-13 (eb1efc7c, 8393607d): policy access violations are routed into the ops-access journey (propose only) and a real public-grant finding resolves to one exact grant removed by id; the removal lane is the non-production ops-access-removal variant (variant-wired, default OFF, needs delete:permission:jira which production does not request). Synthetic-workflow proven; not hosted proven, not production available, not customer validated.",
    "source": "R68 E06 DONE; R76 policy store",
    "competitor": [
     "ACCESS_APPS"
