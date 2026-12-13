@@ -24,6 +24,14 @@ const call = async (method: 'GET' | 'POST', path: string, body?: unknown): Promi
 const adf = (t: string) => ({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] }] });
 const guard = (e: unknown): PortOutcome<never> => { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; };
 
+/** A marker search answer is trusted only when `issues` is an array and EVERY element carries a well-formed key. Anything else is UNKNOWN (an error outcome): it must never read as "no duplicate exists". */
+export function markerKeys(b: any): PortOutcome<readonly string[]> {
+  if (!b || typeof b !== 'object' || !Array.isArray(b.issues)) return { status: 'ERROR', transient: true };
+  const keys: string[] = [];
+  for (const i of b.issues) { const k = i && typeof i === 'object' ? i.key : undefined; if (typeof k !== 'string' || !/^[A-Z][A-Z0-9_]+-\d+$/.test(k)) return { status: 'ERROR', transient: true }; keys.push(k); }
+  return { status: 'OK', value: keys };
+}
+
 export function forgeTaskWritePort(nowMs: () => number = Date.now): TaskWritePort {
   return {
     async checkTarget(projectKey, issueTypeId): Promise<PortOutcome<TargetInfo>> {
@@ -31,7 +39,7 @@ export function forgeTaskWritePort(nowMs: () => number = Date.now): TaskWritePor
         const t = list.find((x) => String(x?.id) === issueTypeId); return { status: 'OK', value: { projectKey, issueTypeId, issueTypeName: t && typeof t.name === 'string' ? t.name : '', createAllowed: !!t && t.subtask !== true } }; } catch (e) { return guard(e); }
     },
     async findByMarker(marker): Promise<PortOutcome<readonly string[]>> {
-      try { const r = await call('GET', `/rest/api/3/search/jql?jql=labels%20%3D%20%22${marker}%22&maxResults=3&fields=summary`); const c = classify(r, nowMs); if (c) return c; const b = await r.json(); return { status: 'OK', value: Array.isArray(b?.issues) ? b.issues.map((i: any) => String(i?.key)).filter((k: string) => /^[A-Z][A-Z0-9_]+-\d+$/.test(k)) : [] }; } catch (e) { return guard(e); }
+      try { const r = await call('GET', `/rest/api/3/search/jql?jql=labels%20%3D%20%22${marker}%22&maxResults=3&fields=summary`); const c = classify(r, nowMs); if (c) return c; const b = await r.json(); return markerKeys(b); } catch (e) { return guard(e); }
     },
     async readIssue(key): Promise<PortOutcome<IssueView | null>> {
       try { const r = await call('GET', `/rest/api/3/issue/${key}?fields=summary,labels,project`); if (r.status === 404) return { status: 'OK', value: null }; const c = classify(r, nowMs); if (c) return c; const b = await r.json(); const f = b?.fields;

@@ -30,7 +30,7 @@ describe('create-task variant adapter', () => {
   it('reads: target check from the project issue types, marker search keys, issue read-back; 404 on an issue read is "absent"', async () => {
     reset(); const p = forgeTaskWritePort(); handler = () => resp(200, { issueTypes: [{ id: '10002', name: 'Task', subtask: false }, { id: '10003', name: 'Sub-task', subtask: true }] });
     expect(await p.checkTarget('OPS', '10002')).toEqual({ status: 'OK', value: { projectKey: 'OPS', issueTypeId: '10002', issueTypeName: 'Task', createAllowed: true } }); expect((await p.checkTarget('OPS', '10003') as any).value.createAllowed).toBe(false); expect((await p.checkTarget('OPS', '99999') as any).value.createAllowed).toBe(false);
-    handler = () => resp(200, { issues: [{ key: 'OPS-9' }, { key: 'bad key' }] }); expect(await p.findByMarker('ft-0123456789abcdef01234567')).toEqual({ status: 'OK', value: ['OPS-9'] });
+    handler = () => resp(200, { issues: [{ key: 'OPS-9' }] }); expect(await p.findByMarker('ft-0123456789abcdef01234567')).toEqual({ status: 'OK', value: ['OPS-9'] }); handler = () => resp(200, { issues: [{ key: 'OPS-9' }, { key: 'bad key' }] }); expect(await p.findByMarker('ft-0123456789abcdef01234567')).toEqual({ status: 'ERROR', transient: true });
     handler = () => resp(200, { key: 'OPS-9', fields: { summary: 'S', labels: ['a'], project: { key: 'OPS' } } }); expect(await p.readIssue('OPS-9')).toEqual({ status: 'OK', value: { key: 'OPS-9', projectKey: 'OPS', summary: 'S', labels: ['a'] } }); handler = () => resp(404); expect(await p.readIssue('OPS-9')).toEqual({ status: 'OK', value: null });
   });
   it('through the real workflow with the adapter: a created issue is verified by the read-back; one POST only', async () => {
