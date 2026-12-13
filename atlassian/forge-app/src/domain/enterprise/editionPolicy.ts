@@ -88,3 +88,51 @@ export function proposeExistingInstallTransition(input: { noticeDays?: unknown; 
   if (cfg.ok === false) return { ok: false, errors: cfg.errors };
   return { ok: true, value: Object.freeze({ status: TRANSITION_PROPOSAL_STATUS, noticeDays: noticeDays as number, requiresPlatformConfirmation: true as const, requiresOwnerApproval: true as const, freeFloorPermanent: true as const, licensingConfig: cfg.value }) };
 }
+
+// ---- capability-based edition MAPPING SEAM (UNRATIFIED, INERT) ------------------------------------------------------------------------------------------------------
+// Platform facts this encodes (app-editions pages, read 2026-12-13; reference data): editions are two pricing editions of ONE Paid-via-Atlassian Forge app version; the app learns its edition ONLY from
+// `license.capabilitySet` ("capabilitystandard", "capabilityadvanced", or null; null = no state transition or old billing, to be treated as the lower edition); editions carry NO separate OAuth scopes or
+// manifest (a scope change is a major version needing consent); a downgrade takes effect at the end of the billing period; the entitlement id does not change on an edition switch. Neutral keys only: the
+// real tier table is the owner's decision (L16) and nothing here names, prices or claims an edition. Not imported by any runtime path (pinned by a test): nothing is activated.
+import { KNOWN_CAPABILITY_SETS } from './entitlement';
+
+export const EDITION_MAPPING_STATUS = 'UNRATIFIED_INERT' as const;
+/** Ordered low to high. A higher edition holds every feature of a lower one. */
+export const EDITION_KEYS = ['EDITION_BASE', 'EDITION_EXTENDED'] as const;
+export type EditionKey = typeof EDITION_KEYS[number];
+/** Editions never change the permission set: no per-edition scope, manifest or egress difference exists to model. */
+export const EDITIONS_SHARE_ONE_PERMISSION_SET = true as const;
+/** Platform marker to neutral key. Only documented strings; anything else (including null) is the LOWEST edition. */
+const MARKER_TO_KEY: Readonly<Record<typeof KNOWN_CAPABILITY_SETS[number], EditionKey>> = Object.freeze({ capabilitystandard: 'EDITION_BASE', capabilityadvanced: 'EDITION_EXTENDED' });
+/** DEFAULT (inert): every PAID feature sits in the lowest edition, so any active licence holds all paid features exactly as today. The owner moves features up by editing this table once L16 is decided. */
+export const FEATURE_EDITION_MAP: Readonly<Partial<Record<FeatureId, EditionKey>>> = Object.freeze(Object.fromEntries(FEATURE_IDS.filter((f) => FEATURE_POLICY[f].tier === 'PAID').map((f) => [f, 'EDITION_BASE' as EditionKey])));
+
+export function editionKeyOfCapabilitySet(capabilitySet: unknown): EditionKey {
+  if (typeof capabilitySet === 'string') { const m = capabilitySet.trim().toLowerCase(); if ((KNOWN_CAPABILITY_SETS as readonly string[]).includes(m)) return MARKER_TO_KEY[m as typeof KNOWN_CAPABILITY_SETS[number]]; }
+  return 'EDITION_BASE';
+}
+const rank = (k: EditionKey): number => EDITION_KEYS.indexOf(k);
+
+/** Violations of a candidate mapping: a FREE feature in it (the free floor is never sold), a PAID feature missing, an unknown feature or key. Empty = valid. */
+export function editionMappingViolations(map: Readonly<Record<string, string | undefined>>): string[] {
+  const v: string[] = [];
+  for (const [f, k] of Object.entries(map)) {
+    if (!(FEATURE_IDS as readonly string[]).includes(f)) { v.push(`UNKNOWN_FEATURE:${f}`); continue; }
+    if (FEATURE_POLICY[f as FeatureId].tier !== 'PAID') v.push(`FREE_FEATURE_IN_MAPPING:${f}`);
+    if (k === undefined || !(EDITION_KEYS as readonly string[]).includes(k)) v.push(`UNKNOWN_EDITION_KEY:${f}:${String(k)}`);
+  }
+  for (const f of FEATURE_IDS) if (FEATURE_POLICY[f].tier === 'PAID' && map[f] === undefined) v.push(`PAID_FEATURE_UNMAPPED:${f}`);
+  return v;
+}
+
+/**
+ * Edition-aware availability. `licenceActive` MUST come from the existing entitlement engine (`paidFeaturesAllowed`): only `active` makes anything paid; `capabilitySet` only selects among active licences.
+ * A FREE feature (evidence read, export, offline verification, deletion, manual collection) is available in EVERY state and edition: an expired, inactive, downgraded or unrecognised entitlement never locks
+ * a customer out of their stored evidence.
+ */
+export function featureAvailableForEdition(feature: FeatureId, licenceActive: boolean, capabilitySet: unknown, map: Readonly<Partial<Record<FeatureId, EditionKey>>> = FEATURE_EDITION_MAP): boolean {
+  if (FEATURE_POLICY[feature].tier === 'FREE') return true;
+  if (licenceActive !== true) return false;
+  const need = map[feature]; if (need === undefined) return false;   // an unmapped paid feature is refused (fail closed), never granted
+  return rank(editionKeyOfCapabilitySet(capabilitySet)) >= rank(need);
+}
