@@ -34,7 +34,7 @@ export type TaskRefusal = { readonly ok: false; readonly code: string; readonly 
 export type TaskResult<T> = ({ readonly ok: true } & T) | TaskRefusal;
 
 export interface TargetInfo { readonly projectKey: string; readonly issueTypeId: string; readonly issueTypeName: string; readonly createAllowed: boolean }
-export interface IssueView { readonly key: string; readonly projectKey: string; readonly summary: string; readonly labels: readonly string[] }
+export interface IssueView { readonly id?: string; readonly key: string; readonly projectKey: string; readonly summary: string; readonly labels: readonly string[] }
 export interface TaskWritePort {
   /** Read: may the invoking administrator create this issue type in this project (create metadata). */
   checkTarget(projectKey: string, issueTypeId: string): Promise<PortOutcome<TargetInfo>>;

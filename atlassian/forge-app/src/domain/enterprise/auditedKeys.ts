@@ -13,6 +13,9 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   // R77 WRITE C2 (default OFF, not wired): every state-changing step of the governed field restore; the workflow additionally appends its own per-step events (WRITE_RESTORE_FIELD_*)
   ft_writeRestoreFieldPropose_v1: 'WRITE_RESTORE_PLAN_REQUESTED', ft_writeRestoreFieldApprove_v1: 'WRITE_RESTORE_APPROVAL_REQUESTED', ft_writeRestoreFieldExecute_v1: 'WRITE_RESTORE_EXECUTION_REQUESTED', ft_writeRestoreFieldCancel_v1: 'WRITE_RESTORE_CANCEL_REQUESTED',
   ft_writeRestoreFieldEnable_v1: 'WRITE_RESTORE_SWITCH_ON', ft_writeRestoreFieldDisable_v1: 'WRITE_RESTORE_SWITCH_OFF',
+  // R77 WC-C1 create-task (default OFF, not wired); the workflow appends its own per-step events (WRITE_CREATE_TASK_*)
+  ft_writeCreateTaskPropose_v1: 'WRITE_TASK_PLAN_REQUESTED', ft_writeCreateTaskApprove_v1: 'WRITE_TASK_APPROVAL_REQUESTED', ft_writeCreateTaskExecute_v1: 'WRITE_TASK_EXECUTION_REQUESTED', ft_writeCreateTaskReconcile_v1: 'WRITE_TASK_RECONCILE_REQUESTED', ft_writeCreateTaskCancel_v1: 'WRITE_TASK_CANCEL_REQUESTED',
+  ft_writeCreateTaskEnable_v1: 'WRITE_TASK_SWITCH_ON', ft_writeCreateTaskDisable_v1: 'WRITE_TASK_SWITCH_OFF', ft_writeCreateTaskLink_v1: 'WRITE_TASK_LINK_REQUESTED',
   // R77 OPS-JOURNEY (default OFF, not wired): every state-changing step of the governed field clean-up journey; the workflow appends its own per-step events (WRITE_TRASH_FIELD_*)
   ft_opsJourneyPropose_v1: 'OPS_JOURNEY_PLAN_REQUESTED', ft_opsJourneyApprove_v1: 'OPS_JOURNEY_APPROVAL_REQUESTED', ft_opsJourneyExecute_v1: 'OPS_JOURNEY_EXECUTION_REQUESTED', ft_opsJourneyVerify_v1: 'OPS_JOURNEY_VERIFICATION_REQUESTED', ft_opsJourneyMonitor_v1: 'OPS_JOURNEY_MONITORING_REQUESTED',
   ft_opsJourneyCancel_v1: 'OPS_JOURNEY_CANCEL_REQUESTED', ft_opsJourneyEnable_v1: 'OPS_JOURNEY_SWITCH_ON', ft_opsJourneyDisable_v1: 'OPS_JOURNEY_SWITCH_OFF',
@@ -62,6 +65,7 @@ export const AUDIT_ONLY_WHEN: Readonly<Record<string, (payload: Record<string, u
   ft_storageRunRetention_v1: (p) => p.mode === 'EXECUTE',
   ft_auditRetention_v1: (p) => p.action === 'SET',
   ft_writeRestoreFieldExecute_v1: (p) => p.mode === 'EXECUTE',
+  ft_writeCreateTaskExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_opsJourneyExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_opsBulkExecute_v1: (p) => p.mode === 'EXECUTE',
   ft_opsRestoreExecute_v1: (p) => p.mode === 'EXECUTE',

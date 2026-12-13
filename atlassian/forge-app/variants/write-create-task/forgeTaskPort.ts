@@ -43,7 +43,7 @@ export function forgeTaskWritePort(nowMs: () => number = Date.now): TaskWritePor
     },
     async readIssue(key): Promise<PortOutcome<IssueView | null>> {
       try { const r = await call('GET', `/rest/api/3/issue/${key}?fields=summary,labels,project`); if (r.status === 404) return { status: 'OK', value: null }; const c = classify(r, nowMs); if (c) return c; const b = await r.json(); const f = b?.fields;
-        return { status: 'OK', value: f && typeof f.summary === 'string' ? { key: String(b.key), projectKey: String(f.project?.key ?? ''), summary: f.summary, labels: Array.isArray(f.labels) ? f.labels.map(String) : [] } : null }; } catch (e) { return guard(e); }
+        return { status: 'OK', value: f && typeof f.summary === 'string' ? { ...(typeof b.id === 'string' && /^[0-9]{1,18}$/.test(b.id) ? { id: b.id } : {}), key: String(b.key), projectKey: String(f.project?.key ?? ''), summary: f.summary, labels: Array.isArray(f.labels) ? f.labels.map(String) : [] } : null }; } catch (e) { return guard(e); }
     },
     async createIssue(spec: TaskSpec, _marker): Promise<PortOutcome<{ key: string }>> {
       try { const r = await call('POST', CREATE_PATH, { fields: { project: { key: spec.projectKey }, issuetype: { id: spec.issueTypeId }, summary: spec.summary, description: adf(spec.description), labels: spec.labels } }); const c = classify(r, nowMs); if (c) return c;
