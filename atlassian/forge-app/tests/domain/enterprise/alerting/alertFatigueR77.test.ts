@@ -156,3 +156,12 @@ describe('G10 campaign deadlines (same REVIEW_REMINDER kind)', () => {
     await expect(run(w, { async campaigns() { throw new Error('x'); } })).rejects.toThrow(/ALERTING_FAILURES/); await run(w, camp([c('c1')])); expect([...w.kv.m.keys()].some((k) => k.startsWith(alertOutboxPrefix()))).toBe(false);
   });
 });
+
+import { alertFromCampaignLimit as limitEvt } from '../../../../src/domain/enterprise/alerting/sources';
+import { validateAlertEvent as validateEvt, KIND_LABEL as LABELS } from '../../../../src/domain/enterprise/alerting/model';
+describe('G10 limit state is its own alert kind (never a reviewer reminder with count 0)', () => {
+  it('the limit event is REVIEW_REMINDER_LIMIT, valid, stores no count of reminders, and has its own label', () => {
+    const e = limitEvt('2026-06-01T12:00:00.000Z'); expect(e.kind).toBe('REVIEW_REMINDER_LIMIT'); expect(e.count).toBe(0); expect(validateEvt(e).ok).toBe(true);
+    expect(LABELS.REVIEW_REMINDER_LIMIT).toMatch(/could not be calculated/); expect(LABELS.REVIEW_REMINDER_LIMIT).not.toBe(LABELS.REVIEW_REMINDER);
+  });
+});

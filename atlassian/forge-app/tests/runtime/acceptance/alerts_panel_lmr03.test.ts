@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { makeAcceptance, LICENSE } from '../../support/runtime/acceptanceWorld.mts';
 import { mountGovernanceAdmin } from '../../../src/gadget-ui/src/governance/index';
+import { alertFromCampaignLimit, alertFromCampaignDeadlines } from '../../../src/domain/enterprise/alerting/sources';
 import { raiseAlert } from '../../../src/domain/enterprise/alerting/engine';
 import { memSecretPort, fakeDelivery, evt, SLACK_URL } from '../../support/alerting/alertingFakes.mts';
 
@@ -48,6 +49,17 @@ describe('alerts panel (real mount + real resolvers)', () => {
     for (let i = 0; i < 30; i++) await raiseAlert(alerting, evt({ severity: 'LOW', count: i + 1, sourceId: `src-${String(i).padStart(4, '0')}`, occurredAtUtc: `2026-06-01T10:${String(i).padStart(2, '0')}:00.000Z` }));
     let p = open(); await flush(); expect(p.querySelector('[data-ft-alerts-critical-head]')!.textContent).toMatch(/^1 critical alert not yet acknowledged/); expect(p.querySelectorAll('[data-ft-alert-critical]')).toHaveLength(1); expect(p.querySelectorAll('[data-ft-alert]').length).toBe(20);   // the latest list is capped at 20 and does not contain it
     q<HTMLButtonElement>(p, '[data-ft-alert-critical] [data-ft-alert-ack]').click(); await flush(); p = open(); await flush(); expect(p.querySelector('[data-ft-alerts-critical-head]')).toBeNull();
+  });
+  it('G10 three states: reviews due show a count; "unable to calculate reminders" is a distinct row with its own title and explanation and NO count (never 0)', async () => {
+    const { a, open, secrets } = mk(); const alerting = { kv: a.deps.kv, secrets, clock: a.deps.clock, env: (a.deps as any).alerting.env } as never;
+    const now = Date.parse('2026-06-01T12:00:00.000Z'); const iso = new Date(now).toISOString();
+    const due = alertFromCampaignDeadlines({ rows: [{ campaignId: 'cmp_' + 'a'.repeat(32), state: 'ACTIVE', dueAtUtc: new Date(now + 86_400_000).toISOString(), itemsTotal: 9, itemsDecided: 2 }], activeTotal: 1, overdueTotal: null } as never, now, iso)!;
+    expect(await raiseAlert(alerting, due)).toMatchObject({ status: 'RAISED' }); expect(await raiseAlert(alerting, alertFromCampaignLimit(iso))).toMatchObject({ status: 'RAISED' });
+    const p = open(); await flush(); const rows = p.querySelectorAll('[data-ft-alert]'); expect(rows).toHaveLength(2);
+    const lim = q(p, '[data-ft-alert-kind="REVIEW_REMINDER_LIMIT"]'); const dueRow = q(p, '[data-ft-alert-kind="REVIEW_REMINDER"]');
+    expect(dueRow.textContent).toMatch(/Reviews are waiting for a reviewer/); expect(dueRow.querySelector('[data-ft-alert-count]')!.textContent).toBe('7');
+    expect(lim.textContent).toMatch(/Reminders could not be calculated/); expect(lim.textContent).toMatch(/coverage is incomplete or the processing limit was reached/); expect(lim.textContent).not.toMatch(/waiting for a reviewer/);
+    expect(lim.querySelector('[data-ft-alert-count]')!.textContent).toBe('Not calculated'); expect(lim.querySelector('[data-ft-alert-explain]')).not.toBeNull(); expect(lim.textContent).not.toMatch(/\b0\b/);
   });
   it('a non-administrator gets a visible refusal, not an empty inbox', async () => {
     const { open } = mk({ admin: false }); const p = open(); await flush();

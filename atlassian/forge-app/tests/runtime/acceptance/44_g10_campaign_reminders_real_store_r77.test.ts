@@ -34,7 +34,9 @@ async function pump(a: any) {
     governance: a.governance as never, campaigns: createCampaignKv(a.rt.kv), alerting: { secrets: { async get() { return undefined; }, async set() {}, async delete() {} }, env: () => ({}) } } as never);
   return (res as any[]).find((r) => r.step === 'N.deliverAlerts');
 }
-const reminders = async (a: any): Promise<any[]> => ((await listInbox({ kv: a.rt.kv } as never, 50)) as any).items.filter((x: any) => x.kind === 'REVIEW_REMINDER');
+const inbox = async (a: any): Promise<any[]> => ((await listInbox({ kv: a.rt.kv } as never, 50)) as any).items;
+const reminders = async (a: any) => (await inbox(a)).filter((x: any) => x.kind === 'REVIEW_REMINDER');
+const limitNotes = async (a: any) => (await inbox(a)).filter((x: any) => x.kind === 'REVIEW_REMINDER_LIMIT');
 
 describe('G10 campaign reminders over the real campaign store', () => {
   it('real campaign: not due yet = no reminder; due within 3 days = LOW; overdue = HIGH; ids and counts only', async () => {
@@ -51,8 +53,9 @@ describe('G10 campaign reminders over the real campaign store', () => {
     expect(rows).toMatchObject({ available: false, reason: 'TOO_LARGE' }); expect(d.kvsReads).toBeLessThan(20);   // refused up front from the campaign head: reads do not grow with the inventory (measured 5)
     const c2 = probe(a.rt.world as never); const step = await pump(a); const pumpCost = c2();
     expect(step.status).toBe('DONE'); expect(step.detail).toMatch(/campaignReminders=UNAVAILABLE:TOO_LARGE/);
-    const lim = await reminders(a); expect(lim).toHaveLength(1); expect(lim[0]).toMatchObject({ severity: 'LOW', count: 0 });   // the limit is visible in-app (count 0 = nothing counted, not nothing due)
-    await pump(a); expect((await reminders(a)).filter((x) => !x.suppressed)).toHaveLength(1);   // raised once; a repeat is suppressed, not re-sent
+    expect(await reminders(a)).toHaveLength(0);   // the limit is NOT a reviewer reminder
+    const lim = await limitNotes(a); expect(lim).toHaveLength(1); expect(lim[0]).toMatchObject({ kind: 'REVIEW_REMINDER_LIMIT', severity: 'LOW' });   // its own kind; the panel shows no count for it
+    await pump(a); expect((await limitNotes(a)).filter((x) => !x.suppressed)).toHaveLength(1);   // raised once; a repeat is suppressed, not re-sent
     expect(pumpCost.kvsReads).toBeLessThan(400);
   }, 600000);
 });
