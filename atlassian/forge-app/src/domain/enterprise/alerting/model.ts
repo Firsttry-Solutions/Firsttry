@@ -9,10 +9,10 @@
 import { createHash } from 'node:crypto';
 import { isSeverity, type Severity } from '../severity';
 
-export const ALERT_KINDS = ['ESCALATION_RAISED', 'BRIEFING_READY', 'DRIFT_DETECTED', 'COLLECTION_DEGRADED', 'REVIEW_REMINDER'] as const;
+export const ALERT_KINDS = ['ESCALATION_RAISED', 'BRIEFING_READY', 'DRIFT_DETECTED', 'COLLECTION_DEGRADED', 'REVIEW_REMINDER', 'REVIEW_REMINDER_LIMIT'] as const;
 export type AlertKind = typeof ALERT_KINDS[number];
 export const KIND_LABEL: Readonly<Record<AlertKind, string>> = Object.freeze({
-  ESCALATION_RAISED: 'Escalated findings need attention', BRIEFING_READY: 'A new management briefing is ready', DRIFT_DETECTED: 'Configuration drift detected', COLLECTION_DEGRADED: 'Evidence collection is degraded', REVIEW_REMINDER: 'Independent reviews are waiting for a reviewer',
+  ESCALATION_RAISED: 'Escalated findings need attention', BRIEFING_READY: 'A new management briefing is ready', DRIFT_DETECTED: 'Configuration drift detected', COLLECTION_DEGRADED: 'Evidence collection is degraded', REVIEW_REMINDER: 'Independent reviews are waiting for a reviewer', REVIEW_REMINDER_LIMIT: 'Reminders could not be calculated: coverage is incomplete or the processing limit was reached',
 });
 export const DESTINATION_KINDS = ['SLACK', 'TEAMS', 'GENERIC'] as const;
 export type DestinationKind = typeof DESTINATION_KINDS[number];

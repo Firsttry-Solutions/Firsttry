@@ -5,9 +5,10 @@
  *   is typed into a password field, sent once, never displayed again: only the server's masked host is shown. Removal is always offered and needs an explicit confirmation.
  * Text is always set as text; no timers; one awaited call per action; nothing is stored in the browser.
  */
+import { alertExplainLine } from './cardExplain';
 import { BTN, SECTION, TABLE, CELL, arr, el, refuseNote, refusalText, stateNote, str, type GovInvoke } from './adminCommon';
 
-const KIND_TEXT: Readonly<Record<string, string>> = Object.freeze({ BRIEFING_READY: 'A briefing is ready', ESCALATION_RAISED: 'Findings were escalated', DRIFT_DETECTED: 'Changes were detected', REVIEW_REMINDER: 'Reviews are waiting for a reviewer' });
+const KIND_TEXT: Readonly<Record<string, string>> = Object.freeze({ BRIEFING_READY: 'A briefing is ready', ESCALATION_RAISED: 'Findings were escalated', DRIFT_DETECTED: 'Changes were detected', REVIEW_REMINDER: 'Reviews are waiting for a reviewer', REVIEW_REMINDER_LIMIT: 'Reminders could not be calculated' });
 const EGRESS_TEXT: Readonly<Record<string, string>> = Object.freeze({
   OFF: 'External delivery is switched off. Alerts stay in this inbox and nothing is sent anywhere.',
   NO_ADAPTER: 'External delivery is not part of this deployment. Alerts stay in this inbox and nothing is sent anywhere.',
@@ -43,8 +44,10 @@ export function mountAlertsPanel(host: HTMLElement, invoke: GovInvoke, doc: Docu
     const build = (list: any[], attr: string): HTMLElement => {
     const t = el(doc, 'table', { style: TABLE }); const head = el(doc, 'tr', {}); for (const c of ['When (UTC)', 'What', 'Severity', 'Count', '']) head.appendChild(el(doc, 'th', { style: CELL, scope: 'col' }, c)); t.appendChild(head);
     for (const it of list) {
-      const tr = el(doc, 'tr', { [attr]: str(it.alertId, 60) });
-      for (const v of [str(it.occurredAtUtc, 30), (KIND_TEXT[str(it.kind, 40)] ?? 'Alert') + (it.suppressed ? ' (repeat, not sent again)' : '') + (it.changed ? ' (changed since the last alert)' : ''), str(it.severity, 10), String(Number(it.count) || 0)]) tr.appendChild(el(doc, 'td', { style: CELL }, v));
+      const kind = str(it.kind, 40); const tr = el(doc, 'tr', { [attr]: str(it.alertId, 60), 'data-ft-alert-kind': kind });
+      const what = (KIND_TEXT[kind] ?? 'Alert') + (it.suppressed ? ' (repeat, not sent again)' : '') + (it.changed ? ' (changed since the last alert)' : ''); const why = alertExplainLine(kind);
+      const whatTd = el(doc, 'td', { style: CELL }, what); if (why) whatTd.appendChild(el(doc, 'div', { style: 'font-size:12px;margin-top:2px;', 'data-ft-alert-explain': '1' }, why));
+      tr.append(el(doc, 'td', { style: CELL }, str(it.occurredAtUtc, 30)), whatTd, el(doc, 'td', { style: CELL }, str(it.severity, 10)), el(doc, 'td', { style: CELL, 'data-ft-alert-count': '1' }, why ? 'Not calculated' : String(Number(it.count) || 0)));
       const td = el(doc, 'td', { style: CELL });
       if (it.acknowledgedAtUtc) td.textContent = 'Acknowledged';
       else { const b = el(doc, 'button', { type: 'button', style: BTN, 'data-ft-alert-ack': str(it.alertId, 60) }, 'Acknowledge'); b.addEventListener('click', async () => { if (b.disabled) return; b.disabled = true; let a: any; try { a = await invoke('ft_alertInbox_v1', { action: 'ACK', alertId: it.alertId }); } catch { a = null; } if (a?.ok) void loadInbox(); else { b.disabled = false; td.appendChild(el(doc, 'span', { role: 'alert', style: 'font-size:12px;' }, refusalText(a, 'The alert could not be acknowledged. Try again.'))); } }); td.appendChild(b); }

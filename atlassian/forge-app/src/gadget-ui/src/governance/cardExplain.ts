@@ -22,3 +22,10 @@ export function explainLines(it: ExplainInput): ExplainLine[] {
     { key: 'notcovered', text: lim.length ? `Not covered: ${lim.slice(0, 3).join('; ').slice(0, 300)}` : 'Not covered: no limit was recorded for this item. It rests on stored evidence only, so anything not stored was not checked.' },
   ];
 }
+
+/** One fixed explanation line per alert kind that needs one (the alerts panel shows it under the title). Only the limit state has one: it says what was NOT calculated and what to do, with no count. */
+export function alertExplainLine(kind: string): string | null {
+  return kind === 'REVIEW_REMINDER_LIMIT'
+    ? 'Reminders could not be calculated: coverage is incomplete or the processing limit was reached (a campaign has more review items than can be summarised). This is not "no reviews due". Check the campaign page for deadlines until this clears.'
+    : null;
+}
