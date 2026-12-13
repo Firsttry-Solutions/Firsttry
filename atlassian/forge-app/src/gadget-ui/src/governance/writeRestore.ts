@@ -5,6 +5,7 @@
  * shows the VERIFIED and the UNKNOWN effects of a restore before anything can be proposed, and requires the typed words RESTORE <n> FIELDS before a real run. The deployment flag is OFF by default, and the
  * resolvers are not wired in this build: in that case the section says the capability is not available and offers no control.
  */
+import { compensationRefusalText } from './cardExplain';
 export type WriteRestoreInvoke = (key: string, payload: Record<string, unknown>) => Promise<any>;
 const T = (n: number): string => `RESTORE ${n} FIELDS`;
 const reason = (r: any, fallback: string): string => { const c = String((r && (r.code || r.message)) || ''); return c ? `${fallback} (${c.slice(0, 60)})` : fallback; };
@@ -31,6 +32,16 @@ export function wireWriteRestore(invoke: WriteRestoreInvoke, doc: Document = doc
       const ex = it.exposureChange; const x = ex ? ` Exposure change after restore: contexts ${ex.contexts ?? 'UNKNOWN'}, projects ${ex.projects ?? 'UNKNOWN'}, screens ${ex.screens ?? 'UNKNOWN'}.` : '';
       const as = (l: unknown) => (Array.isArray(l) ? String(l.length) : 'UNKNOWN');
       ul.appendChild(mk('li', `${String(it.fieldId)} "${String(it.name)}": ${it.status === 'RESTORED_VERIFIED' ? 'restored and confirmed by reading it back' : String(it.status)}${it.detail ? ` (${String(it.detail)})` : ''}. Before: contexts ${as(it.before?.contextIds)}, projects ${as(it.before?.projectIds)}, screens ${as(it.before?.screenIds)}.${x}`));
+      if (v.state === 'COMPLETED' && it.status === 'RESTORED_VERIFIED') {
+        const li = ul.lastElementChild as HTMLElement; const out = mk('span', '', { 'data-ft-wrf-comp-out': String(it.fieldId), role: 'status' });
+        li.append(' ', btn('Propose compensating clean-up', `ft-wrf-comp-${String(it.fieldId)}`, async () => {
+          const j = await invoke('ft_opsJourneyGet_v1', {});   // the clean-up journey's own status gives the effects hash the proposal must acknowledge
+          if (!j?.ok || !j.data?.effectsHash) { out.textContent = compensationRefusalText(j?.code ?? 'ENTERPRISE_ADAPTER_NOT_WIRED'); return; }
+          const r = await invoke('ft_opsJourneyPropose_v1', { fieldId: it.fieldId, acknowledgeEffects: j.data.effectsHash, compensates: { restoreChangeId: v.changeId, restorePlanHash: v.planHash } });
+          if (!r?.ok) { out.textContent = compensationRefusalText(r?.code); return; }
+          out.textContent = `Proposed: ${String(it.fieldId)} is proposed for the Jira trash. This is not an automatic rollback and nothing has been changed in Jira. It needs a different administrator's approval, the usual checks and a typed confirmation in the clean-up journey (change ${String(r.data?.view?.changeId)}, recommendation ${String(r.data?.recommendation?.recId)}).`;
+        }), out);
+      }
     } box.appendChild(ul);
     if (v.state === 'PLANNED') box.appendChild(mk('p', 'A DIFFERENT administrator must approve this plan. You cannot approve your own proposal.'));
     if (v.state === 'APPROVED' || v.state === 'PAUSED') box.appendChild(mk('p', 'Only the approving administrator can run it. Check what a dry run would do first; a real run needs the typed confirmation.'));
