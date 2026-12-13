@@ -281,5 +281,7 @@ export const writeChangeSlotKey = (changeId: string, slot: number): string => fi
 export const writeChangePrefix = (changeId: string): string => finish(`${KEY_FAMILIES.WRITE_CHANGE.prefix}${part(changeId)}:s:`);
 export const writeDaySlotKey = (day: string, slot: number): string => { if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.WRITE_CHANGE.prefix}day:${day}:s:${pad(slot)}`); };
 export const writeDayPrefix = (day: string): string => { if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.WRITE_CHANGE.prefix}day:${day}:s:`); };
-export const writeSwitchSlotKey = (slot: number): string => finish(`${KEY_FAMILIES.WRITE_CHANGE.prefix}switch:s:${pad(slot)}`);
-export const writeSwitchPrefix = (): string => finish(`${KEY_FAMILIES.WRITE_CHANGE.prefix}switch:s:`);
+/** The kill switch chain. Unscoped = the installation-wide switch of the single-capability variants. A SCOPE (upper-case capability name) is the independent switch of ONE capability of the composed variant: `switch:<SCOPE>:s:`. */
+const switchScope = (scope?: string): string => { if (scope === undefined) return ''; if (!/^[A-Z][A-Z_]{2,30}$/.test(scope)) throw new Error('KEY_PART_INVALID'); return `${scope}:`; };
+export const writeSwitchSlotKey = (slot: number, scope?: string): string => finish(`${KEY_FAMILIES.WRITE_CHANGE.prefix}switch:${switchScope(scope)}s:${pad(slot)}`);
+export const writeSwitchPrefix = (scope?: string): string => finish(`${KEY_FAMILIES.WRITE_CHANGE.prefix}switch:${switchScope(scope)}s:`);

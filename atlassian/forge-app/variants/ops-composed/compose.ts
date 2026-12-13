@@ -1,0 +1,51 @@
+/**
+ * COMPOSED enterprise variant wiring (NON-PRODUCTION, never imported from src/). Wires the EXISTING capability factories side by side over ONE enterprise KV: configuration cleanup (deps.opsJourney), restore (deps.opsRestore),
+ * access removal (deps.opsAccess) and cross-environment deploy (deps.opsDeploy + deps.opsDeployImport). No domain logic lives here; it only chooses which existing factory feeds which slot and keeps the capabilities apart:
+ *   - EACH capability has its OWN change store (the existing schema-bound store, its own record schema) and its OWN kill switch chain (scope = the capability name): enabling one capability can never switch another on;
+ *   - each adapter reads ITS OWN switch before every write, so a closed switch closes only that capability;
+ *   - every capability still needs its own deployment flag (ENTERPRISE_WRITE_*; default OFF), the second-administrator approval, the dry run, the typed confirmation and the read-back of the journey it feeds;
+ *   - deps.opsRecert (recertification) and alerting egress are NOT part of this composition.
+ * The two transports are injected: the staged overlay passes the Forge as-user transports; tests pass a synthetic site.
+ */
+import type { EnterpriseDeps } from '../../src/resolvers/enterprise/registry';
+import type { KvStore } from '../../src/domain/enterprise/kvPort';
+import { createKvWriteSwitch } from '../../src/infra/enterprise/writeChangeStore';
+import { createKvConfigSnapshotStore, configSnapshotStoreEnabled } from '../../src/infra/enterprise/configSnapshotStore';
+import { createKvImportedSourceStore } from '../../src/infra/enterprise/importedSourceStore';
+import { WRITE_CAPABILITY_CONFIG_RESTORE } from '../../src/domain/enterprise/writes/configRestore';
+import { WRITE_CAPABILITY_ACCESS_REMOVAL } from '../../src/domain/enterprise/writes/accessRemoval';
+import { WRITE_CAPABILITY_TARGET_CHANGE } from '../../src/domain/enterprise/writes/targetChange';
+import type { ChangeRecord as TrashRecord } from '../../src/domain/enterprise/writes/trashField';
+import type { ChangeRecord } from '../../src/domain/enterprise/writes/governedWriteEngine';
+import { createKvSchemaChangeStore } from '../common/kvChangeStore';
+import { createJourneyPort } from '../ops-journey/jiraJourneyPort';
+import { createJiraConfigRestoreAdapter, type JiraTransport } from '../write-config-restore/jiraConfigRestorePort';
+import { createJiraAccessRemovalAdapter, type RemovalTransport } from '../write-access-removal/jiraAccessRemovalPort';
+import { restoreAccessPolicyProvider, resolveSnapshotPolicy } from '../ops-restore/restoreAccessPolicy';
+import { resolveDeploySource, resolveDeployImportConfig } from '../ops-deploy/deploySource';
+
+/** Switch scopes: one independent kill switch per capability. */
+export const SWITCH_SCOPES = Object.freeze({ cleanup: 'TRASH_FIELD', restore: 'CONFIG_RESTORE', access: 'ACCESS_REMOVAL', deploy: 'TARGET_CHANGE' } as const);
+export interface ComposeInput { readonly kv: KvStore; readonly env: () => Record<string, string | undefined>; readonly transport: JiraTransport; readonly removalTransport: RemovalTransport; readonly nowMs: () => number }
+export type ComposedSlots = Pick<EnterpriseDeps, 'opsJourney' | 'opsRestore' | 'opsAccess' | 'opsDeploy' | 'opsDeployImport'>;
+
+export function composeOpsWiring(i: ComposeInput): ComposedSlots {
+  const { kv, env, nowMs } = i;
+  const swCleanup = createKvWriteSwitch(kv, SWITCH_SCOPES.cleanup), swRestore = createKvWriteSwitch(kv, SWITCH_SCOPES.restore), swAccess = createKvWriteSwitch(kv, SWITCH_SCOPES.access), swDeploy = createKvWriteSwitch(kv, SWITCH_SCOPES.deploy);
+  const cleanupStore = createKvSchemaChangeStore<TrashRecord>(kv, 'ft.writeChange.trashField@1');
+  const restoreStore = createKvSchemaChangeStore<ChangeRecord>(kv, `ft.writeChange.${WRITE_CAPABILITY_CONFIG_RESTORE}@1`);
+  const accessStore = createKvSchemaChangeStore<ChangeRecord>(kv, `ft.writeChange.${WRITE_CAPABILITY_ACCESS_REMOVAL}@1`);
+  const deployStore = createKvSchemaChangeStore<ChangeRecord>(kv, `ft.writeChange.${WRITE_CAPABILITY_TARGET_CHANGE}@1`);
+  const imports = createKvImportedSourceStore(kv, nowMs);
+  const wiring = <R extends { readonly proposer?: unknown }>(store: { get(scope: string, id: string): Promise<{ record: R } | null> }, sw: { enabled(): Promise<boolean>; set(on: boolean, at: number): Promise<boolean> }) => ({
+    killSwitchAllows: () => sw.enabled(), setSwitch: (on: boolean) => sw.set(on, nowMs()), proposerOf: async (id: string) => ((await store.get('', id))?.record.proposer ?? null) as { readonly kind: string; readonly ref?: string } | null,
+  });
+  const restoreAdapter = (sw: { enabled(): Promise<boolean> }) => createJiraConfigRestoreAdapter({ transport: i.transport, nowMs, allowWrites: () => sw.enabled(), readPolicy: restoreAccessPolicyProvider(env) });
+  return {
+    opsJourney: { store: cleanupStore, port: () => createJourneyPort({ transport: i.transport, nowMs, allowWrites: () => swCleanup.enabled() }), killSwitchAllows: () => swCleanup.enabled(), setSwitch: (on: boolean) => swCleanup.set(on, nowMs()), proposerOf: async (id: string) => (await cleanupStore.get('', id))?.record.proposer ?? null },
+    opsRestore: { store: restoreStore, port: () => { const a = restoreAdapter(swRestore); return { fields: a.fields, permissions: a.permissions, roles: a.roles, access: a.access, snapshots: createKvConfigSnapshotStore(kv, configSnapshotStoreEnabled(env()), nowMs), snapshotPolicy: resolveSnapshotPolicy(env()) }; }, ...wiring(restoreStore, swRestore) },
+    opsAccess: { store: accessStore, port: () => { const a = createJiraAccessRemovalAdapter({ transport: i.removalTransport, nowMs, allowWrites: () => swAccess.enabled() }); return { permissions: a.permissions, roles: a.roles, access: a.access }; }, ...wiring(accessStore, swAccess) },
+    opsDeploy: { store: deployStore, port: () => { const a = restoreAdapter(swDeploy); const source = resolveDeploySource(env(), imports); return { permissions: a.permissions, roles: a.roles, access: a.access, ...(source ? { source } : {}) }; }, ...wiring(deployStore, swDeploy) },
+    opsDeployImport: { store: imports, config: () => resolveDeployImportConfig(env()) },
+  } as unknown as ComposedSlots;
+}
