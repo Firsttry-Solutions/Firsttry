@@ -9,10 +9,11 @@ import type { EnterpriseDeps } from '../../resolvers/enterprise/registry';
 import { composeOpsWiring } from '../../../variants/ops-composed/compose';
 import { forgeAsUserTransport } from '../../../variants/write-config-restore/forgeTransport';
 import { forgeRemovalTransport } from '../../../variants/write-access-removal/forgeRemovalTransport';
+import { forgeExtendedReadPort } from './extendedForgePort';
 import { forgeTaskWritePort } from '../../../variants/write-create-task/forgeTaskPort';
 
 export * from './deps.base';
 export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const base = createBase(forge);
-  return { ...base, ...composeOpsWiring({ kv: base.kv, env: () => (base.flagEnv ? base.flagEnv() : {}), transport: forgeAsUserTransport(), removalTransport: forgeRemovalTransport(), nowMs: Date.now, taskPort: () => forgeTaskWritePort() }) };
+  return { ...base, ...composeOpsWiring({ kv: base.kv, env: () => (base.flagEnv ? base.flagEnv() : {}), transport: forgeAsUserTransport(), removalTransport: forgeRemovalTransport(), nowMs: Date.now, taskPort: () => forgeTaskWritePort(), snapshotReadPort: () => forgeExtendedReadPort() }) };
 }

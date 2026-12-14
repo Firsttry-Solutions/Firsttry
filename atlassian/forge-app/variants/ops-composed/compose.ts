@@ -29,11 +29,13 @@ import { resolveDeploySource, resolveDeployImportConfig } from '../ops-deploy/de
 import { composeRecertWiring } from '../ops-recert/recert';
 import { opsLicenceWiringFor } from '../ops-licence/opsLicenceFlag';
 import type { RunSource } from '../../src/infra/enterprise/opintelRecert';
+import type { SnapshotReadPort } from '../../src/infra/enterprise/snapshotJiraSource';
+import type { SnapshotTrust } from '../../src/resolvers/enterprise/modules/configSnapshots';
 
 /** Switch scopes: one independent kill switch per capability. */
 export const SWITCH_SCOPES = Object.freeze({ cleanup: 'TRASH_FIELD', restoreField: 'RESTORE_FIELD', createTask: 'CREATE_TASK', restore: 'CONFIG_RESTORE', access: 'ACCESS_REMOVAL', deploy: 'TARGET_CHANGE' } as const);
-export interface ComposeInput { readonly kv: KvStore; readonly env: () => Record<string, string | undefined>; readonly transport: JiraTransport; readonly removalTransport: RemovalTransport; readonly nowMs: () => number; /** The create-task Jira port (WC-C1, the reduced-scope write-create-task-min variant). Supplied by the staged overlay; absent = the slot is not wired and every ft_writeCreateTask key answers not-wired. */ readonly taskPort?: () => TaskWritePort; /** Test seam of the recertification data source (the committed deep run); the staged overlay leaves it absent (the shipped source). */ readonly runSource?: RunSource }
-export type ComposedSlots = Pick<EnterpriseDeps, 'writeRestore' | 'writeCreateTask' | 'opsJourney' | 'opsRestore' | 'opsAccess' | 'opsDeploy' | 'opsDeployImport' | 'opsRecert' | 'opsLicence'>;
+export interface ComposeInput { readonly kv: KvStore; readonly env: () => Record<string, string | undefined>; readonly transport: JiraTransport; readonly removalTransport: RemovalTransport; readonly nowMs: () => number; /** The create-task Jira port (WC-C1, the reduced-scope write-create-task-min variant). Supplied by the staged overlay; absent = the slot is not wired and every ft_writeCreateTask key answers not-wired. */ readonly snapshotReadPort?: () => SnapshotReadPort; /** Snapshot trust configuration (policy + signer). Absent = NONE: every snapshot is UNSIGNED_COMPARISON_ONLY and nothing is RESTORABLE (production injects none; owner decision). */ readonly snapshotTrust?: () => SnapshotTrust; readonly taskPort?: () => TaskWritePort; /** Test seam of the recertification data source (the committed deep run); the staged overlay leaves it absent (the shipped source). */ readonly runSource?: RunSource }
+export type ComposedSlots = Pick<EnterpriseDeps, 'writeRestore' | 'writeCreateTask' | 'opsJourney' | 'opsRestore' | 'opsAccess' | 'opsDeploy' | 'opsDeployImport' | 'opsRecert' | 'opsLicence' | 'opsBackup'>;
 
 export function composeOpsWiring(i: ComposeInput): ComposedSlots {
   const { kv, env, nowMs } = i;
@@ -61,6 +63,9 @@ export function composeOpsWiring(i: ComposeInput): ComposedSlots {
     opsAccess: { store: accessStore, port: () => { const a = createJiraAccessRemovalAdapter({ transport: i.removalTransport, nowMs, allowWrites: () => swAccess.enabled() }); return { permissions: a.permissions, roles: a.roles, scheme: a.scheme, access: a.access }; }, ...wiring(accessStore, swAccess) },
     opsDeploy: { store: deployStore, port: () => { const a = restoreAdapter(swDeploy); const source = resolveDeploySource(env(), imports); return { permissions: a.permissions, roles: a.roles, access: a.access, ...(source ? { source } : {}) }; }, ...wiring(deployStore, swDeploy) },
     opsDeployImport: { store: imports, config: () => resolveDeployImportConfig(env()) },
+    // Backup and recovery entry (R77 OPS-BACKUP): coverage, fresh snapshot, differences and DRIFT_RESTORE recommendations over the EXISTING collector/verifier/restore journey. Wired only when the overlay supplies the read port; each key is also gated by
+    // ENTERPRISE_SNAPSHOT_COLLECTOR (default OFF). Without a trust configuration snapshots are comparison-only; the restore itself is the opsRestore journey above (own flag, switch, approval).
+    ...(i.snapshotReadPort ? { opsBackup: { readPort: i.snapshotReadPort, trust: i.snapshotTrust ? () => i.snapshotTrust!() : () => ({ policy: null }), presence: () => { const a = restoreAdapter(swRestore); return { fields: a.fields, permissions: a.permissions, roles: a.roles }; } } } : {}),
     // Licence review (R77): measured inactive-account report + review-only queue over stored collections; default OFF behind ENTERPRISE_OPS_LICENCE (exactly 'true'); no scope, no write, no saving claimed.
     ...(opsLicenceWiringFor(env()) ? { opsLicence: opsLicenceWiringFor(env()) } : {}),
     ...composeRecertWiring({ kv, removalTransport: i.removalTransport, nowMs, ...(i.runSource ? { runSource: i.runSource } : {}) }),
