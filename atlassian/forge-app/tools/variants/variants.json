@@ -142,6 +142,15 @@
       "overlay": "variants/ops-composed/overlay.json",
       "changes": "permissions.scopes (delete:field, write:field, write:permission, delete:permission, write:project-role and the nine reads) + modules.jira:globalPage (auditor, no scope); wires deps.opsJourney, opsRestore, opsAccess, opsDeploy, opsDeployImport side by side with one change store and one kill switch PER capability; no recertification wiring, no alerting egress, no scheduledTrigger",
       "doc": "docs/enterprise/OPS_COMPOSED_R77.md"
+    },
+    "ops-licence": {
+      "manifest": "variants/ops-licence/manifest.ops-licence.variant.yml",
+      "adapters": [
+        "variants/ops-licence/opsLicenceFlag.ts"
+      ],
+      "overlay": "variants/ops-licence/overlay.json",
+      "changes": "NO manifest change (identical to the shipped manifest: existing read scopes only); wires deps.opsLicence only while ENTERPRISE_OPS_LICENCE is exactly true (default OFF); review-only, no savings claim, seat figures stay UNKNOWN",
+      "doc": "docs/enterprise/OPEXEC_R77.md"
     }
   },
   "allowedOverlayTargets": [
