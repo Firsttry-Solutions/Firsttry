@@ -49,6 +49,22 @@ describe('recert data source: exact change only from the SAME committed run', ()
   });
 });
 
+describe('observe() fails closed when the stored observation history is truncated (R77 correction)', () => {
+  const key0 = (w: RecertWorld) => [...w.kv.data.keys()].find((x) => x.includes('rco:'))!;
+  it('listing truncated (more observation records than the read budget): the newest observation may be absent from what was read, so observe answers null, never an older record as "newest"', async () => {
+    const w = recertWorld(); await w.observe(); const src = createKvRecertSource(w.kv, { runSource: w.runSource });
+    expect(await src.observe(PERM_KEY)).toMatchObject({ present: true, complete: true });   // control: untruncated history still answers
+    const base = w.kv.data.get(key0(w)) as Record<string, unknown>;
+    for (let i = 0; i < 210; i++) w.kv.data.set(`${key0(w)}:pad${String(i).padStart(4, '0')}`, { ...base, runId: `pad_${i}`, observedAtUtc: new Date(1000 + i).toISOString() });
+    expect(await src.observe(PERM_KEY)).toBeNull(); expect(await src.load()).toBeNull();   // observe is as strict as load
+  });
+  it('more observations than the retention window: observe answers null (the same condition under which load is null), not a partial history', async () => {
+    const w = recertWorld(); const src = createKvRecertSource(w.kv, { runSource: w.runSource });
+    for (let i = 0; i < 26; i++) { w.run.runId = `run_${i}`; expect((await w.observe()).status).toBe('OBSERVED'); }
+    expect(await src.load()).toBeNull(); expect(await src.observe(PERM_KEY)).toBeNull();
+  });
+});
+
 describe('recertification journey end to end', () => {
   it('observe -> request revocation -> propose an exact grant removal -> second administrator -> typed confirmation -> removal -> independent read -> LATER complete observation -> proven; only the one grant is deleted', async () => {
     const w = recertWorld(); const j = await planned(w);

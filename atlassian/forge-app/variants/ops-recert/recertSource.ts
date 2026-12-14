@@ -46,7 +46,7 @@ export function createKvRecertSource(kv: KvStore, opts: { readonly runSource?: R
     },
     async observe(key) {
       const o = await loadObservations(kv); const n = o.observations[o.observations.length - 1];
-      if (!n || o.invalid > 0) return null;
+      if (!n || o.invalid > 0 || o.truncated) return null;   // a truncated history may omit the newest observation: an older one is never offered as the newest (same fail-closed rule as load)
       return { present: presenceIn(n, key), complete: n.complete, observedAtUtc: n.observedAtUtc };
     },
   };
