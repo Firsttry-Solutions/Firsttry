@@ -12,7 +12,7 @@ import { sha256Hex } from '../../../domain/enterprise/canonical';
 import { bad, buildJourneyModule, lapseClassTable, nowUtc, str, type JourneyDriver, type JourneyWiring } from './journeyKit';
 import { parseUtcIso } from '../../../domain/enterprise/canonical';
 
-export interface RecertData { readonly entitlements: readonly Entitlement[]; readonly events: readonly RecertEvent[]; readonly observations: readonly PresenceObservation[] }
+export interface RecertData { readonly entitlements: readonly Entitlement[]; readonly events: readonly RecertEvent[]; readonly observations: readonly PresenceObservation[]; /** key -> why an entitlement has no executable change although its holder is addressable (e.g. the scheme is shared by other projects, or its use is unknown). */ readonly notExecutable?: Readonly<Record<string, string>> }
 /** present: null or complete:false = not evaluated; only complete:true with a boolean counts. */
 export interface RecertObservation { readonly present: boolean | null; readonly complete: boolean; readonly observedAtUtc: string }
 export interface RecertSource { load(): Promise<RecertData | null>; observe(key: string): Promise<RecertObservation | null> }
@@ -37,7 +37,7 @@ const driver: JourneyDriver<AccessRemovalWritePort & { readonly fields?: undefin
     if (row.state !== 'REVOKE_PENDING' && row.state !== 'REVOKE_NOT_EFFECTIVE') return { out: bad(call, 'REVOCATION_NOT_REQUESTED', [row.state], { explanation: 'Only an entitlement whose revocation was requested in a review, and is not yet observed removed, can be proposed.' }) };
     const out = recertToRecommendations(report, data.entitlements.filter((e) => e.key === key), sha256Hex(JSON.stringify([report.byState, key, now.slice(0, 10)])), ctx.actor, now);
     const rec = out.recommendations[0]; if (!rec) return { out: bad(call, 'RECOMMENDATION_REFUSED', out.refused.map((x) => x.code).slice(0, 3)) };
-    const o = itemOfRecommendation(rec, REMOVE_OPS); if (!itemOk(o)) return { out: bad(call, 'RECOMMENDATION_NOT_EXECUTABLE', [o.code], { explanation: 'No exact, supported removal was supplied for this entitlement: it stays a review item.' }) };
+    const o = itemOfRecommendation(rec, REMOVE_OPS); if (!itemOk(o)) { const why = data.notExecutable?.[key]; return { out: bad(call, 'RECOMMENDATION_NOT_EXECUTABLE', why ? [o.code, why] : [o.code], { explanation: why ? 'The grant sits in a permission scheme that other projects may also use, or whose use is not established: removing it could take access from projects the review did not cover. It stays a review item.' : 'No exact, supported removal was supplied for this entitlement: it stays a review item.' }) }; }
     return { rec, isNew: true, items: [o.engineItem], extra: { recertState: row.state } };
   },
   async extraVerify(rec, _item, w, call) {

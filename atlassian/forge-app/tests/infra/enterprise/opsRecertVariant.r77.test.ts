@@ -65,6 +65,22 @@ describe('observe() fails closed when the stored observation history is truncate
   });
 });
 
+describe('access impact: a scheme grant is removable only when its blast radius is known to be this one project (R77 correction)', () => {
+  const propose = (w: RecertWorld) => rc(w, 'Propose', { key: PERM_KEY, acknowledgeEffects: EFF });
+  it('a permission scheme shared by another project: the removal would also take access from that project, so the entitlement stays a review item, states why, and nothing is written', async () => {
+    const w = recertWorld(); w.run.projects = [projectOf(['temp-contractors', 'staff']), { ...projectOf(['staff']), key: 'OTH' }]; await requested(w); expect((await rc(w, 'Enable')).ok).toBe(true);
+    const p = await propose(w); expect(p).toMatchObject({ ok: false, code: 'RECOMMENDATION_NOT_EXECUTABLE' }); expect(p.reasons).toContain('SCHEME_SHARED_BY_2_PROJECTS'); expect(w.jira.deletes).toHaveLength(0); expect(has(w)).toBe(true);
+  });
+  it('an incomplete run (a project was not evaluated) cannot show that no unevaluated project shares the scheme: unknown impact is not zero impact', async () => {
+    const w = recertWorld(); w.run.projectsFailed = 1; await requested(w); expect((await rc(w, 'Enable')).ok).toBe(true);
+    const p = await propose(w); expect(p).toMatchObject({ ok: false, code: 'RECOMMENDATION_NOT_EXECUTABLE' }); expect(p.reasons).toContain('SCHEME_USE_UNKNOWN'); expect(w.jira.deletes).toHaveLength(0);
+  });
+  it('projects on DIFFERENT schemes do not block each other: the sole user of the scheme is still proposable', async () => {
+    const w = recertWorld(); w.run.projects = [projectOf(['temp-contractors', 'staff']), { ...projectOf(['staff'], '10001'), key: 'OTH' }]; await requested(w); expect((await rc(w, 'Enable')).ok).toBe(true);
+    const p = await propose(w); expect(p.ok, JSON.stringify(p)).toBe(true);
+  });
+});
+
 describe('recertification journey end to end', () => {
   it('observe -> request revocation -> propose an exact grant removal -> second administrator -> typed confirmation -> removal -> independent read -> LATER complete observation -> proven; only the one grant is deleted', async () => {
     const w = recertWorld(); const j = await planned(w);

@@ -31,6 +31,12 @@ export function exactRemovalChange(p: Pick<ProjectAccess, 'schemeId'>, r: Pick<A
   return null;
 }
 
+/** Project keys of the run that use `schemeId`; null when the run names no project list (nothing can be said). Not a statement about who holds access. */
+export function projectsOnScheme(projects: readonly ProjectAccess[] | undefined, schemeId: string): string[] | null {
+  if (!Array.isArray(projects)) return null;
+  return [...new Set(projects.filter((p) => p.schemeId === schemeId).map((p) => p.key))].sort();
+}
+
 export function createKvRecertSource(kv: KvStore, opts: { readonly runSource?: RunSource } = {}): RecertSource {
   const runSource = opts.runSource ?? committedDeepRun;
   return {
@@ -41,8 +47,15 @@ export function createKvRecertSource(kv: KvStore, opts: { readonly runSource?: R
       const newest = o.observations[o.observations.length - 1]; const changes = new Map<string, Change>();
       const run = await runSource(kv); const projects = run.status === 'OK' && run.run.runId === newest.runId ? run.run.grants?.projects : undefined;
       if (Array.isArray(projects)) for (const p of projects as ProjectAccess[]) for (const r of rowsOfProject(p)) { const k = entitlementKeyOf(r); const c = k === null ? null : exactRemovalChange(p, r); if (k !== null && c !== null) changes.set(k, c); }
+      // Blast radius: a scheme grant is shared by EVERY project on the scheme, but the review decided one project's entitlement. Executable only when the run was complete and names exactly one project on the scheme.
+      const notExecutable: Record<string, string> = {};
+      for (const [k, c] of changes) {
+        const users = projectsOnScheme(run.status === 'OK' ? (run.run.grants?.projects as ProjectAccess[] | undefined) : undefined, c.schemeId);
+        const reason = !newest.complete || users === null ? 'SCHEME_USE_UNKNOWN' : users.length === 1 ? null : `SCHEME_SHARED_BY_${users.length}_PROJECTS`;
+        if (reason !== null) { changes.delete(k); notExecutable[k] = reason; }
+      }
       const entitlements: Entitlement[] = inp.entitlements.map((e) => ({ ...e, change: changes.get(e.key) ?? null }));
-      return { entitlements, events: inp.events, observations: inp.observations };
+      return { entitlements, events: inp.events, observations: inp.observations, notExecutable };
     },
     async observe(key) {
       const o = await loadObservations(kv); const n = o.observations[o.observations.length - 1];
