@@ -24,11 +24,22 @@ const call = async (method: 'GET' | 'POST', path: string, body?: unknown): Promi
 const adf = (t: string) => ({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] }] });
 const guard = (e: unknown): PortOutcome<never> => { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; };
 
-/** A marker search answer is trusted only when `issues` is an array and EVERY element carries a well-formed key. Anything else is UNKNOWN (an error outcome): it must never read as "no duplicate exists". */
+/** Page size requested by the marker search (`maxResults=3` in the allow-listed path). */
+export const MARKER_PAGE_SIZE = 3;
+/**
+ * A marker search answer (GET /rest/api/3/search/jql, token-based pagination: `issues`, `isLast`, `nextPageToken`) is trusted ONLY when it is one COMPLETE, consistent page: `issues` is an array of at most the requested page
+ * size, every element has a well-formed, distinct key, `isLast` is exactly `true` and no `nextPageToken` is present. Anything else is UNKNOWN (an error outcome): a partial page (isLast false or a token not followed),
+ * contradictory pagination metadata, a missing or non-boolean isLast, an oversized or duplicated page. It never reads as "no duplicate exists" or "exactly one exists". The page is deliberately NOT followed: the marker is
+ * unique by construction, so a second page is itself an anomaly for a human to reconcile, and one request keeps the search bounded.
+ */
 export function markerKeys(b: any): PortOutcome<readonly string[]> {
-  if (!b || typeof b !== 'object' || !Array.isArray(b.issues)) return { status: 'ERROR', transient: true };
+  const unknown: PortOutcome<readonly string[]> = { status: 'ERROR', transient: true };
+  if (!b || typeof b !== 'object' || !Array.isArray(b.issues)) return unknown;
+  if (b.isLast !== true) return unknown;
+  if (b.nextPageToken !== undefined && b.nextPageToken !== null) return unknown;
+  if (b.issues.length > MARKER_PAGE_SIZE) return unknown;
   const keys: string[] = [];
-  for (const i of b.issues) { const k = i && typeof i === 'object' ? i.key : undefined; if (typeof k !== 'string' || !/^[A-Z][A-Z0-9_]+-\d+$/.test(k)) return { status: 'ERROR', transient: true }; keys.push(k); }
+  for (const i of b.issues) { const k = i && typeof i === 'object' ? i.key : undefined; if (typeof k !== 'string' || !/^[A-Z][A-Z0-9_]+-\d+$/.test(k) || keys.includes(k)) return unknown; keys.push(k); }
   return { status: 'OK', value: keys };
 }
 
