@@ -65,7 +65,7 @@ describe('C1 hostile', () => {
   });
   it('declared-none path: only after the wait, reopens the approval for exactly one new attempt; duplicate markers fail closed', async () => {
     const { h, view } = await approved(); h.port.script = (op) => (op === 'create' ? { status: 'ERROR', transient: true } : undefined); expect(((await run(h, view)) as any).view.state).toBe('UNKNOWN_OUTCOME'); h.port.script = null; h.clock.t += UNKNOWN_WAIT_MS + 1000;
-    const re = await reconcileTask(h.deps, ctxOf(B), { changeId: view.changeId, declareNoneExists: true }) as any; expect(re.view).toMatchObject({ state: 'APPROVED', reason: 'NONE_FOUND_AFTER_WAIT' }); expect(((await run(h, view)) as any).view.state).toBe('COMPLETED'); expect(h.port.createCalls).toHaveLength(2);
+    const re = await reconcileTask(h.deps, ctxOf(B), { changeId: view.changeId, declareNoneExists: true }) as any; expect(re.view).toMatchObject({ state: 'APPROVED', reason: 'NONE_DECLARED_BY_ADMINISTRATOR' }); expect(((await run(h, view)) as any).view.state).toBe('COMPLETED'); expect(h.port.createCalls).toHaveLength(2);
     const d = await approved(); d.h.port.applyThenError = true; await run(d.h, d.view); d.h.port.issues.set('OPS-998', { key: 'OPS-998', projectKey: 'OPS', summary: 'dup', labels: [d.view.request.marker] }); d.h.port.issues.set('OPS-999', { key: 'OPS-999', projectKey: 'OPS', summary: 'dup', labels: [d.view.request.marker] });
     expect(((await reconcileTask(d.h.deps, ctxOf(B), { changeId: d.view.changeId })) as any).view).toMatchObject({ state: 'FAILED', reason: 'DUPLICATE_MARKERS' });
   });

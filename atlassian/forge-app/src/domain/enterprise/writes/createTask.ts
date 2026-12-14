@@ -20,7 +20,10 @@ import { APPROVAL_TTL_MS, DEFAULT_PAUSE_SEC, EXECUTION_LEASE_MS, MAX_PAUSE_SEC, 
 export const WRITE_CAPABILITY_CREATE_TASK = 'CREATE_TASK' as const;
 export const WRITE_FLAG_CREATE_TASK = 'ENTERPRISE_WRITE_CREATE_TASK' as const;
 export const MAX_TASKS_PER_DAY = 10;
+/** Quiet period before an administrator may DECLARE that no issue exists. Elapsed time is a courtesy to a lagging index, NEVER evidence of absence. */
 export const UNKNOWN_WAIT_MS = 10 * 60_000;
+/** Durable bound on creation attempts per change: the original plus exactly one new attempt after an explicit administrator declaration. Persisted in the record (`attempts`) and enforced by the state machine. */
+export const MAX_CREATE_ATTEMPTS = 2;
 export const TASK_SCOPES = Object.freeze(platformWrites.createTask.scopes);
 export const TASK_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Object.freeze({ ft_writeCreateTaskPropose_v1: 'NEW_PAID_WORK', ft_writeCreateTaskApprove_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeCreateTaskExecute_v1: 'NEW_PAID_WORK', ft_writeCreateTaskReconcile_v1: 'CONTINUE_AUTHORISED_WORK', ft_writeCreateTaskCancel_v1: 'FREE_FLOOR', ft_writeCreateTaskGet_v1: 'EVIDENCE_ACCESS' });
 export const TASK_DISCLOSURE = platformWrites.createTask.disclosure;
@@ -29,7 +32,7 @@ export type TaskState = 'PLANNED' | 'APPROVED' | 'EXECUTING' | 'PAUSED' | 'UNKNO
 export interface TaskSpec { readonly projectKey: string; readonly issueTypeId: string; readonly summary: string; readonly description: string; readonly labels: readonly string[]; readonly findingRef: string }
 export interface TaskPlanBody { readonly schema: 'ft.writeChange.createTask@1'; readonly capability: typeof WRITE_CAPABILITY_CREATE_TASK; readonly scope: string; readonly proposer: string; readonly spec: TaskSpec; readonly marker: string; readonly targetDigest: string }
 export interface TaskRecord { readonly schema: 'ft.writeChange.createTask@1'; readonly changeId: string; readonly state: TaskState; readonly reason: string | null; readonly plan: TaskPlanBody; readonly planHash: string; readonly proposer: ActorRef; readonly approver: ActorRef | null;
-  readonly createdAtMs: number; readonly planExpiresAtMs: number; readonly approvedAtMs: number | null; readonly approvalExpiresAtMs: number | null; readonly leaseUntilMs: number | null; readonly resumeAfterMs: number | null; readonly attemptedAtMs: number | null; readonly dailyReserved: boolean; readonly createdKey: string | null }
+  readonly createdAtMs: number; readonly planExpiresAtMs: number; readonly approvedAtMs: number | null; readonly approvalExpiresAtMs: number | null; readonly leaseUntilMs: number | null; readonly resumeAfterMs: number | null; readonly attemptedAtMs: number | null; readonly dailyReserved: boolean; readonly createdKey: string | null; /** creation attempts that reached Jira or may have (absent = 0); bounded by MAX_CREATE_ATTEMPTS */ readonly attempts?: number }
 export type TaskRefusal = { readonly ok: false; readonly code: string; readonly detail?: string; readonly licenceCode?: string; readonly retryAfterSec?: number };
 export type TaskResult<T> = ({ readonly ok: true } & T) | TaskRefusal;
 
@@ -126,6 +129,7 @@ export async function executeTask(deps: TaskDeps, ctx: WriteContext, input: Task
   if (r.approvalExpiresAtMs === null || now0 > r.approvalExpiresAtMs) { await audit(deps, ctx, 'WRITE_CREATE_TASK_FINISHED', 'FAILED', r.changeId, 'expired', 'APPROVAL_EXPIRED'); await deps.store.replace(scope, r.changeId, { ...r, state: 'EXPIRED', reason: 'APPROVAL_EXPIRED' }, cur.version); return refuse('APPROVAL_EXPIRED'); }
   if (r.state === 'EXECUTING' && r.leaseUntilMs !== null && now0 < r.leaseUntilMs) return refuse('ALREADY_EXECUTING');
   if (r.state === 'EXECUTING') return refuse('OUTCOME_UNKNOWN_RECONCILE_REQUIRED');   // a crashed attempt may have created the issue: never re-send
+  if ((r.attempts ?? 0) >= MAX_CREATE_ATTEMPTS) return refuse('ATTEMPT_LIMIT_REACHED', { detail: String(MAX_CREATE_ATTEMPTS) });
   if (r.state === 'PAUSED' && r.resumeAfterMs !== null && now0 < r.resumeAfterMs) return refuse('RATE_LIMITED', { retryAfterSec: Math.ceil((r.resumeAfterMs - now0) / 1000) });
   // Execution-time revalidation: the target must still allow creation (same digest) and the marker must not exist yet.
   const t = await deps.port.checkTarget(r.plan.spec.projectKey, r.plan.spec.issueTypeId); if (t.status !== 'OK') return portRefusal(t);
@@ -138,7 +142,7 @@ export async function executeTask(deps: TaskDeps, ctx: WriteContext, input: Task
   if (mode === 'DRY_RUN') { await audit(deps, ctx, 'WRITE_CREATE_TASK_DRY_RUN', 'ALLOWED', r.changeId, `dry:${now0}`, null, 'BEST_EFFORT'); return { ok: true, mode: 'DRY_RUN', view: viewOf(r) }; }
   const c = input.confirm; if (!c) return refuse('CONFIRMATION_REQUIRED');
   if (c.planHash !== r.planHash || c.itemCount !== 1 || !Array.isArray(c.actions) || c.actions.length !== 1 || c.actions[0] !== WRITE_CAPABILITY_CREATE_TASK) return refuse('CONFIRMATION_MISMATCH');
-  const prior = r; const claimed: TaskRecord = { ...r, state: 'EXECUTING', leaseUntilMs: now0 + EXECUTION_LEASE_MS, resumeAfterMs: null, attemptedAtMs: now0 };   // intent durable BEFORE the call
+  const prior = r; const claimed: TaskRecord = { ...r, state: 'EXECUTING', leaseUntilMs: now0 + EXECUTION_LEASE_MS, resumeAfterMs: null, attemptedAtMs: now0, attempts: (r.attempts ?? 0) + 1 };   // intent and the attempt count are durable BEFORE the call
   let v = await deps.store.replace(scope, r.changeId, claimed, cur.version); if (v === null) return refuse('CONCURRENT_MODIFICATION'); cur = { record: claimed, version: v }; r = claimed;
   const release = async () => { await deps.store.replace(scope, r.changeId, { ...prior, dailyReserved: r.dailyReserved }, cur.version); };
   if (!r.dailyReserved) { if (!(await deps.store.reserveDaily(scope, new Date(now0).toISOString().slice(0, 10), 1, MAX_TASKS_PER_DAY))) { await release(); return refuse('DAILY_CAP_EXCEEDED'); } const w: TaskRecord = { ...r, dailyReserved: true }; v = await deps.store.replace(scope, r.changeId, w, cur.version); if (v === null) return refuse('CONCURRENT_MODIFICATION'); cur = { record: w, version: v }; r = w; }
@@ -150,7 +154,7 @@ export async function executeTask(deps: TaskDeps, ctx: WriteContext, input: Task
   try {
     if (!writeFlagEnabled(deps.env(), WRITE_FLAG_CREATE_TASK) || !(await deps.killSwitchAllows())) return await end('FAILED', 'KILL_SWITCH');
     const w = await deps.port.createIssue(r.plan.spec, r.plan.marker);
-    if (w.status === 'RATE_LIMITED') return await end('PAUSED', 'RATE_LIMITED', { resumeAfterMs: deps.nowMs() + clampPause(w.retryAfterSec) * 1000 });
+    if (w.status === 'RATE_LIMITED') return await end('PAUSED', 'RATE_LIMITED', { attempts: prior.attempts ?? 0, resumeAfterMs: deps.nowMs() + clampPause(w.retryAfterSec) * 1000 });
     if (w.status === 'FORBIDDEN') return await end('FAILED', platformWrites.refusal.forbidden); if (w.status === 'NOT_FOUND' || w.status === 'CONFLICT') return await end('FAILED', platformWrites.refusal.rejected);
     if (w.status === 'ERROR') return await end('UNKNOWN_OUTCOME', 'OUTCOME_UNKNOWN');   // may have been created: never retried automatically
     const back = await deps.port.readIssue(w.value.key);   // verification: the issue exists with the marker, the project and the approved summary
@@ -160,18 +164,28 @@ export async function executeTask(deps: TaskDeps, ctx: WriteContext, input: Task
   } catch (e) { if (e instanceof Error && e.message === 'CONCURRENT_MODIFICATION') return refuse('CONCURRENT_MODIFICATION'); throw e; }
 }
 
-/** Administrator reconciliation of an UNKNOWN_OUTCOME: adopt the single issue the marker finds (verified by a read), or, after UNKNOWN_WAIT_MS and with the explicit statement that none exists, reopen the approval for one new attempt. */
+/** Administrator reconciliation of an UNKNOWN_OUTCOME: adopt the single issue the marker finds (verified by a read), or, after the quiet period UNKNOWN_WAIT_MS and ONLY with the explicit administrator declaration that none exists (never proof of absence), reopen the approval for one new attempt within MAX_CREATE_ATTEMPTS. */
 export async function reconcileTask(deps: TaskDeps, ctx: WriteContext, input: { readonly changeId: string; readonly declareNoneExists?: boolean }): Promise<TaskResult<{ view: TaskView }>> {
   const g = await gate(deps, ctx, 'ft_writeCreateTaskReconcile_v1', true); if (g) return g; const s = await load(deps, ctx, input?.changeId); if (isRefusal(s)) return s; const r = s.record;
   if (tampered(r)) return refuse('PLAN_TAMPERED'); if (r.state !== 'UNKNOWN_OUTCOME' && r.state !== 'EXECUTING') return refuse('NOT_RECONCILABLE', { detail: r.state });
   if (!r.approver || !isSameActor(ctx.actor, r.approver)) return refuse('EXECUTOR_NOT_APPROVER'); const now = deps.nowMs();
   if (r.state === 'EXECUTING' && r.leaseUntilMs !== null && now < r.leaseUntilMs) return refuse('ALREADY_EXECUTING');
-  const f = await deps.port.findByMarker(r.plan.marker); if (f.status !== 'OK') return portRefusal(f);
+  const matches = (v: IssueView | null): boolean => !!v && v.labels.includes(r.plan.marker) && v.projectKey === r.plan.spec.projectKey;
   const save = async (n: TaskRecord, kind: string, out: AuditOutcome, rc: string | null) => { const a = await audit(deps, ctx, kind, out, r.changeId, `rec:${now}`, rc); if (a) return a; return (await deps.store.replace(r.plan.scope, r.changeId, n, s.version)) === null ? refuse('CONCURRENT_MODIFICATION') : { ok: true as const, view: viewOf(n) }; };
+  // A key the create response returned is read back DIRECTLY (consistent read, no search): it is the one reliable reconciliation. An unreadable or invisible key keeps the outcome UNKNOWN, and a declaration of absence is
+  // refused while a created key is known.
+  if (r.createdKey) {
+    if (input.declareNoneExists) return refuse('CREATED_KEY_KNOWN');
+    const back = await deps.port.readIssue(r.createdKey); if (back.status !== 'OK') return portRefusal(back); if (back.value === null) return refuse('KNOWN_KEY_NOT_READABLE'); if (!matches(back.value)) return refuse('ISSUE_DOES_NOT_MATCH');
+    return save({ ...r, state: 'COMPLETED', reason: 'ADOPTED_AFTER_RECONCILE', leaseUntilMs: null }, 'WRITE_CREATE_TASK_RECONCILED', 'ALLOWED', 'ADOPTED');
+  }
+  const f = await deps.port.findByMarker(r.plan.marker); if (f.status !== 'OK') return portRefusal(f);
   if (f.value.length > 1) return save({ ...r, state: 'FAILED', reason: 'DUPLICATE_MARKERS', leaseUntilMs: null }, 'WRITE_CREATE_TASK_RECONCILED', 'FAILED', 'DUPLICATE_MARKERS');
-  const key = f.value[0] ?? r.createdKey;
-  if (key) { const back = await deps.port.readIssue(key); if (back.status !== 'OK') return portRefusal(back); if (!back.value || !back.value.labels.includes(r.plan.marker) || back.value.projectKey !== r.plan.spec.projectKey) return refuse('ISSUE_DOES_NOT_MATCH'); return save({ ...r, state: 'COMPLETED', reason: 'ADOPTED_AFTER_RECONCILE', createdKey: key, leaseUntilMs: null }, 'WRITE_CREATE_TASK_RECONCILED', 'ALLOWED', 'ADOPTED'); }
+  const key = f.value[0];
+  if (key) { const back = await deps.port.readIssue(key); if (back.status !== 'OK') return portRefusal(back); if (!matches(back.value)) return refuse('ISSUE_DOES_NOT_MATCH'); return save({ ...r, state: 'COMPLETED', reason: 'ADOPTED_AFTER_RECONCILE', createdKey: key, leaseUntilMs: null }, 'WRITE_CREATE_TASK_RECONCILED', 'ALLOWED', 'ADOPTED'); }
+  // Nothing found is NOT proof of absence (indexing delay, visibility). Only an explicit administrator declaration reopens one new attempt, within the durable attempt cap; elapsed time is a quiet period, never evidence.
   if (!input.declareNoneExists) return refuse('NOT_FOUND_YET', { detail: platformWrites.createTask.searchLagDetail });
+  if ((r.attempts ?? 0) >= MAX_CREATE_ATTEMPTS) return refuse('ATTEMPT_LIMIT_REACHED', { detail: String(MAX_CREATE_ATTEMPTS) });
   if (r.attemptedAtMs === null || now - r.attemptedAtMs < UNKNOWN_WAIT_MS) return refuse('WAIT_BEFORE_DECLARING', { retryAfterSec: Math.ceil(((r.attemptedAtMs ?? now) + UNKNOWN_WAIT_MS - now) / 1000) });
-  return save({ ...r, state: 'APPROVED', reason: 'NONE_FOUND_AFTER_WAIT', leaseUntilMs: null, createdKey: null }, 'WRITE_CREATE_TASK_RECONCILED', 'ALLOWED', 'REOPENED');
+  return save({ ...r, state: 'APPROVED', reason: 'NONE_DECLARED_BY_ADMINISTRATOR', leaseUntilMs: null, createdKey: null }, 'WRITE_CREATE_TASK_RECONCILED', 'ALLOWED', 'REOPENED');
 }
