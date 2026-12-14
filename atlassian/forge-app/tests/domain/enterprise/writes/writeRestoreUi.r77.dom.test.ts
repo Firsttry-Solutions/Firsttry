@@ -43,8 +43,8 @@ describe('write-restore screens', () => {
     await click(w.q('ft-wrf-off')); expect(w.h.kill.allow).toBe(false); expect(w.q('ft-wrf-status').textContent).toMatch(/Switched off/);
     const f = world({ n: 1 }); f.h.env.ENTERPRISE_WRITE_RESTORE_FIELD = undefined; await open(f.root); expect(f.root.textContent).toMatch(/not enabled in this deployment/); expect(f.root.querySelector('#ft-wrf-propose')).toBeNull();
   });
-  it('source: text only (no innerHTML), no timers, no browser storage, only the seven registered keys', () => {
+  it('source: text only (no innerHTML), no timers, no browser storage, only the seven restore keys plus the two read/propose keys of the compensating clean-up link', () => {
     const src = readFileSync(join(__dirname, '../../../../src/gadget-ui/src/governance/writeRestore.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); expect(src).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|setTimeout|setInterval|localStorage|sessionStorage|eval\(|document\.write/);
-    expect([...new Set([...src.matchAll(/'(ft_[A-Za-z]+_v1)'/g)].map((m) => m[1]))].sort()).toEqual(['ft_writeRestoreFieldApprove_v1', 'ft_writeRestoreFieldCancel_v1', 'ft_writeRestoreFieldDisable_v1', 'ft_writeRestoreFieldEnable_v1', 'ft_writeRestoreFieldExecute_v1', 'ft_writeRestoreFieldGet_v1', 'ft_writeRestoreFieldPropose_v1']);
+    expect([...new Set([...src.matchAll(/'(ft_[A-Za-z]+_v1)'/g)].map((m) => m[1]))].sort()).toEqual(['ft_opsJourneyGet_v1', 'ft_opsJourneyPropose_v1', 'ft_writeRestoreFieldApprove_v1', 'ft_writeRestoreFieldCancel_v1', 'ft_writeRestoreFieldDisable_v1', 'ft_writeRestoreFieldEnable_v1', 'ft_writeRestoreFieldExecute_v1', 'ft_writeRestoreFieldGet_v1', 'ft_writeRestoreFieldPropose_v1']);
   });
 });

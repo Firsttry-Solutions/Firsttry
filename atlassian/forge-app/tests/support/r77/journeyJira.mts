@@ -33,6 +33,7 @@ export class JourneyJira implements JiraTransport {
     }
     if ((m = path.match(/^\/rest\/api\/3\/field\/search(\/trashed)?\?id=(customfield_[0-9]+)&maxResults=1$/))) { const f = this.fields.get(m[2]); const want = m[1] ? 'TRASHED' : 'ACTIVE'; return resp(200, page(f && f.state === want ? [{ id: m[2], name: f.name }] : [], { maxResults: 1 })); }
     if ((m = path.match(/^\/rest\/api\/3\/field\/(customfield_[0-9]+)\/(context|association\/project|screens)\?/))) { const f = this.fields.get(m[1]); if (!f) return resp(404); const l = m[2] === 'context' ? f.contexts.map((id) => ({ id })) : m[2] === 'screens' ? f.screens.map((id) => ({ id })) : f.projects.map((id) => ({ projectId: id })); return resp(200, page(l)); }
+    if ((m = path.match(/^\/rest\/api\/3\/field\/(customfield_[0-9]+)\/restore$/)) && method === 'POST') { const f = this.fields.get(m[1]); if (!f || f.state !== 'TRASHED') return resp(404); f.state = 'ACTIVE'; return resp(204); }
     if ((m = path.match(/^\/rest\/api\/3\/field\/(customfield_[0-9]+)\/trash$/)) && method === 'POST') { const f = this.fields.get(m[1]); if (!f || f.state !== 'ACTIVE') return resp(400); if (!this.trashNoop) f.state = 'TRASHED'; return resp(204); }
     if ((m = path.match(/^\/rest\/api\/3\/filter\/search\?expand=jql&startAt=([0-9]+)&maxResults=([0-9]+)$/))) { const st = Number(m[1]), mx = Number(m[2]); const vs = this.filters.slice(st, st + mx); return resp(200, { startAt: st, maxResults: mx, total: this.filters.length, isLast: st + vs.length >= this.filters.length, values: vs }); }
     return resp(404);

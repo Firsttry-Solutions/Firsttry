@@ -32,7 +32,7 @@ const NEEDS: Record<string, string[]> = {
 describe('ops-composed variant: registration, manifest and the minimum scope set', () => {
   it('is registered as a wired variant over the existing adapters and overlay descriptor; its doc exists; production is not an allowed environment', () => {
     const v = registry.variants['ops-composed']; expect(v.overlay).toBe('variants/ops-composed/overlay.json'); expect(existsSync(join(APP, v.doc))).toBe(true); expect(registry.allowedEnvironments).not.toContain('production');
-    for (const a of v.adapters) expect(existsSync(join(APP, a)), a).toBe(true); expect(JSON.parse(readFileSync(join(APP, v.overlay), 'utf8')).wires).toEqual(['deps.opsJourney', 'deps.opsRestore', 'deps.opsAccess', 'deps.opsDeploy', 'deps.opsDeployImport']);
+    for (const a of v.adapters) expect(existsSync(join(APP, a)), a).toBe(true); expect(JSON.parse(readFileSync(join(APP, v.overlay), 'utf8')).wires).toEqual(['deps.writeRestore', 'deps.opsJourney', 'deps.opsRestore', 'deps.opsAccess', 'deps.opsDeploy', 'deps.opsDeployImport']);
   });
   it('the composed manifest adds to the shipped one ONLY: the auditor module and exactly the table of scopes; nothing else (no external, function, consumer, scheduledTrigger, issue/filter/group scope, classic write or manage scope)', () => {
     const m = readFileSync(join(APP, registry.variants['ops-composed'].manifest), 'utf8'); expect(manifestDelta(shipped, m)).toMatchObject({ ok: true });
@@ -54,7 +54,7 @@ describe('ops-composed variant: the build', () => {
   it('leaves every shipped shell file and the shipped manifest byte-identical; the staged tree differs only by deps.ts (+ the kept original); the staged wiring composes the existing factories and wires no recertification or alerting', () => {
     const SHELL = ['src/infra/enterprise/deps.ts', 'src/enterprise/scheduled.ts', 'src/infra/enterprise/forgeRuntime.ts', 'src/gadget-resolver.ts', 'manifest.yml']; const before = SHELL.map(sha);
     const { out, r } = run(); expect(r.ok, JSON.stringify(r)).toBe(true); expect(SHELL.map(sha)).toEqual(before); expect(r.record).toMatchObject({ variant: 'ops-composed', nonProduction: true, deployed: false, signed: false, adaptersWired: true });
-    expect(r.record.overlay.map((o: any) => o.target)).toEqual(['src/infra/enterprise/deps.ts']); expect(r.record.wires).toEqual(['deps.opsJourney', 'deps.opsRestore', 'deps.opsAccess', 'deps.opsDeploy', 'deps.opsDeployImport']);
+    expect(r.record.overlay.map((o: any) => o.target)).toEqual(['src/infra/enterprise/deps.ts']); expect(r.record.wires).toEqual(['deps.writeRestore', 'deps.opsJourney', 'deps.opsRestore', 'deps.opsAccess', 'deps.opsDeploy', 'deps.opsDeployImport']);
     const deps = readFileSync(join(out, 'app/src/infra/enterprise/deps.ts'), 'utf8'); const code = deps.split('\n').filter((l) => !/^\s*(\/\*|\*|\/\/)/.test(l)).join('\n'); expect(code).toMatch(/composeOpsWiring/); expect(code).not.toMatch(/opsRecert|alerting|delivery|forgeWebhook/);
     const compose = readFileSync(join(out, 'app/variants/ops-composed/compose.ts'), 'utf8'); expect(compose).toMatch(/createKvWriteSwitch\(kv, SWITCH_SCOPES/); expect(compose).not.toMatch(/createKvWriteSwitch\(kv\)/);
     expect(readFileSync(join(out, 'app/src/infra/enterprise/deps.base.ts'), 'utf8')).toBe(readFileSync(join(APP, 'src/infra/enterprise/deps.ts'), 'utf8'));

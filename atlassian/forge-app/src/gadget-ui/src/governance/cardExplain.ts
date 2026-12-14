@@ -29,3 +29,31 @@ export function alertExplainLine(kind: string): string | null {
     ? 'Reminders could not be calculated: coverage is incomplete or the processing limit was reached (a campaign has more review items than can be summarised). This is not "no reviews due". Check the campaign page for deadlines until this clears.'
     : null;
 }
+
+/** Plain-language text for each refusal of a compensating clean-up proposal (restore -> trash link). Fixed text per code; nothing from the server is shown except the code. Unknown codes get the generic line. */
+const COMPENSATION_TEXT: Readonly<Record<string, string>> = Object.freeze({
+  COMPENSATION_REQUEST_INVALID: 'The request was malformed, so nothing was proposed.',
+  COMPENSATION_RESTORE_NOT_FOUND: 'The restore this refers to was not found for this installation.',
+  COMPENSATION_RESTORE_NOT_WIRED: 'The restore records cannot be read in this installation, so a compensating clean-up cannot be proposed.',
+  COMPENSATION_RESTORE_UNREADABLE: 'The restore record could not be read, so nothing was assumed and nothing was proposed.',
+  COMPENSATION_PLAN_HASH_MISMATCH: 'The restore plan no longer matches the hash shown here. Reload the change and try again.',
+  COMPENSATION_RESTORE_NOT_COMPLETED: 'Only a completed restore can be followed by a compensating clean-up.',
+  COMPENSATION_ITEM_NOT_IN_RESTORE: 'This field is not part of that restore.',
+  COMPENSATION_NOT_A_RESTORE: 'That change did not restore a trashed field, so there is nothing to compensate.',
+  COMPENSATION_ITEM_NOT_VERIFIED: 'This field was not confirmed as restored by a read-back, so it cannot be compensated from here.',
+  COMPENSATION_STATE_UNKNOWN: 'The field could not be read right now, so its state is unknown and nothing was proposed.',
+  COMPENSATION_FIELD_NOT_ACTIVE: 'The field is no longer active in Jira (it may already be in the trash).',
+  COMPENSATION_FIELD_CHANGED_SINCE_RESTORE: 'The field changed since the restore (its contexts, projects or screens differ), so the old plan no longer describes it. Review it in Jira first.',
+  COMPENSATION_FIELD_NOW_IN_USE: 'The field is in use (it is attached to contexts, projects or screens). Detach it first; moving a field that is in use to the trash is not proposed.',
+  FIELD_NOT_A_CANDIDATE: 'The stored inventory does not show this field as unused, so the clean-up journey cannot propose it.',
+  FIELD_REFERENCED_BY_FILTER: 'A saved filter refers to this field, so it is not proposed for the trash.',
+  FIELD_DEPENDENCY_UNKNOWN: 'The saved-filter check could not be completed, so the field is not assumed to be unused.',
+  NO_INVENTORY_SNAPSHOT: 'No stored inventory exists yet. Collect the inventory first.',
+  ENTERPRISE_ADAPTER_NOT_WIRED: 'The clean-up journey is not available in this installation.',
+  WRITE_DISABLED: 'Moving fields to the trash is not enabled in this deployment.',
+  KILL_SWITCH_OFF: 'The clean-up capability is switched off for this installation.',
+});
+export function compensationRefusalText(code: unknown): string {
+  const c = typeof code === 'string' ? code : '';
+  return COMPENSATION_TEXT[c] ?? `The clean-up could not be proposed${c ? ` (${c.slice(0, 60)})` : ''}. Nothing was changed.`;
+}

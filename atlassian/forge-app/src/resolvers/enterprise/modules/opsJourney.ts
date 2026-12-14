@@ -11,6 +11,8 @@ import { isSameActor } from '../../../domain/enterprise/actorRef';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { EFFECTS_HASH, TRASH_EFFECTS, SCOPES_REQUIRED, WRITE_DISCLOSURE, approveTrash, cancelTrash, executeTrash, getTrash, proposeTrash, type PlanView, type Refusal } from '../../../domain/enterprise/writes/trashField';
 import { TRASH_MAX_ITEMS_PER_DAY, WRITE_FLAG_TRASH_FIELD, writeFlagEnabled, type WriteContext } from '../../../domain/enterprise/writes/writePort';
+import { CHANGE_SCHEMA as RESTORE_SCHEMA, planHashOf as restorePlanHashOf, type ChangeRecord as RestoreRecord } from '../../../domain/enterprise/writes/restoreField';
+import { scopeDigestOf } from '../../../domain/enterprise/auditEvent';
 import { impactOf, monitorRecurrence, readBackHash } from '../../../domain/enterprise/opintel/journey';
 import type { SnapshotFinding } from '../../../domain/enterprise/opintel/inventoryIdentify';
 import { latestFinding } from '../../../infra/enterprise/opintelInventory';
@@ -76,6 +78,36 @@ const switchHandler = (enable: boolean): EnterpriseHandler => run([], async (_p,
   return ok(call, { switchOn: await w.setSwitch(enable) });
 });
 
+
+/**
+ * COMPENSATION LINK (WC-C2 -> WC-C3). A completed restore (re-exposure of a trashed field) can be reversed ONLY by proposing the same governed trash again: this checks the restore record and the live field, then the ordinary clean-up
+ * proposal runs unchanged (stored finding, saved-filter scan, impact, two administrators, confirmation, read-back). It never executes anything and never relaxes a clean-up check. Refusal codes are fixed.
+ * The restore plan's hash and the exact item travel in the recommendation (evidence `restore-plan:<16 hex>` and change.restorePlanHash), so the trash is traceable to the restore it compensates.
+ */
+const HASH64 = /^[0-9a-f]{64}$/;
+const sameIds = (a: readonly string[] | null, b: readonly string[] | null): boolean => a !== null && b !== null && a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
+export async function checkCompensation(call: EnterpriseCall, ctx: WriteContext, w: W, fieldId: string, c: unknown): Promise<{ refuse: ReturnType<typeof bad> } | { restoreChangeId: string; restorePlanHash: string }> {
+  const no = (code: string, reason: string) => ({ refuse: bad(call, code, [reason], { explanation: 'A restore can be compensated only by a separately proposed, separately approved clean-up of the exact restored field; this request is refused and nothing was changed.' }) });
+  const q = plain(c); if (!q || Object.keys(q).some((k) => k !== 'restoreChangeId' && k !== 'restorePlanHash')) return no('COMPENSATION_REQUEST_INVALID', 'SHAPE');
+  const id = str(q.restoreChangeId); const hash = str(q.restorePlanHash); if (!CHANGE_ID.test(id) || !HASH64.test(hash)) return no('COMPENSATION_REQUEST_INVALID', 'ID_OR_HASH_SHAPE');
+  const reader = w.restoreRecords; if (!reader) return no('COMPENSATION_RESTORE_NOT_WIRED', 'NO_RESTORE_RECORD_READER');
+  let rec: RestoreRecord | null; try { rec = (await reader.get(scopeDigestOf(ctx.tenantId), id))?.record ?? null; } catch (e) { void e; return no('COMPENSATION_RESTORE_UNREADABLE', 'STORE_READ_FAILED'); }
+  if (!rec || rec.schema !== RESTORE_SCHEMA || rec.plan?.scope !== scopeDigestOf(ctx.tenantId)) return no('COMPENSATION_RESTORE_NOT_FOUND', 'NOT_A_RESTORE_RECORD_OF_THIS_INSTALLATION');   // a record of another capability or installation reads as none
+  if (rec.planHash !== hash || restorePlanHashOf(rec.plan) !== rec.planHash || (rec.rollback && rec.rollback.basedOnPlanHash !== rec.planHash)) return no('COMPENSATION_PLAN_HASH_MISMATCH', 'RESTORE_PLAN_HASH');
+  if (rec.state !== 'COMPLETED') return no('COMPENSATION_RESTORE_NOT_COMPLETED', rec.state);
+  const idx = rec.plan.items.findIndex((i) => i.fieldId === fieldId); const item = idx < 0 ? null : rec.plan.items[idx]; const done = idx < 0 ? null : rec.items[idx];
+  if (!item || !done) return no('COMPENSATION_ITEM_NOT_IN_RESTORE', 'FIELD_NOT_IN_PLAN');
+  if (item.preState !== 'TRASHED') return no('COMPENSATION_NOT_A_RESTORE', 'PRE_STATE_NOT_TRASHED');
+  if (done.status !== 'RESTORED_VERIFIED' || !done.after) return no('COMPENSATION_ITEM_NOT_VERIFIED', done.status);
+  const d = depsOf(w, call); const f = await d.port.readField(fieldId); if (f.status !== 'OK') return no('COMPENSATION_STATE_UNKNOWN', `FIELD_${f.status}`);
+  if (f.value.state !== 'ACTIVE') return no('COMPENSATION_FIELD_NOT_ACTIVE', f.value.state);
+  const a = await d.port.readAssociations(fieldId); if (a.status !== 'OK') return no('COMPENSATION_STATE_UNKNOWN', `ASSOCIATIONS_${a.status}`);
+  const live = a.value; const after = done.after;
+  if (!sameIds(live.contextIds, after.contextIds) || !sameIds(live.projectIds, after.projectIds) || !sameIds(live.screenIds, after.screenIds) || after.truncated) return no('COMPENSATION_FIELD_CHANGED_SINCE_RESTORE', 'ASSOCIATIONS_DIFFER_FROM_RESTORE_READ_BACK');
+  if ((live.contextIds?.length ?? 0) + (live.projectIds?.length ?? 0) + (live.screenIds?.length ?? 0) > 0) return no('COMPENSATION_FIELD_NOW_IN_USE', 'FIELD_IS_EXPOSED_DETACH_FIRST');
+  return { restoreChangeId: id, restorePlanHash: hash };
+}
+
 export const opsJourneyModule: EnterpriseResolverModule = {
   name: 'ops-journey',
   resolvers: {
@@ -84,8 +116,10 @@ export const opsJourneyModule: EnterpriseResolverModule = {
       const p = payloadOf(request); if (Object.keys(p).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
       try { const c = await stored(call); return 'out' in c ? c.out : ok(call, { finding: c.f.finding, snapshot: c.f.snapshot, source: 'STORED_INVENTORY_SNAPSHOT', executionAvailable: !!call.deps.opsJourney }); } catch (e) { void e; return bad(call, 'INVENTORY_READ_FAILED', ['UNEXPECTED_ERROR_NOTHING_ASSUMED']); }
     },
-    ft_opsJourneyPropose_v1: run(['fieldId', 'acknowledgeEffects'], async (p, ctx, w, call) => {
+    ft_opsJourneyPropose_v1: run(['fieldId', 'acknowledgeEffects', 'compensates'], async (p, ctx, w, call) => {
       const fieldId = str(p.fieldId); if (!FIELD_ID.test(fieldId)) return bad(call, 'REQUEST_INVALID', ['FIELD_ID_INVALID']);
+      let comp: { restoreChangeId: string; restorePlanHash: string } | null = null;
+      if (p.compensates !== undefined) { const cc = await checkCompensation(call, ctx, w, fieldId, p.compensates); if ('refuse' in cc) return cc.refuse; comp = cc; }
       const deps = depsOf(w, call); const sc = await stored(call); if ('out' in sc) return sc.out; const c = { finding: sc.f.finding, entries: sc.f.entries };
       const cand = c.finding.candidates.find((x) => x.fieldId === fieldId);
       if (!cand) { const ex = c.finding.excluded.find((x) => x.fieldId === fieldId); return bad(call, 'FIELD_NOT_A_CANDIDATE', [ex ? ex.reason : 'NOT_IN_INVENTORY'], { explanation: ex ? ex.explanation : 'This field is not in the inventory that was just read.' }); }
@@ -97,7 +131,7 @@ export const opsJourneyModule: EnterpriseResolverModule = {
       const view = r.view; const impact = impactOf(fieldId, view.items[0].before, dep.value.referencingFilterIds.length);
       const entry = c.entries.find((e) => e.fieldId === fieldId);
       const built = buildRecommendation({ kind: 'CLEAN_UP_CANDIDATE', intent: 'CLEAN_UP', subject: { section: 'custom_field', id: fieldId, name: cand.name }, basis: { source: 'DUPLICATE_UNUSED', evidenceHash: c.finding.inventoryHash, fromRef: null, toRef: null },
-        rationale: cand.explanation, evidence: [cand.reason, `plan:${view.planHash.slice(0, 16)}`, `impact:${impact.verdict}`], limitations: c.finding.coverageLimitations, change: { operation: 'TRASH_FIELD', fieldId, fieldType: entry?.fieldType ?? 'unknown' }, proposedBy: ctx.actor, nowUtc: nowUtc(call) });
+        rationale: cand.explanation, evidence: [cand.reason, `plan:${view.planHash.slice(0, 16)}`, `impact:${impact.verdict}`, ...(comp ? [`restore-plan:${comp.restorePlanHash.slice(0, 16)}`] : [])], limitations: c.finding.coverageLimitations, change: { operation: 'TRASH_FIELD', fieldId, fieldType: entry?.fieldType ?? 'unknown', ...(comp ? { compensatesRestoreChange: comp.restoreChangeId, restorePlanHash: comp.restorePlanHash } : {}) }, proposedBy: ctx.actor, nowUtc: nowUtc(call) });
       if (isFail(built)) return bad(call, 'RECOMMENDATION_REFUSED', [built.code], { view, note: 'The plan exists (nothing was changed); cancel it or re-propose.' });
       const e = await save(call, built.rec); if (e) return bad(call, 'RECOMMENDATION_NOT_STORED', [e], { view });
       return ok(call, { view, impact, recommendation: recSummary(built.rec), finding: c.finding, created: r.created });

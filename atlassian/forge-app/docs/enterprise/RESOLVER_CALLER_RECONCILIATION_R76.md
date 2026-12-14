@@ -202,9 +202,9 @@ Enterprise keys with no gadget caller: **5**.
 | `ft_opsJourneyDisable_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/opsBulk.ts`, `governance/opsJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsJourneyEnable_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsJourneyExecute_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_opsJourneyGet_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/opsBulk.ts`, `governance/opsJourney.ts`, `governance/policyEnforce.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_opsJourneyGet_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/opsBulk.ts`, `governance/opsJourney.ts`, `governance/policyEnforce.ts`, `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsJourneyMonitor_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
-| `ft_opsJourneyPropose_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_opsJourneyPropose_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsJourney.ts`, `governance/writeRestore.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsJourneyVerify_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/opsJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsLicenceDecide_v1` | ENTERPRISE | ADMIN_LICENSED/APPROVE/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsLicenceGet_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
