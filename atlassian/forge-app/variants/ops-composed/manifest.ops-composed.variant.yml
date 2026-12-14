@@ -163,6 +163,11 @@ permissions:
     - write:permission:jira
     - delete:permission:jira
     - write:project-role:jira
+    - write:issue:jira
+    - write:comment:jira
+    - write:comment.property:jira
+    - write:attachment:jira
+    - read:issue:jira
 
 resources:
   - key: govGadget2141

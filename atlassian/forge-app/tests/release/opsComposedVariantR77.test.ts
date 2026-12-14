@@ -26,24 +26,25 @@ const SINGLE = ['write-trash-field/manifest.write-trash-field.variant.yml', 'wri
 const NEEDS: Record<string, string[]> = {
   'delete:field:jira': ['cleanup'], 'write:field:jira': ['restore'], 'write:permission:jira': ['restore', 'deploy'], 'delete:permission:jira': ['access'], 'write:project-role:jira': ['restore', 'access', 'deploy'],
   'read:field:jira': ['cleanup', 'restore'], 'read:custom-field-contextual-configuration:jira': ['cleanup', 'restore'], 'read:field-configuration:jira': ['cleanup', 'restore'], 'read:project:jira': ['cleanup', 'restore'], 'read:project-category:jira': ['cleanup', 'restore'],
+  'write:issue:jira': ['task'], 'write:comment:jira': ['task'], 'write:comment.property:jira': ['task'], 'write:attachment:jira': ['task'], 'read:issue:jira': ['task'],
   'read:screen:jira': ['cleanup', 'restore'], 'read:screen-tab:jira': ['cleanup', 'restore'], 'read:user:jira': ['cleanup', 'restore'], 'read:avatar:jira': ['cleanup', 'restore'],
 };
 
 describe('ops-composed variant: registration, manifest and the minimum scope set', () => {
   it('is registered as a wired variant over the existing adapters and overlay descriptor; its doc exists; production is not an allowed environment', () => {
     const v = registry.variants['ops-composed']; expect(v.overlay).toBe('variants/ops-composed/overlay.json'); expect(existsSync(join(APP, v.doc))).toBe(true); expect(registry.allowedEnvironments).not.toContain('production');
-    for (const a of v.adapters) expect(existsSync(join(APP, a)), a).toBe(true); expect(JSON.parse(readFileSync(join(APP, v.overlay), 'utf8')).wires).toEqual(['deps.writeRestore', 'deps.opsJourney', 'deps.opsRestore', 'deps.opsAccess', 'deps.opsDeploy', 'deps.opsDeployImport']);
+    for (const a of v.adapters) expect(existsSync(join(APP, a)), a).toBe(true); expect(JSON.parse(readFileSync(join(APP, v.overlay), 'utf8')).wires).toEqual(['deps.writeCreateTask', 'deps.writeRestore', 'deps.opsJourney', 'deps.opsRestore', 'deps.opsAccess', 'deps.opsDeploy', 'deps.opsDeployImport']);
   });
   it('the composed manifest adds to the shipped one ONLY: the auditor module and exactly the table of scopes; nothing else (no external, function, consumer, scheduledTrigger, issue/filter/group scope, classic write or manage scope)', () => {
     const m = readFileSync(join(APP, registry.variants['ops-composed'].manifest), 'utf8'); expect(manifestDelta(shipped, m)).toMatchObject({ ok: true });
     const added = scopesOf(m).filter((s) => !scopesOf(shipped).includes(s)); expect(added.sort()).toEqual(Object.keys(NEEDS).sort()); expect(scopesOf(shipped)).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
-    expect(added.filter((s) => /^(write|delete|manage):/.test(s)).sort()).toEqual(['delete:field:jira', 'delete:permission:jira', 'write:field:jira', 'write:permission:jira', 'write:project-role:jira']);
-    for (const sc of added) expect(sc, sc).not.toMatch(/issue|filter|group|dashboard|workflow|^manage:|^write:jira/);
+    expect(added.filter((s) => /^(write|delete|manage):/.test(s)).sort()).toEqual(['delete:field:jira', 'delete:permission:jira', 'write:attachment:jira', 'write:comment.property:jira', 'write:comment:jira', 'write:field:jira', 'write:issue:jira', 'write:permission:jira', 'write:project-role:jira']);   // the four task write scopes are exactly those of the reduced write-create-task-min variant
+    for (const sc of added.filter((x) => NEEDS[x]?.join() !== 'task')) expect(sc, sc).not.toMatch(/issue|filter|group|dashboard|workflow|^manage:|^write:jira/);   // only the task scopes may mention issues
     const count = (t: string, re: RegExp) => (t.match(re) ?? []).length; expect(count(m, /^\s+scheduledTrigger:/gm)).toBe(count(shipped, /^\s+scheduledTrigger:/gm)); expect(count(m, /^\s+- key: /gm)).toBe(count(shipped, /^\s+- key: /gm) + 1); expect(m).toMatch(/jira:globalPage:/); expect(m).not.toMatch(/^\s*external:|fetch:/m);
   });
   it('MINIMUM: every added scope is needed by an included capability (the table) and appears in that capability\'s own single-capability manifest; the composed set equals their union and no capability\'s own scope is missing', () => {
     const m = readFileSync(join(APP, registry.variants['ops-composed'].manifest), 'utf8'); const added = new Set(scopesOf(m).filter((s) => !scopesOf(shipped).includes(s)));
-    const own: Record<string, Set<string>> = { cleanup: new Set(scopesOf(SINGLE[0])), restore: new Set(scopesOf(SINGLE[1])), access: new Set(scopesOf(SINGLE[2])) };
+    const own: Record<string, Set<string>> = { cleanup: new Set(scopesOf(SINGLE[0])), restore: new Set(scopesOf(SINGLE[1])), access: new Set(scopesOf(SINGLE[2])), task: new Set(scopesOf(readFileSync(join(APP, 'variants/write-create-task-min/manifest.write-create-task-min.variant.yml'), 'utf8'))) };
     for (const [scope, caps] of Object.entries(NEEDS)) { expect(added.has(scope), scope).toBe(true); expect(caps.length).toBeGreaterThan(0); for (const c of caps) if (c !== 'deploy') expect(own[c].has(scope), `${scope} in ${c}`).toBe(true); }
     for (const [c, set] of Object.entries(own)) for (const s of set) if (!scopesOf(shipped).includes(s)) expect(added.has(s), `${c} ${s}`).toBe(true);
     const doc = readFileSync(join(APP, 'docs/enterprise/OPS_COMPOSED_R77.md'), 'utf8'); for (const [scope, caps] of Object.entries(NEEDS)) { const line = doc.split('\n').find((l) => l.includes('`' + scope + '`')); expect(line, scope).toBeDefined(); for (const c of caps) expect(line!.toLowerCase(), `${scope} ${c}`).toContain(c); }
@@ -54,7 +55,7 @@ describe('ops-composed variant: the build', () => {
   it('leaves every shipped shell file and the shipped manifest byte-identical; the staged tree differs only by deps.ts (+ the kept original); the staged wiring composes the existing factories and wires no recertification or alerting', () => {
     const SHELL = ['src/infra/enterprise/deps.ts', 'src/enterprise/scheduled.ts', 'src/infra/enterprise/forgeRuntime.ts', 'src/gadget-resolver.ts', 'manifest.yml']; const before = SHELL.map(sha);
     const { out, r } = run(); expect(r.ok, JSON.stringify(r)).toBe(true); expect(SHELL.map(sha)).toEqual(before); expect(r.record).toMatchObject({ variant: 'ops-composed', nonProduction: true, deployed: false, signed: false, adaptersWired: true });
-    expect(r.record.overlay.map((o: any) => o.target)).toEqual(['src/infra/enterprise/deps.ts']); expect(r.record.wires).toEqual(['deps.writeRestore', 'deps.opsJourney', 'deps.opsRestore', 'deps.opsAccess', 'deps.opsDeploy', 'deps.opsDeployImport']);
+    expect(r.record.overlay.map((o: any) => o.target)).toEqual(['src/infra/enterprise/deps.ts']); expect(r.record.wires).toEqual(['deps.writeCreateTask', 'deps.writeRestore', 'deps.opsJourney', 'deps.opsRestore', 'deps.opsAccess', 'deps.opsDeploy', 'deps.opsDeployImport']);
     const deps = readFileSync(join(out, 'app/src/infra/enterprise/deps.ts'), 'utf8'); const code = deps.split('\n').filter((l) => !/^\s*(\/\*|\*|\/\/)/.test(l)).join('\n'); expect(code).toMatch(/composeOpsWiring/); expect(code).not.toMatch(/opsRecert|alerting|delivery|forgeWebhook/);
     const compose = readFileSync(join(out, 'app/variants/ops-composed/compose.ts'), 'utf8'); expect(compose).toMatch(/createKvWriteSwitch\(kv, SWITCH_SCOPES/); expect(compose).not.toMatch(/createKvWriteSwitch\(kv\)/);
     expect(readFileSync(join(out, 'app/src/infra/enterprise/deps.base.ts'), 'utf8')).toBe(readFileSync(join(APP, 'src/infra/enterprise/deps.ts'), 'utf8'));
