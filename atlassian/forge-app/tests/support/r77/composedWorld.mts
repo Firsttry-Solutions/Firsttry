@@ -3,6 +3,7 @@ import { opsJourneyModule } from '../../../src/resolvers/enterprise/modules/opsJ
 import { opsRestoreModule } from '../../../src/resolvers/enterprise/modules/opsRestore';
 import { opsAccessModule } from '../../../src/resolvers/enterprise/modules/opsAccess';
 import { opsDeployModule } from '../../../src/resolvers/enterprise/modules/opsDeploy';
+import { opsRecertModule } from '../../../src/resolvers/enterprise/modules/opsRecert';
 import { buildRecommendation, isFail, type Recommendation, type RecommendationKind } from '../../../src/domain/enterprise/opintel/controlEngine';
 import { saveRecommendationVersion } from '../../../src/infra/enterprise/opintelStore';
 import { sha256Hex } from '../../../src/domain/enterprise/canonical';
@@ -11,9 +12,9 @@ import { SyntheticJira } from './syntheticJira.mts';
 import { AuditSink, actorOf } from './writeFakes.mts';
 import { memoryKv } from './journeyWorld.mts';
 
-export const FLAGS = { cleanup: 'ENTERPRISE_WRITE_TRASH_FIELD', restore: 'ENTERPRISE_WRITE_CONFIG_RESTORE', access: 'ENTERPRISE_WRITE_ACCESS_REMOVAL', deploy: 'ENTERPRISE_WRITE_TARGET_CHANGE' } as const;
+export const FLAGS = { cleanup: 'ENTERPRISE_WRITE_TRASH_FIELD', restore: 'ENTERPRISE_WRITE_CONFIG_RESTORE', access: 'ENTERPRISE_WRITE_ACCESS_REMOVAL', deploy: 'ENTERPRISE_WRITE_TARGET_CHANGE', recert: 'ENTERPRISE_WRITE_ACCESS_REMOVAL' } as const;
 const T0 = Date.parse('2026-12-10T10:00:00Z');
-const mods = { cleanup: opsJourneyModule, restore: opsRestoreModule, access: opsAccessModule, deploy: opsDeployModule } as const;
+const mods = { cleanup: opsJourneyModule, restore: opsRestoreModule, access: opsAccessModule, deploy: opsDeployModule, recert: opsRecertModule } as const;
 export type Capability = keyof typeof mods;
 
 export function composedWorld(flagsOn: readonly Capability[] = []) {

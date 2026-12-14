@@ -4,7 +4,8 @@
  *   - EACH capability has its OWN change store (the existing schema-bound store, its own record schema) and its OWN kill switch chain (scope = the capability name): enabling one capability can never switch another on;
  *   - each adapter reads ITS OWN switch before every write, so a closed switch closes only that capability;
  *   - every capability still needs its own deployment flag (ENTERPRISE_WRITE_*; default OFF), the second-administrator approval, the dry run, the typed confirmation and the read-back of the journey it feeds;
- *   - deps.opsRecert (recertification) and alerting egress are NOT part of this composition.
+ *   - deps.opsRecert (access recertification) comes from the EXISTING variants/ops-recert factory (composeRecertWiring): its OWN kill switch (scope RECERT_REVOKE) and the ACCESS_REMOVAL engine, so it needs the access-removal flag but its own switch;
+ *   - external alerting egress is NOT part of this composition.
  * The two transports are injected: the staged overlay passes the Forge as-user transports; tests pass a synthetic site.
  */
 import type { EnterpriseDeps } from '../../src/resolvers/enterprise/registry';
@@ -25,11 +26,13 @@ import { createJiraConfigRestoreAdapter, type JiraTransport } from '../write-con
 import { createJiraAccessRemovalAdapter, type RemovalTransport } from '../write-access-removal/jiraAccessRemovalPort';
 import { restoreAccessPolicyProvider, resolveSnapshotPolicy } from '../ops-restore/restoreAccessPolicy';
 import { resolveDeploySource, resolveDeployImportConfig } from '../ops-deploy/deploySource';
+import { composeRecertWiring } from '../ops-recert/recert';
+import type { RunSource } from '../../src/infra/enterprise/opintelRecert';
 
 /** Switch scopes: one independent kill switch per capability. */
 export const SWITCH_SCOPES = Object.freeze({ cleanup: 'TRASH_FIELD', restoreField: 'RESTORE_FIELD', createTask: 'CREATE_TASK', restore: 'CONFIG_RESTORE', access: 'ACCESS_REMOVAL', deploy: 'TARGET_CHANGE' } as const);
-export interface ComposeInput { readonly kv: KvStore; readonly env: () => Record<string, string | undefined>; readonly transport: JiraTransport; readonly removalTransport: RemovalTransport; readonly nowMs: () => number; /** The create-task Jira port (WC-C1, the reduced-scope write-create-task-min variant). Supplied by the staged overlay; absent = the slot is not wired and every ft_writeCreateTask key answers not-wired. */ readonly taskPort?: () => TaskWritePort }
-export type ComposedSlots = Pick<EnterpriseDeps, 'writeRestore' | 'writeCreateTask' | 'opsJourney' | 'opsRestore' | 'opsAccess' | 'opsDeploy' | 'opsDeployImport'>;
+export interface ComposeInput { readonly kv: KvStore; readonly env: () => Record<string, string | undefined>; readonly transport: JiraTransport; readonly removalTransport: RemovalTransport; readonly nowMs: () => number; /** The create-task Jira port (WC-C1, the reduced-scope write-create-task-min variant). Supplied by the staged overlay; absent = the slot is not wired and every ft_writeCreateTask key answers not-wired. */ readonly taskPort?: () => TaskWritePort; /** Test seam of the recertification data source (the committed deep run); the staged overlay leaves it absent (the shipped source). */ readonly runSource?: RunSource }
+export type ComposedSlots = Pick<EnterpriseDeps, 'writeRestore' | 'writeCreateTask' | 'opsJourney' | 'opsRestore' | 'opsAccess' | 'opsDeploy' | 'opsDeployImport' | 'opsRecert'>;
 
 export function composeOpsWiring(i: ComposeInput): ComposedSlots {
   const { kv, env, nowMs } = i;
@@ -57,5 +60,6 @@ export function composeOpsWiring(i: ComposeInput): ComposedSlots {
     opsAccess: { store: accessStore, port: () => { const a = createJiraAccessRemovalAdapter({ transport: i.removalTransport, nowMs, allowWrites: () => swAccess.enabled() }); return { permissions: a.permissions, roles: a.roles, access: a.access }; }, ...wiring(accessStore, swAccess) },
     opsDeploy: { store: deployStore, port: () => { const a = restoreAdapter(swDeploy); const source = resolveDeploySource(env(), imports); return { permissions: a.permissions, roles: a.roles, access: a.access, ...(source ? { source } : {}) }; }, ...wiring(deployStore, swDeploy) },
     opsDeployImport: { store: imports, config: () => resolveDeployImportConfig(env()) },
+    ...composeRecertWiring({ kv, removalTransport: i.removalTransport, nowMs, ...(i.runSource ? { runSource: i.runSource } : {}) }),
   } as unknown as ComposedSlots;
 }

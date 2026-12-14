@@ -80,8 +80,16 @@ describe('composed variant: cross-capability refusal and storage namespaces', ()
     expect(keys.every((k) => !k.startsWith(fam) || /switch:|:s:/.test(k))).toBe(true);
     const rec = w.kv.data.get(keys.find((k) => k.startsWith(fam) && k.includes(j.ids.changeId))!) as { schema: string }; expect(rec.schema).toBe('ft.writeChange.ACCESS_REMOVAL@1');
   });
-  it('deploy stays default-deny without a source, and the composition wires no recertification and no alerting delivery', async () => {
-    const w = composedWorld(['deploy']); expect(Object.keys(w.wired).sort()).toEqual(['opsAccess', 'opsDeploy', 'opsDeployImport', 'opsJourney', 'opsRestore', 'writeRestore']);
+  it('deploy stays default-deny without a source, and the composition wires recertification (own switch) but no alerting delivery', async () => {
+    const w = composedWorld(['deploy']); expect(Object.keys(w.wired).sort()).toEqual(['opsAccess', 'opsDeploy', 'opsDeployImport', 'opsJourney', 'opsRecert', 'opsRestore', 'writeRestore']);
     expect(((w.wired.opsDeploy as any).port()).source).toBeUndefined();
+  });
+  it('recertification is wired with its OWN switch chain: enabling access removal leaves recertification SWITCHED_OFF and enabling recertification leaves access removal off; each chain is separate and the legacy chain is never written', async () => {
+    const w = composedWorld(['access', 'recert']); const chains = () => [...w.kv.data.keys()].filter((k) => k.includes('switch:'));
+    expect(chains()).toEqual([]); expect((await w.invoke('access', 'ft_opsAccessEnable_v1', {})).data.switchOn).toBe(true);
+    expect(chains().every((k) => k.includes(':ACCESS_REMOVAL:'))).toBe(true); expect(chains().some((k) => k.includes('RECERT_REVOKE'))).toBe(false);
+    expect((await w.invoke('recert', 'ft_opsRecertEnable_v1', {})).data.switchOn).toBe(true); expect(chains().some((k) => k.includes('RECERT_REVOKE'))).toBe(true);
+    await w.invoke('recert', 'ft_opsRecertDisable_v1', {}); expect((await w.invoke('access', 'ft_opsAccessGet_v1', {})).data.status).toBe('AVAILABLE');
+    expect(chains().every((k) => k.includes(':ACCESS_REMOVAL:') || k.includes(':RECERT_REVOKE:'))).toBe(true);
   });
 });
