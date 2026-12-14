@@ -12,6 +12,7 @@ import { NO_ACTOR } from '../../../src/domain/enterprise/actorRef';
 import { memoryKv } from '../../support/r77/journeyWorld.mts';
 import { SyntheticJira } from '../../support/r77/syntheticJira.mts';
 import { AuditSink, actorOf } from '../../support/r77/writeFakes.mts';
+import { extendedDatasetKey } from '../../../src/domain/enterprise/storageKeys';
 import { kvChainPort } from '../../__mocks__/publication-harness';
 
 const FLAG = 'ENTERPRISE_OPS_LICENCE';
@@ -73,5 +74,22 @@ describe('ops-licence over REAL committed runs (no seam replaced)', () => {
   it('a PARTIAL run is reported as not complete: its inactive count is never presented as the tenant total', async () => {
     const w = world(true); await w.commit(accounts(5, 2), 'PARTIAL'); const r = await w.invoke('Report'); expect(r.ok).toBe(true); expect(r.data.report).toMatchObject({ status: 'NOT_AVAILABLE', reason: 'NO_COMPLETE_ACCOUNT_COLLECTION', accounts: null, seats: { state: 'NOT_AVAILABLE' }, activity: { state: 'UNKNOWN' }, savings: { realised: 'NONE_CLAIMED' } });
     expect(await w.invoke('Queue')).toMatchObject({ ok: false });   // nothing is queued from an incomplete collection
+  });
+});
+
+describe('seat figures (stored licence dataset) stay separate from account status and never become a saving', () => {
+  const store = (w: ReturnType<typeof world>, state: string, items: unknown[]) => w.kv.set(extendedDatasetKey('licence'), { schema: 'ft.extended-dataset@1', collectedAtUtc: '2026-12-13T10:00:00Z', result: { id: 'licence', state, items } });
+  it('a COMPLETE licence dataset shows seats, users and unassigned seats per role; unlimited seats have no unassigned figure; a saving is still NOT computed', async () => {
+    const w = world(true); await w.commit(accounts(40, 10));
+    await store(w, 'COMPLETE', [{ i: 'jira-software', n: 'Jira Software', a: 50, b: 60, c: null }, { i: 'jira-core', n: 'Jira Core', a: 5, b: null, c: 'UNLIMITED' }]);
+    const r = await w.invoke('Report'); expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(r.data.report.seats).toMatchObject({ basis: 'SEAT_FIGURES', state: 'COMPLETE' });
+    expect(r.data.report.seats.roles).toEqual(expect.arrayContaining([{ role: 'jira-software', users: 50, seats: 60, unlimited: false, unassignedSeats: 10 }, { role: 'jira-core', users: 5, seats: null, unlimited: true, unassignedSeats: null }]));
+    expect(r.data.report.accounts).toMatchObject({ inactive: 10 }); expect(r.data.report.savings).toMatchObject({ realised: 'NONE_CLAIMED', potential: 'NOT_COMPUTED' });
+  });
+  it('a PARTIAL or unreadable licence dataset is NOT_AVAILABLE for seats; the account measurement is unaffected', async () => {
+    const w = world(true); await w.commit(accounts(40, 10)); await store(w, 'PARTIAL', [{ i: 'jira-software', n: 'Jira Software', a: 50, b: 60, c: null }]);
+    const r = await w.invoke('Report'); expect(r.data.report.seats).toMatchObject({ state: 'NOT_AVAILABLE', roles: [] }); expect(r.data.report.accounts).toMatchObject({ inactive: 10 });
+    await w.kv.set(extendedDatasetKey('licence'), { schema: 'junk' }); expect((await w.invoke('Report')).data.report.seats).toMatchObject({ state: 'NOT_AVAILABLE' });
   });
 });
