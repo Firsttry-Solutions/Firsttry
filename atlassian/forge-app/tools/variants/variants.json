@@ -152,6 +152,15 @@
       "overlay": "variants/write-create-task-min/overlay.json",
       "changes": "permissions.scopes: the 5 write-side scopes only (write:issue, write:comment, write:comment.property, write:attachment, read:issue); the 13 read-verification scopes are left to the shipped read:jira-work (UNVERIFIED hosted); wires deps.writeCreateTask; default OFF",
       "doc": "docs/enterprise/WRITE_CAPABILITY_CREATE_TASK_R77.md"
+    },
+    "ops-licence": {
+      "manifest": "variants/ops-licence/manifest.ops-licence.variant.yml",
+      "adapters": [
+        "variants/ops-licence/opsLicenceFlag.ts"
+      ],
+      "overlay": "variants/ops-licence/overlay.json",
+      "changes": "NO manifest change (identical to the shipped manifest: existing read scopes only); wires deps.opsLicence only while ENTERPRISE_OPS_LICENCE is exactly true (default OFF); review-only, no savings claim, seat figures stay UNKNOWN",
+      "doc": "docs/enterprise/OPEXEC_R77.md"
     }
   },
   "allowedOverlayTargets": [
