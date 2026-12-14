@@ -9,7 +9,8 @@
     "deps.opsAccess",
     "deps.opsDeploy",
     "deps.opsDeployImport",
-    "deps.opsRecert"
+    "deps.opsRecert",
+    "deps.opsLicence"
   ],
   "shims": [
     {
