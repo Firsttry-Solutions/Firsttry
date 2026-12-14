@@ -1,7 +1,7 @@
 /**
- * VARIANT OVERLAY (ops-composed). Staged as src/infra/enterprise/deps.ts (shipped module kept as deps.base.ts and re-exported). Supplies, side by side, deps.opsJourney (configuration cleanup), deps.opsRestore, deps.opsAccess
+ * VARIANT OVERLAY (ops-composed). Staged as src/infra/enterprise/deps.ts (shipped module kept as deps.base.ts and re-exported). Supplies, side by side, deps.writeRestore (restore of trashed custom fields, flag ENTERPRISE_WRITE_RESTORE_FIELD, the origin of the compensation record), deps.opsJourney (configuration cleanup), deps.opsRestore, deps.opsAccess
  * (access removal), deps.opsDeploy and deps.opsDeployImport (cross-environment deploy) by calling the EXISTING factories through variants/ops-composed/compose.ts: one change store and one kill switch PER capability.
- * deps.opsRecert and alerting delivery are deliberately NOT wired. Each write additionally needs its own flag (ENTERPRISE_WRITE_TRASH_FIELD / _CONFIG_RESTORE / _ACCESS_REMOVAL / _TARGET_CHANGE; default OFF), its own switch
+ * deps.opsRecert and alerting delivery are deliberately NOT wired. Each write additionally needs its own flag (ENTERPRISE_WRITE_TRASH_FIELD / _RESTORE_FIELD / _CONFIG_RESTORE / _ACCESS_REMOVAL / _TARGET_CHANGE; default OFF), its own switch
  * turned ON by an administrator, the manifest scopes of the composed manifest and the journey's own approval, dry run, typed confirmation and read-back.
  */
 import { createForgeEnterpriseDeps as createBase, type ForgePorts } from './deps.base';

@@ -81,7 +81,7 @@ describe('composed variant: cross-capability refusal and storage namespaces', ()
     const rec = w.kv.data.get(keys.find((k) => k.startsWith(fam) && k.includes(j.ids.changeId))!) as { schema: string }; expect(rec.schema).toBe('ft.writeChange.ACCESS_REMOVAL@1');
   });
   it('deploy stays default-deny without a source, and the composition wires no recertification and no alerting delivery', async () => {
-    const w = composedWorld(['deploy']); expect(Object.keys(w.wired).sort()).toEqual(['opsAccess', 'opsDeploy', 'opsDeployImport', 'opsJourney', 'opsRestore']);
+    const w = composedWorld(['deploy']); expect(Object.keys(w.wired).sort()).toEqual(['opsAccess', 'opsDeploy', 'opsDeployImport', 'opsJourney', 'opsRestore', 'writeRestore']);
     expect(((w.wired.opsDeploy as any).port()).source).toBeUndefined();
   });
 });
