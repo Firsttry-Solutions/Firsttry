@@ -66,6 +66,14 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_writeRestoreFieldCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_writeRestoreFieldEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_writeRestoreFieldDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_RESTORE_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeCreateTaskPropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_TASK_PLAN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeCreateTaskApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_TASK_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeCreateTaskExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_TASK_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
+| `ft_writeCreateTaskReconcile_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_TASK_RECONCILE_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeCreateTaskCancel_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_TASK_CANCEL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeCreateTaskEnable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_TASK_SWITCH_ON | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeCreateTaskDisable_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_TASK_SWITCH_OFF | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_writeCreateTaskLink_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | WRITE_TASK_LINK_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsJourneyPropose_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_PLAN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsJourneyApprove_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_APPROVAL_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_opsJourneyExecute_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | OPS_JOURNEY_EXECUTION_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
@@ -212,6 +220,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_previewConfigSnapshotRestore_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getChangeAttribution_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_writeRestoreFieldGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
+| `ft_writeCreateTaskGet_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getFirstRunGuide_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getAccessCoverage_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_getPersonAccess_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |

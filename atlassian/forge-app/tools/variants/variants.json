@@ -75,8 +75,9 @@
       "adapters": [
         "variants/write-create-task/forgeTaskPort.ts"
       ],
-      "changes": "permissions.scopes (write:issue and related); INERT: no deps field consumes the task adapter",
-      "doc": "docs/enterprise/WRITE_CAPABILITY_CREATE_TASK_R77.md"
+      "changes": "permissions.scopes (write:issue and related; the 18-scope documented set); wires deps.writeCreateTask (change store, Jira create-task adapter, installation switch) for the ft_writeCreateTask* keys; default OFF",
+      "doc": "docs/enterprise/WRITE_CAPABILITY_CREATE_TASK_R77.md",
+      "overlay": "variants/write-create-task/overlay.json"
     },
     "ops-restore": {
       "manifest": "variants/write-config-restore/manifest.write-config-restore.variant.yml",
@@ -142,6 +143,15 @@
       "overlay": "variants/ops-composed/overlay.json",
       "changes": "permissions.scopes (delete:field, write:field, write:permission, delete:permission, write:project-role and the nine reads) + modules.jira:globalPage (auditor, no scope); wires deps.opsJourney, opsRestore, opsAccess, opsDeploy, opsDeployImport side by side with one change store and one kill switch PER capability; no recertification wiring, no alerting egress, no scheduledTrigger",
       "doc": "docs/enterprise/OPS_COMPOSED_R77.md"
+    },
+    "write-create-task-min": {
+      "manifest": "variants/write-create-task-min/manifest.write-create-task-min.variant.yml",
+      "adapters": [
+        "variants/write-create-task/forgeTaskPort.ts"
+      ],
+      "overlay": "variants/write-create-task-min/overlay.json",
+      "changes": "permissions.scopes: the 5 write-side scopes only (write:issue, write:comment, write:comment.property, write:attachment, read:issue); the 13 read-verification scopes are left to the shipped read:jira-work (UNVERIFIED hosted); wires deps.writeCreateTask; default OFF",
+      "doc": "docs/enterprise/WRITE_CAPABILITY_CREATE_TASK_R77.md"
     }
   },
   "allowedOverlayTargets": [
