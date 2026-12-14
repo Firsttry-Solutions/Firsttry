@@ -126,6 +126,18 @@
       "changes": "modules.jira:globalPage (one added module, same resource and resolver; NO scope, permission or external change); no overlay: the existing auditor module and gadget UI are reused unchanged; the flag ENTERPRISE_AUDITOR_ACCESS stays OFF unless set on the non-production app",
       "doc": "docs/enterprise/G20_DELEGATED_AUDITOR_ACCESS.md"
     },
+    "ops-recert": {
+      "manifest": "variants/ops-recert/manifest.ops-recert.variant.yml",
+      "adapters": [
+        "variants/ops-recert/recert.ts",
+        "variants/ops-recert/recertSource.ts",
+        "variants/write-access-removal/jiraAccessRemovalPort.ts",
+        "variants/write-access-removal/forgeRemovalTransport.ts"
+      ],
+      "overlay": "variants/ops-recert/overlay.json",
+      "changes": "permissions.scopes (delete:permission:jira only)",
+      "doc": "docs/enterprise/OPS_RECERT_R77.md"
+    },
     "ops-composed": {
       "manifest": "variants/ops-composed/manifest.ops-composed.variant.yml",
       "adapters": [

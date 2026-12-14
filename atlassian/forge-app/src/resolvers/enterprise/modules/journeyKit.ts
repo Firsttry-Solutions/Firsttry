@@ -70,6 +70,8 @@ export function lapseClassTable(prefix: string): Readonly<Record<string, LapseCl
 export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>): EnterpriseResolverModule {
   const K = (v: string): string => `${d.prefix}${v}_v1`;
   const wiring = (call: EnterpriseCall): JourneyWiring<P> | undefined => (call.deps as unknown as Record<string, JourneyWiring<P> | undefined>)[d.slot];
+  /** A recommendation is usable by THIS journey only when its kind is one the journey takes: another journey's recommendation (same engine or not) is refused at every step, so one journey's switch and approval cannot be bypassed through a sibling journey. */
+  const loadRecOf = async (call: EnterpriseCall, id: string): Promise<{ rec: Recommendation } | Fail> => { const l = await loadRec(call, id); return 'rec' in l && !(d.kinds.includes(l.rec.proposal.kind) || d.alsoAccepts?.(l.rec) === true) ? { out: bad(call, 'RECOMMENDATION_KIND_MISMATCH') } : l; };
   const depsOf = (w: JourneyWiring<P>, call: EnterpriseCall) => ({
     store: w.store, port: w.port(), audit: { append: async (i: Parameters<NonNullable<EnterpriseCall['deps']['audit']>['append']>[0]) => { if (!call.deps.audit) throw new Error('AUDIT_UNAVAILABLE'); await call.deps.audit.append(i); } },
     nowMs: () => call.deps.clock.nowMs(), env: () => call.deps.flagEnv?.() ?? {}, killSwitchAllows: w.killSwitchAllows,
@@ -102,7 +104,7 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
       return ok(call, { view, recommendation: recSummary(prep.rec), created: r.created, ...(prep.extra ?? {}) });
     }),
     [K('Approve')]: run(['changeId', 'planHash', 'recId'], async (p, ctx, w, call) => {
-      const deps = depsOf(w, call); const l = await loadRec(call, str(p.recId)); if ('out' in l) return l.out;
+      const deps = depsOf(w, call); const l = await loadRecOf(call, str(p.recId)); if ('out' in l) return l.out;
       const g = await d.engine.get(deps, ctx, { changeId: str(p.changeId) }); if (g.ok !== true) return refusal(call, g as Refusal);
       if (!refOk(l.rec, g.view)) return bad(call, 'RECOMMENDATION_PLAN_MISMATCH');
       const ap = approve(l.rec, ctx.actor, nowUtc(call)); if (isFail(ap)) return bad(call, ap.code, [ap.detail.slice(0, 80)]);   // control-engine separation + expiry
@@ -112,7 +114,7 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
     }),
     [K('Execute')]: run(['changeId', 'recId', 'mode', 'confirm'], async (p, ctx, w, call) => {
       const deps = depsOf(w, call); const mode = p.mode === 'EXECUTE' ? 'EXECUTE' : p.mode === undefined || p.mode === 'DRY_RUN' ? 'DRY_RUN' : null; if (!mode) return bad(call, 'MODE_INVALID');
-      const l = await loadRec(call, str(p.recId)); if ('out' in l) return l.out;
+      const l = await loadRecOf(call, str(p.recId)); if ('out' in l) return l.out;
       if (mode === 'DRY_RUN') { const x = await d.engine.execute(deps, ctx, { changeId: str(p.changeId) }); return x.ok === true ? ok(call, { ...x, recommendation: recSummary(l.rec) }) : refusal(call, x as Refusal); }
       if (l.rec.lifecycle.state !== 'APPROVED') return bad(call, 'RECOMMENDATION_NOT_APPROVED', [l.rec.lifecycle.state]);
       const cf = plain(p.confirm); if (!cf) return bad(call, 'CONFIRMATION_MISSING');
@@ -129,7 +131,7 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
     }),
     // VERIFY + PROVE: an independent fresh read after execution (and, where the driver requires it, a later complete observation). A successful write call is never proof.
     [K('Verify')]: run(['recId', 'changeId'], async (p, ctx, w, call) => {
-      const deps = depsOf(w, call); const l = await loadRec(call, str(p.recId)); if ('out' in l) return l.out;
+      const deps = depsOf(w, call); const l = await loadRecOf(call, str(p.recId)); if ('out' in l) return l.out;
       const g = await d.engine.get(deps, ctx, { changeId: str(p.changeId) }); if (g.ok !== true) return refusal(call, g as Refusal);
       if (!refOk(l.rec, g.view)) return bad(call, 'RECOMMENDATION_PLAN_MISMATCH');
       const io = itemOf(l.rec); if (!itemOk(io)) return bad(call, io.code);
@@ -144,7 +146,7 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
     }),
     // MONITOR: recurrence. A later read; the condition no longer holding regresses the record.
     [K('Monitor')]: run(['recId'], async (p, _ctx, w, call) => {
-      const l = await loadRec(call, str(p.recId)); if ('out' in l) return l.out; const io = itemOf(l.rec); if (!itemOk(io)) return bad(call, io.code);
+      const l = await loadRecOf(call, str(p.recId)); if ('out' in l) return l.out; const io = itemOf(l.rec); if (!itemOk(io)) return bad(call, io.code);
       const rb = await readPresence(w.port(), io.readItem ?? io.engineItem); if (rb.status !== 'OK') return bad(call, 'READ_BACK_UNAVAILABLE', [rb.status]);
       const holds = rb.value.present === d.wantPresent;
       const m = recordMonitoring(l.rec, { conditionStillHolds: holds, observedAtUtc: nowUtc(call) }, nowUtc(call)); if (isFail(m)) return bad(call, m.code, [m.detail.slice(0, 80)]);
@@ -153,7 +155,7 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
     }),
     [K('Cancel')]: run(['changeId', 'recId'], async (p, ctx, w, call) => {
       const r = await d.engine.cancel(depsOf(w, call), ctx, { changeId: str(p.changeId) }); if (r.ok !== true) return refusal(call, r as Refusal);
-      let recOut: unknown = null; if (p.recId !== undefined) { const l = await loadRec(call, str(p.recId)); if ('rec' in l && l.rec.lifecycle.state === 'PROPOSED') { const rj = reject(l.rec, ctx.actor, nowUtc(call), 'CANCELLED_BY_ADMIN'); if (!isFail(rj)) { await save(call, rj.rec); recOut = recSummary(rj.rec); } } }
+      let recOut: unknown = null; if (p.recId !== undefined) { const l = await loadRecOf(call, str(p.recId)); if ('rec' in l && l.rec.lifecycle.state === 'PROPOSED') { const rj = reject(l.rec, ctx.actor, nowUtc(call), 'CANCELLED_BY_ADMIN'); if (!isFail(rj)) { await save(call, rj.rec); recOut = recSummary(rj.rec); } } }
       return ok(call, { view: r.view, recommendation: recOut });
     }),
     [K('Get')]: async (request, call) => {
@@ -164,7 +166,7 @@ export function buildJourneyModule<P extends PresencePort>(d: JourneyDriver<P>):
         return ok(call, { ...(await statusOf(w, call)), recommendations: mine.map(recSummary), summary: summarise(mine), invalidRecords: ls.invalid.length, truncated: ls.truncated });
       }
       return run(['changeId', 'recId'], async (q, ctx, w2, c) => {
-        const out: Json = {}; if (q.recId !== undefined) { const l = await loadRec(c, str(q.recId)); if ('out' in l) return l.out; out.recommendation = recSummary(l.rec); }
+        const out: Json = {}; if (q.recId !== undefined) { const l = await loadRecOf(c, str(q.recId)); if ('out' in l) return l.out; out.recommendation = recSummary(l.rec); }
         if (q.changeId !== undefined) { const g = await d.engine.get(depsOf(w2, c), ctx, { changeId: str(q.changeId) }); if (g.ok !== true) return refusal(c, g as Refusal); out.view = g.view; }
         return ok(c, out);
       })(request, call);
