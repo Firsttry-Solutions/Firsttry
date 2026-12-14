@@ -33,7 +33,7 @@ export function restoreWorld(over: { wired?: boolean; policy?: RestoreAccessPoli
   const removalAdapter = createJiraAccessRemovalAdapter({ transport: jira, nowMs: () => clock.t, allowWrites: async () => kill.allow && adapterGate.open });
   const snapshots = new FakeSnapshotStore(); const parts = buildC9Parts(); snapshots.putParts(scopeDigestOf(C9_TENANT), parts);
   const restorePort = { fields: restoreAdapter.fields, permissions: restoreAdapter.permissions, roles: restoreAdapter.roles, access: restoreAdapter.access, snapshots, snapshotPolicy: C9_POLICY };
-  const removalPort = { permissions: removalAdapter.permissions, roles: removalAdapter.roles, access: removalAdapter.access };
+  const removalPort = { permissions: removalAdapter.permissions, roles: removalAdapter.roles, scheme: removalAdapter.scheme, access: removalAdapter.access };
   const stores = { opsRestore: new MemoryWriteStore(), opsAccess: new MemoryWriteStore(), opsRecert: new MemoryWriteStore() };
   const recert: { data: RecertData | null; obs: Map<string, RecertObservation | null> } = { data: null, obs: new Map() };
   const wiring = (slot: keyof typeof stores, port: unknown, extra: object = {}) => ({ store: stores[slot], port: () => port, killSwitchAllows: async () => kill.allow, setSwitch: async (on: boolean) => { kill.allow = on; return on; },

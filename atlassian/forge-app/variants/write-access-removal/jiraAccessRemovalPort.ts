@@ -12,6 +12,7 @@ import { createJiraConfigRestoreAdapter, type JiraResponse } from '../write-conf
 import { grantMatches, isPublicHolder, type PermissionSchemeWritePort } from '../../src/domain/enterprise/writes/permissionScheme';
 import type { ProjectRoleWritePort } from '../../src/domain/enterprise/writes/projectRoleActors';
 import type { RestoreAccessPort } from '../../src/domain/enterprise/writes/restoreAccessSafety';
+import type { SchemeProjectsPort } from '../../src/domain/enterprise/writes/accessRemoval';
 import type { PortOutcome } from '../../src/domain/enterprise/writes/writePort';
 import { parseRetryAfter } from '../../src/domain/enterprise/collection/retryAfter';
 
@@ -20,15 +21,17 @@ export interface RemovalAdapterDeps { readonly transport: RemovalTransport; read
 const SCHEME = /^[0-9]{1,10}$/; const KEY = /^[A-Z][A-Z0-9_]{1,9}$/; const ROLE = /^[0-9]{1,10}$/; const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; const GROUP = /^[A-Za-z0-9 _.:-]{1,100}$/;
 export const removalPathAllowed = (method: 'GET' | 'DELETE', path: string): boolean => typeof path === 'string' && path.length < 240 && (method === 'DELETE'
   ? /^\/rest\/api\/3\/permissionscheme\/[0-9]{1,10}\/permission\/[0-9]{1,12}$/.test(path) || /^\/rest\/api\/3\/project\/[A-Z][A-Z0-9_]{1,9}\/role\/[0-9]{1,10}\?(group|groupId)=[A-Za-z0-9%._~-]{1,300}$/.test(path)
-  : /^\/rest\/api\/3\/permissionscheme\/[0-9]{1,10}\/permission$/.test(path));
+  : /^\/rest\/api\/3\/permissionscheme\/[0-9]{1,10}\/permission$/.test(path) || /^\/rest\/api\/3\/project\/search\?startAt=[0-9]{1,6}&maxResults=50$/.test(path) || /^\/rest\/api\/3\/project\/[A-Z][A-Z0-9_]{1,9}\/permissionscheme$/.test(path));
 type Failure = Exclude<PortOutcome<never>, { status: 'OK' }>;
 const classify = (r: JiraResponse, nowMs: () => number): Failure | null => {
   if (r.ok) return null; if (r.status === 401 || r.status === 403) return { status: 'FORBIDDEN' }; if (r.status === 404) return { status: 'NOT_FOUND' }; if (r.status === 409 || r.status === 400) return { status: 'CONFLICT' };
   if (r.status === 429) { const ra = parseRetryAfter(r.headers.get('Retry-After'), nowMs()); return { status: 'RATE_LIMITED', retryAfterSec: ra.kind === 'SECONDS' ? ra.seconds : null }; }
   return { status: 'ERROR', transient: r.status >= 500 };
 };
-export interface RemovalAdapter { readonly permissions: PermissionSchemeWritePort; readonly roles: ProjectRoleWritePort; readonly access: Pick<RestoreAccessPort, 'actorMayAdminister'>; sentKeys(): readonly string[] }
+export interface RemovalAdapter { readonly permissions: PermissionSchemeWritePort; readonly roles: ProjectRoleWritePort; readonly scheme: SchemeProjectsPort; readonly access: Pick<RestoreAccessPort, 'actorMayAdminister'>; sentKeys(): readonly string[] }
 
+/** Upper bound of projects probed to learn which use a scheme (one GET each). Beyond it the answer is INCOMPLETE (unknown, never "none"). */
+export const MAX_SCHEME_PROJECT_PROBES = 300;
 export function createJiraAccessRemovalAdapter(deps: RemovalAdapterDeps): RemovalAdapter {
   const sent = new Map<string, PortOutcome<null>>();
   const reads = createJiraConfigRestoreAdapter({
@@ -70,5 +73,29 @@ export function createJiraAccessRemovalAdapter(deps: RemovalAdapterDeps): Remova
       return guardedRemove(key, `/rest/api/3/project/${projectKey}/role/${roleId}?${GUID.test(groupId) ? 'groupId' : 'group'}=${encodeURIComponent(groupId)}`);
     },
   };
-  return { permissions, roles, access: { actorMayAdminister: () => reads.access.actorMayAdminister() }, sentKeys: () => [...sent.keys()] };
+  /** LIVE read of which projects use a scheme: project search (50 per page), then each project's assigned scheme. Any failed or oversized read is an ERROR outcome, never an empty list. */
+  const scheme: SchemeProjectsPort = {
+    async projectsUsing(schemeId) {
+      if (!SCHEME.test(schemeId)) return { status: 'ERROR', transient: false, detail: 'SCHEME_ID_INVALID' };
+      const keys: string[] = [];
+      for (let start = 0; ; start += 50) {
+        let r: JiraResponse; try { r = await send('GET', `/rest/api/3/project/search?startAt=${start}&maxResults=50`); } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
+        const f = classify(r, deps.nowMs); if (f) return f;
+        let b: { values?: { key?: unknown }[]; isLast?: unknown } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
+        if (!b || !Array.isArray(b.values) || typeof b.isLast !== 'boolean' || !b.values.every((v) => v && typeof v.key === 'string' && KEY.test(v.key))) return { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' };
+        keys.push(...b.values.map((v) => String(v.key))); if (keys.length > MAX_SCHEME_PROJECT_PROBES) return { status: 'ERROR', transient: false, detail: 'TOO_MANY_PROJECTS_TO_PROBE' };
+        if (b.isLast) break;
+      }
+      const using: string[] = [];
+      for (const k of keys) {
+        let r: JiraResponse; try { r = await send('GET', `/rest/api/3/project/${k}/permissionscheme`); } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
+        const f = classify(r, deps.nowMs); if (f) return f;
+        let b: { id?: unknown } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
+        if (!b || (typeof b.id !== 'number' && typeof b.id !== 'string')) return { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' };
+        if (String(b.id) === schemeId) using.push(k);
+      }
+      return { status: 'OK', value: using.sort() };
+    },
+  };
+  return { permissions, roles, scheme, access: { actorMayAdminister: () => reads.access.actorMayAdminister() }, sentKeys: () => [...sent.keys()] };
 }

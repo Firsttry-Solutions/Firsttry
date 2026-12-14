@@ -19,7 +19,7 @@ export * from './deps.base';
 export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const base = createBase(forge);
   const store = createKvSchemaChangeStore<ChangeRecord>(base.kv, `ft.writeChange.${WRITE_CAPABILITY_ACCESS_REMOVAL}@1`); const sw = createKvWriteSwitch(base.kv);
-  const port = () => { const a = createJiraAccessRemovalAdapter({ transport: forgeRemovalTransport(), nowMs: Date.now, allowWrites: () => sw.enabled() }); return { permissions: a.permissions, roles: a.roles, access: a.access }; };
+  const port = () => { const a = createJiraAccessRemovalAdapter({ transport: forgeRemovalTransport(), nowMs: Date.now, allowWrites: () => sw.enabled() }); return { permissions: a.permissions, roles: a.roles, scheme: a.scheme, access: a.access }; };
   const wiring = { store, port, killSwitchAllows: () => sw.enabled(), setSwitch: (on: boolean) => sw.set(on, Date.now()), proposerOf: async (id: string) => (await store.get('', id))?.record.proposer ?? null };
   return { ...base, opsAccess: wiring, opsRecert: { ...wiring, recert: { load: async () => null, observe: async () => null } } };
 }

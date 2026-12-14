@@ -5,7 +5,8 @@
  *   - CURRENT STATE precondition (component rule, read live): the grant or actor must be present NOW (GRANT_NOT_PRESENT / ACTOR_NOT_PRESENT otherwise) and must not be the LAST holder of the permission or the last actor of the role
  *     (LAST_HOLDER_REFUSED / LAST_ACTOR_REFUSED); the live image digest is part of the plan and execution re-reads it (a drifted target refuses, STALE_SNAPSHOT);
  *   - CURRENT AUTHORISATION: the acting administrator's present right is read at proposal and at execution and recorded in the plan context (an unreadable or negative answer refuses);
- *   - EFFECTIVE-ACCESS DISCLOSURE: who loses access, in which projects, is NOT computed (group membership, projects on a scheme, nested groups, role inheritance are not read). The plan says so as UNKNOWN effects the approver
+ *   - AFFECTED PROJECTS: the projects using each scheme are read LIVE at proposal and at execution and are part of the plan context (CONTEXT_CHANGED if they differ; AFFECTED_PROJECTS_UNKNOWN if unreadable or oversized).
+ *   - EFFECTIVE-ACCESS DISCLOSURE: who loses access is NOT computed (group membership, nested groups, role inheritance are not read). The plan says so as UNKNOWN effects the approver
  *     must acknowledge; it never claims that access was narrowed for anyone in particular;
  *   - INDEPENDENT APPROVAL by a different administrator bound to the plan hash; explicit confirmation; per-item READ-BACK verification (a 2xx answer is never proof); kill switch read before every write; audit chain.
  * Person grants and person actors are never addressed. Rollback is NOT universal and NOT automated: the compensating action is the C5/C6 re-add of the exact recorded grant or group actor as a NEW governed plan (the restore
@@ -24,7 +25,11 @@ export const REMOVAL_MAX_ITEMS_PER_EXECUTION = 3;
 export const REMOVAL_MAX_ITEMS_PER_DAY = 10;
 export const REMOVAL_COMPONENTS = Object.freeze(['C5_PERMISSION', 'C6_ROLE_ACTOR'] as const);
 export type RemovalComponent = typeof REMOVAL_COMPONENTS[number];
+/** Live, complete answer to "which projects use this permission scheme right now" (sorted project keys). An incomplete read is an ERROR outcome, never an empty list. */
+export interface SchemeProjectsPort { projectsUsing(schemeId: string): Promise<PortOutcome<readonly string[]>> }
 export interface AccessRemovalWritePort {
+  /** Required for scheme-grant removals (C5): without it a plan is refused (AFFECTED_PROJECTS_UNKNOWN). */
+  readonly scheme?: SchemeProjectsPort;
   readonly permissions: PermissionSchemeWritePort; readonly roles: ProjectRoleWritePort;
   /** Current authorisation of the acting administrator (required; fail closed). */
   readonly access?: Pick<RestoreAccessPort, 'actorMayAdminister'>;
@@ -35,7 +40,7 @@ const inner = (i: TargetItem): TargetItem => ({ ref: i.ref.slice(i.ref.indexOf('
 
 export const REMOVAL_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'ACCESS_IS_REDUCED', status: 'VERIFIED', source: 'CODE', text: 'Applying this plan removes access that exists now. People who rely on it (directly, through a group, a role or a project) lose it immediately.' },
-  { code: 'EFFECTIVE_ACCESS_NOT_COMPUTED', status: 'UNKNOWN', source: null, text: 'Who loses access, and in how many projects, is NOT computed: group membership, nested groups, the projects that use a scheme and role inheritance are not read. Treat the blast radius as every project on the scheme and every current member of the holder.' },
+  { code: 'EFFECTIVE_ACCESS_NOT_COMPUTED', status: 'UNKNOWN', source: null, text: 'Who loses access is NOT computed: group membership, nested groups and role inheritance are not read. The projects that use the scheme ARE read live and recorded in the plan (a change of that set after approval refuses the run); treat the blast radius as every one of those projects and every current member of the holder.' },
   { code: 'NOT_UNIVERSALLY_REVERSIBLE', status: 'VERIFIED', source: 'CODE', text: 'The compensating action is re-adding the exact recorded grant or group actor as a new governed plan, where that capability is enabled. It restores that grant only; it does not restore anything that changed because of the removal, and it is never run automatically.' },
   { code: 'CURRENT_AUTHORISATION_RECORDED', status: 'VERIFIED', source: 'CODE', text: 'The acting administrator\'s present right was read before this plan was made and is read again before it runs; a change refuses the run.' },
   ...PERMISSION_EFFECTS.filter((e) => e.code !== 'NOT_A_BACKUP').map((e) => ({ ...e, code: `C5_${e.code}` })),
@@ -67,7 +72,17 @@ const spec: CapabilitySpec<AccessRemovalWritePort> = {
     let r: PortOutcome<boolean>; try { r = await port.access.actorMayAdminister(); } catch { return { ok: false, code: 'CURRENT_AUTHORISATION_UNKNOWN', detail: 'READ_THREW' }; }
     if (r.status !== 'OK') return { ok: false, code: 'CURRENT_AUTHORISATION_UNKNOWN', detail: r.status };
     if (r.value !== true) return { ok: false, code: 'CURRENT_AUTHORISATION_MISSING' };
-    return { ok: true, context: { kind: 'ACCESS_REMOVAL_NARROW_ACCESS', authorisedNow: true, effectiveAccess: 'NOT_COMPUTED', membershipOfHolders: 'NOT_READ', projectsUsingScheme: 'UNKNOWN' } };
+    // Affected projects, read LIVE for every scheme a C5 item removes a grant from, at proposal and again at execution. The set is part of the plan context, so a plan approved for one set cannot run against another
+    // (the engine refuses CONTEXT_CHANGED); an unreadable or oversized answer refuses (unknown impact is never zero impact). Who holds access in those projects is still NOT computed.
+    const schemeIds = [...new Set(_items.filter((i) => asChange(i).component === 'C5_PERMISSION').map((i) => String((asChange(i).inner as { schemeId?: unknown }).schemeId ?? '')))].sort();
+    const projectsUsingScheme: Record<string, string[]> = {};
+    if (schemeIds.length > 0 && !port.scheme) return { ok: false, code: 'AFFECTED_PROJECTS_UNKNOWN', detail: 'NO_SCHEME_READER' };
+    for (const id of schemeIds) {
+      let u: PortOutcome<readonly string[]>; try { u = await port.scheme!.projectsUsing(id); } catch { return { ok: false, code: 'AFFECTED_PROJECTS_UNKNOWN', detail: 'READ_THREW' }; }
+      if (u.status !== 'OK') return { ok: false, code: 'AFFECTED_PROJECTS_UNKNOWN', detail: u.status === 'ERROR' && u.detail ? u.detail : u.status };
+      projectsUsingScheme[id] = [...u.value].sort();
+    }
+    return { ok: true, context: { kind: 'ACCESS_REMOVAL_NARROW_ACCESS', authorisedNow: true, effectiveAccess: 'NOT_COMPUTED', membershipOfHolders: 'NOT_READ', projectsUsingScheme: schemeIds.length === 0 ? 'NOT_APPLICABLE_NO_SCHEME_GRANT' : projectsUsingScheme } };
   },
   async read(port, item): Promise<PortOutcome<TargetImage>> { const c = asChange(item).component; return c === 'C5_PERMISSION' ? permissionSchemeSpec.read(port.permissions, inner(item)) : projectRoleSpec.read(port.roles, inner(item)); },
   precondition(item, live): string | null { return sub(asChange(item).component).precondition(inner(item), live); },

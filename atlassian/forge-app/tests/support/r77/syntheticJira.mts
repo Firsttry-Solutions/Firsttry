@@ -18,11 +18,13 @@ export class SyntheticJira implements JiraTransport {
   readonly groups = new Set<string>(['restored-group', 'restored-actors']); readonly projectRoles = new Set<string>(['10002']); readonly appRoles = new Set<string>(); mayAdminister = true; deleteNoop = false;
   /** per-field exposure lists (contexts, projects, screens); default: exposed everywhere */ readonly exposure = new Map<string, { contexts: string[]; projects: string[]; screens: string[] }>();
   readonly filters: { id: string; name: string; jql: string }[] = [];
+  /** project key -> permission scheme id (projects using a scheme) */ readonly projects = new Map<string, string>();
   readonly calls: Call[] = []; script: ((c: Call) => Fault) | null = null; private nextGrant = 1;
   get posts(): Call[] { return this.calls.filter((c) => c.method === 'POST'); }
   get deletes(): Call[] { return this.calls.filter((c) => c.method === 'DELETE'); }
   addField(id: string, state: 'TRASHED' | 'ACTIVE' = 'TRASHED', name = `Synthetic field ${id}`): this { this.fields.set(id, { state, name }); return this; }
   addScheme(id: string, name = 'Synthetic scheme'): this { this.schemes.set(id, { name, grants: [{ id: this.nextGrant++, permission: 'BROWSE_PROJECTS', holder: { type: 'applicationRole', parameter: '' } }, { id: this.nextGrant++, permission: 'BROWSE_PROJECTS', holder: { type: 'user', parameter: 'synthetic-person-1' } }] }); return this; }
+  addProject(key: string, schemeId: string): this { this.projects.set(key, schemeId); return this; }
   /** a group grant on an existing scheme (the removal tests start from grants that exist) */
   withGrant(schemeId: string, permission: string, type: string, parameter: string): this { this.schemes.get(schemeId)!.grants.push({ id: this.nextGrant++, permission, holder: { type, parameter } }); return this; }
   withGroupActor(key: string, roleId: string, group: string): this { this.roles.get(`${key}|${roleId}`)!.actors.push({ type: 'atlassian-group-role-actor', actorGroup: { name: group, groupId: group } }); return this; }
@@ -53,6 +55,8 @@ export class SyntheticJira implements JiraTransport {
     if ((m = path.match(/^\/rest\/api\/3\/applicationrole\/(.+)$/))) return this.appRoles.has(decodeURIComponent(m[1])) ? resp(200, { key: m[1] }) : resp(404);
     if (path === '/rest/api/3/mypermissions?permissions=ADMINISTER') return resp(200, { permissions: { ADMINISTER: { havePermission: this.mayAdminister } } });
     if ((m = path.match(/^\/rest\/api\/3\/filter\/search\?expand=jql&startAt=([0-9]+)&maxResults=([0-9]+)$/))) { const st = Number(m[1]), mx = Number(m[2]); const vs = this.filters.slice(st, st + mx); return resp(200, { startAt: st, maxResults: mx, total: this.filters.length, isLast: st + vs.length >= this.filters.length, values: vs }); }
+    if ((m = path.match(/^\/rest\/api\/3\/project\/search\?startAt=([0-9]+)&maxResults=([0-9]+)$/))) { const st = Number(m[1]), mx = Number(m[2]); const ks = [...this.projects.keys()].sort(); return resp(200, { startAt: st, maxResults: mx, total: ks.length, isLast: st + mx >= ks.length, values: ks.slice(st, st + mx).map((key) => ({ key })) }); }
+    if ((m = path.match(/^\/rest\/api\/3\/project\/([A-Z][A-Z0-9_]+)\/permissionscheme$/))) { const sid = this.projects.get(m[1]); return sid === undefined ? resp(404) : resp(200, { id: Number(sid), name: this.schemes.get(sid)?.name ?? 'scheme' }); }
     if ((m = path.match(/^\/rest\/api\/3\/permissionscheme\/([0-9]+)$/))) { const s = this.schemes.get(m[1]); return s ? resp(200, { id: m[1], name: s.name }) : resp(404); }
     if ((m = path.match(/^\/rest\/api\/3\/permissionscheme\/([0-9]+)\/permission\/([0-9]+)$/)) && method === 'DELETE') {
       const s = this.schemes.get(m[1]); if (!s) return resp(404); const i = s.grants.findIndex((g) => String(g.id) === m![2]); if (i < 0) return resp(404); if (!this.deleteNoop) s.grants.splice(i, 1); return resp(204);

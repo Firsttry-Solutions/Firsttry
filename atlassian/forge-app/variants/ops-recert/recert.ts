@@ -25,6 +25,6 @@ export type RecertSlots = Pick<EnterpriseDeps, 'opsRecert'>;
 export function composeRecertWiring(i: RecertComposeInput): RecertSlots {
   const { kv, nowMs } = i; const sw = createKvWriteSwitch(kv, RECERT_SWITCH_SCOPE);
   const store = createKvSchemaChangeStore<ChangeRecord>(kv, `ft.writeChange.${WRITE_CAPABILITY_ACCESS_REMOVAL}@1`);
-  const port = () => { const a = createJiraAccessRemovalAdapter({ transport: i.removalTransport, nowMs, allowWrites: () => sw.enabled() }); return { permissions: a.permissions, roles: a.roles, access: a.access }; };
+  const port = () => { const a = createJiraAccessRemovalAdapter({ transport: i.removalTransport, nowMs, allowWrites: () => sw.enabled() }); return { permissions: a.permissions, roles: a.roles, scheme: a.scheme, access: a.access }; };
   return { opsRecert: { store, port, killSwitchAllows: () => sw.enabled(), setSwitch: (on: boolean) => sw.set(on, nowMs()), proposerOf: async (id: string) => (await store.get('', id))?.record.proposer ?? null, recert: createKvRecertSource(kv, i.runSource ? { runSource: i.runSource } : {}) } } as unknown as RecertSlots;
 }
