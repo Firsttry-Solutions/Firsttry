@@ -21,3 +21,9 @@ Pinned: main 55f1fbdc, integration line 1301f77d, merge base 94ab4202. History-p
 
 ## Open
 - B7 (historical credential) remains unresolved; this merge is not incident closure.
+
+## Final reconciliation notes (2026-12-15)
+
+- Merge commit 0fd9efb4 (PR 25) carried one conflict-resolution file, CHANGELOG.md; it is preserved by a union of both sides' entries. The other ten merge commits carry no combined-diff content.
+- Portal trust documents follow the line's verified-fact wording (partial deletion, unsigned packs, internal-consistency hash chain, no external anchor) with the verified public contact address. The portal builder, manifest pack version (4.4.2) and claims gates are the line's.
+- Data Processing Agreement: main's text is retained. Its sentences that contain governed terms (retention figures, breach-notice period, data-protection law names) are listed verbatim in allowedSentences of tools/claims_denylist.json. The 90-day figure matches RETENTION_DAYS in src/infra/retention.ts; the 48-hour and 28-day figures are Atlassian's documented platform behaviour; the breach-notice and sub-processor commitments are main's contractual text and are not verified against app behaviour. Open for owner legal review; no denylist pattern was weakened.
