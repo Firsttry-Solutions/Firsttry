@@ -1,6 +1,6 @@
 # Data Processing Agreement
 
-**Version**: 5.0.0  
+**Version**: 4.4.2  
 **Owner**: FirstTry Solutions  
 **Last Updated**: 2026-12-05  
 **Review Cycle**: Annual
