@@ -249,7 +249,7 @@ export const POLICY_CLASS_OF: Readonly<Record<LicenceWorkClass, string>> = Objec
 export const PUMP_STEP_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Object.freeze({
   'R.sweepRetention': 'INTEGRITY_CRITICAL', 'A.reconcileDrafts': 'INTEGRITY_CRITICAL', 'D.expireDueExceptions': 'INTEGRITY_CRITICAL', 'H.reconcileRemediationHistory': 'INTEGRITY_CRITICAL',
   'P.privacyMaintenance': 'EVIDENCE_DELETION', 'P.backfillPriorityIndex': 'INTEGRITY_CRITICAL',
-  'D.reevaluateAfterCollection': 'NEW_PAID_WORK', 'V.recordObservedVerification': 'NEW_PAID_WORK', 'E.evaluateExceptions': 'NEW_PAID_WORK', 'B.generateBriefings': 'NEW_PAID_WORK', 'C.advanceDueRecurrences': 'NEW_PAID_WORK', 'N.deliverAlerts': 'NEW_PAID_WORK',
+  'D.reevaluateAfterCollection': 'NEW_PAID_WORK', 'V.recordObservedVerification': 'NEW_PAID_WORK', 'E.evaluateExceptions': 'NEW_PAID_WORK', 'B.generateBriefings': 'NEW_PAID_WORK', 'C.advanceDueRecurrences': 'NEW_PAID_WORK', 'N.deliverAlerts': 'NEW_PAID_WORK', 'K.scheduledBackup': 'NEW_PAID_WORK',
 });
 /**
  * Every manifest function / trigger / consumer and what the licence does to it. The pump ADMITS new collection only when entitled and FRESH (`scheduledRunGate`); the queue consumer is

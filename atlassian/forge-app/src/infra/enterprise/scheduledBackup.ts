@@ -76,3 +76,14 @@ export async function runScheduledBackupTick(d: TickDeps): Promise<TickResult> {
     return { status: 'DONE', snapshotId: data.snapshotId, provenance: data.provenance, rotated: data.retention?.rotatedSnapshots ?? 0, housekeeping };
   } finally { try { await d.kv.delete(lk); } catch { housekeeping.push('LEASE_NOT_RELEASED_EXPIRES_AFTER_LEASE_MS'); } }
 }
+
+/**
+ * The pump step body of one tick (K.scheduledBackup). DONE carries the snapshot id and rotation count; a tick that did nothing is a SKIP with its reason (never a success); a failed tick THROWS so the pump
+ * reports FAILED with the code (a failed or unsigned backup is never shown as protection).
+ */
+export async function scheduledBackupStepBody(tick: () => Promise<TickResult>): Promise<string | { skip: string }> {
+  const r = await tick();
+  if (r.status === 'SKIPPED') return { skip: r.reason };
+  if (r.status === 'FAILED') throw Object.assign(new Error(`SCHEDULED_BACKUP_FAILED:${r.code}`), { code: r.code });
+  return `snapshot=${r.snapshotId} provenance=${String(r.provenance)} rotated=${r.rotated}`;
+}

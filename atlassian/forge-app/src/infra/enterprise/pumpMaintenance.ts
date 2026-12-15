@@ -67,6 +67,8 @@ export interface PumpMaintenancePorts {
   readonly alerting?: Omit<AlertingDeps, 'kv' | 'clock'>;
   /** R76 B: the privacy maintenance step (resume of an interrupted identity erasure; default-off reporting). Absent: the step is not run. */
   readonly privacy?: () => Promise<StepBody>;
+  /** R77 scheduled protection: the unattended backup tick (src/infra/enterprise/scheduledBackup.ts), supplied only by a wiring that owns its read port, licence evidence and signer. Absent: the step is not run (the shipped shell supplies none). */
+  readonly scheduledBackup?: () => Promise<StepBody>;
   /** R76 AUDITLOG: reconciles pending audit intents and trims the audit trail to its retention cap (idempotent, bounded; runs inside the existing H step, no new step; emits no audit events). */
   /** R76 AUDIT3: records the MANDATORY system mutations of the coverage policy (SYSTEM_AUDIT_POLICY). PENDING = applied but not yet durably audited (the step reports it as not complete). Absent: not recorded (direct callers and older harnesses). */
   readonly systemAudit?: (e: { kind: string; operationId: string; count: number }) => Promise<'RECORDED' | 'PENDING'>;
@@ -111,6 +113,7 @@ export const PUMP_STEP_TIERS = Object.freeze({
   'B.generateBriefings': Object.freeze({ capability: 'SYSTEM_GENERATE_BRIEFINGS', tier: 'PAID', feature: 'briefingGeneration' }),
   'N.deliverAlerts': Object.freeze({ capability: 'SYSTEM_DELIVER_ALERTS', tier: 'PAID' }),   // LMR-03: in-product alert inbox harvest + (flag-gated, default OFF) external delivery; no feature switch: the egress flag, the stored destination and the licence are its gates
   'C.advanceDueRecurrences': Object.freeze({ capability: 'SYSTEM_ADVANCE_RECURRENCE', tier: 'PAID', feature: 'campaignRecurrence' }),
+  'K.scheduledBackup': Object.freeze({ capability: 'SYSTEM_SCHEDULED_BACKUP', tier: 'PAID' }),   // R77: unattended configuration snapshot under the administrator's standing authorisation; the tick checks flag, environment, authorisation, licence freshness and period itself; no feature switch
 } as const satisfies Record<string, { capability: SystemCapability; tier: PumpStepTier; feature?: FeatureSwitchName }>);
 /** ESSENTIAL = maintains data the installation already holds (FREE_FLOOR); OPTIONAL = creates new analysis or work (PAID). A PAID step with a `feature` is also gated by that administrator switch. */
 export const isEssentialStep = (name: PumpStepName): boolean => PUMP_STEP_TIERS[name].tier === 'FREE_FLOOR';
@@ -284,6 +287,7 @@ export async function runPumpMaintenance(p0: PumpMaintenancePorts): Promise<Step
     } },
     { name: 'B.generateBriefings', run: () => generateBriefingsStep(gp()) },
     ...(p.alerting ? [{ name: 'N.deliverAlerts' as const, run: () => { const hv = gp().humanVerification; return deliverAlertsStep({ kv: p.kv, clock: p.clock, alerting: { ...p.alerting!, kv: p.kv, clock: p.clock }, ...(hv ? { humanVerification: hv } : {}), ...(gov && camp ? { campaigns: createCampaignReader({ governance: gov, campaigns: camp }) } : {}) }); } }] : []),   // LMR-03: after E and B so a new briefing or escalation is alerted in the same pump
+    ...(p.scheduledBackup ? [{ name: 'K.scheduledBackup' as const, run: () => p.scheduledBackup!() }] : []),
     { name: 'C.advanceDueRecurrences', run: async () => { const r = await advanceDueRecurrences({ kv: p.kv, clock: p.clock, evidence: p.evidence ?? createCompositeEvidenceReader(p.kv), entitlement: p.entitlement }); return `${r.status} created=${r.created.length}`; } },
   ];
   function gp(): GovernanceStepPorts {

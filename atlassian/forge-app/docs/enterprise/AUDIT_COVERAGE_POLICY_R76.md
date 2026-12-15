@@ -321,6 +321,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `E.evaluateExceptions` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_ANALYSIS: ledger run reproducible from stored evidence; no decision is made |
 | `B.generateBriefings` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_DOCUMENT: briefing generated from existing records |
 | `N.deliverAlerts` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_NOTIFICATION: harvests alerts from existing briefing/ledger records into the in-product inbox (idempotent) and, only when egress is enabled, delivers minimised payloads; outcome counters are the trace |
+| `K.scheduledBackup` | SYSTEM | NOT_AUDITED | NONE | - | STEP_OF_AUDITED_OPERATION: the tick appends its own MANDATORY SCHEDULED_BACKUP_STARTED and SCHEDULED_BACKUP_FINISHED events (SYSTEM_JOB attribution); no unattended work runs without the start event |
 | `S.pumpStatus` | SYSTEM | NOT_AUDITED | NONE | - | VISIBILITY_RECORD: the status record is itself the trace of the pump |
 | `collection-pump` | SYSTEM | NOT_AUDITED | NONE | - | ROUTINE_COLLECTION: each run leaves its SCHEDULE_RUN record and hash-chain entry (the authoritative per-run record) |
 | `collection-consumer` | SYSTEM | NOT_AUDITED | NONE | - | ROUTINE_COLLECTION: continuation of an authorised collection; the job and run records are the trace |
