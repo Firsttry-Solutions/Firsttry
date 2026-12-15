@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export LC_ALL=C
-ALLOW_JSON="docs/CONTACTS_VERIFIED.json"
-# Verified addresses come ONLY from the owner-maintained allowlist (initially empty). The former requirement that the legacy
-# address contact@firsttry.run be the canonical contact is obsolete: that domain is unverified/expired.
-VERIFIED="$(node -e 'const f=process.argv[1];const d=JSON.parse(require("fs").readFileSync(f,"utf8"));for(const e of d.verified_contacts||[])console.log(e.address)' "$ALLOW_JSON")"
+REQ="contact.us@opsiq.solutions"
 
-# Validator: only owner-verified addresses (docs/CONTACTS_VERIFIED.json) or example.com placeholders may appear in live docs
-# Exclusion: docs/audit_reports/** (deterministic path-based, non-bypassable)
-# Rationale: Audit reports document enforcement metadata; not live user-facing docs
+# Validator: enforce contact.us@opsiq.solutions (provisional common contact, owner decision
+# 2026-12-11) as the sole non-example email in the PUBLISHED docs.
+# Scope: the markdown files named in docs/public-docs-allowlist.json (the only docs/ files that
+# the Pages workflow publishes). Engineering records under docs/ and repository root files are not
+# live user-facing documents and are not checked here.
 
-DOC_FILES="$(git ls-files | grep -E '^(docs/.*\.md|[^/]+\.md)$' \
-  | grep -vE '^docs/audit_reports/')"
+PUBLISHED="$(node -e "
+const m=JSON.parse(require('fs').readFileSync('docs/public-docs-allowlist.json','utf8'));
+m.publish.filter(f=>f.endsWith('.md')).forEach(f=>console.log('docs/'+f));
+")"
+DOC_FILES="$(printf '%s\n' "$PUBLISHED" | sort -u | grep -v '^$')"
 
 if [ -z "$DOC_FILES" ]; then
   echo "PASS DOC EMAIL IDENTITY: no live docs to check"
@@ -30,9 +32,9 @@ if [ -z "$emails" ]; then
 fi
 
 # Allow only:
-# - addresses in docs/CONTACTS_VERIFIED.json
+# - canonical contact@firsttry.run
 # - *.example.com (test placeholders)
-bad=$(echo "$emails" | grep -vxF -f <(printf '%s\n' "$VERIFIED" | sed '/^$/d; s/$//' ; echo "__none__") | grep -vE "example\.com$" || true)
+bad=$(echo "$emails" | grep -vE "^${REQ}$" | grep -vE "example\.com$" || true)
 
 if [ -n "$bad" ]; then
   echo "FAIL DOC EMAIL IDENTITY: forbidden emails in live docs"

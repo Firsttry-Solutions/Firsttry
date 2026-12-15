@@ -258,7 +258,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_listRemediation_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_listRoles_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_planChange_v1` | REGISTRY | NOT_AUDITED | NONE | - | PLANNING_ONLY: computes a change plan; applies nothing |
-| `ft_privacyEraseContinue_v1` | REGISTRY | NOT_AUDITED | NONE | - | STEP_OF_AUDITED_OPERATION: resumes an erasure whose request (ft_privacyEraseConfirm_v1) is MANDATORY-audited; attribution erasure emits exactly one AUDIT_ATTRIBUTION_ERASED event |
+| `ft_privacyEraseContinue_v1` | REGISTRY | NOT_AUDITED | NONE | - | STEP_OF_AUDITED_OPERATION: resumes an erasure whose confirmation step (ft_privacyEraseConfirm_v1) is MANDATORY-audited; attribution erasure emits exactly one AUDIT_ATTRIBUTION_ERASED event |
 | `ft_privacyEraseList_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_privacyErasePreview_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |
 | `ft_privacyEraseStatus_v1` | REGISTRY | NOT_AUDITED | NONE | - | ROUTINE_READ: not persisted (persisting every routine read would flood the bounded trail) |

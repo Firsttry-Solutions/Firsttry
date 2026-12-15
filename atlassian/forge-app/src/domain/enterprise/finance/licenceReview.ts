@@ -16,7 +16,7 @@ export const PERIODS = ['MONTH', 'YEAR'] as const;
 export type Period = typeof PERIODS[number];
 export const MAX_PRICE_MINOR = 100_000_000;            // 1,000,000.00 per seat per period: a typing guard, not a market statement
 export const DATA_CLASSES = Object.freeze({
-  OWNER_ENTERED: 'Typed in by the administrator for this request (price, currency, period, assumption). Not read from Jira or Atlassian, not stored, not verified.',
+  OWNER_ENTERED: 'Typed in by the administrator for this review (price, currency, period, assumption). Not read from Jira or Atlassian, not stored, not verified.',
   OBSERVED: 'Counts FirstTry read from Jira in a collection it already stored. Never a price, never a saving.',
   POTENTIAL_UNVERIFIED: 'Arithmetic on the two classes above. A possible range, not a saving, not a quote, not an Atlassian billing figure.',
 } as const);

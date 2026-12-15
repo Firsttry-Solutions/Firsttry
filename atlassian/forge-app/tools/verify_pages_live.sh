@@ -7,11 +7,7 @@ set -euo pipefail
 BASE="https://firsttry-solutions.github.io/Firsttry"
 
 ALLOWLIST=(
-  "contact@firsttry.run"
-  "support@firsttry.run"
-  "security.contact@firsttry.run"
-  "privacy@firsttry.run"
-  "emergency@firsttry.run"
+  "contact.us@opsiq.solutions"
 )
 
 FORBIDDEN_PLACEHOLDERS=(
@@ -27,10 +23,13 @@ REQUIRED_PATHS=(
   "/assets/portal.css"
   "/assets/portal.js"
   "/assets/search_index.json"
-  "/trust/security-overview.html"
+  "/privacy/"
+  "/security/"
+  "/support/"
+  "/terms/"
+  "/dpa/"
   "/trust/resolver-inventory.html"
   "/trust/subprocessors.html"
-  "/trust/privacy-policy.html"
   "/trust/vulnerability-disclosure-policy.html"
   "/operations/sla.html"
   "/operations/incident-response-plan.html"
@@ -142,7 +141,7 @@ echo ""
 
 # ─── SECTION 4: Key doc page content check ───────────────────────────────────
 echo "=== Section 4: Key doc page content check ==="
-sec_url="${BASE}/trust/security-overview.html"
+sec_url="${BASE}/security/"
 sec_content=$(curl -fsSL --max-time 15 "$sec_url" 2>/dev/null || true)
 if [[ -n "$sec_content" ]]; then
   if echo "$sec_content" | grep -qi "sidebar\|portal.css\|doc-content"; then

@@ -30,25 +30,27 @@ DOC_PATHS = [
 
 # Allowlist: (file_pattern, line_pattern_regex, reason)
 ALLOWLIST = [
+    # Paths include the docs/internal/ and docs/audit_reports/ locations these documents were moved to
+    # (the entries were stale after the move); line patterns are unchanged.
     # Documentation ABOUT placeholders (meta: discussing the checking system)
     (r"docs/PLACEHOLDERS_POLICY\.md", r".*", "Policy document about placeholders (all references are examples)"),
-    (r"docs/ENFORCEMENT_PROMPT\.md", r".*", "Enforcement rules and code examples documentation"),
+    (r"docs/(audit_reports/)?ENFORCEMENT_PROMPT\.md", r".*", "Enforcement rules and code examples documentation"),
     (r"docs/EVIDENCE_REPRODUCTION\.md", r"TBD|TODO|FIXME|placeholder", "Documentation showing example checks"),
-    (r"docs/DOCS_AUDIT_REPORT\.md", r"Placeholders|TBD|TODO|placeholder", "Audit report documenting previous findings"),
+    (r"docs/(audit_reports/)?DOCS_AUDIT_REPORT\.md", r"Placeholders|TBD|TODO|placeholder", "Audit report documenting previous findings"),
     
     # Process documentation with temporal TODO (not a placeholder)
     (r"docs/FIRSTTRY_COVERAGE_DOCTRINE\.md", r"TODO.*restore.*threshold", "Temporal TODO for coverage restoration (process doc)"),
     
     # Valid table parameter references (not blank placeholders)
-    (r"docs/ROI_MODEL\.md", r".*", "ROI calculation model with valid parameter descriptions"),
+    (r"docs/(internal/)?ROI_MODEL\.md", r".*", "ROI calculation model with valid parameter descriptions"),
     
     # CI workflow documentation (meta examples)
     (r"\.?github/workflows/placeholders-guard\.yml", r".*", "Placeholder guard workflow (contains example validation text)"),
     (r"\.?github/workflows/docs-gate\.yml", r"TBD|TODO|Lorem ipsum", "Docs gate workflow (contains example validation text)"),
     
     # Legitimate labeled placeholders
-    (r"docs/IMPLEMENTATION_VALIDATION\.md", r"\[PLACEHOLDER:.*\].*→|GITHUB.*PAGES", "Labeled placeholder with replacement instruction"),
-    (r"docs/MARKETPLACE_LEGAL_IMPLEMENTATION\.md", r"\[PLACEHOLDER:.*\].*→", "Labeled placeholder with replacement instruction"),
+    (r"docs/(internal/)?IMPLEMENTATION_VALIDATION\.md", r"\[PLACEHOLDER:.*\].*→|GITHUB.*PAGES", "Labeled placeholder with replacement instruction"),
+    (r"docs/(internal/)?MARKETPLACE_LEGAL_IMPLEMENTATION\.md", r"\[PLACEHOLDER:.*\].*→", "Labeled placeholder with replacement instruction"),
     
     # Test fixtures and examples
     (r"tests/.*\.ts$", r"SHK-XXX|example@example\.com|admin@example\.com", "Test fixture"),

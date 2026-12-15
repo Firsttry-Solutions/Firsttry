@@ -1081,4 +1081,4 @@ For issues or questions:
 - Check evidence directory: `/tmp/ft_marketplace_release_latest`
 - Review phase logs in evidence directory
 - See troubleshooting section above
-- Contact: support@firsttry.solutions
+- Contact: contact.us@opsiq.solutions

@@ -32,7 +32,7 @@ extract_claim() {
   
   local result=$(grep -iP "$pattern" "$file" | head -1 || echo "")
   if [[ -n "$result" ]]; then
-    echo "\"$result\""
+    printf '%s' "$result" | jq -Rs .
   else
     echo "$default"
   fi

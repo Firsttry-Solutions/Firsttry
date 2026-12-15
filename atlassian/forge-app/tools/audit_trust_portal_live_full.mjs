@@ -63,11 +63,7 @@ console.log(`  Report dir          : ${REPORT_DIR}`);
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 const ALLOWED_EMAILS = new Set([
-  'contact@firsttry.run',
-  'support@firsttry.run',
-  'security.contact@firsttry.run',
-  'privacy@firsttry.run',
-  'emergency@firsttry.run',
+  'contact.us@opsiq.solutions',
 ]);
 
 const FORBIDDEN_PLACEHOLDERS = [

@@ -21,7 +21,7 @@ You must verify these in Atlassian Marketplace listing UI:
 ## Evidence Links (to record here)
 
 - Listing URL: `[RECORD AFTER SUBMISSION]`
-- Developer Space name: `FirstTry Governance`
+- Developer Space name: `FirstTry` (earlier Developer Space label; the superseded branding is retained in git history)
 - App key / App ID: `ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc`
 - Submitted version: `2.42.0`
 - Submission date/time (UTC): `[RECORD AFTER SUBMISSION]`

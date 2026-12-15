@@ -274,7 +274,6 @@
   },
   "no-unused-vars": {
    "tools/audit/v3_1/lib/catch_scan.mjs": 1,
-   "tools/build_trust_portal.mjs": 2,
    "tools/csp_forbid_check.js": 4,
    "tools/dashboard_audit_report.mjs": 12,
    "tools/external_preflight_parse.mjs": 1,

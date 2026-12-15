@@ -4,7 +4,7 @@
 
 set -e
 
-export FORGE_APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export FORGE_APP="/workspaces/Firsttry/atlassian/forge-app"
 export JIRA_DASHBOARD_URL="https://firsttry.atlassian.net/jira/dashboards/10102"
 export RUN_DIR="/tmp/ft_phase6_strict_runtime_verify_$(date -u +%Y%m%dT%H%M%SZ)"
 export STORAGE_STATE="/workspaces/Firsttry/e2e/.auth/storageState.json"
@@ -61,7 +61,7 @@ echo "✅ LAYER 2: PASS" | tee -a "$RUN_DIR/02_layer_status.txt"
 echo "[LAYER 2] Verifying provenance JSON..."
 BUNDLE="$(ls -1 src/gadget-ui/dist/app.js | head -1)"
 node tools/strip_and_hash.mjs "$BUNDLE" 2>&1 | tee "$RUN_DIR/30_strip_and_hash.json" || {
-  echo "STOP: strip_and_hash.mjs failed" | tee "$RUN_DIR/99_STOP_REPORT.txt"
+  echo "STOP: strip_and_hash.js failed" | tee "$RUN_DIR/99_STOP_REPORT.txt"
   exit 1
 }
 

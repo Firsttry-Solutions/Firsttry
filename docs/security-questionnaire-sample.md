@@ -10,13 +10,13 @@
 
 ## Does the app make outbound network calls?
 - Policy: no outbound.
-- Guarded by: [scripts/proof/guard_no_new_outbound.sh](../../scripts/proof/guard_no_new_outbound.sh) and [scripts/proof/scan_outbound_candidates.sh](../../scripts/proof/scan_outbound_candidates.sh).
+- Guarded by: [scripts/proof/guard_no_new_outbound.sh](../scripts/proof/guard_no_new_outbound.sh) and [scripts/proof/scan_outbound_candidates.sh](../scripts/proof/scan_outbound_candidates.sh).
 
 ## How is tenant isolation ensured?
 - Forge tenant isolation plus internal invariant checks.
 - Tests:
-  - [atlassian/forge-app/tests/security/tenantIsolation.spec.ts](../../atlassian/forge-app/tests/security/tenantIsolation.spec.ts)
-  - [atlassian/forge-app/src/security/tenantInvariant.ts](../../atlassian/forge-app/src/security/tenantInvariant.ts)
+  - [atlassian/forge-app/tests/security/tenantIsolation.spec.ts](../atlassian/forge-app/tests/security/tenantIsolation.spec.ts)
+  - [atlassian/forge-app/src/security/tenantInvariant.ts](../atlassian/forge-app/src/security/tenantInvariant.ts)
 
 ## Does the app write to Jira or mutate permissions?
 - This hardening phase introduces no Jira write APIs.

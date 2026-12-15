@@ -1,176 +1,18 @@
----
-title: Support
-permalink: /support/
----
-
-> **Source of truth**  
-> This document mirrors the content used for Atlassian Marketplace review.  
-> Any functional claims are constrained by the app manifest, scopes, and runtime behavior.
-
 # Support
 
-**App**: FirstTry Audit Evidence for Jira  
-**Version**: 2.14.0  
-**Last Updated**: 2026-02-10
+App: FirstTry - Audit Evidence Snapshot for Jira (release 3.0.0)  
+Last updated: 2026-12-11
 
----
+> This Markdown file is kept only so that older links keep working. The maintained page is [Support](support.html). Contact: contact.us@opsiq.solutions.
 
-## Support Contact
+## How to get support
 
-**Email**: `contact@firsttry.run`
+E-mail **contact.us@opsiq.solutions**. This is the single mailbox for support, privacy and data requests, and security reports.
 
----
+Support is provided on a best-effort basis. We do not commit to any acknowledgement time or response time, and we do not promise any resolution time, fixed support hours, availability, or service credits.
 
-## Response Time
+Do not send evidence packs, Jira user lists, account IDs, e-mail addresses, passwords, tokens or other secrets.
 
-Support requests are **acknowledged within 2 business days**.
+Security reports: see [Security](security.html) and the [vulnerability disclosure policy](vulnerability-disclosure.html).
 
-**Business Days**: Monday through Friday, excluding public holidays.
-
-**No SLA / No Uptime Guarantees**: This app does not provide service level agreements (SLAs) or uptime guarantees beyond the acknowledgment timeframe stated above.
-
----
-
-## How to Submit a Support Request
-
-When submitting a support request, include the following information:
-
-### Required Information
-
-1. **Jira Cloud Site URL** (e.g., `yourcompany.atlassian.net`)
-2. **App Version** (see below for how to find this)
-3. **Snapshot ID** (if available, visible in dashboard gadget)
-4. **Timestamp** (UTC timestamp when issue occurred)
-5. **Description of Issue** (what you expected vs. what happened)
-6. **Steps to Reproduce** (if applicable)
-
-### Optional Information
-
-- Screenshot of error message or unexpected behavior
-- Browser console logs (if UI issue)
-- Forge logs (if available and provided by Atlassian support)
-
----
-
-## How to Find App Version
-
-### Marketplace Version (Customer-Facing)
-
-1. In Jira Cloud, go to **Settings** > **Apps** > **Manage Apps**
-2. Find "FirstTry Audit Evidence for Jira" in the installed apps list
-3. Version displayed is the marketplace version (e.g., `2.14.0`)
-
-### Internal Release Marker (For Debugging)
-
-The internal release version appears in:
-- Dashboard gadget logs (if visible)
-- Snapshot IDs (format: `{buildSha}-{releaseVersion}-{phase}`)
-- Example: `613fb705d58d-2026.01.24.01-seed`
-
-### Forge Deploy Version
-
-Visible only to app developer via Forge CLI. Not accessible to customers.
-
-**When Reporting Issues**: Provide all three version identifiers if available. See [Versioning](/Firsttry/versioning/) for explanation of version numbering system.
-
----
-
-## What Support Covers
-
-### Covered Issues
-
-- App installation failures
-- Dashboard gadget not displaying
-- Snapshot seeding errors on install/upgrade
-- Permission or scope issues
-- Data storage errors
-- Unexpected behavior or bugs
-
-### Not Covered by App Support
-
-- Jira Cloud platform issues (contact Atlassian support)
-- Forge platform outages (contact Atlassian support)
-- Feature requests (submit via Atlassian Marketplace feedback)
-- Custom integrations or modifications
-- Issues caused by other apps or Jira configurations
-
----
-
-## Troubleshooting Common Issues
-
-### Gadget Not Displaying
-
-1. Verify app is installed: **Settings** > **Apps** > **Manage Apps**
-2. Check user has permission to view dashboard gadgets
-3. Try refreshing browser
-4. Check browser console for errors (F12 in most browsers)
-
-### Snapshot Not Seeding on Install
-
-1. Verify install completed (check **Manage Apps** for app status)
-2. Wait 1-2 minutes for lifecycle trigger to complete
-3. Refresh dashboard gadget
-4. If still not seeded, contact support with site URL and timestamp
-
-### Permission Errors
-
-1. Verify installing user has `read:jira-work` permissions in Jira
-2. Check app has been granted `storage:app` and `read:jira-work` scopes
-3. Reinstall app if scopes were not granted on first install
-
----
-
-## Escalation
-
-For critical production issues, include **[URGENT]** in email subject line.
-
-**Definition of Critical**:
-- App completely non-functional for all users
-- Data loss or corruption
-- Security vulnerability disclosure
-
-**Response for Critical Issues**: Acknowledged within 1 business day.
-
----
-
-## Security Vulnerability Reporting
-
-To report a security vulnerability:
-
-1. **Do NOT use public channels** (e.g., Marketplace reviews, public forums)
-2. Email `contact@firsttry.run` with subject line: **[SECURITY] Vulnerability Report**
-3. Include:
-   - Description of vulnerability
-   - Steps to reproduce
-   - Potential impact assessment
-   - Your contact information
-
-See [Security](/Firsttry/security/) for security posture details.
-
----
-
-## Feature Requests
-
-To request new features:
-
-1. Visit Atlassian Marketplace app listing
-2. Submit feedback via Marketplace feedback mechanism
-3. Or email `contact@firsttry.run` with subject line: **[FEATURE REQUEST]**
-
-**Note**: Feature requests are not covered by support response time commitments.
-
----
-
-## Additional Resources
-
-- [Homepage](/Firsttry/) - App overview and capabilities
-- [Privacy Policy](/Firsttry/privacy/) - Data handling and privacy
-- [Security](/Firsttry/security/) - Security posture and vulnerability reporting
-- [Terms of Service](/Firsttry/terms/) - Subscription terms
-- [Changelog](/Firsttry/changelog/) - Release history
-
----
-
-**Support Email**: `contact@firsttry.run`  
-**Acknowledgment Time**: Within 2 business days  
-**Last Updated**: 2026-02-10
+Full text: [Support](support.html). Related: [Privacy](privacy.html) | [Terms](terms.html) | [Changelog](changelog.md)

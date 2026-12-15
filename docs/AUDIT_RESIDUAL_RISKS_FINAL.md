@@ -311,32 +311,9 @@
 
 ---
 
-## Future Risk Reduction (Roadmap)
+## Planned Risk Reduction
 
-### Q1 2026 (Next Sprint)
-
-- [ ] Implement periodic webhook reconciliation
-- [ ] Add smarter rate limit backoff
-- [ ] Improve error logging + diagnostics
-
-### Q2 2026
-
-- [ ] Schema change resilience (graceful degradation)
-- [ ] Enhanced observability (metrics dashboard)
-- [ ] Manual data export without API dependency
-
-### Q3-Q4 2026
-
-- [ ] Custom documentation for enterprise customers
-- [ ] Enterprise support tier (optional, paid)
-
-### Beyond (Unlikely to Implement)
-
-- ❌ On-premise deployment (not feasible)
-- ❌ HIPAA certification (requires Atlassian)
-- ❌ Custom encryption (Atlassian feature)
-
----
+This document describes current behaviour only. Planning items are kept in internal planning records and are not commitments.
 
 ## Acceptance Criteria Met
 

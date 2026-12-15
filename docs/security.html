@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Security properties, permissions, known limits and what is not claimed for release 3.0.0.">
+<title>Security | FirstTry - Audit Evidence Snapshot for Jira</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+<div class="wrap">
+<a class="wordmark" href="index.html">FirstTry <span>Evidence</span></a>
+<nav aria-label="Primary">
+<ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+<li><a href="security.html" aria-current="page">Security</a></li>
+<li><a href="support.html">Support</a></li>
+<li><a href="vulnerability-disclosure.html">Vulnerability disclosure</a></li>
+<li><a href="terms.html">Terms</a></li>
+</ul>
+</nav>
+</div>
+</header>
+<main id="main" class="wrap">
+<h1>Security</h1>
+<p class="meta"><strong>App:</strong> FirstTry - Audit Evidence Snapshot for Jira &nbsp;|&nbsp; <strong>Applies to:</strong> release 3.0.0 &nbsp;|&nbsp; <strong>Last updated:</strong> 2026-12-11</p>
+<p class="lede">This page describes what the app does and does not do, and where its limits are. It is not a certification and not an attestation.</p>
+<div class="callout">
+<p><strong>Reporting a vulnerability:</strong> send a private report to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a> with &ldquo;Security&rdquo; in the subject line. See the <a href="vulnerability-disclosure.html">vulnerability disclosure policy</a>.</p>
+</div>
+<h2>What the app does</h2>
+<p>A Jira administrator selects <strong>Refresh now</strong> to collect an access evidence snapshot of the Jira site (administration page: Jira settings, Apps, FirstTry Evidence, or the dashboard gadget). The app stores the result in Atlassian Forge app storage and lets an administrator export it as an evidence pack or start a deletion.</p>
+<h2>Permissions (scopes)</h2>
+<p>The app declares three scopes and no Jira write scope. See also <a href="PERMISSIONS_AND_SCOPES.md">Permissions and scopes</a>.</p>
+<div class="table-wrap">
+<table>
+<caption class="meta">Scopes declared by release 3.0.0</caption>
+<thead><tr><th scope="col">Scope</th><th scope="col">Use</th></tr></thead>
+<tbody>
+<tr><td><code>read:jira-work</code></td><td>Read projects, project roles, groups and permission schemes.</td></tr>
+<tr><td><code>read:jira-user</code></td><td>Read the user list and group membership to count and classify accounts. Account ID, display name, e-mail address and account type are read in memory during a collection.</td></tr>
+<tr><td><code>storage:app</code></td><td>Keep snapshots and related records in the app's own Forge storage.</td></tr>
+</tbody>
+</table>
+</div>
+<h2>Properties</h2>
+<ul>
+<li><strong>Administrator-only actions:</strong> collecting, exporting and deleting evidence require a Jira administrator, checked on the server for every request.</li>
+<li><strong>Network:</strong> the app declares no external network permission and no remote endpoint. Under the Forge permission model the app is therefore not permitted to call hosts outside Atlassian. The app has no web triggers and no scheduled triggers. A source scan exists as a cross-check; it is lexical and is not proof that no call can be made.</li>
+<li><strong>Platform security:</strong> runtime isolation, storage isolation, encryption and tenant isolation are provided by the Atlassian Forge platform. The app adds no encryption of its own. See the <a href="https://developer.atlassian.com/platform/forge/security-overview/">Atlassian Forge security overview</a>.</li>
+<li><strong>Evidence pack:</strong> the pack lists a SHA-256 digest for every file, and an offline verifier is included. Verification shows that the files are consistent and unmodified; it does not show who produced the pack. The pack is unsigned.</li>
+</ul>
+<h2>Limits and known issues in release 3.0.0</h2>
+<ul>
+<li><strong>Deletion:</strong> In-app deletion does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in synthetic tests only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.</li>
+<li><strong>Integrity chain:</strong> that every snapshot is registered in the app's SHA-256 hash chain has not been verified for release 3.0.0. The chain does not prevent a Jira administrator or Atlassian from deleting or altering stored records.</li>
+<li><strong>Project coverage:</strong> the app reports the projects it can see. It does not verify that every project on a site was read. Compare the projects in the evidence with the projects in Jira by project key before relying on an absence of findings.</li>
+<li><strong>Personal data:</strong> the statement that the app handles no personal data is not made. See the <a href="privacy.html">privacy policy</a>.</li>
+<li><strong>Logs:</strong> log content on the platform is subject to Atlassian's own retention.</li>
+</ul>
+<h2>What is not claimed</h2>
+<p>The app holds no security certification and no attestation. No independent audit or penetration test is claimed. No availability or response-time commitment is made. The app does not determine whether a Jira site complies with any standard.</p>
+<h2>Reporting a vulnerability</h2>
+<p>Send a private report to <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a> with &ldquo;Security&rdquo; in the subject line. Describe the issue and how to reproduce it. Do not include evidence packs, account data or secrets. Please do not disclose the issue publicly before we have had a chance to fix it. Read the <a href="vulnerability-disclosure.html">vulnerability disclosure policy</a>. Report problems in Atlassian Forge or Jira Cloud themselves to Atlassian.</p>
+<p><a href="privacy.html">Privacy</a> | <a href="support.html">Support</a> | <a href="subprocessors.md">Subprocessors</a></p>
+</main>
+<footer class="site-footer wrap">
+<p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app published by FirstTry Solutions for Jira Cloud. Release 3.0.0. Last updated 2026-12-11.</p>
+<p>Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
+<p>Atlassian, Jira and Forge are trademarks of Atlassian Pty Ltd.</p>
+</footer>
+</body>
+</html>

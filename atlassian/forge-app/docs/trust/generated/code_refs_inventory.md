@@ -74,6 +74,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/access-review/rbac.ts`
 
+### src/access-review/residency.ts {#residency-ts}
+
+**Path**: `src/access-review/residency.ts`
+
 ### src/access-review/reviewPack.ts {#reviewpack-ts}
 
 **Path**: `src/access-review/reviewPack.ts`
@@ -362,453 +366,449 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/disclosure_types.ts`
 
-### src/domain/enterprise/access/accessCoverage.ts {#accesscoverage-ts}
+### src/drift/drift_state.ts {#drift_state-ts}
 
-**Path**: `src/domain/enterprise/access/accessCoverage.ts`
+**Path**: `src/drift/drift_state.ts`
 
-### src/domain/enterprise/access/accessIntelligence.ts {#accessintelligence-ts}
+### src/drift/riskEngine.ts {#riskengine-ts}
 
-**Path**: `src/domain/enterprise/access/accessIntelligence.ts`
+**Path**: `src/drift/riskEngine.ts`
 
-### src/domain/enterprise/access/attribution.ts {#attribution-ts}
+### src/enterprise/certPrecheck.ts {#certprecheck-ts}
 
-**Path**: `src/domain/enterprise/access/attribution.ts`
+**Path**: `src/enterprise/certPrecheck.ts`
 
-### src/domain/enterprise/access/deepAccessDisplay.ts {#deepaccessdisplay-ts}
+### src/enterprise/installation.ts {#installation-ts}
 
-**Path**: `src/domain/enterprise/access/deepAccessDisplay.ts`
+**Path**: `src/enterprise/installation.ts`
 
-### src/domain/enterprise/access/display.ts {#display-ts}
+### src/enterprise/lifecyclePanel.ts {#lifecyclepanel-ts}
 
-**Path**: `src/domain/enterprise/access/display.ts`
+**Path**: `src/enterprise/lifecyclePanel.ts`
 
-### src/domain/enterprise/access/groupMembers.ts {#groupmembers-ts}
+### src/enterprise/restoreHeuristic.ts {#restoreheuristic-ts}
 
-**Path**: `src/domain/enterprise/access/groupMembers.ts`
+**Path**: `src/enterprise/restoreHeuristic.ts`
 
-### src/domain/enterprise/access/personAccess.ts {#personaccess-ts}
+### src/enterprise/sellabilityPanels.ts {#sellabilitypanels-ts}
 
-**Path**: `src/domain/enterprise/access/personAccess.ts`
+**Path**: `src/enterprise/sellabilityPanels.ts`
 
-### src/domain/enterprise/access/pointInTime.ts {#pointintime-ts}
+### src/enterprise/snapshotFrequency.ts {#snapshotfrequency-ts}
 
-**Path**: `src/domain/enterprise/access/pointInTime.ts`
+**Path**: `src/enterprise/snapshotFrequency.ts`
 
-### src/domain/enterprise/access/utilisation.ts {#utilisation-ts}
+### src/enterprise/storageMetrics.ts {#storagemetrics-ts}
 
-**Path**: `src/domain/enterprise/access/utilisation.ts`
+**Path**: `src/enterprise/storageMetrics.ts`
 
-### src/domain/enterprise/actionAttribution.ts {#actionattribution-ts}
+### src/enterprise/timeline.ts {#timeline-ts}
 
-**Path**: `src/domain/enterprise/actionAttribution.ts`
+**Path**: `src/enterprise/timeline.ts`
 
-### src/domain/enterprise/actorLink.ts {#actorlink-ts}
+### src/enterprise/verifyAudit.ts {#verifyaudit-ts}
 
-**Path**: `src/domain/enterprise/actorLink.ts`
+**Path**: `src/enterprise/verifyAudit.ts`
 
-### src/domain/enterprise/actorRef.ts {#actorref-ts}
+### src/entitlements/audit_integration.ts {#audit_integration-ts}
 
-**Path**: `src/domain/enterprise/actorRef.ts`
+**Path**: `src/entitlements/audit_integration.ts`
 
-### src/domain/enterprise/alerting/engine.ts {#engine-ts}
+### src/entitlements/entitlement_engine.ts {#entitlement_engine-ts}
 
-**Path**: `src/domain/enterprise/alerting/engine.ts`
+**Path**: `src/entitlements/entitlement_engine.ts`
 
-### src/domain/enterprise/alerting/fatigue.ts {#fatigue-ts}
+### src/entitlements/index.ts {#index-ts}
 
-**Path**: `src/domain/enterprise/alerting/fatigue.ts`
+**Path**: `src/entitlements/index.ts`
 
-### src/domain/enterprise/alerting/model.ts {#model-ts}
+### src/entitlements/plan_types.ts {#plan_types-ts}
 
-**Path**: `src/domain/enterprise/alerting/model.ts`
+**Path**: `src/entitlements/plan_types.ts`
 
-### src/domain/enterprise/alerting/sources.ts {#sources-ts}
+### src/entitlements/safe_degradation.ts {#safe_degradation-ts}
 
-**Path**: `src/domain/enterprise/alerting/sources.ts`
+**Path**: `src/entitlements/safe_degradation.ts`
 
-### src/domain/enterprise/assurance/assuranceDocs.ts {#assurancedocs-ts}
+### src/entitlements/usage_meter.ts {#usage_meter-ts}
 
-**Path**: `src/domain/enterprise/assurance/assuranceDocs.ts`
+**Path**: `src/entitlements/usage_meter.ts`
 
-### src/domain/enterprise/assurance/assuranceMatrix.ts {#assurancematrix-ts}
+### src/errors/ftError.ts {#fterror-ts}
 
-**Path**: `src/domain/enterprise/assurance/assuranceMatrix.ts`
+**Path**: `src/errors/ftError.ts`
 
-### src/domain/enterprise/assurance/authorize.ts {#authorize-ts}
+### src/errors/index.ts {#index-ts}
 
-**Path**: `src/domain/enterprise/assurance/authorize.ts`
+**Path**: `src/errors/index.ts`
 
-### src/domain/enterprise/assurance/costGuard.ts {#costguard-ts}
+### src/evidence/canonicalize.ts {#canonicalize-ts}
 
-**Path**: `src/domain/enterprise/assurance/costGuard.ts`
+**Path**: `src/evidence/canonicalize.ts`
 
-### src/domain/enterprise/assurance/index.ts {#index-ts}
+### src/evidence/evidenceVault.ts {#evidencevault-ts}
 
-**Path**: `src/domain/enterprise/assurance/index.ts`
+**Path**: `src/evidence/evidenceVault.ts`
 
-### src/domain/enterprise/assurance/licensing.ts {#licensing-ts}
+### src/evidence/evidence_model.ts {#evidence_model-ts}
 
-**Path**: `src/domain/enterprise/assurance/licensing.ts`
+**Path**: `src/evidence/evidence_model.ts`
 
-### src/domain/enterprise/assurance/privacyAssessment.ts {#privacyassessment-ts}
+### src/evidence/evidence_pack.ts {#evidence_pack-ts}
 
-**Path**: `src/domain/enterprise/assurance/privacyAssessment.ts`
+**Path**: `src/evidence/evidence_pack.ts`
 
-### src/domain/enterprise/assurance/resolverClassification.ts {#resolverclassification-ts}
+### src/evidence/evidence_store.ts {#evidence_store-ts}
 
-**Path**: `src/domain/enterprise/assurance/resolverClassification.ts`
+**Path**: `src/evidence/evidence_store.ts`
 
-### src/domain/enterprise/assurance/threatModel.ts {#threatmodel-ts}
+### src/evidence/index.ts {#index-ts}
 
-**Path**: `src/domain/enterprise/assurance/threatModel.ts`
+**Path**: `src/evidence/index.ts`
 
-### src/domain/enterprise/attestation/display.ts {#display-ts}
+### src/evidence/regenerator.ts {#regenerator-ts}
 
-**Path**: `src/domain/enterprise/attestation/display.ts`
+**Path**: `src/evidence/regenerator.ts`
 
-### src/domain/enterprise/attestation/ledger.ts {#ledger-ts}
+### src/evidence/verify_regeneration.ts {#verify_regeneration-ts}
 
-**Path**: `src/domain/enterprise/attestation/ledger.ts`
+**Path**: `src/evidence/verify_regeneration.ts`
 
-### src/domain/enterprise/attributionBinding.ts {#attributionbinding-ts}
+### src/evidence_storage.ts {#evidence_storage-ts}
 
-**Path**: `src/domain/enterprise/attributionBinding.ts`
+**Path**: `src/evidence_storage.ts`
 
-### src/domain/enterprise/attributionMigration.ts {#attributionmigration-ts}
+### src/executive/governanceScore.ts {#governancescore-ts}
 
-**Path**: `src/domain/enterprise/attributionMigration.ts`
+**Path**: `src/executive/governanceScore.ts`
 
-### src/domain/enterprise/auditAttribution.ts {#auditattribution-ts}
+### src/export/auditor/htmlReport.ts {#htmlreport-ts}
 
-**Path**: `src/domain/enterprise/auditAttribution.ts`
+**Path**: `src/export/auditor/htmlReport.ts`
 
-### src/domain/enterprise/auditCoveragePolicy.ts {#auditcoveragepolicy-ts}
+### src/export/auditor/manifest.ts {#manifest-ts}
 
-**Path**: `src/domain/enterprise/auditCoveragePolicy.ts`
+**Path**: `src/export/auditor/manifest.ts`
 
-### src/domain/enterprise/auditEvent.ts {#auditevent-ts}
+### src/export/auditor/packer.ts {#packer-ts}
 
-**Path**: `src/domain/enterprise/auditEvent.ts`
+**Path**: `src/export/auditor/packer.ts`
 
-### src/domain/enterprise/auditEventPort.ts {#auditeventport-ts}
+### src/export/auditor/scripts.ts {#scripts-ts}
 
-**Path**: `src/domain/enterprise/auditEventPort.ts`
+**Path**: `src/export/auditor/scripts.ts`
 
-### src/domain/enterprise/auditRetention.ts {#auditretention-ts}
+### src/export/diagnosticBundle.ts {#diagnosticbundle-ts}
 
-**Path**: `src/domain/enterprise/auditRetention.ts`
+**Path**: `src/export/diagnosticBundle.ts`
 
-### src/domain/enterprise/auditedKeys.ts {#auditedkeys-ts}
+### src/export/executiveSummary.ts {#executivesummary-ts}
 
-**Path**: `src/domain/enterprise/auditedKeys.ts`
+**Path**: `src/export/executiveSummary.ts`
 
-### src/domain/enterprise/auditorGrants.ts {#auditorgrants-ts}
+### src/export/phase1CanonicalFixture.ts {#phase1canonicalfixture-ts}
 
-**Path**: `src/domain/enterprise/auditorGrants.ts`
+**Path**: `src/export/phase1CanonicalFixture.ts`
 
-### src/domain/enterprise/briefing/authorizer.ts {#authorizer-ts}
+### src/export/reviewPack.ts {#reviewpack-ts}
 
-**Path**: `src/domain/enterprise/briefing/authorizer.ts`
+**Path**: `src/export/reviewPack.ts`
 
-### src/domain/enterprise/briefing/delivery.ts {#delivery-ts}
+### src/export/reviewPackCanonical.ts {#reviewpackcanonical-ts}
 
-**Path**: `src/domain/enterprise/briefing/delivery.ts`
+**Path**: `src/export/reviewPackCanonical.ts`
 
-### src/domain/enterprise/briefing/due.ts {#due-ts}
+### src/exports/drift_export.ts {#drift_export-ts}
 
-**Path**: `src/domain/enterprise/briefing/due.ts`
+**Path**: `src/exports/drift_export.ts`
 
-### src/domain/enterprise/briefing/generate.ts {#generate-ts}
+### src/exports/export_utils.ts {#export_utils-ts}
 
-**Path**: `src/domain/enterprise/briefing/generate.ts`
+**Path**: `src/exports/export_utils.ts`
 
-### src/domain/enterprise/briefing/index.ts {#index-ts}
+### src/exports/phase5_export_json.ts {#phase5_export_json-ts}
 
-**Path**: `src/domain/enterprise/briefing/index.ts`
+**Path**: `src/exports/phase5_export_json.ts`
 
-### src/domain/enterprise/briefing/portable.ts {#portable-ts}
+### src/exports/phase5_export_pdf.ts {#phase5_export_pdf-ts}
 
-**Path**: `src/domain/enterprise/briefing/portable.ts`
+**Path**: `src/exports/phase5_export_pdf.ts`
 
-### src/domain/enterprise/briefing/ports.ts {#ports-ts}
+### src/exports/snapshot_export.ts {#snapshot_export-ts}
 
-**Path**: `src/domain/enterprise/briefing/ports.ts`
+**Path**: `src/exports/snapshot_export.ts`
 
-### src/domain/enterprise/briefing/scheduled.ts {#scheduled-ts}
+### src/gadget-resolver.test.ts {#gadget-resolver-test-ts}
 
-**Path**: `src/domain/enterprise/briefing/scheduled.ts`
+**Path**: `src/gadget-resolver.test.ts`
 
-### src/domain/enterprise/briefing/store.ts {#store-ts}
+### src/gadget-resolver.ts {#gadget-resolver-ts}
 
-**Path**: `src/domain/enterprise/briefing/store.ts`
+**Path**: `src/gadget-resolver.ts`
 
-### src/domain/enterprise/briefing/types.ts {#types-ts}
+### src/gadget-ui/src/ErrorBoundary.tsx {#errorboundary-tsx}
 
-**Path**: `src/domain/enterprise/briefing/types.ts`
+**Path**: `src/gadget-ui/src/ErrorBoundary.tsx`
 
-### src/domain/enterprise/briefing/view.ts {#view-ts}
+### src/gadget-ui/src/_FATAL_MISSING_FORGE_BRIDGE.ts {#_fatal_missing_forge_bridge-ts}
 
-**Path**: `src/domain/enterprise/briefing/view.ts`
+**Path**: `src/gadget-ui/src/_FATAL_MISSING_FORGE_BRIDGE.ts`
 
-### src/domain/enterprise/campaigns/assignment.ts {#assignment-ts}
+### src/gadget-ui/src/__tests__/correlation-buffer.test.ts {#correlation-buffer-test-ts}
 
-**Path**: `src/domain/enterprise/campaigns/assignment.ts`
+**Path**: `src/gadget-ui/src/__tests__/correlation-buffer.test.ts`
 
-### src/domain/enterprise/campaigns/attributionView.ts {#attributionview-ts}
+### src/gadget-ui/src/__tests__/fatal_bridge_guard_contract.test.ts {#fatal_bridge_guard_contract-test-ts}
 
-**Path**: `src/domain/enterprise/campaigns/attributionView.ts`
+**Path**: `src/gadget-ui/src/__tests__/fatal_bridge_guard_contract.test.ts`
 
-### src/domain/enterprise/campaigns/audit.ts {#audit-ts}
+### src/gadget-ui/src/__tests__/l0_snapshot_mapper.test.ts {#l0_snapshot_mapper-test-ts}
 
-**Path**: `src/domain/enterprise/campaigns/audit.ts`
+**Path**: `src/gadget-ui/src/__tests__/l0_snapshot_mapper.test.ts`
 
-### src/domain/enterprise/campaigns/authorization.ts {#authorization-ts}
+### src/gadget-ui/src/__tests__/l0_state_merge.test.ts {#l0_state_merge-test-ts}
 
-**Path**: `src/domain/enterprise/campaigns/authorization.ts`
+**Path**: `src/gadget-ui/src/__tests__/l0_state_merge.test.ts`
 
-### src/domain/enterprise/campaigns/contracts.ts {#contracts-ts}
+### src/gadget-ui/src/__tests__/ui_build_meta.test.ts {#ui_build_meta-test-ts}
 
-**Path**: `src/domain/enterprise/campaigns/contracts.ts`
+**Path**: `src/gadget-ui/src/__tests__/ui_build_meta.test.ts`
 
-### src/domain/enterprise/campaigns/contributorIndex.ts {#contributorindex-ts}
+### src/gadget-ui/src/build/buildIdentityFooter.ts {#buildidentityfooter-ts}
 
-**Path**: `src/domain/enterprise/campaigns/contributorIndex.ts`
+**Path**: `src/gadget-ui/src/build/buildIdentityFooter.ts`
 
-### src/domain/enterprise/campaigns/evidenceDescriptor.ts {#evidencedescriptor-ts}
+### src/gadget-ui/src/buildInfo.ts {#buildinfo-ts}
 
-**Path**: `src/domain/enterprise/campaigns/evidenceDescriptor.ts`
+**Path**: `src/gadget-ui/src/buildInfo.ts`
 
-### src/domain/enterprise/campaigns/index.ts {#index-ts}
+### src/gadget-ui/src/capabilities/currentCapabilities.ts {#currentcapabilities-ts}
 
-**Path**: `src/domain/enterprise/campaigns/index.ts`
+**Path**: `src/gadget-ui/src/capabilities/currentCapabilities.ts`
 
-### src/domain/enterprise/campaigns/payloads.ts {#payloads-ts}
+### src/gadget-ui/src/components/EnterpriseContractRenderer.ts {#enterprisecontractrenderer-ts}
 
-**Path**: `src/domain/enterprise/campaigns/payloads.ts`
+**Path**: `src/gadget-ui/src/components/EnterpriseContractRenderer.ts`
 
-### src/domain/enterprise/campaigns/priorityIndex.ts {#priorityindex-ts}
+### src/gadget-ui/src/components/EnterpriseDashboard.ts {#enterprisedashboard-ts}
 
-**Path**: `src/domain/enterprise/campaigns/priorityIndex.ts`
+**Path**: `src/gadget-ui/src/components/EnterpriseDashboard.ts`
 
-### src/domain/enterprise/campaigns/recurrence.ts {#recurrence-ts}
+### src/gadget-ui/src/components/EnterpriseGovernancePanel.ts {#enterprisegovernancepanel-ts}
 
-**Path**: `src/domain/enterprise/campaigns/recurrence.ts`
+**Path**: `src/gadget-ui/src/components/EnterpriseGovernancePanel.ts`
 
-### src/domain/enterprise/campaigns/reviewability.ts {#reviewability-ts}
+### src/gadget-ui/src/components/ProcurementAssurance.ts {#procurementassurance-ts}
 
-**Path**: `src/domain/enterprise/campaigns/reviewability.ts`
+**Path**: `src/gadget-ui/src/components/ProcurementAssurance.ts`
 
-### src/domain/enterprise/campaigns/scope.ts {#scope-ts}
+### src/gadget-ui/src/cspViolationListener.ts {#cspviolationlistener-ts}
 
-**Path**: `src/domain/enterprise/campaigns/scope.ts`
+**Path**: `src/gadget-ui/src/cspViolationListener.ts`
 
-### src/domain/enterprise/campaigns/service.ts {#service-ts}
+### src/gadget-ui/src/customerCopy.ts {#customercopy-ts}
 
-**Path**: `src/domain/enterprise/campaigns/service.ts`
+**Path**: `src/gadget-ui/src/customerCopy.ts`
 
-### src/domain/enterprise/campaigns/stateMachine.ts {#statemachine-ts}
+### src/gadget-ui/src/dashEnvelope.ts {#dashenvelope-ts}
 
-**Path**: `src/domain/enterprise/campaigns/stateMachine.ts`
+**Path**: `src/gadget-ui/src/dashEnvelope.ts`
 
-### src/domain/enterprise/campaigns/template.ts {#template-ts}
+### src/gadget-ui/src/dashboardSnapshotV1Renderer.ts {#dashboardsnapshotv1renderer-ts}
 
-**Path**: `src/domain/enterprise/campaigns/template.ts`
+**Path**: `src/gadget-ui/src/dashboardSnapshotV1Renderer.ts`
 
-### src/domain/enterprise/campaigns/types.ts {#types-ts}
+### src/gadget-ui/src/entryBundleProof.ts {#entrybundleproof-ts}
 
-**Path**: `src/domain/enterprise/campaigns/types.ts`
+**Path**: `src/gadget-ui/src/entryBundleProof.ts`
 
-### src/domain/enterprise/canonical.ts {#canonical-ts}
+### src/gadget-ui/src/entryProof.test.ts {#entryproof-test-ts}
 
-**Path**: `src/domain/enterprise/canonical.ts`
+**Path**: `src/gadget-ui/src/entryProof.test.ts`
 
-### src/domain/enterprise/capabilityTiers.ts {#capabilitytiers-ts}
+### src/gadget-ui/src/entryProof.ts {#entryproof-ts}
 
-**Path**: `src/domain/enterprise/capabilityTiers.ts`
+**Path**: `src/gadget-ui/src/entryProof.ts`
 
-### src/domain/enterprise/chainAnchor.ts {#chainanchor-ts}
+### src/gadget-ui/src/exportPayload.ts {#exportpayload-ts}
 
-**Path**: `src/domain/enterprise/chainAnchor.ts`
+**Path**: `src/gadget-ui/src/exportPayload.ts`
 
-### src/domain/enterprise/changeAttribution.ts {#changeattribution-ts}
+### src/gadget-ui/src/forgeInvoke.ts {#forgeinvoke-ts}
 
-**Path**: `src/domain/enterprise/changeAttribution.ts`
+**Path**: `src/gadget-ui/src/forgeInvoke.ts`
 
-### src/domain/enterprise/changes/changesSinceReview.ts {#changessincereview-ts}
+### src/gadget-ui/src/freshness_invariants.ts {#freshness_invariants-ts}
 
-**Path**: `src/domain/enterprise/changes/changesSinceReview.ts`
+**Path**: `src/gadget-ui/src/freshness_invariants.ts`
 
-### src/domain/enterprise/changes/display.ts {#display-ts}
+### src/gadget-ui/src/l0_snapshot_mapper.ts {#l0_snapshot_mapper-ts}
 
-**Path**: `src/domain/enterprise/changes/display.ts`
+**Path**: `src/gadget-ui/src/l0_snapshot_mapper.ts`
 
-### src/domain/enterprise/collection/admission.ts {#admission-ts}
+### src/gadget-ui/src/l0_state_merge.ts {#l0_state_merge-ts}
 
-**Path**: `src/domain/enterprise/collection/admission.ts`
+**Path**: `src/gadget-ui/src/l0_state_merge.ts`
 
-### src/domain/enterprise/collection/checkpoint.ts {#checkpoint-ts}
+### src/gadget-ui/src/legacy_flow_detector.ts {#legacy_flow_detector-ts}
 
-**Path**: `src/domain/enterprise/collection/checkpoint.ts`
+**Path**: `src/gadget-ui/src/legacy_flow_detector.ts`
 
-### src/domain/enterprise/collection/controlFlags.ts {#controlflags-ts}
+### src/gadget-ui/src/main.ts {#main-ts}
 
-**Path**: `src/domain/enterprise/collection/controlFlags.ts`
+**Path**: `src/gadget-ui/src/main.ts`
 
-### src/domain/enterprise/collection/degradation.ts {#degradation-ts}
+### src/gadget-ui/src/pingResponseParser.ts {#pingresponseparser-ts}
 
-**Path**: `src/domain/enterprise/collection/degradation.ts`
+**Path**: `src/gadget-ui/src/pingResponseParser.ts`
 
-### src/domain/enterprise/collection/firstResult.ts {#firstresult-ts}
+### src/gadget-ui/src/resizeHandler.ts {#resizehandler-ts}
 
-**Path**: `src/domain/enterprise/collection/firstResult.ts`
+**Path**: `src/gadget-ui/src/resizeHandler.ts`
 
-### src/domain/enterprise/collection/firstRun.ts {#firstrun-ts}
+### src/gadget-ui/src/runtime/ui_build_meta.ts {#ui_build_meta-ts}
 
-**Path**: `src/domain/enterprise/collection/firstRun.ts`
+**Path**: `src/gadget-ui/src/runtime/ui_build_meta.ts`
 
-### src/domain/enterprise/collection/firstRunDisclosure.ts {#firstrundisclosure-ts}
+### src/gadget-ui/src/snapshotActionModel.ts {#snapshotactionmodel-ts}
 
-**Path**: `src/domain/enterprise/collection/firstRunDisclosure.ts`
+**Path**: `src/gadget-ui/src/snapshotActionModel.ts`
 
-### src/domain/enterprise/collection/index.ts {#index-ts}
+### src/gadget-ui/src/snapshot_ui/applyExportPolicy.ts {#applyexportpolicy-ts}
 
-**Path**: `src/domain/enterprise/collection/index.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/applyExportPolicy.ts`
 
-### src/domain/enterprise/collection/installationControl.ts {#installationcontrol-ts}
+### src/gadget-ui/src/snapshot_ui/designTokens.ts {#designtokens-ts}
 
-**Path**: `src/domain/enterprise/collection/installationControl.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/designTokens.ts`
 
-### src/domain/enterprise/collection/jitter.ts {#jitter-ts}
+### src/gadget-ui/src/snapshot_ui/renderKpiTiles.ts {#renderkpitiles-ts}
 
-**Path**: `src/domain/enterprise/collection/jitter.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/renderKpiTiles.ts`
 
-### src/domain/enterprise/collection/jobGuidance.ts {#jobguidance-ts}
+### src/gadget-ui/src/snapshot_ui/renderStatusBanner.ts {#renderstatusbanner-ts}
 
-**Path**: `src/domain/enterprise/collection/jobGuidance.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/renderStatusBanner.ts`
 
-### src/domain/enterprise/collection/jobModel.ts {#jobmodel-ts}
+### src/gadget-ui/src/snapshot_ui/renderTrustSection.ts {#rendertrustsection-ts}
 
-**Path**: `src/domain/enterprise/collection/jobModel.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/renderTrustSection.ts`
 
-### src/domain/enterprise/collection/jobStateMachine.ts {#jobstatemachine-ts}
+### src/gadget-ui/src/snapshot_ui/status.ts {#status-ts}
 
-**Path**: `src/domain/enterprise/collection/jobStateMachine.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/status.ts`
 
-### src/domain/enterprise/collection/jobStore.ts {#jobstore-ts}
+### src/gadget-ui/src/snapshot_ui/statusModel.ts {#statusmodel-ts}
 
-**Path**: `src/domain/enterprise/collection/jobStore.ts`
+**Path**: `src/gadget-ui/src/snapshot_ui/statusModel.ts`
 
-### src/domain/enterprise/collection/monitoringConfigPolicy.ts {#monitoringconfigpolicy-ts}
+### src/gadget-ui/src/statusFormatter.test.ts {#statusformatter-test-ts}
 
-**Path**: `src/domain/enterprise/collection/monitoringConfigPolicy.ts`
+**Path**: `src/gadget-ui/src/statusFormatter.test.ts`
 
-### src/domain/enterprise/collection/monitoringHealth.ts {#monitoringhealth-ts}
+### src/gadget-ui/src/statusFormatter.ts {#statusformatter-ts}
 
-**Path**: `src/domain/enterprise/collection/monitoringHealth.ts`
+**Path**: `src/gadget-ui/src/statusFormatter.ts`
 
-### src/domain/enterprise/collection/planner.ts {#planner-ts}
+### src/gadget-ui/src/summaryText.ts {#summarytext-ts}
 
-**Path**: `src/domain/enterprise/collection/planner.ts`
+**Path**: `src/gadget-ui/src/summaryText.ts`
 
-### src/domain/enterprise/collection/policy.ts {#policy-ts}
+### src/gadget-ui/src/traceDiagnostics.ts {#tracediagnostics-ts}
 
-**Path**: `src/domain/enterprise/collection/policy.ts`
+**Path**: `src/gadget-ui/src/traceDiagnostics.ts`
 
-### src/domain/enterprise/collection/preflight.ts {#preflight-ts}
+### src/gadget-ui/src/truthModel.test.ts {#truthmodel-test-ts}
 
-**Path**: `src/domain/enterprise/collection/preflight.ts`
+**Path**: `src/gadget-ui/src/truthModel.test.ts`
 
-### src/domain/enterprise/collection/queueAdapter.ts {#queueadapter-ts}
+### src/gadget-ui/src/truthModel.ts {#truthmodel-ts}
 
-**Path**: `src/domain/enterprise/collection/queueAdapter.ts`
+**Path**: `src/gadget-ui/src/truthModel.ts`
 
-### src/domain/enterprise/collection/queuedAuthorisation.ts {#queuedauthorisation-ts}
+### src/gadget-ui/src/uiErrorCapture.ts {#uierrorcapture-ts}
 
-**Path**: `src/domain/enterprise/collection/queuedAuthorisation.ts`
+**Path**: `src/gadget-ui/src/uiErrorCapture.ts`
 
-### src/domain/enterprise/collection/quotaGovernor.ts {#quotagovernor-ts}
+### src/gadget-ui/src/ui_identity.ts {#ui_identity-ts}
 
-**Path**: `src/domain/enterprise/collection/quotaGovernor.ts`
+**Path**: `src/gadget-ui/src/ui_identity.ts`
 
-### src/domain/enterprise/collection/rateLimitView.ts {#ratelimitview-ts}
+### src/gadget-ui/src/utils/evidenceMetrics.ts {#evidencemetrics-ts}
 
-**Path**: `src/domain/enterprise/collection/rateLimitView.ts`
+**Path**: `src/gadget-ui/src/utils/evidenceMetrics.ts`
 
-### src/domain/enterprise/collection/retryAfter.ts {#retryafter-ts}
+### src/gadget-ui/vite.config.ts {#vite-config-ts}
 
-**Path**: `src/domain/enterprise/collection/retryAfter.ts`
+**Path**: `src/gadget-ui/vite.config.ts`
 
-### src/domain/enterprise/collection/runner.ts {#runner-ts}
+### src/governance/actionLog.ts {#actionlog-ts}
 
-**Path**: `src/domain/enterprise/collection/runner.ts`
+**Path**: `src/governance/actionLog.ts`
 
-### src/domain/enterprise/collection/scheduling.ts {#scheduling-ts}
+### src/governance/baselineVersion.ts {#baselineversion-ts}
 
-**Path**: `src/domain/enterprise/collection/scheduling.ts`
+**Path**: `src/governance/baselineVersion.ts`
 
-### src/domain/enterprise/collection/status.ts {#status-ts}
+### src/governance/driftAck.ts {#driftack-ts}
 
-**Path**: `src/domain/enterprise/collection/status.ts`
+**Path**: `src/governance/driftAck.ts`
 
-### src/domain/enterprise/collection/supportDetails.ts {#supportdetails-ts}
+### src/governance/exportPipeline.ts {#exportpipeline-ts}
 
-**Path**: `src/domain/enterprise/collection/supportDetails.ts`
+**Path**: `src/governance/exportPipeline.ts`
 
-### src/domain/enterprise/collection/timeBudget.ts {#timebudget-ts}
+### src/governance/governanceAggregator.ts {#governanceaggregator-ts}
 
-**Path**: `src/domain/enterprise/collection/timeBudget.ts`
+**Path**: `src/governance/governanceAggregator.ts`
 
-### src/domain/enterprise/contentHashV2.ts {#contenthashv2-ts}
+### src/governance/hashChain.ts {#hashchain-ts}
 
-**Path**: `src/domain/enterprise/contentHashV2.ts`
+**Path**: `src/governance/hashChain.ts`
 
-### src/domain/enterprise/decisions/authz.ts {#authz-ts}
+### src/governance/migrationGuard.ts {#migrationguard-ts}
 
-**Path**: `src/domain/enterprise/decisions/authz.ts`
+**Path**: `src/governance/migrationGuard.ts`
 
-### src/domain/enterprise/decisions/config.ts {#config-ts}
+### src/governance/rbac.ts {#rbac-ts}
 
-**Path**: `src/domain/enterprise/decisions/config.ts`
+**Path**: `src/governance/rbac.ts`
 
-### src/domain/enterprise/decisions/constants.ts {#constants-ts}
+### src/governance/reviewSeal.ts {#reviewseal-ts}
 
-**Path**: `src/domain/enterprise/decisions/constants.ts`
+**Path**: `src/governance/reviewSeal.ts`
 
-### src/domain/enterprise/decisions/derive.ts {#derive-ts}
+### src/governance/riskPosture.ts {#riskposture-ts}
 
-**Path**: `src/domain/enterprise/decisions/derive.ts`
+**Path**: `src/governance/riskPosture.ts`
 
-### src/domain/enterprise/decisions/history.ts {#history-ts}
+### src/governance/snapshotSchema.ts {#snapshotschema-ts}
 
-**Path**: `src/domain/enterprise/decisions/history.ts`
+**Path**: `src/governance/snapshotSchema.ts`
 
-### src/domain/enterprise/decisions/index.ts {#index-ts}
+### src/index.ts {#index-ts}
 
-**Path**: `src/domain/enterprise/decisions/index.ts`
+**Path**: `src/index.ts`
 
-### src/domain/enterprise/decisions/justification.ts {#justification-ts}
+### src/ingest.ts {#ingest-ts}
 
-**Path**: `src/domain/enterprise/decisions/justification.ts`
+**Path**: `src/ingest.ts`
 
-### src/domain/enterprise/decisions/ledger.ts {#ledger-ts}
+### src/ingest_timeline.ts {#ingest_timeline-ts}
 
-**Path**: `src/domain/enterprise/decisions/ledger.ts`
+**Path**: `src/ingest_timeline.ts`
 
-### src/domain/enterprise/decisions/linkEventPayload.ts {#linkeventpayload-ts}
+### src/jira_ingest.ts {#jira_ingest-ts}
 
-**Path**: `src/domain/enterprise/decisions/linkEventPayload.ts`
+**Path**: `src/jira_ingest.ts`
 
-### src/domain/enterprise/decisions/memoryStore.ts {#memorystore-ts}
+### src/jobs/v565/jobStatus.ts {#jobstatus-ts}
 
-**Path**: `src/domain/enterprise/decisions/memoryStore.ts`
+**Path**: `src/jobs/v565/jobStatus.ts`
 
-### src/domain/enterprise/decisions/payloads.ts {#payloads-ts}
+### src/jobs/v565/snapshotMasterEnqueueAdapter.ts {#snapshotmasterenqueueadapter-ts}
 
-**Path**: `src/domain/enterprise/decisions/payloads.ts`
-
-### src/domain/enterprise/decisions/ports.ts {#ports-ts}
-
-**Path**: `src/domain/enterprise/decisions/ports.ts`
+**Path**: `src/jobs/v565/snapshotMasterEnqueueAdapter.ts`
 
 
 ## Test Files
@@ -832,30 +832,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/analysis/impactScope.spec.ts {#impactscope-spec-ts}
 
 **Path**: `tests/analysis/impactScope.spec.ts`
-
-### tests/audit/silent_failures_fixtures_r77.test.ts {#silent_failures_fixtures_r77-test-ts}
-
-**Path**: `tests/audit/silent_failures_fixtures_r77.test.ts`
-
-### tests/audit_scanner/f100_audit_fail_closed.test.ts {#f100_audit_fail_closed-test-ts}
-
-**Path**: `tests/audit_scanner/f100_audit_fail_closed.test.ts`
-
-### tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts {#silent_failure_ast_ratchet_r77-test-ts}
-
-**Path**: `tests/audit_scanner/silent_failure_ast_ratchet_r77.test.ts`
-
-### tests/audit_scanner/silent_failure_catch_scan.test.ts {#silent_failure_catch_scan-test-ts}
-
-**Path**: `tests/audit_scanner/silent_failure_catch_scan.test.ts`
-
-### tests/audit_scanner/silent_failure_expanded_classes.test.ts {#silent_failure_expanded_classes-test-ts}
-
-**Path**: `tests/audit_scanner/silent_failure_expanded_classes.test.ts`
-
-### tests/audit_scanner/silent_failure_full_scope_r77.test.ts {#silent_failure_full_scope_r77-test-ts}
-
-**Path**: `tests/audit_scanner/silent_failure_full_scope_r77.test.ts`
 
 ### tests/audit_snapshot/canonical_json_stability.test.ts {#canonical_json_stability-test-ts}
 
@@ -892,6 +868,30 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### tests/backbone/backbone_l0.test.ts {#backbone_l0-test-ts}
 
 **Path**: `tests/backbone/backbone_l0.test.ts`
+
+### tests/backbone/ledger_write_wiring.spec.ts {#ledger_write_wiring-spec-ts}
+
+**Path**: `tests/backbone/ledger_write_wiring.spec.ts`
+
+### tests/backbone_build_sha.test.ts {#backbone_build_sha-test-ts}
+
+**Path**: `tests/backbone_build_sha.test.ts`
+
+### tests/backbone_fix_a_correlation_echoing.test.ts {#backbone_fix_a_correlation_echoing-test-ts}
+
+**Path**: `tests/backbone_fix_a_correlation_echoing.test.ts`
+
+### tests/backbone_fix_b_proof_panel.test.ts {#backbone_fix_b_proof_panel-test-ts}
+
+**Path**: `tests/backbone_fix_b_proof_panel.test.ts`
+
+### tests/backbone_fixes_verification.test.ts {#backbone_fixes_verification-test-ts}
+
+**Path**: `tests/backbone_fixes_verification.test.ts`
+
+### tests/backbone_layer0_handler_correlation.test.ts {#backbone_layer0_handler_correlation-test-ts}
+
+**Path**: `tests/backbone_layer0_handler_correlation.test.ts`
 
 
 ## Tools

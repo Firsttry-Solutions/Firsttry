@@ -109,8 +109,7 @@ export function viewerIssueReader(request: ViewerRequest, gov: Governed, opts: {
       return { outcome: 'OK', issues, nextCursor: typeof b.nextPageToken === 'string' && b.nextPageToken !== '' ? b.nextPageToken : null };
     },
     async getIssue(issueId, o2): Promise<IssueRead> {
-      const path = `/rest/api/3/issue/${encodeURIComponent(issueId)}?fields=${FIELDS.join(',')}&properties=${encodeURIComponent(DISCOVERY_CONVENTIONS.issuePropertyKey)}`;
-      const o = await run('issue/get', () => request(path, { method: 'GET', headers: H }));
+      const o = await run('issue/get', () => request(`/rest/api/3/issue/${encodeURIComponent(issueId)}?fields=${FIELDS.join(',')}&properties=${encodeURIComponent(DISCOVERY_CONVENTIONS.issuePropertyKey)}`, { method: 'GET', headers: H }));
       if (o.kind === 'HTTP_FAILURE' && (o.status === 404 || o.status === 403)) return { outcome: 'NOT_VISIBLE_OR_GONE' };
       if (o.kind !== 'OK') { if (o.kind === 'HTTP_FAILURE' && o.status !== 429 && o.status < 500) throw new Error(`ISSUE_HTTP_${o.status}`); return { outcome: 'UNAVAILABLE', code: unavailable(o) }; }
       return { outcome: 'VISIBLE', issue: toIssueView(o.body, o2?.light ? [] : await links(issueId)) };

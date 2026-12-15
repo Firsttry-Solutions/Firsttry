@@ -26,7 +26,7 @@ function run(o: Opts = {}) {
   fs.writeFileSync(path.join(root, 'docs/trust/access-scope-and-permissions.md'), 'Scopes: read:jira-work\n');
   const ev = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-claims-ev-'));
   fs.mkdirSync(path.join(ev, '02_claims'), { recursive: true });
-  fs.writeFileSync(path.join(ev, '02_claims/product_facts.json'), JSON.stringify({ external_url_count: 0, scopes: ['read:jira-work'], has_webtrigger: false, has_scheduled: true, storage_usage_count: 1 }));
+  fs.writeFileSync(path.join(ev, '02_claims/product_facts.json'), JSON.stringify({ external_url_count: 0, manifest_declares_external_access: false, egress_scanner: 'ok', unverified_destination_count: 0, scopes: ['read:jira-work'], has_webtrigger: false, has_scheduled: true, storage_usage_count: 1 }));
   const e = o.email === undefined ? null : o.email;
   fs.writeFileSync(path.join(ev, '02_claims/trust_doc_claims.json'), JSON.stringify({
     no_egress_security_md: 'no external', no_egress_permissions_md: 'no external', read_only_claim: 'null', retention_period: 'retention policy',
