@@ -28,7 +28,7 @@ export const MANDATORY_AUDIT_KEYS: Readonly<Record<string, string>> = Object.fre
   ft_opsAccessCancel_v1: 'OPS_ACCESS_CANCEL_REQUESTED', ft_opsAccessEnable_v1: 'OPS_ACCESS_SWITCH_ON', ft_opsAccessDisable_v1: 'OPS_ACCESS_SWITCH_OFF',
   ft_opsRecertPropose_v1: 'OPS_RECERT_PLAN_REQUESTED', ft_opsRecertApprove_v1: 'OPS_RECERT_APPROVAL_REQUESTED', ft_opsRecertExecute_v1: 'OPS_RECERT_EXECUTION_REQUESTED', ft_opsRecertVerify_v1: 'OPS_RECERT_VERIFICATION_REQUESTED', ft_opsRecertMonitor_v1: 'OPS_RECERT_MONITORING_REQUESTED',
   ft_opsRecertCancel_v1: 'OPS_RECERT_CANCEL_REQUESTED', ft_opsRecertEnable_v1: 'OPS_RECERT_SWITCH_ON', ft_opsRecertDisable_v1: 'OPS_RECERT_SWITCH_OFF',
-  ft_opsBackupExport_v1: 'OPS_BACKUP_EXPORTED', ft_opsBackupRecommend_v1: 'OPS_BACKUP_RESTORE_QUEUED', ft_opsBackupRun_v1: 'OPS_BACKUP_SNAPSHOT_REQUESTED',
+  ft_opsBackupExport_v1: 'OPS_BACKUP_EXPORTED', ft_opsBackupRecommend_v1: 'OPS_BACKUP_RESTORE_QUEUED', ft_opsBackupRun_v1: 'OPS_BACKUP_SNAPSHOT_REQUESTED', ft_opsBackupSchedule_v1: 'OPS_BACKUP_SCHEDULE_GRANTED', ft_opsBackupScheduleOff_v1: 'OPS_BACKUP_SCHEDULE_REVOKED',
   ft_opsLicenceQueue_v1: 'OPS_LICENCE_REVIEW_QUEUED', ft_opsLicenceDecide_v1: 'OPS_LICENCE_REVIEW_DECIDED',
   ft_recertObserve_v1: 'RECERT_OBSERVATION_RECORDED', ft_recertDecide_v1: 'RECERT_DECISION_RECORDED', ft_recertApproveRisk_v1: 'RECERT_RISK_APPROVED',
   // R77 item 14 POLICY ENFORCEMENT: every state-changing key (the evaluation is a pump step that changes no configuration)

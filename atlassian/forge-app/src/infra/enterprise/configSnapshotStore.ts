@@ -45,11 +45,14 @@ export type SlotClaim = { readonly status: 'CLAIMED'; readonly slot: number } | 
 export interface DiscardResult { readonly status: 'DISCARDED' | 'PUBLISHED_KEPT' | 'ERROR' | 'DISABLED'; readonly deletedKeys: number }
 export type ReadBack = { readonly ok: true; readonly header: SnapshotRecord; readonly payloads: VerifiedPayloads } | { readonly ok: false; readonly code: string; readonly detail?: string };
 export interface PurgeResult { readonly status: 'OK' | 'ERROR' | 'DISABLED'; readonly deletedSnapshots: number; readonly deletedKeys: number; readonly remaining: number; /** unpublished snapshots (no header, past the grace period) whose chunks, manifest and slot were reaped */ readonly orphanSnapshots: number; readonly orphanKeys: number }
+export interface RotateOptions { /** keep at most this many listed snapshots (the newest ones) */ readonly keep: number; /** snapshots younger than this are never rotated out (recovery points stay selectable) */ readonly minAgeMs: number; /** never rotated out: e.g. the newest SIGNED snapshot */ readonly protectIds: ReadonlySet<string> }
+export interface RotateResult { readonly status: 'OK' | 'ERROR' | 'DISABLED'; readonly rotated: number; readonly deletedKeys: number; readonly kept: number; /** snapshots over the target that could not be removed because they are protected or too young */ readonly protectedOverTarget: number }
 export interface ConfigSnapshotStore extends SnapshotStorePort, SnapshotSinkPort {
   list(scope: string): Promise<SnapshotListing>;
   /** number of snapshots written by this store instance whose listing entry could not be written (they stay loadable by id) */ unlistedSnapshots(): number;
   /** Loads the header, manifest and EVERY chunk of one snapshot and verifies all of it (see the module comment). Never partial. With `deadlineMs` (on the injected clock) a read that cannot finish in time is refused SNAPSHOT_PAYLOAD_READ_DEADLINE, never returned half-read. */ readBack(scope: string, snapshotId: string, nowMs: number, deadlineMs?: number): Promise<ReadBack>;
   /** Deletes every key of every snapshot older than the retention ceiling, then reaps orphans (see the module comment). Idempotent, bounded. */ purgeExpired(scope: string, nowMs: number): Promise<PurgeResult>;
+  /** ROTATION for repeated scheduled backups: removes the OLDEST listed snapshots beyond `keep`, never a protected one and never one younger than `minAgeMs`; deletes the same keys retention deletes (chunks, manifest, header, slot, listing entry). Idempotent. Quota is never silently exceeded: if nothing can be removed the caller still sees QUOTA_REACHED. */ rotate(scope: string, opts: RotateOptions, nowMs: number): Promise<RotateResult>;
   /** Atomically (create-only) claims one of MAX_STORED_SNAPSHOTS quota slots for `snapshotId` BEFORE any payload is written. */ reserveSlot(scope: string, snapshotId: string, nowMs: number): Promise<SlotClaim>;
   /** Rolls back an UNPUBLISHED collection: its chunks, manifest and slot. A snapshot whose header exists is never touched (PUBLISHED_KEPT). */ discard(scope: string, snapshotId: string): Promise<DiscardResult>;
 }
@@ -190,6 +193,30 @@ export function createKvConfigSnapshotStore(kv: KvStore, enabled: boolean, clock
         }
         return { status: 'OK', deletedSnapshots, deletedKeys, remaining, orphanSnapshots, orphanKeys };
       } catch { return { status: 'ERROR', deletedSnapshots, deletedKeys, remaining: 0, orphanSnapshots, orphanKeys }; }
+    },
+    async rotate(scope, opts, nowMs): Promise<RotateResult> {
+      if (!enabled) return { status: 'DISABLED', rotated: 0, deletedKeys: 0, kept: 0, protectedOverTarget: 0 };
+      if (!Number.isInteger(opts.keep) || opts.keep < 1 || opts.keep > MAX_STORED_SNAPSHOTS || !Number.isFinite(opts.minAgeMs) || opts.minAgeMs < 0) return { status: 'ERROR', rotated: 0, deletedKeys: 0, kept: 0, protectedOverTarget: 0 };
+      try {
+        const s16 = scope16(scope); const keys = await keysUnder(configSnapshotIndexPrefix(s16)); if (keys.length > 200) return { status: 'ERROR', rotated: 0, deletedKeys: 0, kept: 0, protectedOverTarget: 0 };
+        const slots = await loadSlots(s16); const rows: { key: string; id: string; at: number }[] = []; let unreadable = 0;
+        for (const k of keys) {
+          const e = await kv.get(k) as { schema?: unknown; snapshotId?: unknown; collectedAtUtc?: unknown } | null; const at = e && typeof e.collectedAtUtc === 'string' ? parseUtcIso(e.collectedAtUtc) : null; const id = e && typeof e.snapshotId === 'string' ? e.snapshotId : null;
+          if (!e || e.schema !== INDEX_SCHEMA || at === null || id === null || !/^snap_[0-9a-f]{8,64}$/.test(id)) { unreadable += 1; continue; }   // never rotated out by guesswork; it still counts
+          rows.push({ key: k, id, at });
+        }
+        rows.sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at - b.at));   // oldest first
+        let total = rows.length + unreadable; let rotated = 0, deletedKeys = 0;
+        const newestId = rows.length > 0 ? rows[rows.length - 1].id : null;   // the newest recovery point is never rotated out, whatever the caller protects
+        for (const r of rows) {
+          if (total <= opts.keep) break;
+          if (r.id === newestId || opts.protectIds.has(r.id) || nowMs - r.at < opts.minAgeMs) continue;
+          deletedKeys += await deleteSnapshotKeys(s16, r.id);
+          for (const sl of slots) if (sl.snapshotId === r.id) { await kv.delete(sl.key); deletedKeys += 1; }
+          await kv.delete(r.key); deletedKeys += 1; rotated += 1; total -= 1;
+        }
+        return { status: 'OK', rotated, deletedKeys, kept: total, protectedOverTarget: Math.max(0, total - opts.keep) };
+      } catch { return { status: 'ERROR', rotated: 0, deletedKeys: 0, kept: 0, protectedOverTarget: 0 }; }
     },
     async list(scope): Promise<SnapshotListing> {
       if (!enabled) return { status: 'DISABLED', entries: [], invalid: 0, truncated: false };

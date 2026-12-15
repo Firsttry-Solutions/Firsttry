@@ -44,7 +44,7 @@ const ROUTINE_READ_KEYS: readonly string[] = Object.freeze(Array.from(new Set<st
   'ft_verifyInventoryDocument_v1',
   // R77 OPS-JOURNEY: identification and viewing read the customer's own configuration and stored records; nothing is persisted by them
   'ft_opsJourneyCollect_v1', 'ft_opsJourneyGet_v1', 'ft_opsInboxList_v1',
-  'ft_opsRestoreCollect_v1', 'ft_opsRestoreGet_v1', 'ft_opsAccessCollect_v1', 'ft_opsAccessGet_v1', 'ft_opsRecertCollect_v1', 'ft_opsRecertGet_v1', 'ft_opsBackupCoverage_v1', 'ft_opsBackupDifferences_v1', 'ft_opsLicenceReport_v1', 'ft_opsLicenceGet_v1',
+  'ft_opsRestoreCollect_v1', 'ft_opsRestoreGet_v1', 'ft_opsAccessCollect_v1', 'ft_opsAccessGet_v1', 'ft_opsRecertCollect_v1', 'ft_opsRecertGet_v1', 'ft_opsBackupCoverage_v1', 'ft_opsBackupPoints_v1', 'ft_opsBackupDifferences_v1', 'ft_opsLicenceReport_v1', 'ft_opsLicenceGet_v1',
   'ft_recertStatus_v1',
   'ft_opsDeployCollect_v1', 'ft_opsDeployGet_v1', 'ft_opsDeployImports_v1', 'ft_opsDeployPostCheck_v1',
   // R77 item 14: viewing the policy, its newest evaluation, violations and exceptions reads stored records; nothing is persisted

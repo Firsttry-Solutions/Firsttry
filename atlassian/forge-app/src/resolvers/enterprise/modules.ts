@@ -67,7 +67,7 @@ const PERSON_ATTRIBUTED_KEYS: ReadonlySet<string> = new Set([
   'ft_opsDeployPropose_v1', 'ft_opsDeployApprove_v1', 'ft_opsDeployExecute_v1', 'ft_opsDeployVerify_v1', 'ft_opsDeployMonitor_v1', 'ft_opsDeployCancel_v1', 'ft_opsDeployEnable_v1', 'ft_opsDeployDisable_v1',
   // R77 item 14 POLICY ENFORCEMENT: define / exception request / exception approve / propose-from-violation are writes by a named administrator (Get is a read)
   'ft_policyEnforceDefine_v1', 'ft_policyEnforceExceptionRequest_v1', 'ft_policyEnforceExceptionApprove_v1', 'ft_policyEnforcePropose_v1',
-  'ft_opsBackupRecommend_v1', 'ft_opsBackupRun_v1', 'ft_opsLicenceQueue_v1', 'ft_opsLicenceDecide_v1',
+  'ft_opsBackupRecommend_v1', 'ft_opsBackupRun_v1', 'ft_opsBackupSchedule_v1', 'ft_opsBackupScheduleOff_v1', 'ft_opsLicenceQueue_v1', 'ft_opsLicenceDecide_v1',
 ]);
 /** Paid variants of free capabilities. The class becomes ADMIN_LICENSED (the registry refuses a PAID tier under the free class). */
 const FEATURE_OF_KEY: Readonly<Record<string, FeatureId>> = Object.freeze({

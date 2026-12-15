@@ -3,11 +3,14 @@
  * ENTERPRISE_SNAPSHOT_COLLECTOR and NOT WIRED in production (`deps.opsBackup` is never set by the Forge shell, so every key answers ENTERPRISE_ADAPTER_NOT_WIRED and nothing is read, written or stored):
  *
  *  ft_opsBackupCoverage_v1    ADMIN VIEW_EVIDENCE   {}                           per dataset RESTORABLE / COMPARE_ONLY / NOT_COVERED with reasons, from the static capability table and the newest snapshot (coverage, signature, trust). Free floor.
+ *  ft_opsBackupPoints_v1      ADMIN VIEW_EVIDENCE   {}                           RECOVERY-POINT SELECTION: stored snapshots (newest 10) with age, recorded provenance, completeness, the restore-age window, quota and retention, and the schedule. Evidence access.
  *  ft_opsBackupExport_v1      ADMIN EXPORT_EVIDENCE {snapshotId}                 the verified payload as a PORTABLE EVIDENCE EXPORT: restorable:false by construction, never presented as a backup. Free floor.
  *  ft_opsBackupDifferences_v1 ADMIN VIEW_EVIDENCE   {snapshotId}                 snapshot versus a FRESH read: restorable differences (object missing now AND its parent exists now, field still in the trash) versus compare-only ones.
  *  ft_opsBackupRecommend_v1   ADMIN MANAGE_REMEDIATION {snapshotId, refs?}       turns restorable differences into stored DRIFT_RESTORE recommendations that the existing restore journey (ft_opsRestorePropose_v1 {recId, snapshotId, snapshotDigest}) takes. Writes no configuration. Licence-gated.
  *  ft_opsBackupRun_v1         ADMIN COLLECT         {clientRequestId} | {intervalDays}  creates a snapshot through the existing collector with a FRESH read of the fields dataset; with intervalDays it is a no-op until the newest snapshot is older than that, and one period makes one snapshot
  *                                                                                (idempotent per period). Licence-gated. An UNATTENDED schedule needs a scheduled trigger in the manifest, which is NOT added (the shipped manifest is unchanged); today an administrator or a future trigger calls this key.
+ *  ft_opsBackupSchedule_v1   ADMIN_LICENSED MANAGE_REMEDIATION {intervalDays, keep, expiresInDays}   grants (or replaces) the installation's STANDING AUTHORISATION for unattended snapshot collection; it carries no restoration authority. Licence-gated (new paid work).
+ *  ft_opsBackupScheduleOff_v1 ADMIN VIEW_EVIDENCE {}                              revokes it at any time (free floor). The unattended tick itself is src/infra/enterprise/scheduledBackup.ts (NOT wired to a manifest: activation needs owner approval).
  * Signing: a snapshot is SIGNED only when the wiring injects a signer and a trust policy; production injects neither (no signing key exists in this repository; owner decision). Until then every snapshot is UNSIGNED_COMPARISON_ONLY, nothing is RESTORABLE, and this module says so.
  */
 import { scopeDigestOf } from '../../../domain/enterprise/auditEvent';
@@ -15,12 +18,16 @@ import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { SIGNING_ENVIRONMENT_VAR, parseSigningEnvironment } from '../../../domain/enterprise/signingEnvironment';
 import { snapshotCollectorEnabled } from '../../../domain/enterprise/writes/snapshotCollector';
 import { effectiveBackupCoverage, type LatestSnapshotFacts } from '../../../domain/enterprise/writes/backupCoverage';
+import { DEFAULT_RESTORE_SNAPSHOT_MAX_AGE_MS, parseRecord } from '../../../domain/enterprise/writes/snapshotProvenance';
+import { MAX_STORED_SNAPSHOTS } from '../../../infra/enterprise/configSnapshotStore';
+import { RESTORE_DATASETS } from './configSnapshots';
 import { buildRecommendation, isFail } from '../../../domain/enterprise/opintel/controlEngine';
 import { itemOfRecommendation, itemOk, type PresencePort } from '../../../domain/enterprise/opintel/journeyItems';
 import { createKvConfigSnapshotStore } from '../../../infra/enterprise/configSnapshotStore';
 import { createLiveFieldsSource } from '../../../infra/enterprise/liveFieldsSource';
 import type { SnapshotReadPort } from '../../../infra/enterprise/snapshotJiraSource';
 import { listRecommendations, saveRecommendationVersion } from '../../../infra/enterprise/opintelStore';
+import { grantSchedule, readSchedule, revokeSchedule } from '../../../infra/enterprise/scheduledBackup';
 import { createConfigSnapshotsModule, READ_DEADLINE_MS, type SnapshotTrust } from './configSnapshots';
 import { ADD_OPS } from '../../../domain/enterprise/opintel/journeyItems';
 import { bad, contextOf, nowUtc, ok, payloadOf, str, type Json } from './journeyKit';
@@ -83,6 +90,19 @@ export const opsBackupModule: EnterpriseResolverModule = (() => {
       return ok(call, { status: 'COVERAGE', newestSnapshot: l.facts ? { snapshotId: l.facts.snapshotId, collectedAtUtc: l.facts.collectedAtUtc, provenance: l.facts.provenance } : null, newestSnapshotState: l.state, trustSourceConfigured: trust, rows,
         summary: { RESTORABLE: rows.filter((r) => r.effective === 'RESTORABLE').length, COMPARE_ONLY: rows.filter((r) => r.effective === 'COMPARE_ONLY').length, NOT_COVERED: rows.filter((r) => r.effective === 'NOT_COVERED').length }, statement: STATEMENT });
     }),
+    ft_opsBackupPoints_v1: run([], async (_p, _w, g, call) => {
+      // RECOVERY-POINT SELECTION: the stored snapshots, newest first, with what an administrator needs to choose one. The provenance shown is the label recorded at write time (not a verification); the restore journey verifies the signature, key standing, environment and completeness again.
+      const store = storeOf(call); const scope = scopeDigestOf(g.tenantId); const now = call.deps.clock.nowMs(); const l = await store.list(scope); if (l.status !== 'OK') return bad(call, 'SNAPSHOT_STORE_UNAVAILABLE');
+      const points: Json[] = [];
+      for (const e of l.entries.slice(0, 10)) {
+        const h = await store.get(scope, e.snapshotId); const pr = h.status === 'OK' ? parseRecord(h.value) : null; const rec = pr && pr.ok ? pr.rec : null;
+        const cov = rec ? Object.fromEntries(rec.datasets.map((d) => [d.datasetId, d.coverage])) : null; const complete = cov !== null && RESTORE_DATASETS.every((d) => cov[d] === 'COMPLETE');
+        const ageMs = now - Date.parse(e.collectedAtUtc); const withinWindow = Number.isFinite(ageMs) && ageMs <= DEFAULT_RESTORE_SNAPSHOT_MAX_AGE_MS;
+        points.push({ snapshotId: e.snapshotId, collectedAtUtc: e.collectedAtUtc, ageHours: Number.isFinite(ageMs) ? Math.floor(ageMs / 3_600_000) : null, digest: e.digest, recordedProvenance: e.provenance, coverageComplete: complete, restoreWindow: !complete ? 'NOT_COMPLETE_NOT_RESTORABLE' : e.provenance !== 'SIGNED' ? 'UNSIGNED_COMPARISON_ONLY' : withinWindow ? 'WITHIN_RESTORE_AGE_LIMIT' : 'OLDER_THAN_RESTORE_AGE_LIMIT_CREATE_A_FRESH_SNAPSHOT_OR_USE_HISTORICAL_RECOVERY' });
+      }
+      const schedule = await readSchedule(call.deps.kv, g.tenantId, parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]) ?? 'staging', now);
+      return ok(call, { status: 'POINTS', points: points as unknown as Json[], stored: l.entries.length + l.invalid, quota: MAX_STORED_SNAPSHOTS, retentionCeilingDays: 90, truncated: l.truncated || l.entries.length > 10, schedule: schedule as unknown as Json, statement: STATEMENT });
+    }),
     ft_opsBackupExport_v1: run(['snapshotId'], async (p, _w, g, call) => {
       const id = str(p.snapshotId); if (!SNAP_ID.test(id)) return bad(call, 'REQUEST_INVALID', ['SNAPSHOT_ID_INVALID']);
       const now = call.deps.clock.nowMs(); const rb = await storeOf(call).readBack(scopeDigestOf(g.tenantId), id, now, now + READ_DEADLINE_MS); if ('code' in rb) return bad(call, rb.code);
@@ -124,6 +144,18 @@ export const opsBackupModule: EnterpriseResolverModule = (() => {
       }
       return ok(call, { status: 'QUEUED', created, skipped, nextStep: { key: 'ft_opsRestorePropose_v1', payload: { recId: '<recId>', snapshotId: id, snapshotDigest: d.digest }, note: 'The restore journey proposes, a different administrator approves, and the run needs a typed confirmation. Nothing has been changed.' }, statement: STATEMENT });
     }),
+    ft_opsBackupSchedule_v1: run(['intervalDays', 'keep', 'expiresInDays'], async (p, _w, g, call) => {
+      const environment = parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]); if (environment === null) return bad(call, 'SIGNING_ENVIRONMENT_UNSET');
+      const by = call.attribution && call.attribution.persistable && call.attribution.storedActor.kind === 'PSEUDONYM' ? (call.attribution.storedActor.ref as string) : null;   // the granting administrator, pseudonymous; an unattributable caller grants nothing
+      const r = await grantSchedule(call.deps.kv, { tenantId: g.tenantId, environment, intervalDays: p.intervalDays, keep: p.keep, expiresInDays: p.expiresInDays, grantedBy: by, nowMs: call.deps.clock.nowMs() });
+      if ('code' in r) return bad(call, 'REQUEST_INVALID', [r.code]);
+      return ok(call, { status: 'SCHEDULE_GRANTED', schedule: await readSchedule(call.deps.kv, g.tenantId, environment, call.deps.clock.nowMs()) as unknown as Json, note: 'Unattended collection runs as the app under this authorisation only; it never restores or changes Jira, and the restore journey still needs two administrators. Nothing runs until the owner activates the scheduled trigger.' });
+    }),
+    ft_opsBackupScheduleOff_v1: run([], async (_p, _w, g, call) => {
+      const environment = parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]); if (environment === null) return bad(call, 'SIGNING_ENVIRONMENT_UNSET');
+      if (!(await revokeSchedule(call.deps.kv, g.tenantId))) return bad(call, 'SCHEDULE_STORE_UNAVAILABLE');
+      return ok(call, { status: 'SCHEDULE_REVOKED', schedule: await readSchedule(call.deps.kv, g.tenantId, environment, call.deps.clock.nowMs()) as unknown as Json });
+    }),
     ft_opsBackupRun_v1: run(['clientRequestId', 'intervalDays'], async (p, w, g, call) => {
       const environment = parseSigningEnvironment(g.env[SIGNING_ENVIRONMENT_VAR]); if (environment === null) return bad(call, 'SIGNING_ENVIRONMENT_UNSET');
       let requestId = str(p.clientRequestId); const now = call.deps.clock.nowMs();
@@ -142,9 +174,10 @@ export const opsBackupModule: EnterpriseResolverModule = (() => {
   return {
     name: 'ops-backup-journey', resolvers,
     classification: {
-      ft_opsBackupCoverage_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_opsBackupExport_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_opsBackupDifferences_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
+      ft_opsBackupCoverage_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_opsBackupPoints_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' }, ft_opsBackupExport_v1: { class: 'ADMIN', capability: 'EXPORT_EVIDENCE' }, ft_opsBackupDifferences_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_opsBackupRecommend_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_REMEDIATION' }, ft_opsBackupRun_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_REMEDIATION' },
+      ft_opsBackupSchedule_v1: { class: 'ADMIN_LICENSED', capability: 'MANAGE_REMEDIATION' }, ft_opsBackupScheduleOff_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
     },
   };
 })();
-export const OPS_BACKUP_LAPSE_CLASS = Object.freeze({ ft_opsBackupCoverage_v1: 'FREE_FLOOR', ft_opsBackupExport_v1: 'FREE_FLOOR', ft_opsBackupDifferences_v1: 'EVIDENCE_ACCESS', ft_opsBackupRecommend_v1: 'NEW_PAID_WORK', ft_opsBackupRun_v1: 'NEW_PAID_WORK' } as const);
+export const OPS_BACKUP_LAPSE_CLASS = Object.freeze({ ft_opsBackupCoverage_v1: 'FREE_FLOOR', ft_opsBackupPoints_v1: 'EVIDENCE_ACCESS', ft_opsBackupExport_v1: 'FREE_FLOOR', ft_opsBackupDifferences_v1: 'EVIDENCE_ACCESS', ft_opsBackupRecommend_v1: 'NEW_PAID_WORK', ft_opsBackupRun_v1: 'NEW_PAID_WORK', ft_opsBackupSchedule_v1: 'NEW_PAID_WORK', ft_opsBackupScheduleOff_v1: 'FREE_FLOOR' } as const);

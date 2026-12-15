@@ -170,10 +170,13 @@ Enterprise keys with no gadget caller: **5**.
 | `ft_opsAccessPropose_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsRestoreJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsAccessVerify_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/opsRestoreJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsBackupCoverage_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | FREE_FLOOR | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_opsBackupPoints_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsBackupDifferences_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/NONE | EVIDENCE_ACCESS | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsBackupExport_v1` | ENTERPRISE | ADMIN/EXPORT_EVIDENCE/NONE | FREE_FLOOR | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsBackupRecommend_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsBackupRun_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_opsBackupSchedule_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
+| `ft_opsBackupScheduleOff_v1` | ENTERPRISE | ADMIN/VIEW_EVIDENCE/PERSON_ATTRIBUTED_WRITE | FREE_FLOOR | `governance/opsBackupJourney.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsBulkApprove_v1` | ENTERPRISE | ADMIN_LICENSED/APPROVE/PERSON_ATTRIBUTED_WRITE | CONTINUE_AUTHORISED_WORK | `governance/opsBulk.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsBulkExecute_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsBulk.ts` | - | UI_CALLED | `get-status-snapshot-fn` |
 | `ft_opsBulkPropose_v1` | ENTERPRISE | ADMIN_LICENSED/MANAGE_REMEDIATION/PERSON_ATTRIBUTED_WRITE | NEW_PAID_WORK | `governance/opsBulk.ts` | - | UI_CALLED | `get-status-snapshot-fn` |

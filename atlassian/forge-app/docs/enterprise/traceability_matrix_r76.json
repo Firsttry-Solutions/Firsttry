@@ -480,7 +480,7 @@
       },
       {
         "name": "ops-backup-journey",
-        "keyCount": 5
+        "keyCount": 8
       },
       {
         "name": "ops-licence-review",
@@ -503,7 +503,7 @@
         "keyCount": 3
       }
     ],
-    "enterpriseKeyCount": 243,
+    "enterpriseKeyCount": 246,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -706,8 +706,11 @@
       "ft_opsBackupCoverage_v1",
       "ft_opsBackupDifferences_v1",
       "ft_opsBackupExport_v1",
+      "ft_opsBackupPoints_v1",
       "ft_opsBackupRecommend_v1",
       "ft_opsBackupRun_v1",
+      "ft_opsBackupScheduleOff_v1",
+      "ft_opsBackupSchedule_v1",
       "ft_opsBulkApprove_v1",
       "ft_opsBulkExecute_v1",
       "ft_opsBulkPropose_v1",
@@ -847,10 +850,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 299,
+      "srcDomainFiles": 300,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 621,
+    "bundleSize": 623,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
