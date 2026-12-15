@@ -380,7 +380,7 @@ Rows: 6. Derived states: CANDIDATE_REACHABLE 2, DEFAULT_OFF 4.
 
 Customer problem: Evidence for auditors cannot be exported, verified offline, retained for an audit period or deleted on request with proof.
 
-Epic status in TRACEABILITY_E01_E16.md: **PARTIAL**. Missing piece there: export of a committed SHARDED run is **BLOCKED B2** (no format-4 evidence document can be built from shallow sharded datasets), pinned `it.fails`
+Epic status in TRACEABILITY_E01_E16.md: **PARTIAL**. Missing piece there: B2 delivered locally (acceptance test 03): a committed sharded run exports through the registered keys into a format 5 pack the offline verifier accepts; grants are stated NOT_EVALUATED and runs above 40 chunks per dataset are unavailable; hosted run not done
 
 Rows: 31. Derived states: CANDIDATE_REACHABLE 25, DEFAULT_OFF 2, IMPLEMENTED_UNREACHABLE 3, NOT_A_CUSTOMER_FEATURE 1.
 
@@ -435,7 +435,7 @@ Rows: 2. Derived states: CANDIDATE_REACHABLE 1, DEFAULT_OFF 1.
 
 Customer problem: Administrators and auditors have no single, honest view of governance state; composite scores would overstate certainty.
 
-Epic status in TRACEABILITY_E01_E16.md: **PARTIAL**. Missing piece there: the real campaign, decision and governance-export readers are not built (**BLOCKED B3**): the lists answer NOT AVAILABLE, never zero (pinned)
+Epic status in TRACEABILITY_E01_E16.md: **PARTIAL**. Missing piece there: B3 delivered locally (acceptance tests 03 and 06): the governance readers answer from stored records and an installation with no governance data returns an empty list, never a fabricated zero; hosted run not done
 
 Rows: 8. Derived states: CANDIDATE_REACHABLE 7, IMPLEMENTED_UNREACHABLE 1.
 

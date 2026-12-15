@@ -1071,7 +1071,7 @@
       "title": "Audit evidence management",
       "customerProblem": "Evidence for auditors cannot be exported, verified offline, retained for an audit period or deleted on request with proof.",
       "statusInE01E16Doc": "PARTIAL",
-      "missingPieceInE01E16Doc": "export of a committed SHARDED run is **BLOCKED B2** (no format-4 evidence document can be built from shallow sharded datasets), pinned `it.fails`",
+      "missingPieceInE01E16Doc": "B2 delivered locally (acceptance test 03): a committed sharded run exports through the registered keys into a format 5 pack the offline verifier accepts; grants are stated NOT_EVALUATED and runs above 40 chunks per dataset are unavailable; hosted run not done",
       "keysInE01E16Doc": "`ft_exportOpen_v1`, `ft_exportPage_v1` (paid, format 5), `ft_storageDeleteRuns_v1`, `ft_storageRunRetention_v1`, offline verifier",
       "memberRows": 31,
       "derivedStates": {
@@ -1099,7 +1099,7 @@
       "title": "Governance dashboard",
       "customerProblem": "Administrators and auditors have no single, honest view of governance state; composite scores would overstate certainty.",
       "statusInE01E16Doc": "PARTIAL",
-      "missingPieceInE01E16Doc": "the real campaign, decision and governance-export readers are not built (**BLOCKED B3**): the lists answer NOT AVAILABLE, never zero (pinned)",
+      "missingPieceInE01E16Doc": "B3 delivered locally (acceptance tests 03 and 06): the governance readers answer from stored records and an installation with no governance data returns an empty list, never a fabricated zero; hosted run not done",
       "keysInE01E16Doc": "`ft_getGovernanceDashboard_v1`; `ft_listGovernanceCampaigns_v1`, `_Decisions_v1`, `_Exceptions_v1`, `_Remediation_v1`, `_Audit_v1`",
       "memberRows": 8,
       "derivedStates": {
