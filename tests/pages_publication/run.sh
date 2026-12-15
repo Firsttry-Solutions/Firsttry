@@ -57,10 +57,10 @@ if python3 -c "import yaml" 2>/dev/null; then
   expect_fail "tools/normalize_branding.py refuses to regenerate an unverified contact" "not in docs/CONTACTS_VERIFIED.json" python3 "$WORK/nb/tools/normalize_branding.py"
 else echo "  skip - PyYAML not installed (normalize_branding guard)"; fi
 # obsolete gates no longer REQUIRE the legacy address
-mkdir -p "$WORK/vg/tools" "$WORK/vg/docs"; cp "$ROOT/tools/validate_docs_email_identity.sh" "$WORK/vg/tools/"; cp "$ROOT/docs/CONTACTS_VERIFIED.json" "$WORK/vg/docs/"
-( cd "$WORK/vg" && git init -q . && echo "# Contacts: channel being set up" > README.md && git add -A && git -c user.email=t@t -c user.name=t commit -qm x )
+mkdir -p "$WORK/vg/tools" "$WORK/vg/docs"; cp "$ROOT/tools/validate_docs_email_identity.sh" "$WORK/vg/tools/"; cp "$ROOT/docs/CONTACTS_VERIFIED.json" "$WORK/vg/docs/"; cp "$ROOT/docs/public-docs-allowlist.json" "$WORK/vg/docs/"
+( cd "$WORK/vg" && git init -q . && echo "# Contacts: channel being set up" > docs/privacy.md && git add -A && git -c user.email=t@t -c user.name=t commit -qm x )
 expect_pass "validate_docs_email_identity passes with NO legacy address present" bash -c "cd '$WORK/vg' && bash tools/validate_docs_email_identity.sh"
-( cd "$WORK/vg" && echo "Mail contact@firsttry.run" >> README.md && git add -A && git -c user.email=t@t -c user.name=t commit -qm y )
+( cd "$WORK/vg" && echo "Mail contact@firsttry.run" >> docs/privacy.md && git add -A && git -c user.email=t@t -c user.name=t commit -qm y )
 expect_fail "validate_docs_email_identity rejects the legacy address (formerly REQUIRED)" "FAIL DOC EMAIL IDENTITY" bash -c "cd '$WORK/vg' && bash tools/validate_docs_email_identity.sh"
 
 echo "== 2. generated output equals the authoritative source"
@@ -68,7 +68,7 @@ F=$(fresh); echo "<!-- hand edit -->" >> "$F/site/index.html"
 expect_fail "hand-tampered site/index.html -> byte-equality gate fails" "not byte-identical" bash "$F/tools/build_pages.sh" --check
 F=$(fresh); echo "x" > "$F/site/extra.html"
 expect_fail "extra hand-added file in site/ -> fails" "not byte-identical" bash "$F/tools/build_pages.sh" --check
-F=$(fresh); rm "$F/site/trust/security-overview.html"
+F=$(fresh); rm "$F/site/trust/data-flow.html"
 expect_fail "file deleted from site/ -> fails" "not byte-identical" bash "$F/tools/build_pages.sh" --check
 F=$(fresh); append "$F/atlassian/forge-app/docs/operations/SLA.md" "Harmless new sentence."
 expect_fail "source changed but site/ not regenerated -> fails" "not byte-identical" bash "$F/tools/build_pages.sh" --check
@@ -76,34 +76,34 @@ expect_pass "after regenerating site/ the same fixture passes" bash -c "bash '$F
 
 echo "== 3. competing workflows cannot overwrite the publication (static workflow lint)"
 lint() { # $1 = workflows dir ; exactly one file may publish
-  local d="$1" n; n=$(grep -lE 'deploy-pages|upload-pages-artifact|pages:[[:space:]]*write|id-token:[[:space:]]*write' "$d"/* 2>/dev/null | wc -l)
+  local d="$1" n; n=$(for f in "$d"/*; do grep -vE '^[[:space:]]*#' "$f" | grep -qE 'deploy-pages|upload-pages-artifact|pages:[[:space:]]*write|id-token:[[:space:]]*write' && echo "$f"; done | wc -l)
   [ "$n" -eq 1 ] || { echo "workflow lint: $n files publish (want exactly 1)"; return 1; }
-  [ -n "$(grep -lE 'deploy-pages' "$d"/docs.yml)" ] || { echo "workflow lint: docs.yml is not the deployer"; return 1; }
-  grep -qE '^[[:space:]]*group:[[:space:]]*pages[[:space:]]*$' "$d/docs.yml" || { echo "workflow lint: docs.yml concurrency group is not 'pages'"; return 1; }
-  grep -qE 'cancel-in-progress:[[:space:]]*false' "$d/docs.yml" || { echo "workflow lint: cancel-in-progress must be false"; return 1; }
-  grep -qE 'name:[[:space:]]*github-pages' "$d/docs.yml" || { echo "workflow lint: environment github-pages missing"; return 1; }
-  grep -qE "if:[[:space:]]*github\.ref == 'refs/heads/main'" "$d/docs.yml" || { echo "workflow lint: deploy job lacks the main-branch guard"; return 1; }
-  ! grep -q 'continue-on-error' "$d/docs.yml" "$d/pages-validate.yml" || { echo "workflow lint: continue-on-error is not allowed in publication workflows"; return 1; }
+  [ -n "$(grep -vE '^[[:space:]]*#' "$d"/deploy-pages.yml | grep -E 'deploy-pages')" ] || { echo "workflow lint: deploy-pages.yml is not the deployer"; return 1; }
+  grep -qE '^[[:space:]]*group:[[:space:]]*"?pages"?[[:space:]]*$' "$d/deploy-pages.yml" || { echo "workflow lint: deploy-pages.yml concurrency group is not 'pages'"; return 1; }
+  grep -qE 'cancel-in-progress:[[:space:]]*false' "$d/deploy-pages.yml" || { echo "workflow lint: cancel-in-progress must be false"; return 1; }
+  grep -qE 'name:[[:space:]]*github-pages' "$d/deploy-pages.yml" || { echo "workflow lint: environment github-pages missing"; return 1; }
+  grep -qE "if:[[:space:]]*github\.ref == 'refs/heads/main'" "$d/deploy-pages.yml" || { echo "workflow lint: deploy job lacks the main-branch guard"; return 1; }
+  ! grep -q 'continue-on-error' "$d/deploy-pages.yml" "$d/pages-validate.yml" || { echo "workflow lint: continue-on-error is not allowed in publication workflows"; return 1; }
   grep -q 'enterprise_docs_gate.sh' "$ROOT/tools/pages_source_gates.sh" || { echo "workflow lint: enterprise_docs_gate not in the shared blocking gate list"; return 1; }
-  ! grep -qE '^[[:space:]]*pull_request' "$d/docs.yml" || { echo "workflow lint: deployer must not run on pull_request"; return 1; }
-  local f; for f in "$d"/*; do [ "$(basename "$f")" = docs.yml ] && continue
+  ! grep -qE '^[[:space:]]*pull_request' "$d/deploy-pages.yml" || { echo "workflow lint: deployer must not run on pull_request"; return 1; }
+  local f; for f in "$d"/*; do [ "$(basename "$f")" = deploy-pages.yml ] && continue
     if grep -qE '(pages|id-token|contents|actions|packages|pull-requests|issues|checks|deployments):[[:space:]]*write' "$f"; then
       grep -qE 'pages:[[:space:]]*write|id-token:[[:space:]]*write' "$f" && { echo "workflow lint: $(basename "$f") has pages/id-token write"; return 1; }
     fi; done
   return 0
 }
-expect_pass "exactly one workflow (docs.yml) publishes; concurrency/env/trigger shape correct" lint "$ROOT/.github/workflows"
+expect_pass "exactly one workflow (deploy-pages.yml) publishes; concurrency/env/trigger shape correct" lint "$ROOT/.github/workflows"
 rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"
 printf '      - uses: actions/deploy-pages@v4\n' >> "$WORK/wf/ci-core.yml"
 expect_fail "MUTATION: deploy-pages added to a second workflow -> lint fails" "2 files publish|files publish" lint "$WORK/wf"
 rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"
 sed -i 's/^  contents: read$/  contents: read\n  pages: write/' "$WORK/wf/pages-validate.yml"
 expect_fail "MUTATION: pages: write granted to the validation workflow -> lint fails" "files publish" lint "$WORK/wf"
-rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"; sed -i 's/cancel-in-progress: false/cancel-in-progress: true/' "$WORK/wf/docs.yml"
+rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"; sed -i 's/cancel-in-progress: false/cancel-in-progress: true/' "$WORK/wf/deploy-pages.yml"
 expect_fail "MUTATION: deployer cancel-in-progress true -> lint fails" "cancel-in-progress" lint "$WORK/wf"
-rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"; cp "$ROOT/.github/workflows/docs.yml" "$WORK/wf/staticc.yml.disabled"
+rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"; cp "$ROOT/.github/workflows/deploy-pages.yml" "$WORK/wf/staticc.yml.disabled"
 expect_fail "MUTATION: a disabled copy of a deployer is still caught" "files publish" lint "$WORK/wf"
-rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"; sed -i "/if: github.ref == 'refs\/heads\/main'/d" "$WORK/wf/docs.yml"
+rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"; sed -i "/if: github.ref == 'refs\/heads\/main'/d" "$WORK/wf/deploy-pages.yml"
 expect_fail "MUTATION: deploy job without the main-branch guard -> lint fails" "main-branch guard" lint "$WORK/wf"
 rm -rf "$WORK/wf"; cp -a "$ROOT/.github/workflows" "$WORK/wf"; sed -i 's/^    steps:$/    continue-on-error: true\n    steps:/' "$WORK/wf/pages-validate.yml"
 expect_fail "MUTATION: continue-on-error added to a publication workflow -> lint fails" "continue-on-error" lint "$WORK/wf"
@@ -133,19 +133,22 @@ F=$(fresh); append "$F/atlassian/forge-app/docs/trust/SECURITY_CONTACT.md" "[mai
 expect_fail "unverified mailto: link -> rejected" "UNVERIFIED_(MAILTO|CONTACT)" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 python3 - "$F/docs/CONTACTS_VERIFIED.json" <<'PY'
 import json,sys; p=sys.argv[1]; d=json.load(open(p))
-d['verified_contacts']=[{"address":"contactus@opsiq.solutions","verified_by":"owner","verified_at":"2026-01-01","inbound_test":"","outbound_test":"msg-123","evidence_ref":"PRIVATE/ev-1"}]
+d['verified_contacts']=d.get('verified_contacts',[])+[{"address":"contactus@opsiq.solutions","verified_by":"owner","verified_at":"2026-01-01","inbound_test":"","outbound_test":"msg-123","evidence_ref":"PRIVATE/ev-1"}]
 json.dump(d,open(p,'w'))
 PY
 expect_fail "allowlist entry with an empty inbound_test is itself invalid -> rejected" "ALLOWLIST_ENTRY" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 python3 - "$F/docs/CONTACTS_VERIFIED.json" <<'PY'
-import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['verified_contacts'][0]['inbound_test']='msg-122'; json.dump(d,open(p,'w'))
+import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['verified_contacts'][-1]['inbound_test']='msg-122'; json.dump(d,open(p,'w'))
 PY
 expect_pass "same contact WITH a complete verified allowlist entry -> accepted" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 python3 - "$F/docs/CONTACTS_VERIFIED.json" <<'PY'
-import json,sys; p=sys.argv[1]; d=json.load(open(p)); del d['verified_contacts'][0]['evidence_ref']; json.dump(d,open(p,'w'))
+import json,sys; p=sys.argv[1]; d=json.load(open(p)); del d['verified_contacts'][-1]['evidence_ref']; json.dump(d,open(p,'w'))
 PY
 expect_fail "allowlist entry missing evidence_ref -> rejected" "ALLOWLIST_ENTRY.*evidence_ref" bash "$F/tools/build_pages.sh" --out "$WORK/o"
-F=$(fresh); sed -i 's/Contact channel being set up/Contact us/' "$F/atlassian/forge-app/tools/build_trust_portal.mjs"
+F=$(fresh); python3 - "$F/docs/CONTACTS_VERIFIED.json" <<'PY'
+import json,sys; p=sys.argv[1]; d=json.load(open(p)); d['verified_contacts']=[]; json.dump(d,open(p,'w'))
+PY
+sed -i 's/Contact channel being set up/Contact us/' "$F/atlassian/forge-app/tools/build_trust_portal.mjs"
 expect_fail "empty allowlist and index lacks 'Contact channel being set up' -> rejected" "STATE_TEXT_MISSING" bash "$F/tools/build_pages.sh" --out "$WORK/o"
 
 echo "== 6. internal owner placeholders cannot enter public output"
