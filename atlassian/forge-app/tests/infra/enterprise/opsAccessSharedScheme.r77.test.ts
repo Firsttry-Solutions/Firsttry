@@ -50,3 +50,32 @@ describe('shared permission scheme: complete affected-project analysis before an
     expect(removalPathAllowed('DELETE', '/rest/api/3/project/ABC/permissionscheme')).toBe(false); expect(removalPathAllowed('GET', '/rest/api/3/project/search?startAt=0&maxResults=500')).toBe(false); expect(removalPathAllowed('GET', '/rest/api/3/project/abc/permissionscheme')).toBe(false);
   });
 });
+
+describe('project-search pagination: complete or unknown (same controls as the live-field reads)', () => {
+  type Pg = { startAt: number; maxResults: number; total?: number; isLast: unknown; values: { key: string }[] };
+  const KEYS = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'];
+  /** a scripted project-search server: `cap` rows per page, `mutate` may corrupt a page */
+  const pager = (cap: number, mutate: (pg: Pg, st: number) => Pg = (x) => x) => (c: { path: string }) => {
+    const m = c.path.match(/^\/rest\/api\/3\/project\/search\?startAt=([0-9]+)&maxResults=([0-9]+)$/); if (!m) return undefined; const st = Number(m[1]); const vs = KEYS.slice(st, st + cap);
+    return { status: 200, body: mutate({ startAt: st, maxResults: cap, total: KEYS.length, isLast: st + vs.length >= KEYS.length, values: vs.map((key) => ({ key })) }, st) };
+  };
+  async function propose(script: (c: any) => any) {
+    const w = restoreWorld(); for (const k of KEYS) w.jira.addProject(k, '10000'); w.jira.script = script;
+    const rec = await w.seed('ACCESS_NARROW', 'NARROW_ACCESS', GRANT_CHANGE); return { w, p: await inv(w, 'Propose', { recId: rec.recId, acknowledgeEffects: EFF }) };
+  }
+  const refused = (p: any) => { expect(p.ok).toBe(false); expect(JSON.stringify(p)).toContain('AFFECTED_PROJECTS_UNKNOWN'); };
+  it('baseline: a well-formed multi-page answer is complete', async () => { const { p } = await propose(pager(2)); expect(p.ok, JSON.stringify(p)).toBe(true); expect(JSON.stringify(p.data.view)).toContain('EEE'); });
+  it('a server that returns fewer rows than asked: the next page starts after the rows actually received (no project skipped)', async () => {
+    const { p } = await propose(pager(2)); expect(p.ok, JSON.stringify(p)).toBe(true); for (const k of KEYS) expect(JSON.stringify(p.data.view)).toContain(k);
+  });
+  it('a page that echoes a different startAt is refused', async () => { refused((await propose(pager(2, (pg, st) => (st === 2 ? { ...pg, startAt: 0 } : pg)))).p); });
+  it('an empty page that does not claim to be the last is refused', async () => { refused((await propose(pager(2, (pg, st) => (st === 2 ? { ...pg, values: [], isLast: false } : pg)))).p); });
+  it('a project repeated across pages is refused', async () => { refused((await propose(pager(2, (pg, st) => (st === 2 ? { ...pg, values: [{ key: 'BBB' }, { key: 'CCC' }] } : pg)))).p); });
+  it('a page larger than the page size that was requested is refused', async () => { refused((await propose(pager(2, (pg, st) => (st === 0 ? { ...pg, values: Array.from({ length: 51 }, (_, i) => ({ key: `X${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}` })), isLast: false, total: 99 } : pg)))).p); });
+  it('a final page that leaves the total unmet is refused (incomplete coverage)', async () => { refused((await propose(pager(2, (pg, st) => (st === 4 ? { ...pg, total: 9 } : pg)))).p); });
+  it('a last page that claims isLast while the total says more remain is refused', async () => { refused((await propose(pager(2, (pg, st) => (st === 0 ? { ...pg, isLast: true } : pg)))).p); });
+  it('a page that reports the last page but lies low on total is refused', async () => { refused((await propose(pager(2, (pg) => ({ ...pg, total: 2 })))).p); });
+  it('isLast that is not a boolean is refused', async () => { refused((await propose(pager(2, (pg) => ({ ...pg, isLast: 'true' })))).p); });
+  it('a malformed project entry is refused', async () => { refused((await propose(pager(2, (pg, st) => (st === 0 ? { ...pg, values: [{ key: 'aaa' }, { key: 'BBB' }] } : pg)))).p); });
+  it('a non-advancing endless server is refused rather than looping', async () => { const r = await propose(pager(2, (pg) => ({ ...pg, isLast: false, values: [{ key: 'AAA' }] }))); refused(r.p); });
+});

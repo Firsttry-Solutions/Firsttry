@@ -43,7 +43,7 @@ export const REMOVAL_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'EFFECTIVE_ACCESS_NOT_COMPUTED', status: 'UNKNOWN', source: null, text: 'Who loses access is NOT computed: group membership, nested groups and role inheritance are not read. The projects that use the scheme ARE read live and recorded in the plan (a change of that set after approval refuses the run); treat the blast radius as every one of those projects and every current member of the holder.' },
   { code: 'NOT_UNIVERSALLY_REVERSIBLE', status: 'VERIFIED', source: 'CODE', text: 'The compensating action is re-adding the exact recorded grant or group actor as a new governed plan, where that capability is enabled. It restores that grant only; it does not restore anything that changed because of the removal, and it is never run automatically.' },
   { code: 'CURRENT_AUTHORISATION_RECORDED', status: 'VERIFIED', source: 'CODE', text: 'The acting administrator\'s present right was read before this plan was made and is read again before it runs; a change refuses the run.' },
-  ...PERMISSION_EFFECTS.filter((e) => e.code !== 'NOT_A_BACKUP').map((e) => ({ ...e, code: `C5_${e.code}` })),
+  ...PERMISSION_EFFECTS.filter((e) => e.code !== 'NOT_A_BACKUP' && e.code !== 'PROJECTS_USING_SCHEME').map((e) => ({ ...e, code: `C5_${e.code}` })),
   ...ROLE_EFFECTS.filter((e) => e.code !== 'NOT_A_BACKUP').map((e) => ({ ...e, code: `C6_${e.code}` })),
   { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry holds no copy of the scheme or the role; the plan holds the one object it removes.' },
 ] as const);

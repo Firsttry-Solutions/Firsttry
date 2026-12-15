@@ -77,13 +77,21 @@ export function createJiraAccessRemovalAdapter(deps: RemovalAdapterDeps): Remova
   const scheme: SchemeProjectsPort = {
     async projectsUsing(schemeId) {
       if (!SCHEME.test(schemeId)) return { status: 'ERROR', transient: false, detail: 'SCHEME_ID_INVALID' };
-      const keys: string[] = [];
-      for (let start = 0; ; start += 50) {
-        let r: JiraResponse; try { r = await send('GET', `/rest/api/3/project/search?startAt=${start}&maxResults=50`); } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
+      const keys: string[] = []; const seen = new Set<string>(); const PAGE = 50; const INCOMPLETE: PortOutcome<never> = { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' };
+      // Complete-or-unknown (same controls as liveFieldsSource): every page must echo the startAt asked for, never exceed the page size asked for, never be empty before the last page, never repeat a project, and the last page must agree with `total`. The next page starts after the rows actually received.
+      for (let start = 0, pages = 0; ; pages++) {
+        if (pages > MAX_SCHEME_PROJECT_PROBES + 1) return INCOMPLETE;   // hard stop: cannot loop on a server that does not advance
+        let r: JiraResponse; try { r = await send('GET', `/rest/api/3/project/search?startAt=${start}&maxResults=${PAGE}`); } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
         const f = classify(r, deps.nowMs); if (f) return f;
-        let b: { values?: { key?: unknown }[]; isLast?: unknown } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
-        if (!b || !Array.isArray(b.values) || typeof b.isLast !== 'boolean' || !b.values.every((v) => v && typeof v.key === 'string' && KEY.test(v.key))) return { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' };
-        keys.push(...b.values.map((v) => String(v.key))); if (keys.length > MAX_SCHEME_PROJECT_PROBES) return { status: 'ERROR', transient: false, detail: 'TOO_MANY_PROJECTS_TO_PROBE' };
+        let b: { values?: { key?: unknown }[]; isLast?: unknown; startAt?: unknown; maxResults?: unknown; total?: unknown } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
+        if (!b || !Array.isArray(b.values) || typeof b.isLast !== 'boolean' || !b.values.every((v) => v && typeof v.key === 'string' && KEY.test(v.key))) return INCOMPLETE;
+        if (b.startAt !== start) return INCOMPLETE;                                   // the page is not the one asked for
+        if (b.values.length > PAGE) return INCOMPLETE;                                 // more rows than asked for: contradictory metadata
+        if (b.values.length === 0 && !b.isLast) return INCOMPLETE;                    // an empty page before the end: cannot advance
+        for (const v of b.values) { const k = String(v.key); if (seen.has(k)) return INCOMPLETE; seen.add(k); keys.push(k); }
+        if (keys.length > MAX_SCHEME_PROJECT_PROBES) return { status: 'ERROR', transient: false, detail: 'TOO_MANY_PROJECTS_TO_PROBE' };
+        start += b.values.length;
+        if (b.total !== undefined && (typeof b.total !== 'number' || !Number.isInteger(b.total) || b.total < start || (b.isLast && b.total !== start) || (!b.isLast && b.total === start))) return INCOMPLETE;
         if (b.isLast) break;
       }
       const using: string[] = [];
