@@ -54,18 +54,22 @@ export function composeOpsWiring(i: ComposeInput): ComposedSlots {
   const wiring = <R extends { readonly proposer?: unknown }>(store: { get(scope: string, id: string): Promise<{ record: R } | null> }, sw: { enabled(): Promise<boolean>; set(on: boolean, at: number): Promise<boolean> }) => ({
     killSwitchAllows: () => sw.enabled(), setSwitch: (on: boolean) => sw.set(on, nowMs()), proposerOf: async (id: string) => ((await store.get('', id))?.record.proposer ?? null) as { readonly kind: string; readonly ref?: string } | null,
   });
+  // ONE snapshot trust source for both halves (backup collects/verifies, restore verifies again before it plans). The injected test seam wins; otherwise the owner-supplied FT_SNAPSHOT_POLICY_JSON; with neither, NO trust policy exists (backup: comparison-only, TRUST_SOURCE_NOT_CONFIGURED) and the restore side gets the default-deny policy (no trusted fingerprint, nothing verifies). The policy is never widened here.
+  const envPolicy = () => { const p = resolveSnapshotPolicy(env()); return p.trustedFingerprints.length > 0 ? p : null; };
+  const snapshotTrust = (): SnapshotTrust => { const t = i.snapshotTrust?.(); return t ? { ...t, policy: t.policy ?? envPolicy() } : { policy: envPolicy() }; };
+  const restorePolicy = () => snapshotTrust().policy ?? resolveSnapshotPolicy(env());
   const restoreAdapter = (sw: { enabled(): Promise<boolean> }) => createJiraConfigRestoreAdapter({ transport: i.transport, nowMs, allowWrites: () => sw.enabled(), readPolicy: restoreAccessPolicyProvider(env) });
   return {
     writeRestore: { store: restoreFieldStore, port: () => restoreAdapter(swRestoreField).fields, ...wiring(restoreFieldStore, swRestoreField) },
     ...(taskPort ? { writeCreateTask: { store: taskStore, port: taskPort, ...wiring(taskStore, swTask) } } : {}),
     opsJourney: { restoreRecords, store: cleanupStore, port: () => createJourneyPort({ transport: i.transport, nowMs, allowWrites: () => swCleanup.enabled() }), killSwitchAllows: () => swCleanup.enabled(), setSwitch: (on: boolean) => swCleanup.set(on, nowMs()), proposerOf: async (id: string) => (await cleanupStore.get('', id))?.record.proposer ?? null },
-    opsRestore: { store: restoreStore, port: () => { const a = restoreAdapter(swRestore); return { fields: a.fields, permissions: a.permissions, roles: a.roles, access: a.access, snapshots: createKvConfigSnapshotStore(kv, configSnapshotStoreEnabled(env()), nowMs), snapshotPolicy: resolveSnapshotPolicy(env()) }; }, ...wiring(restoreStore, swRestore) },
+    opsRestore: { store: restoreStore, port: () => { const a = restoreAdapter(swRestore); return { fields: a.fields, permissions: a.permissions, roles: a.roles, access: a.access, snapshots: createKvConfigSnapshotStore(kv, configSnapshotStoreEnabled(env()), nowMs), snapshotPolicy: restorePolicy() }; }, ...wiring(restoreStore, swRestore) },
     opsAccess: { store: accessStore, port: () => { const a = createJiraAccessRemovalAdapter({ transport: i.removalTransport, nowMs, allowWrites: () => swAccess.enabled() }); return { permissions: a.permissions, roles: a.roles, scheme: a.scheme, access: a.access }; }, ...wiring(accessStore, swAccess) },
     opsDeploy: { store: deployStore, port: () => { const a = restoreAdapter(swDeploy); const source = resolveDeploySource(env(), imports); return { permissions: a.permissions, roles: a.roles, access: a.access, ...(source ? { source } : {}) }; }, ...wiring(deployStore, swDeploy) },
     opsDeployImport: { store: imports, config: () => resolveDeployImportConfig(env()) },
     // Backup and recovery entry (R77 OPS-BACKUP): coverage, fresh snapshot, differences and DRIFT_RESTORE recommendations over the EXISTING collector/verifier/restore journey. Wired only when the overlay supplies the read port; each key is also gated by
     // ENTERPRISE_SNAPSHOT_COLLECTOR (default OFF). Without a trust configuration snapshots are comparison-only; the restore itself is the opsRestore journey above (own flag, switch, approval).
-    ...(i.snapshotReadPort ? { opsBackup: { readPort: i.snapshotReadPort, trust: i.snapshotTrust ? () => i.snapshotTrust!() : () => ({ policy: null }), presence: () => { const a = restoreAdapter(swRestore); return { fields: a.fields, permissions: a.permissions, roles: a.roles }; } } } : {}),
+    ...(i.snapshotReadPort ? { opsBackup: { readPort: i.snapshotReadPort, trust: snapshotTrust, presence: () => { const a = restoreAdapter(swRestore); return { fields: a.fields, permissions: a.permissions, roles: a.roles }; } } } : {}),
     // Licence review (R77): measured inactive-account report + review-only queue over stored collections; default OFF behind ENTERPRISE_OPS_LICENCE (exactly 'true'); no scope, no write, no saving claimed.
     ...(opsLicenceWiringFor(env()) ? { opsLicence: opsLicenceWiringFor(env()) } : {}),
     ...composeRecertWiring({ kv, removalTransport: i.removalTransport, nowMs, ...(i.runSource ? { runSource: i.runSource } : {}) }),
