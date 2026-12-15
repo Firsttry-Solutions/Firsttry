@@ -34,7 +34,9 @@ const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generated
 const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: at(c) });
 
 /** What an injected trust configuration provides. Production provides NONE of it. */
-export interface SnapshotTrust { readonly policy: SnapshotPolicy | null; readonly signer?: { readonly seedHex: string; readonly generation: number } }
+/** The signer of one collection: an injected fixed signer, else the provider's decision, else none (unsigned). */
+export const signerOf = async (t: SnapshotTrust): Promise<SnapshotTrust['signer']> => t.signer ?? (t.signerProvider ? (await t.signerProvider()).signer : undefined);
+export interface SnapshotTrust { readonly policy: SnapshotPolicy | null; readonly signer?: { readonly seedHex: string; readonly generation: number }; /** Runtime-compatible signer source (default-deny; infra/snapshotSignerProvider). Consulted only when no fixed signer is injected. */ readonly signerProvider?: () => Promise<{ readonly signer: { readonly seedHex: string; readonly generation: number } | undefined }> }
 export interface ConfigSnapshotDeps {
   readonly readPort: () => SnapshotReadPort; readonly trust: (call: EnterpriseCall) => SnapshotTrust;
   /** Optional sources consulted BEFORE the saved-inventory and extended sources (R77 OPS-BACKUP: a fresh read of the fields dataset). The production module passes none. */
@@ -107,7 +109,7 @@ export function createConfigSnapshotsModule(deps: ConfigSnapshotDeps): Enterpris
       if (!Array.isArray(p.datasets) || p.datasets.length === 0 || p.datasets.length > COLLECTABLE_DATASETS.length || !p.datasets.every((d) => typeof d === 'string' && COLLECTABLE_DATASETS.includes(d))) return bad(call, 'REQUEST_INVALID', ['DATASETS_INVALID']);
       datasets = [...new Set(p.datasets as string[])];
     }
-    const out = await collectSnapshotCore({ kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), tenantId: g.tenantId, env: g.env, requestId: p.clientRequestId, datasets, readPort: deps.readPort, signer: deps.trust(call).signer, liveSources: (d) => deps.liveSources?.(call, d) ?? [] });
+    const out = await collectSnapshotCore({ kv: call.deps.kv, nowMs: () => call.deps.clock.nowMs(), tenantId: g.tenantId, env: g.env, requestId: p.clientRequestId, datasets, readPort: deps.readPort, signer: await signerOf(deps.trust(call)), liveSources: (d) => deps.liveSources?.(call, d) ?? [] });
     return 'code' in out ? bad(call, out.code, out.detail) : ok(call, out.data);
   };
 

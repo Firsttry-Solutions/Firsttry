@@ -30,11 +30,14 @@ import { composeRecertWiring } from '../ops-recert/recert';
 import { opsLicenceWiringFor } from '../ops-licence/opsLicenceFlag';
 import type { RunSource } from '../../src/infra/enterprise/opintelRecert';
 import type { SnapshotReadPort } from '../../src/infra/enterprise/snapshotJiraSource';
+import { createSnapshotSignerProvider } from '../../src/infra/enterprise/snapshotSignerProvider';
+import type { SecretPort } from '../../src/infra/enterprise/installSecret';
+import type { RandomPort } from '../../src/infra/enterprise/sealer';
 import type { SnapshotTrust } from '../../src/resolvers/enterprise/modules/configSnapshots';
 
 /** Switch scopes: one independent kill switch per capability. */
 export const SWITCH_SCOPES = Object.freeze({ cleanup: 'TRASH_FIELD', restoreField: 'RESTORE_FIELD', createTask: 'CREATE_TASK', restore: 'CONFIG_RESTORE', access: 'ACCESS_REMOVAL', deploy: 'TARGET_CHANGE' } as const);
-export interface ComposeInput { readonly kv: KvStore; readonly env: () => Record<string, string | undefined>; readonly transport: JiraTransport; readonly removalTransport: RemovalTransport; readonly nowMs: () => number; /** The create-task Jira port (WC-C1, the reduced-scope write-create-task-min variant). Supplied by the staged overlay; absent = the slot is not wired and every ft_writeCreateTask key answers not-wired. */ readonly snapshotReadPort?: () => SnapshotReadPort; /** Snapshot trust configuration (policy + signer). Absent = NONE: every snapshot is UNSIGNED_COMPARISON_ONLY and nothing is RESTORABLE (production injects none; owner decision). */ readonly snapshotTrust?: () => SnapshotTrust; readonly taskPort?: () => TaskWritePort; /** Test seam of the recertification data source (the committed deep run); the staged overlay leaves it absent (the shipped source). */ readonly runSource?: RunSource }
+export interface ComposeInput { readonly kv: KvStore; readonly env: () => Record<string, string | undefined>; readonly transport: JiraTransport; readonly removalTransport: RemovalTransport; readonly nowMs: () => number; /** The create-task Jira port (WC-C1, the reduced-scope write-create-task-min variant). Supplied by the staged overlay; absent = the slot is not wired and every ft_writeCreateTask key answers not-wired. */ readonly snapshotReadPort?: () => SnapshotReadPort; /** Snapshot trust configuration (policy + signer). Absent = NONE: every snapshot is UNSIGNED_COMPARISON_ONLY and nothing is RESTORABLE (production injects none; owner decision). */ readonly snapshotTrust?: () => SnapshotTrust; /** Secret storage + random source for the snapshot signer provider (the existing per-installation key store). Absent = no provider = unsigned. */ readonly snapshotSigning?: { readonly secrets: SecretPort; readonly random: RandomPort }; readonly taskPort?: () => TaskWritePort; /** Test seam of the recertification data source (the committed deep run); the staged overlay leaves it absent (the shipped source). */ readonly runSource?: RunSource }
 export type ComposedSlots = Pick<EnterpriseDeps, 'writeRestore' | 'writeCreateTask' | 'opsJourney' | 'opsRestore' | 'opsAccess' | 'opsDeploy' | 'opsDeployImport' | 'opsRecert' | 'opsLicence' | 'opsBackup'>;
 
 export function composeOpsWiring(i: ComposeInput): ComposedSlots {
@@ -56,7 +59,9 @@ export function composeOpsWiring(i: ComposeInput): ComposedSlots {
   });
   // ONE snapshot trust source for both halves (backup collects/verifies, restore verifies again before it plans). The injected test seam wins; otherwise the owner-supplied FT_SNAPSHOT_POLICY_JSON; with neither, NO trust policy exists (backup: comparison-only, TRUST_SOURCE_NOT_CONFIGURED) and the restore side gets the default-deny policy (no trusted fingerprint, nothing verifies). The policy is never widened here.
   const envPolicy = () => { const p = resolveSnapshotPolicy(env()); return p.trustedFingerprints.length > 0 ? p : null; };
-  const snapshotTrust = (): SnapshotTrust => { const t = i.snapshotTrust?.(); return t ? { ...t, policy: t.policy ?? envPolicy() } : { policy: envPolicy() }; };
+  const signerProvider = i.snapshotSigning ? createSnapshotSignerProvider({ secrets: i.snapshotSigning.secrets, random: i.snapshotSigning.random, env, policy: () => snapshotTrustBase().policy }) : undefined;
+  const snapshotTrustBase = (): SnapshotTrust => { const t = i.snapshotTrust?.(); return t ? { ...t, policy: t.policy ?? envPolicy() } : { policy: envPolicy() }; };
+  const snapshotTrust = (): SnapshotTrust => { const t = snapshotTrustBase(); return signerProvider && !t.signer && !t.signerProvider ? { ...t, signerProvider } : t; };
   const restorePolicy = () => snapshotTrust().policy ?? resolveSnapshotPolicy(env());
   const restoreAdapter = (sw: { enabled(): Promise<boolean> }) => createJiraConfigRestoreAdapter({ transport: i.transport, nowMs, allowWrites: () => sw.enabled(), readPolicy: restoreAccessPolicyProvider(env) });
   return {

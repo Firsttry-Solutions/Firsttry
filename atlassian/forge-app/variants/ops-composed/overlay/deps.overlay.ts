@@ -15,5 +15,5 @@ import { forgeTaskWritePort } from '../../../variants/write-create-task/forgeTas
 export * from './deps.base';
 export function createForgeEnterpriseDeps(forge: ForgePorts): EnterpriseDeps {
   const base = createBase(forge);
-  return { ...base, ...composeOpsWiring({ kv: base.kv, env: () => (base.flagEnv ? base.flagEnv() : {}), transport: forgeAsUserTransport(), removalTransport: forgeRemovalTransport(), nowMs: Date.now, taskPort: () => forgeTaskWritePort(), snapshotReadPort: () => forgeExtendedReadPort() }) };
+  return { ...base, ...composeOpsWiring({ kv: base.kv, env: () => (base.flagEnv ? base.flagEnv() : {}), transport: forgeAsUserTransport(), removalTransport: forgeRemovalTransport(), nowMs: Date.now, taskPort: () => forgeTaskWritePort(), snapshotReadPort: () => forgeExtendedReadPort(), ...((forge.signingSecrets ?? forge.attributionSecrets) ? { snapshotSigning: { secrets: (forge.signingSecrets ?? forge.attributionSecrets)!, random: forge.random } } : {}) }) };
 }
