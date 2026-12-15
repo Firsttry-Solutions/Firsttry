@@ -183,7 +183,8 @@
       "What Atlassian provides, and what the app does not",
       "Integrity of stored data and exports",
       "Assurance",
-      "Reporting a problem"
+      "Reporting a problem",
+      "Contact"
     ],
     "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-10 Review Cycle : On change Doc ID : FT-TRUST-001 --- Last reviewed 2026-11-30 against the app code and Atlassian's developer documentation (page dates are given be"
   },
@@ -251,7 +252,9 @@
     "route": "operations/bcp-drp.html",
     "doc_id": "FT-OPS-004",
     "group": "Operations",
-    "headings": [],
+    "headings": [
+      "Contact"
+    ],
     "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-11-30 Review Cycle : On change Doc ID : FT-OPS-004 --- > Withdrawn on 2026-11-30. The earlier text described controls, commitments or mechanisms that could not be supp"
   },
   {

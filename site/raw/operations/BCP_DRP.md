@@ -12,3 +12,7 @@
 
 For what the app does today and does not do, see the Security Overview and the Limitations and Customer Responsibilities pages.
 
+
+## Contact
+
+Questions about continuity and recovery: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions).

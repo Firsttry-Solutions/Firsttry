@@ -42,3 +42,7 @@ No security or compliance attestation or assurance report is claimed for this ap
 ## Reporting a problem
 
 See the Vulnerability Reporting page.
+
+## Contact
+
+Security reports and questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions) (put "Security" in the subject line; do not include evidence packs, account data or secrets). See the [Vulnerability Disclosure Policy](VULNERABILITY_DISCLOSURE_POLICY.md).
