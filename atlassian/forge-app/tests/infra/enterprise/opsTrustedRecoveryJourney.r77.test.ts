@@ -128,3 +128,16 @@ describe('trusted recovery journey (composed, synthetic signing material)', () =
     });
   });
 });
+
+describe('restoring a permission grant binds the affected projects (shared live reader)', () => {
+  const grantRec = async (w: W) => { const s = await snap(w); w.jira.schemes.get('10000')!.grants = []; const d = await w.bk('Differences', { snapshotId: s.snapshotId }); const q = await w.bk('Recommend', { snapshotId: s.snapshotId, refs: d.data.restorable.filter((x: any) => x.ref.startsWith('C5_')).map((x: any) => x.ref) }); expect(q.ok, JSON.stringify(q)).toBe(true); return { s, rec: q.data.created[0] as { recId: string } }; };
+  it('the plan records the projects that use the scheme; a project added after approval refuses the run (CONTEXT_CHANGED), nothing written', async () => {
+    const w = world(); w.jira.addProject('AAA', '10000'); const { s, rec } = await grantRec(w); const p = await propose(w, s, rec.recId); expect(p.ok, JSON.stringify(p)).toBe(true); expect(JSON.stringify(p.data.view.context)).toContain('AAA');
+    const a = await w.rs('Approve', { changeId: p.data.view.changeId, planHash: p.data.view.planHash, recId: rec.recId }, 2); expect(a.ok).toBe(true); w.jira.addProject('NEW', '10000');
+    expect(await w.rs('Execute', { changeId: p.data.view.changeId, recId: rec.recId, mode: 'EXECUTE', confirm: confirmOf(a.data.view) }, 2)).toMatchObject({ ok: false, code: 'CONTEXT_CHANGED' }); expect(w.jira.posts).toHaveLength(0);
+  });
+  it('an unreadable or incomplete project list refuses the proposal: unknown impact is not zero impact', async () => {
+    const w = world(); w.jira.addProject('AAA', '10000'); const { s, rec } = await grantRec(w); w.jira.script = (c: any) => (c.path.startsWith('/rest/api/3/project/search') ? { status: 500 } : undefined);
+    const p = await propose(w, s, rec.recId); expect(p.ok).toBe(false); expect(JSON.stringify(p)).toContain('AFFECTED_PROJECTS_UNKNOWN'); expect(w.jira.posts).toHaveLength(0);
+  });
+});

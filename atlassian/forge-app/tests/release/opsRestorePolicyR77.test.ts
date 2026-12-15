@@ -6,8 +6,8 @@ import { describe, it, expect } from 'vitest';
 import { ALWAYS_DENIED_PERMISSIONS, DEFAULT_DENY_POLICY, POLICY_ENV, SNAPSHOT_POLICY_ENV, resolveRestoreAccessPolicy, resolveSnapshotPolicy, restoreAccessPolicyProvider } from '../../variants/ops-restore/restoreAccessPolicy';
 import { assessRestoreAccess, type AccessItem, type RestoreAccessPort } from '../../src/domain/enterprise/writes/restoreAccessSafety';
 
-const port = (env: Record<string, string | undefined>): RestoreAccessPort => ({ readPolicy: restoreAccessPolicyProvider(() => env), holderExistsNow: async () => ({ status: 'OK', value: true }), actorMayAdminister: async () => ({ status: 'OK', value: true }) });
-const grant = (permission: string): AccessItem => ({ ref: 'C5_PERMISSION:10000:g', component: 'C5_PERMISSION', permission, holder: { kind: 'group', parameter: 'g' } });
+const port = (env: Record<string, string | undefined>): RestoreAccessPort => ({ readPolicy: restoreAccessPolicyProvider(() => env), holderExistsNow: async () => ({ status: 'OK', value: true }), actorMayAdminister: async () => ({ status: 'OK', value: true }), scheme: { projectsUsing: async () => ({ status: 'OK', value: [] }) } });
+const grant = (permission: string): AccessItem => ({ ref: 'C5_PERMISSION:10000:g', component: 'C5_PERMISSION', permission, schemeId: '10000', holder: { kind: 'group', parameter: 'g' } });
 const role: AccessItem = { ref: 'C6_ROLE_ACTOR:P:10:g', component: 'C6_ROLE_ACTOR', permission: null, holder: { kind: 'group', parameter: 'g' } };
 const widen = (o: object) => ({ [POLICY_ENV]: JSON.stringify(o) });
 

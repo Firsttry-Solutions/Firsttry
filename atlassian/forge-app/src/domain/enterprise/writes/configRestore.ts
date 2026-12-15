@@ -46,7 +46,7 @@ export const RESTORE_EFFECTS: readonly Effect[] = Object.freeze([
   { code: 'COMPONENT_EFFECTS_APPLY', status: 'VERIFIED', source: 'CODE', text: 'Every effect of the component capabilities (field restore, permission grant, project role actor) applies to its items; those lists are part of this acknowledgement.' },
   { code: 'INTERLEAVING_CHANGES', status: 'UNKNOWN', source: null, text: platformWrites.configRestore.effects.interleavingChanges },
   { code: 'HISTORICAL_SNAPSHOT_NOT_AUTHORISATION', status: 'VERIFIED', source: 'CODE', text: 'The snapshot proves what the configuration WAS, not that this access is acceptable NOW. Before a grant or role actor is re-created the installation\'s current restore-access policy, the current existence of the holder and the acting administrator\'s current right are read and recorded in the plan; if any of them changes before execution the run is refused.' },
-  { code: 'EFFECTIVE_ACCESS_NOT_FULLY_KNOWN', status: 'UNKNOWN', source: null, text: 'Current group membership and the projects that use a scheme are not read, so who would gain access, and in how many projects, is not established. Treat the blast radius of a grant as every project on its scheme and every current member of its holder.' },
+  { code: 'EFFECTIVE_ACCESS_NOT_FULLY_KNOWN', status: 'UNKNOWN', source: null, text: 'Current group membership is not read, so who would gain access is not established. The projects that use the scheme ARE read live and recorded in the plan (a changed or incomplete answer refuses the run). Treat the blast radius of a grant as every one of those projects and every current member of its holder.' },
   { code: 'NOT_A_BACKUP', status: 'VERIFIED', source: null, text: 'FirstTry is not a backup product and holds no copy of the configuration beyond the descriptors in this plan.' },
   ...permissionSchemeSpec.effects.filter((e) => e.code !== 'NOT_A_BACKUP').map((e) => ({ ...e, code: `C5_${e.code}` })),
   ...projectRoleSpec.effects.filter((e) => e.code !== 'NOT_A_BACKUP').map((e) => ({ ...e, code: `C6_${e.code}` })),
@@ -70,7 +70,7 @@ export function normaliseRestoreItem(raw: unknown): { ok: true; item: TargetItem
 /** The access-relevant view of an item (grants and role actors only; a field restore grants no access). Exported for the target-side change plan, which applies the same rule. */
 export function accessItemOf(i: TargetItem): AccessItem[] {
   const c = asChange(i); if (c.component === 'C2_FIELD') return [];
-  if (c.component === 'C5_PERMISSION') { const g = (c.inner as { grant: { permission: string; holder: { type: 'group' | 'projectRole' | 'applicationRole'; parameter: string } } }).grant; return [{ ref: i.ref, component: c.component, permission: g.permission, holder: { kind: g.holder.type, parameter: g.holder.parameter } }]; }
+  if (c.component === 'C5_PERMISSION') { const g = (c.inner as { grant: { permission: string; holder: { type: 'group' | 'projectRole' | 'applicationRole'; parameter: string } } }).grant; return [{ ref: i.ref, component: c.component, permission: g.permission, schemeId: String((c.inner as { schemeId?: unknown }).schemeId ?? ''), holder: { kind: g.holder.type, parameter: g.holder.parameter } }]; }
   return [{ ref: i.ref, component: c.component, permission: null, holder: { kind: 'group', parameter: (c.inner as { groupId: string }).groupId } }];
 }
 const subSpec = (c: RestoreComponent) => (c === 'C5_PERMISSION' ? permissionSchemeSpec : c === 'C6_ROLE_ACTOR' ? projectRoleSpec : null);

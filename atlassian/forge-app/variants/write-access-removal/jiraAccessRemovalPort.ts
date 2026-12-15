@@ -12,7 +12,7 @@ import { createJiraConfigRestoreAdapter, type JiraResponse } from '../write-conf
 import { grantMatches, isPublicHolder, type PermissionSchemeWritePort } from '../../src/domain/enterprise/writes/permissionScheme';
 import type { ProjectRoleWritePort } from '../../src/domain/enterprise/writes/projectRoleActors';
 import type { RestoreAccessPort } from '../../src/domain/enterprise/writes/restoreAccessSafety';
-import type { SchemeProjectsPort } from '../../src/domain/enterprise/writes/accessRemoval';
+import { createSchemeProjectsReader, MAX_SCHEME_PROJECT_PROBES, type SchemeProjectsPort } from '../../src/domain/enterprise/writes/schemeProjects';
 import type { PortOutcome } from '../../src/domain/enterprise/writes/writePort';
 import { parseRetryAfter } from '../../src/domain/enterprise/collection/retryAfter';
 
@@ -30,8 +30,7 @@ const classify = (r: JiraResponse, nowMs: () => number): Failure | null => {
 };
 export interface RemovalAdapter { readonly permissions: PermissionSchemeWritePort; readonly roles: ProjectRoleWritePort; readonly scheme: SchemeProjectsPort; readonly access: Pick<RestoreAccessPort, 'actorMayAdminister'>; sentKeys(): readonly string[] }
 
-/** Upper bound of projects probed to learn which use a scheme (one GET each). Beyond it the answer is INCOMPLETE (unknown, never "none"). */
-export const MAX_SCHEME_PROJECT_PROBES = 300;
+export { MAX_SCHEME_PROJECT_PROBES };
 export function createJiraAccessRemovalAdapter(deps: RemovalAdapterDeps): RemovalAdapter {
   const sent = new Map<string, PortOutcome<null>>();
   const reads = createJiraConfigRestoreAdapter({
@@ -73,37 +72,11 @@ export function createJiraAccessRemovalAdapter(deps: RemovalAdapterDeps): Remova
       return guardedRemove(key, `/rest/api/3/project/${projectKey}/role/${roleId}?${GUID.test(groupId) ? 'groupId' : 'group'}=${encodeURIComponent(groupId)}`);
     },
   };
-  /** LIVE read of which projects use a scheme: project search (50 per page), then each project's assigned scheme. Any failed or oversized read is an ERROR outcome, never an empty list. */
-  const scheme: SchemeProjectsPort = {
-    async projectsUsing(schemeId) {
-      if (!SCHEME.test(schemeId)) return { status: 'ERROR', transient: false, detail: 'SCHEME_ID_INVALID' };
-      const keys: string[] = []; const seen = new Set<string>(); const PAGE = 50; const INCOMPLETE: PortOutcome<never> = { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' };
-      // Complete-or-unknown (same controls as liveFieldsSource): every page must echo the startAt asked for, never exceed the page size asked for, never be empty before the last page, never repeat a project, and the last page must agree with `total`. The next page starts after the rows actually received.
-      for (let start = 0, pages = 0; ; pages++) {
-        if (pages > MAX_SCHEME_PROJECT_PROBES + 1) return INCOMPLETE;   // hard stop: cannot loop on a server that does not advance
-        let r: JiraResponse; try { r = await send('GET', `/rest/api/3/project/search?startAt=${start}&maxResults=${PAGE}`); } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
-        const f = classify(r, deps.nowMs); if (f) return f;
-        let b: { values?: { key?: unknown }[]; isLast?: unknown; startAt?: unknown; maxResults?: unknown; total?: unknown } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
-        if (!b || !Array.isArray(b.values) || typeof b.isLast !== 'boolean' || !b.values.every((v) => v && typeof v.key === 'string' && KEY.test(v.key))) return INCOMPLETE;
-        if (b.startAt !== start) return INCOMPLETE;                                   // the page is not the one asked for
-        if (b.values.length > PAGE) return INCOMPLETE;                                 // more rows than asked for: contradictory metadata
-        if (b.values.length === 0 && !b.isLast) return INCOMPLETE;                    // an empty page before the end: cannot advance
-        for (const v of b.values) { const k = String(v.key); if (seen.has(k)) return INCOMPLETE; seen.add(k); keys.push(k); }
-        if (keys.length > MAX_SCHEME_PROJECT_PROBES) return { status: 'ERROR', transient: false, detail: 'TOO_MANY_PROJECTS_TO_PROBE' };
-        start += b.values.length;
-        if (b.total !== undefined && (typeof b.total !== 'number' || !Number.isInteger(b.total) || b.total < start || (b.isLast && b.total !== start) || (!b.isLast && b.total === start))) return INCOMPLETE;
-        if (b.isLast) break;
-      }
-      const using: string[] = [];
-      for (const k of keys) {
-        let r: JiraResponse; try { r = await send('GET', `/rest/api/3/project/${k}/permissionscheme`); } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
-        const f = classify(r, deps.nowMs); if (f) return f;
-        let b: { id?: unknown } | null; try { b = (await r.json()) as typeof b; } catch { return { status: 'ERROR', transient: true }; }
-        if (!b || (typeof b.id !== 'number' && typeof b.id !== 'string')) return { status: 'ERROR', transient: false, detail: 'READ_INCOMPLETE' };
-        if (String(b.id) === schemeId) using.push(k);
-      }
-      return { status: 'OK', value: using.sort() };
-    },
-  };
+  /** LIVE affected-project read: the shared complete-or-unknown reader (src/domain/enterprise/writes/schemeProjects.ts) over this adapter's allow-listed GET. */
+  const scheme: SchemeProjectsPort = createSchemeProjectsReader(async (path): Promise<PortOutcome<unknown>> => {
+    let r: JiraResponse; try { r = await send('GET', path); } catch (e) { if (e instanceof Error && e.message === 'WRITE_PATH_NOT_ALLOWED') throw e; return { status: 'ERROR', transient: true }; }
+    const f = classify(r, deps.nowMs); if (f) return f;
+    try { return { status: 'OK', value: await r.json() }; } catch { return { status: 'ERROR', transient: true }; }
+  });
   return { permissions, roles, scheme, access: { actorMayAdminister: () => reads.access.actorMayAdminister() }, sentKeys: () => [...sent.keys()] };
 }

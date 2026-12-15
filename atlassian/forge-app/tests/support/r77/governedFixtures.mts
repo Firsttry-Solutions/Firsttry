@@ -18,6 +18,9 @@ export class FakeAccessPort implements RestoreAccessPort {
   policy: RestoreAccessPolicy = { version: 'policy-1', allowedComponents: ['C5_PERMISSION', 'C6_ROLE_ACTOR'], deniedPermissions: [] }; missingHolders = new Set<string>(); unknownHolders = new Set<string>(); mayAdminister: boolean | 'ERROR' = true; policyFails = false; readonly reads: string[] = [];
   async readPolicy() { this.reads.push('policy'); return this.policyFails ? { status: 'ERROR' as const, transient: true } : { status: 'OK' as const, value: { ...this.policy } }; }
   async holderExistsNow(kind: HolderKind, parameter: string) { this.reads.push(`holder:${kind}:${parameter}`); if (this.unknownHolders.has(parameter)) return { status: 'ERROR' as const, transient: true }; return { status: 'OK' as const, value: !this.missingHolders.has(parameter) }; }
+  /** the live affected-project reader: projects per scheme id (default none), or a failure */
+  projectsByScheme = new Map<string, string[]>(); schemeFails = false;
+  readonly scheme = { projectsUsing: async (id: string) => { this.reads.push(`scheme:${id}`); return this.schemeFails ? { status: 'ERROR' as const, transient: true } : { status: 'OK' as const, value: [...(this.projectsByScheme.get(id) ?? [])].sort() }; } };
   async actorMayAdminister() { this.reads.push('auth'); return this.mayAdminister === 'ERROR' ? { status: 'ERROR' as const, transient: true } : { status: 'OK' as const, value: this.mayAdminister }; }
 }
 

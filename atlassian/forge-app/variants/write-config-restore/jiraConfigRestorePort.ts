@@ -14,6 +14,7 @@ import { MAX_ASSOCIATION_IDS, type FieldAssociations, type FieldRestoreWritePort
 import { grantMatches, type Grant, type PermissionSchemeWritePort, type SchemeView } from '../../src/domain/enterprise/writes/permissionScheme';
 import type { ProjectRoleWritePort, RoleView } from '../../src/domain/enterprise/writes/projectRoleActors';
 import { parseRetryAfter } from '../../src/domain/enterprise/collection/retryAfter';
+import { createSchemeProjectsReader } from '../../src/domain/enterprise/writes/schemeProjects';
 import type { HolderKind, RestoreAccessPolicy, RestoreAccessPort } from '../../src/domain/enterprise/writes/restoreAccessSafety';
 import { completePage } from '../common/pagedRead';
 
@@ -46,6 +47,7 @@ export const pathAllowed = (method: 'GET' | 'POST', path: string): boolean => ty
   ? /^\/rest\/api\/3\/field\/customfield_[0-9]{1,10}\/restore$/.test(path) || /^\/rest\/api\/3\/permissionscheme\/[0-9]{1,10}\/permission$/.test(path) || /^\/rest\/api\/3\/project\/[A-Z][A-Z0-9_]{1,9}\/role\/[0-9]{1,10}$/.test(path)
   : /^\/rest\/api\/3\/field\/search(\/trashed)?\?id=customfield_[0-9]{1,10}&maxResults=1$/.test(path) || /^\/rest\/api\/3\/field\/customfield_[0-9]{1,10}\/(context|association\/project|screens)\?maxResults=[0-9]{1,3}$/.test(path)
     || /^\/rest\/api\/3\/permissionscheme\/[0-9]{1,10}(\/permission)?$/.test(path) || /^\/rest\/api\/3\/project\/[A-Z][A-Z0-9_]{1,9}\/role\/[0-9]{1,10}$/.test(path)
+    || /^\/rest\/api\/3\/project\/search\?startAt=[0-9]{1,6}&maxResults=50$/.test(path) || /^\/rest\/api\/3\/project\/[A-Z][A-Z0-9_]{1,9}\/permissionscheme$/.test(path)
     || /^\/rest\/api\/3\/group\/bulk\?(groupName|groupId)=[A-Za-z0-9%._~-]{1,300}&maxResults=1$/.test(path) || /^\/rest\/api\/3\/role\/[0-9]{1,10}$/.test(path) || /^\/rest\/api\/3\/applicationrole\/[A-Za-z0-9%._~-]{1,100}$/.test(path) || path === '/rest/api/3/mypermissions?permissions=ADMINISTER');
 
 type Failure = Exclude<PortOutcome<never>, { status: 'OK' }>;
@@ -165,7 +167,12 @@ export function createJiraConfigRestoreAdapter(deps: RestoreAdapterDeps): Restor
   };
   // ---- current-authorisation reads (policy provider, holder existence, acting administrator's right). Reads only.
   const GROUP_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const scheme = createSchemeProjectsReader(async (path): Promise<PortOutcome<unknown>> => {
+    let r: JiraResponse; try { r = await send('GET', path); } catch (e) { if (isPathError(e)) throw e; return FAIL_AMBIGUOUS; }
+    const c = classify(r, deps.nowMs); if (c) return c; const b = await json(r); return b === undefined ? FAIL_AMBIGUOUS : { status: 'OK', value: b };
+  });
   const access: RestoreAccessPort = {
+    scheme,
     async readPolicy() { if (!deps.readPolicy) return { status: 'ERROR', transient: false, detail: 'NO_POLICY_PROVIDER' }; try { return await deps.readPolicy(); } catch { return { status: 'ERROR', transient: true }; } },
     async holderExistsNow(kind: HolderKind, parameter: string): Promise<PortOutcome<boolean>> {
       try {

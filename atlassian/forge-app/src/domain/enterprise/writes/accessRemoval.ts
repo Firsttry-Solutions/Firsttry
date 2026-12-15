@@ -18,6 +18,7 @@ import { projectRoleSpec, normaliseRoleItem, ROLE_EFFECTS, type ProjectRoleWrite
 import type { PortOutcome } from './writePort';
 import { platformWrites } from '../../../shared/writeAdapter';
 import type { RestoreAccessPort } from './restoreAccessSafety';
+import type { SchemeProjectsPort } from './schemeProjects';
 
 export const WRITE_CAPABILITY_ACCESS_REMOVAL = 'ACCESS_REMOVAL' as const;
 export const WRITE_FLAG_ACCESS_REMOVAL = 'ENTERPRISE_WRITE_ACCESS_REMOVAL' as const;
@@ -26,7 +27,7 @@ export const REMOVAL_MAX_ITEMS_PER_DAY = 10;
 export const REMOVAL_COMPONENTS = Object.freeze(['C5_PERMISSION', 'C6_ROLE_ACTOR'] as const);
 export type RemovalComponent = typeof REMOVAL_COMPONENTS[number];
 /** Live, complete answer to "which projects use this permission scheme right now" (sorted project keys). An incomplete read is an ERROR outcome, never an empty list. */
-export interface SchemeProjectsPort { projectsUsing(schemeId: string): Promise<PortOutcome<readonly string[]>> }
+export type { SchemeProjectsPort } from './schemeProjects';
 export interface AccessRemovalWritePort {
   /** Required for scheme-grant removals (C5): without it a plan is refused (AFFECTED_PROJECTS_UNKNOWN). */
   readonly scheme?: SchemeProjectsPort;

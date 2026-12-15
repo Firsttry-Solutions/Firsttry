@@ -236,8 +236,8 @@ describe('ACCESS SAFETY: a historical signed snapshot proves historical configur
     expect(res.ok).toBe(false); expect(!res.ok && res.code).toBe('STALE_SNAPSHOT'); expect(r.jira.posts).toHaveLength(0);
       });
   it('the plan context records the assessment and the disclosed effects state that the snapshot is not authorisation and that effective access is not fully known', async () => {
-    const r = rig(); const v = await approved(r); const c = (rec(r, v).plan as { context: unknown }).context as { access?: { policyVersion?: string; authorisedNow?: boolean; membershipOfHolders?: string; projectsUsingScheme?: string } };
-    expect(c.access).toMatchObject({ policyVersion: 'p1', authorisedNow: true, membershipOfHolders: 'NOT_READ', projectsUsingScheme: 'UNKNOWN' });
+    const r = rig(); const v = await approved(r); const c = (rec(r, v).plan as { context: unknown }).context as { access?: { policyVersion?: string; authorisedNow?: boolean; membershipOfHolders?: string; projectsUsingScheme?: unknown } };
+    expect(c.access).toMatchObject({ policyVersion: 'p1', authorisedNow: true, membershipOfHolders: 'NOT_READ' }); expect(typeof c.access?.projectsUsingScheme === 'object' || c.access?.projectsUsingScheme === 'NOT_APPLICABLE_NO_SCHEME_GRANT').toBe(true); expect(c.access?.projectsUsingScheme).not.toBe('UNKNOWN');
     const kinds = JSON.stringify(v); expect(kinds).toMatch(/HISTORICAL_SNAPSHOT_NOT_AUTHORISATION/); expect(kinds).toMatch(/EFFECTIVE_ACCESS_NOT_FULLY_KNOWN/);
   });
   it('the kill switch still stops the run after access checks passed; independence is kept (the proposer cannot approve); results are verified by read-back, not by the 2xx', async () => {
