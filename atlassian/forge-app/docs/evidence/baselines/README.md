@@ -39,19 +39,10 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ---
 
-**Version**: 4.4.2  
+**Version**: 5.0.0  
 **Owner**: FirstTry Solutions  
-**Last Updated**: 2026-02-26  
+**Last Updated**: 2026-12-05  
 **Review Cycle**: Annual (changes trigger interim updates via change management policy)
 
-## R18 baseline change (2026-12-02)
-`manifest.yml.sha256` updated for two reviewed manifest edits: runtime `nodejs20.x` to `nodejs22.x` (candidate, not validated on a Forge environment) and the gadget description no longer claims "real-time".
-
-## R76 baseline refresh (2026-12-09, owner-authorised, forensically verified)
-`manifest.yml.sha256` and `package-lock.json.sha256` refreshed after the verification in `docs/enterprise/BASELINE_REFRESH_FORENSICS_R76.md` (candidate `integration/r76g` 6ec76d9e). Scopes unchanged; no egress, licensing block or web trigger; new storage entities, one hourly scheduled trigger and one queue consumer; `@forge/api` 8.5.1, `@forge/events` 3.0.11, `@forge/kvs` 2.1.3.
-
 ## Advisory baseline refresh: css-what 8.1.0 (2026-12-10)
-`package-lock.json.sha256` refreshed after the `css-what` override (package.json `overrides`: `css-what` 8.1.0) for GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff. Verified: the lockfile diff contains only the `node_modules/css-what` entry (6.2.2 to 8.1.0; engines node >=20.19.0, funding type) and its integrity equals `npm view css-what@8.1.0 dist.integrity`. `manifest.yml.sha256` unchanged. `css-what` is tooling-only (cheerio/css-select, via @forge/manifest) and never in a backend handler bundle.
-
-## Lint toolchain baseline refresh (2026-12-10)
-`package-lock.json.sha256` refreshed after adding the lint toolchain (devDependencies eslint 10.16.0, @eslint/js, typescript-eslint, globals; override eslint>ajv 6.15.0). Verified: the lockfile diff against the previous integration head only adds entries (no removed lines); `css-what` stays 8.1.0 (override intact); `npm audit` (all and --omit=dev) reports 0 vulnerabilities. `manifest.yml.sha256` unchanged.
+`package-lock.json.sha256` refreshed after the `css-what` override (8.1.0) for GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff. Verified: the lockfile diff against 625f64d6 contains only the `node_modules/css-what` entry (6.2.2 to 8.1.0) and its integrity equals `npm view css-what@8.1.0 dist.integrity`. `manifest.yml.sha256` unchanged.

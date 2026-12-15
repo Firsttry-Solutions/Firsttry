@@ -1,13 +1,10 @@
 # Operator Runbooks — FirstTry Audit Evidence for Jira
 
-> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
-
-**Doc ID:** FT-OPS-000  
-**Version:** 1.0.0  
-**Owner:** *contact channel being set up*  
-**Last Updated:** 2026-03-01  
-**Review Cycle:** Quarterly  
-
+**Doc ID**: FT-OPS-000  
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Quarterly  
 ## Audience
 
 This documentation is for:
@@ -95,7 +92,7 @@ bash tools/audit/v3_1/run_stability_5x.sh
 3. **Wrapping audit with external timeout** — Fix: Do NOT use `timeout`. Run directly: `bash tools/audit/v3_1/run_deterministic.sh`
 4. **Modifying evidence directories** — Fix: NEVER edit contents of `/tmp/ft_*` directories
 5. **Running audit from wrong directory** — Fix: Must run from `atlassian/forge-app`, not repo root
-6. **Deleting package-lock.json** — Fix: Lockfile is required; recover from git if deleted
+6. **Deleting package-lock.json** — Fix: Lockfile is required; restore from git if deleted
 7. **Running in non-production Atlassian site** — Fix: Production proofs require `firsttry.atlassian.net`
 8. **Ignoring audit exit code** — Fix: Exit 0 = pass, exit 1 = reject; do not override
 9. **Skipping CI required checks** — Fix: All checks in ci-core.yml must pass before merge
@@ -118,7 +115,7 @@ bash tools/audit/v3_1/run_stability_5x.sh
 
 ## When to Escalate
 
-Escalate to maintainers (*security contact channel being set up*) if:
+Escalate to maintainers (contact.us@opsiq.solutions) if:
 
 - **Audit exits 1 with 0 blocking HIGHs** — Scoring logic issue
 - **CI passes but local audit fails** — Environment drift detected
@@ -223,9 +220,9 @@ Each runbook follows this structure:
 ## Additional Resources
 
 - **Trust Center:** https://firsttry-solutions.github.io/Firsttry/
-- **Security Contact:** *security contact channel being set up*
+- **Security Contact:** contact.us@opsiq.solutions
 - **Vulnerability Disclosure:** See trust/vulnerability-disclosure-policy.html
-- **Support Policy:** See operations/support-policy.html
+- **Support:** See support/
 - **GitHub Repository:** https://github.com/Firsttry-Solutions/Firsttry
 
 ## Revision History

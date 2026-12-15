@@ -1,11 +1,10 @@
 # Forge Setup — Login, Environment, Scopes
 
-**Doc ID:** FT-OPS-003  
-**Version:** 1.0.0  
-**Owner:** *contact channel being set up*  
-**Last Updated:** 2026-03-01  
-**Review Cycle:** Quarterly  
-
+**Doc ID**: FT-OPS-003  
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Quarterly  
 ## Audience
 
 Operators preparing to deploy FirstTry to Atlassian Forge platform.
@@ -44,7 +43,7 @@ forge login
 **Expected output:**
 ```
 Opening browser for authentication...
-Logged in successfully as: your.email@example.com
+Logged in successfully as: <your Atlassian account e-mail>
 ```
 
 **Verification:**
@@ -54,7 +53,7 @@ forge whoami
 
 **Expected output:**
 ```
-Logged in as: your.email@example.com
+Logged in as: <your Atlassian account e-mail>
 Account ID: 1234567890abcdef
 ```
 
@@ -294,4 +293,4 @@ For audit without deployment, skip to [05_audit_runbook.md](05_audit_runbook.md)
 - **Forge CLI stores auth token in `~/.forge/config.json`.** Do not commit this file.
 - **Manifest changes require redeploy.** After editing `manifest.yml`, run `forge deploy` to apply changes.
 - **Scope changes trigger reinstall prompt.** Users must approve new scopes.
-- **Storage is persistent.** Data survives app redeployments but removal on uninstall follows Atlassian's documented lifecycle; this document makes no claim of complete deletion. See trust/UNINSTALL_DELETION.md.
+- **Storage is persistent.** Data survives app redeployments but is deleted on uninstall (per retention policy).

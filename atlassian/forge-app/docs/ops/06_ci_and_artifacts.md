@@ -1,11 +1,10 @@
 # CI and Artifacts — Required Checks, Evidence, Interpretation
 
-**Doc ID:** FT-OPS-006  
-**Version:** 1.0.0  
-**Owner:** *contact channel being set up*  
-**Last Updated:** 2026-03-01  
-**Review Cycle:** Quarterly  
-
+**Doc ID**: FT-OPS-006  
+**Version**: 5.0.0  
+**Owner**: FirstTry Solutions  
+**Last Updated**: 2026-12-05  
+**Review Cycle**: Quarterly  
 ## Audience
 
 Developers and reviewers interpreting CI results and downloading evidence artifacts.
@@ -25,7 +24,7 @@ Developers and reviewers interpreting CI results and downloading evidence artifa
 
 **Trigger:** Push to main, PRs to main/develop, workflow_dispatch  
 **Required:** All checks must pass for PR merge  
-**Timeout:** 90 minutes (TEMPORARY, pending measurement; the previous cap of 60 minutes cancelled run 48514278731 on a slow runner, and a healthy run takes about 40 minutes). Public repository: hosted-runner minutes are free and the platform maximum is 6 hours. The cap is to be reviewed (target 60 or less) once several runs of the consolidated workflow have been measured.  
+**Timeout:** 30 minutes  
 
 ### Workflow Steps
 
@@ -34,16 +33,9 @@ Developers and reviewers interpreting CI results and downloading evidence artifa
 - Run cold-install proof (deterministic validation)
 - Verify repo clean after proof
 - Verify UI naming contract
-- TypeScript type-check, Lint
-- Run tests (npm test, strict: FT_REQUIRE_DIST=1)
 - Verify Layer-0 Backbone infrastructure
+- Run tests (npm test)
 ```
-
-The cold-install proof runs the full suite once before the UI build (no bundle present). "Run tests" runs it again in strict mode. The Layer-0 gate used to run it a third time.
-
-**Suite reuse rule (Layer-0 gate).** "Run tests" records a marker (`tools/ci/suite_reuse.mjs`) only after the strict suite passes. The Layer-0 gate skips its own `npm test` ONLY if the marker proves the identical state in the same job: the same run id, run attempt, job and workspace, the marker under `RUNNER_TEMP`, a clean working tree with the same tree hash, identical `package-lock.json` (root and `src/gadget-ui`), `node_modules/.package-lock.json`, node and npm versions, identical generated files and `src/gadget-ui/dist`, `FT_REQUIRE_DIST=1`, and identical vitest configuration. Any difference, a missing or stale marker, or a local run means the Layer-0 gate runs the full suite as before. The log line `[L0_SUITE_REUSE]` / `[suite_reuse] REUSE ACCEPTED` shows which happened. The cold-install proof's run is never reused (different state: no UI bundle) and all five F100 stability runs are unchanged.
-
-**ripgrep.** The install step retries up to 4 times (visible apt output) and fails closed if ripgrep cannot be installed.
 
 #### 2. Setup Python for Audit
 ```yaml
@@ -195,7 +187,7 @@ ERROR: Backbone infrastructure check failed
 Missing: src/shared/backbone/...
 ```
 
-**Fix:** Recover missing files from git, or fix configuration per backbone spec.
+**Fix:** Restore missing files from git, or fix configuration per backbone spec.
 
 ### Failure: "npm test failed"
 
@@ -267,7 +259,7 @@ gh workflow run ci-core.yml --repo Firsttry-Solutions/Firsttry
 
 **Fix:** Request read access from repository owner.
 
-### Issue: CI stuck "In Progress" for >90 minutes (job cap)
+### Issue: CI stuck "In Progress" for >60 minutes
 
 **Cause:** GitHub Actions runner timeout or infrastructure issue.
 
