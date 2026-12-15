@@ -5,7 +5,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # FT_FACTS_APP_ROOT lets tests point the extractor at a fixture app directory; the default is this app.
-REPO_ROOT="${FT_FACTS_APP_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}"
+REPO_ROOT="${FT_FACTS_APP_ROOT:-${FT_FACTS_ROOT:-$(cd "${SCRIPT_DIR}/../.." && pwd)}}"  # FT_FACTS_ROOT: the same seam under main's name
 
 # Evidence directory
 E="${1:-/tmp/ft_marketplace_gap_closure_latest}"
