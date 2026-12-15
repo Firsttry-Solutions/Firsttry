@@ -577,6 +577,10 @@
       "C.advanceDueRecurrences": {
         "capability": "SYSTEM_ADVANCE_RECURRENCE",
         "tier": "PAID"
+      },
+      "K.scheduledBackup": {
+        "capability": "SYSTEM_SCHEDULED_BACKUP",
+        "tier": "PAID"
       }
     },
     "gadgetInvokedEnterpriseKeys": [
