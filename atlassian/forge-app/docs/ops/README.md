@@ -95,7 +95,7 @@ bash tools/audit/v3_1/run_stability_5x.sh
 3. **Wrapping audit with external timeout** — Fix: Do NOT use `timeout`. Run directly: `bash tools/audit/v3_1/run_deterministic.sh`
 4. **Modifying evidence directories** — Fix: NEVER edit contents of `/tmp/ft_*` directories
 5. **Running audit from wrong directory** — Fix: Must run from `atlassian/forge-app`, not repo root
-6. **Deleting package-lock.json** — Fix: Lockfile is required; restore from git if deleted
+6. **Deleting package-lock.json** — Fix: Lockfile is required; recover from git if deleted
 7. **Running in non-production Atlassian site** — Fix: Production proofs require `firsttry.atlassian.net`
 8. **Ignoring audit exit code** — Fix: Exit 0 = pass, exit 1 = reject; do not override
 9. **Skipping CI required checks** — Fix: All checks in ci-core.yml must pass before merge

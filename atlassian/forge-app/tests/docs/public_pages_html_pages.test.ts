@@ -113,10 +113,10 @@ describe('stable HTML pages are allowlisted explicitly', () => {
     }
   });
 
-  it('the 77 needs-owner documents stay unpublished', () => {
+  it('the 78 needs-owner documents stay unpublished (77 on main + docs/CONTACTS_VERIFIED.json, the verified-contacts control, which is never published)', () => {
     const rows = mod.classify(REPO_ROOT, { requireTracked: true });
     const needs = rows.filter((r: any) => r.cls === 'NEEDS-OWNER');
-    expect(needs.length).toBe(77);
+    expect(needs.length).toBe(78);
     for (const r of needs) expect(manifest.publish).not.toContain(r.file.replace(/^docs\//, ''));
   });
 

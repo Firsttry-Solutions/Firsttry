@@ -1,37 +1,15 @@
-# security.txt
+# Security Policy File (withdrawn)
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual
+**Version**: 4.4.2  
+**Owner**: FirstTry  
+**Last Updated**: 2026-11-30  
+**Review Cycle**: On change  
 **Doc ID**: FT-TRUST-019  
 
 ---
 
-## Overview
+> **Withdrawn on 2026-11-30.** No machine-readable security policy file is published for this site. The earlier text has been removed rather than corrected. Nothing on this page is a statement about the app.
 
-This document gives security contact information in the style of the RFC 9116 `security.txt` format. The app is hosted on Atlassian's Forge platform and FirstTry Solutions does not operate a website that serves `/.well-known/security.txt`, so this page is the reference.
+For what the app does today and does not do, see the Security Overview and the Limitations and Customer Responsibilities pages.
 
----
-
-## Security contact
-
-```
-Contact: mailto:contact.us@opsiq.solutions
-Preferred-Languages: en
-Policy: https://firsttry-solutions.github.io/Firsttry/security/
-```
-
----
-
-## Related pages
-
-- Security: [SECURITY_OVERVIEW.md](SECURITY_OVERVIEW.md)
-- Reporting process: [VULNERABILITY_DISCLOSURE_POLICY.md](VULNERABILITY_DISCLOSURE_POLICY.md)
-- Contact details: [SECURITY_CONTACT.md](SECURITY_CONTACT.md)
-
----
-
-## References
-
-- [RFC 9116](https://www.rfc-editor.org/rfc/rfc9116.html): A File Format to Aid in Security Vulnerability Disclosure
+Contact channel being set up. No contact address is published.

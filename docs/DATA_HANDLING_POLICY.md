@@ -1,8 +1,5 @@
 # Data Handling Policy
-
-> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
-
-## FirstTry Governance Dashboard for Atlassian Jira
+## FirstTry - Audit Evidence Snapshot for Jira
 
 **Version**: 1.0 | **Last Updated**: 2026-01-30
 
@@ -10,12 +7,12 @@
 
 ## Executive Summary
 
-The FirstTry Governance Dashboard operates under a **strict read-only, no-store model**:
+FirstTry - Audit Evidence Snapshot for Jira is **read-only towards Jira**: it declares no Jira write scope and writes only to its own Atlassian Forge app storage:
 
 - **Scope**: Dashboard reads live Jira project governance data (permissions, workflows, automation rules)
 - **Data Storage**: Zero data stored off-platform; all snapshots stored in Jira Storage API (on-platform)
 - **Data Transit**: HTTPS only; no third-party logging or analytics
-- **Compliance**: SOC 2 Type II ready (audit-in-progress); ISO 27001 scoped
+- **Compliance**: No independent security certification is held by this app (no SOC 2 report, no ISO 27001 certificate); platform-level controls are those of Atlassian Forge
 
 ---
 

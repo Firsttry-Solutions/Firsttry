@@ -437,3 +437,5 @@ forge logs --tail 1000
 - **Communication early and often.** Update stakeholders every 15 min for P0/P1.
 - **Document everything.** Incident reports prevent recurrence.
 - **P0 data integrity issues are STOP-THE-WORLD.** Escalate immediately, do not attempt fix.
+
+Note: the commands and examples in this runbook are illustrative. Any screenshots or sample data they refer to are SYNTHETIC / fictional and contain no customer data.

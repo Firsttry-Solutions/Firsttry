@@ -1,164 +1,71 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FirstTry – Audit Evidence for Jira | Documentation</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            line-height: 1.6;
-            max-width: 900px;
-            margin: 0 auto;
-            padding: 2rem;
-            color: #333;
-        }
-        h1 {
-            color: #0052CC;
-            border-bottom: 3px solid #0052CC;
-            padding-bottom: 0.5rem;
-        }
-        h2 {
-            color: #0052CC;
-            margin-top: 2rem;
-            border-bottom: 1px solid #ddd;
-            padding-bottom: 0.3rem;
-        }
-        .meta {
-            font-style: italic;
-            color: #666;
-            margin-bottom: 2rem;
-        }
-        .badge {
-            display: inline-block;
-            background: #E3FCEF;
-            color: #006644;
-            border: 1px solid #ABF5D1;
-            border-radius: 4px;
-            padding: 0.2rem 0.6rem;
-            font-size: 0.85rem;
-            margin: 0.2rem;
-        }
-        .doc-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-            gap: 1rem;
-            margin-top: 1rem;
-        }
-        .doc-card {
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            padding: 1rem;
-            background: #fafafa;
-        }
-        .doc-card a {
-            color: #0052CC;
-            text-decoration: none;
-            font-weight: 600;
-        }
-        .doc-card a:hover { text-decoration: underline; }
-        .doc-card p {
-            margin: 0.4rem 0 0;
-            font-size: 0.9rem;
-            color: #555;
-        }
-        .notice {
-            background: #FFFAE6;
-            border-left: 4px solid #FF8B00;
-            padding: 0.8rem 1rem;
-            margin: 1.5rem 0;
-            font-size: 0.95rem;
-        }
-        footer {
-            margin-top: 3rem;
-            padding-top: 1rem;
-            border-top: 1px solid #ddd;
-            font-size: 0.85rem;
-            color: #666;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Public documentation for release 3.0.0 of the FirstTry Evidence app for Jira Cloud.">
+<title>FirstTry - Audit Evidence Snapshot for Jira | Documentation</title>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-
-<h1>FirstTry – Audit Evidence for Jira</h1>
-
-<p class="meta">
-    <strong>Marketplace Version</strong>: 2.14.0 &nbsp;|&nbsp;
-    <strong>Platform</strong>: Jira Cloud (Atlassian Forge) &nbsp;|&nbsp;
-    <strong>App ID</strong>: ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc
-</p>
-
-<span class="badge">Read-Only App</span>
-<span class="badge">No Write Scopes</span>
-<span class="badge">No External Egress</span>
-<span class="badge">Forge Sandboxed</span>
-
-<div class="notice">
-    <strong>Status (2026-11-29)</strong>: This page states what the code does. Earlier text claimed that the app reads issue counts and workflow states from Jira; it does not. No live-Jira run or customer validation is recorded. Privacy, terms and support texts are under owner review and have not all been reconciled with the code.
-</div>
-
-<h2>What This App Does</h2>
-<p>
-    A <strong>read-only dashboard gadget</strong> for Jira Cloud. A Jira administrator can run an access review that
-    counts users and projects and lists members of the group <code>jira-administrators</code> (up to 10) and projects flagged "public" by a heuristic (up to 10).
-    The result is partial, is assigned no risk tier, and is stored in the app's Atlassian Forge storage; the administrator can export it.
-    The app has no Jira write scope and declares no external network access. It does not determine whether a site is compliant with any standard,
-    and the app's own code runs no deletion (a 90-day TTL argument is passed when storing records but the storage API in use ignores it, so records do not currently expire). See the
-    <a href="https://github.com/Firsttry-Solutions/Firsttry/blob/main/atlassian/forge-app/README.md">forge-app README</a> for detail.
-</p>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+<div class="wrap">
+<a class="wordmark" href="index.html">FirstTry <span>Evidence</span></a>
+<nav aria-label="Primary">
 <ul>
-    <li>Displays a dashboard gadget in Jira Dashboards</li>
-    <li>Access review reads the user list, membership of <code>jira-administrators</code> and the project list (administrators only)</li>
-    <li>No issue content, workflow definitions or permission schemes are read</li>
-    <li>No write operations, no external network requests declared, no analytics</li>
+<li><a href="index.html" aria-current="page">Home</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+<li><a href="security.html">Security</a></li>
+<li><a href="support.html">Support</a></li>
+<li><a href="vulnerability-disclosure.html">Vulnerability disclosure</a></li>
+<li><a href="terms.html">Terms</a></li>
 </ul>
-
-<h2>Documentation</h2>
-
-<div class="doc-grid">
-    <div class="doc-card">
-        <a href="privacy.html">Privacy Policy</a>
-        <p>Privacy policy text (owner review pending).</p>
-    </div>
-    <div class="doc-card">
-        <a href="terms.html">Terms of Use</a>
-        <p>Conditions of use, limitations of liability, and governing terms.</p>
-    </div>
-    <div class="doc-card">
-        <a href="support.md">Support Policy</a>
-        <p>How to get help.</p>
-    </div>
-    <div class="doc-card">
-        <a href="security.md">Security</a>
-        <p>Security architecture, scopes, sandboxing, and vulnerability reporting.</p>
-    </div>
-    <div class="doc-card">
-        <a href="subprocessors.md">Subprocessors</a>
-        <p>Third-party services and Atlassian platform dependencies.</p>
-    </div>
-    <div class="doc-card">
-        <a href="versioning.md">Versioning</a>
-        <p>How marketplace, deploy, and package versions relate.</p>
-    </div>
-    <div class="doc-card">
-        <a href="changelog.md">Changelog</a>
-        <p>Release history and what changed in each version.</p>
-    </div>
-    <div class="doc-card">
-        <a href="PERMISSIONS_AND_SCOPES.md">Permissions &amp; Scopes</a>
-        <p>Detailed breakdown of every permission requested and why.</p>
-    </div>
+</nav>
 </div>
-
+</header>
+<main id="main" class="wrap">
+<h1>FirstTry - Audit Evidence Snapshot for Jira</h1>
+<p class="meta"><strong>Marketplace version:</strong> 3.0.0 &nbsp;|&nbsp; <strong>Platform:</strong> Jira Cloud (Atlassian Forge) &nbsp;|&nbsp; <strong>Marketplace app ID:</strong> 21f0bae2-05f4-49ab-96a6-cc4f245bde86</p>
+<ul class="facts">
+<li>No Jira write scope</li>
+<li>No external network permissions</li>
+<li>No scheduled triggers</li>
+<li>Runs on Atlassian Forge</li>
+</ul>
+<div class="callout">
+<p><strong>Which release these pages describe:</strong> the deployed Marketplace release 3.0.0. These pages are not a certification, an attestation or a service level commitment.</p>
+</div>
+<h2>What this app does</h2>
+<p>A dashboard gadget and an administration page (Jira settings, Apps, FirstTry Evidence) for Jira Cloud. A Jira administrator selects <strong>Refresh now</strong> to collect an access evidence snapshot. The app reads the Jira user list, group membership and projects (scopes <code>read:jira-user</code> and <code>read:jira-work</code>) and stores the result in Atlassian Forge app storage (<code>storage:app</code>).</p>
+<ul>
+<li>No Jira write operations; no external network permissions or remote endpoints are declared.</li>
+<li>No scheduled triggers and no web triggers: an evidence collection is started only on Refresh now; opening the app as any viewer also stores a small status record.</li>
+<li>Known limit in 3.0.0: In-app deletion does not remove every stored record and can still report completion (status records and an installation identifier remain). This was reproduced in synthetic tests only; behaviour on a customer site has not been observed or confirmed. Do not rely on it for full erasure. A fix is in preparation; no date is given.</li>
+<li>Automatic expiry of stored records, registration of every snapshot in the integrity chain, and the absence of personal data are not claimed (see the <a href="privacy.html">privacy policy</a>).</li>
+</ul>
+<h2>Documentation</h2>
+<ul class="card-grid">
+<li class="card"><a href="privacy.html">Privacy policy</a><p>What the app reads and stores, retention, export and deletion.</p></li>
+<li class="card"><a href="security.html">Security</a><p>Permissions, properties, limits and what is not claimed.</p></li>
+<li class="card"><a href="support.html">Support</a><p>How to get help. Best-effort; no response-time commitment.</p></li>
+<li class="card"><a href="vulnerability-disclosure.html">Vulnerability disclosure</a><p>How to report a security issue privately.</p></li>
+<li class="card"><a href="terms.html">Terms of use</a><p>Conditions of use and limitations of liability.</p></li>
+<li class="card"><a href="installation.md">Installation</a><p>Install or update the app and run a first collection.</p></li>
+<li class="card"><a href="user-guide.md">User guide</a><p>Collect, review, export and delete evidence as a Jira administrator.</p></li>
+<li class="card"><a href="subprocessors.md">Subprocessors</a><p>The Atlassian Forge platform dependency.</p></li>
+<li class="card"><a href="PERMISSIONS_AND_SCOPES.md">Permissions and scopes</a><p>Every permission requested and why.</p></li>
+<li class="card"><a href="changelog.md">Changelog</a><p>Release history.</p></li>
+</ul>
 <h2>Contact</h2>
-<p>
-    <strong>Support</strong>: <a href="mailto:contact@firsttry.run">contact@firsttry.run</a><br>
-    <strong>Security</strong>: <a href="mailto:security@firsttry.run">security@firsttry.run</a>
-</p>
-
-<footer>
-    &copy; 2026 FirstTry Solutions. Marketplace Version 2.14.0. Hosted on Atlassian Forge.
+<p>Support, privacy and security reports: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
+</main>
+<footer class="site-footer wrap">
+<p>FirstTry - Audit Evidence Snapshot for Jira is an Atlassian Forge app published by FirstTry Solutions for Jira Cloud. Release 3.0.0. Last updated 2026-12-11.</p>
+<p>Contact: <a href="mailto:contact.us@opsiq.solutions">contact.us@opsiq.solutions</a></p>
+<p>Atlassian, Jira and Forge are trademarks of Atlassian Pty Ltd.</p>
 </footer>
-
 </body>
 </html>

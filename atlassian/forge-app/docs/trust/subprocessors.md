@@ -1,30 +1,62 @@
 # Subprocessors
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
 
-Last updated: 2026-12-05
+**Last updated: 2026-03-02**
 
-This short page summarises the topic for release 3.0.0 of the app and points to the authoritative page. The authoritative page is [Subprocessors](SUBPROCESSORS.md).
-
----
+> This document lists third-party service providers (subprocessors). For complete list, see **[SUBPROCESSORS.md](SUBPROCESSORS.md)**.
 
 ## Subprocessors
 
-FirstTry Solutions engages Atlassian as its sub-processor for the Atlassian Forge platform on which the app runs (Atlassian Forge Data Processing Addendum, section 1.2(a)). Atlassian's own sub-processors are listed at https://www.atlassian.com/legal/sub-processors (section 1.9). FirstTry Solutions engages no other sub-processor. The app has no egress, but that does not mean that Atlassian's processing or international transfers are absent; see [Subprocessors](SUBPROCESSORS.md).
+FirstTry relies on the following subprocessors:
+
+| Subprocessor | Purpose | Location | Data Processed |
+|--------------|---------|----------|----------------|
+| **Atlassian Forge Platform** | App hosting, compute, storage | Global (multi-region) | All app data (tenant-isolated) |
+| **Atlassian Jira Cloud** | Source data platform | Customer's Jira region | Administrative data (read-only) |
 
 ## Purpose
 
-Atlassian provides the Forge runtime and Forge storage on which the app runs, in the customer's Jira Cloud installation.
+- **Atlassian Forge**: Provides the secure, sandboxed runtime environment for FirstTry
+- **Jira Cloud**: Source of administrative data analyzed by FirstTry
 
 ## Location
 
-Data stays in the customer's Atlassian-hosted Forge storage, in the data-residency location of the host Jira site.
+Data processing locations are determined by:
+1. **Your Jira Cloud region**: Where your Jira data resides
+2. **Forge execution region**: Typically same as Jira region (controlled by Atlassian)
+
+FirstTry does **not** transfer data outside the Atlassian platform.
 
 ## Updates
 
-Changes to Atlassian's sub-processors are passed on through the Subprocessors page and the Atlassian Marketplace listing as set out there. If FirstTry Solutions proposes to engage any other sub-processor, it will do the same before the engagement begins.
+We will notify customers of subprocessor changes via:
+- **Email notification**: 30 days advance notice for material changes
+- **This document**: Updated within 24 hours of any change
+- **Changelog**: See [CHANGELOG.md](../CHANGELOG.md)
 
-Questions: [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions)
+### Change notification process
+
+1. Update SUBPROCESSORS.md with new/removed subprocessor
+2. Send email to all active customers (30-day notice for material changes)
+3. Update this document
+4. Record in changelog
+
+## Third-party dependencies
+
+FirstTry uses **zero external network dependencies**:
+- No CDNs
+- No external APIs
+- No telemetry/analytics services
+- No external data storage
+
+All processing occurs within Atlassian Forge platform.
+
+---
+
+**For comprehensive technical details, see:**
+- [SUBPROCESSORS.md](SUBPROCESSORS.md) - Complete subprocessor list
+- [FORGE_PLATFORM_DEPENDENCY.md](FORGE_PLATFORM_DEPENDENCY.md) - Forge platform analysis

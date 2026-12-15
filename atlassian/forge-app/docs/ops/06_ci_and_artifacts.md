@@ -195,7 +195,7 @@ ERROR: Backbone infrastructure check failed
 Missing: src/shared/backbone/...
 ```
 
-**Fix:** Restore missing files from git, or fix configuration per backbone spec.
+**Fix:** Recover missing files from git, or fix configuration per backbone spec.
 
 ### Failure: "npm test failed"
 
