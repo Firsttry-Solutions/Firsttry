@@ -14,7 +14,6 @@
 
 import fs   from 'fs';
 import path from 'path';
-import { execSync }    from 'child_process';
 import { createRequire } from 'module';
 
 // ── Load vendored marked ───────────────────────────────────────────────────────
@@ -40,7 +39,6 @@ const {
   portal_tagline:      PORTAL_TAGLINE,
   publish_root:        PUBLISH_ROOT,
   portal_nav:          NAV,
-  publish_dirs,
 } = manifest;
 
 if (!VERSION || !PORTAL_TITLE || !Array.isArray(NAV) || !NAV.length) {
