@@ -18,7 +18,7 @@ jobs:
   marketplace-readiness:
     name: Marketplace Readiness Audit
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
 
     steps:
       - name: Checkout repository
@@ -48,9 +48,8 @@ jobs:
         working-directory: atlassian/forge-app
         run: npm run build
 
-      - name: Run tests
-        working-directory: atlassian/forge-app
-        run: npm test
+      # The full test suite is run once, by Phase 10 of the audit below (tools/marketplace/readiness/lib/10_check_build_and_tests.sh).
+      # A separate `npm test` step here ran the same suite a second time and, with the suite's current size, exceeded the job timeout.
 
       - name: Run marketplace readiness audit
         run: |
