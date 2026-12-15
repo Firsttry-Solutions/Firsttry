@@ -49,11 +49,6 @@
       "title": "Terms of Service",
       "route": "terms/index.html",
       "href": "terms/"
-    },
-    {
-      "title": "Data Processing Agreement",
-      "route": "dpa/index.html",
-      "href": "dpa/"
     }
   ],
   "required_files": [
@@ -219,12 +214,6 @@
           "src": "atlassian/forge-app/docs/trust/SECURITY_OVERVIEW.md",
           "route": "security/index.html",
           "doc_id": "FT-TRUST-001"
-        },
-        {
-          "title": "Data Processing Agreement",
-          "src": "atlassian/forge-app/docs/trust/DATA_PROCESSING_ADDENDUM.md",
-          "route": "dpa/index.html",
-          "doc_id": "FT-TRUST-020"
         },
         {
           "title": "Terms of Service",

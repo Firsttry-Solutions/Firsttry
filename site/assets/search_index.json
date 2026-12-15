@@ -189,37 +189,6 @@
     "excerpt": "Version : 4.4.2 Owner : FirstTry Last Updated : 2026-12-10 Review Cycle : On change Doc ID : FT-TRUST-001 --- Last reviewed 2026-11-30 against the app code and Atlassian's developer documentation (page dates are given be"
   },
   {
-    "title": "Data Processing Agreement",
-    "route": "dpa/index.html",
-    "doc_id": "FT-TRUST-020",
-    "group": "Trust Center",
-    "headings": [
-      "1. Parties and terms",
-      "2. When this DPA applies",
-      "3. Subject matter, duration, nature and purpose",
-      "4. Categories of data and data subjects",
-      "5. Roles",
-      "6. Documented instructions",
-      "7. Confidentiality",
-      "8. Security measures",
-      "9. Sub-processors",
-      "10.---",
-      "10. Assistance with data subject requests, security, impact assessments and consultations",
-      "11. Personal data breach",
-      "12. Deletion and return",
-      "13. Audits and information",
-      "14. International transfers",
-      "15. CCPA service provider terms",
-      "16. Liability, precedence and changes",
-      "Annex I. Details of processing",
-      "Annex II. Security measures",
-      "Annex III. Sub-processors",
-      "Contact",
-      "References"
-    ],
-    "excerpt": "Version : 4.4.2 Owner : FirstTry Solutions Last Updated : 2026-12-05 Review Cycle : Annual Doc ID : FT-TRUST-020 Effective date : 2026-12-05 > This DPA text should be reviewed by qualified legal counsel before reliance. "
-  },
-  {
     "title": "Terms of Service",
     "route": "terms/index.html",
     "doc_id": "FT-TRUST-006",
