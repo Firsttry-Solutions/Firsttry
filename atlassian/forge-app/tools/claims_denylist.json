@@ -84,6 +84,33 @@
     }
   ],
   "allowedSentences": [
-    "This documentation does not state that the app is certified, compliant or cloud fortified, that data is automatically deleted, that the app handles no PII, that there are no subprocessors, or that anything is guaranteed."
+    "This documentation does not state that the app is certified, compliant or cloud fortified, that data is automatically deleted, that the app handles no PII, that there are no subprocessors, or that anything is guaranteed.",
+    "Governing law and jurisdiction are those of the Atlassian standard End User Agreement that applies to the installed version of the app (its default provisions).",
+    "Regulation (EU) 2016/679 (GDPR), the UK GDPR and the Data Protection Act 2018, the California Consumer Privacy Act as amended by the California Privacy Rights Act (CCPA), and other data protection law that applies to the processing.",
+    "Atlassian removes expired records asynchronously, documented up to 48 hours, so a record can remain physically present after it has expired",
+    "Stored in the Customer's Forge storage for 90 days.",
+    "The Provider is a processor, and for CCPA purposes a service provider, of the Customer for End User Data accessed through the app.",
+    "Nothing in this section limits the Provider's responsibility to the Customer under Article 28(4) GDPR.",
+    "Atlassian's notice to the Provider is given at least 14 days before a new sub-processor may process End User Personal Data.",
+    "Taking into account the nature of the processing and the information available to the Provider, the Provider will assist the Customer in ensuring compliance with its obligations under Articles 32 to 36 GDPR (and the equivalent provisions of the other Data Protection Law).",
+    "The Provider will notify the Customer of a personal data breach affecting End User Data without undue delay and within 48 hours of becoming aware of it.",
+    "The Provider will give the Customer assistance with the Customer's own notification duties to the supervisory authority and to data subjects (Articles 33 and 34 GDPR), within the information available to the Provider.",
+    "Stored evidence expires 90 days after it is written.",
+    "The app refuses to read expired records, and Atlassian removes them asynchronously (documented up to 48 hours).",
+    "Soft-deleted copies and backups are kept under Atlassian's own retention policy, documented as 28 days after uninstall in Atlassian's Forge storage documentation.",
+    "The Provider makes available to the Customer all information necessary to demonstrate compliance with this DPA and with Article 28 GDPR, and allows for and contributes to audits, including inspections, conducted by the Customer or by an auditor mandated by the Customer.",
+    "Atlassian also states that it participates in and certifies compliance with the EU-U.S.",
+    "CCPA service provider terms",
+    "For End User Data that is personal information under the CCPA, the Provider acts as a service provider.",
+    "The Provider will inform the Customer if it can no longer meet its obligations under the CCPA.",
+    "90 days (not configurable) for snapshots, integrity chain entries and the history index; 10 minutes (logical expiry, enforced by the app) for the deletion-confirmation record, which Atlassian removes physically and asynchronously, documented up to 48 hours",
+    "90-day time-to-live that is not configurable; expired records are refused on read.",
+    "SHA-256 integrity hash chain of snapshots (an internal consistency check; it is not tamper-proof).",
+    "Atlassian removes expired records asynchronously (documented up to 48 hours).",
+    "No certification is claimed.",
+    "The app is NOT certified, NOT SOC 2 compliant and NOT cloud fortified.",
+    "15. CCPA service provider terms",
+    "#15-ccpa-service-provider-terms",
+    "15-ccpa-service-provider-terms"
   ]
 }

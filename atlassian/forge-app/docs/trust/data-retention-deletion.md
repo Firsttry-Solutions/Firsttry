@@ -1,34 +1,71 @@
-# Data Retention and Deletion
+# Data Retention & Deletion
 
-**Version**: 5.0.0  
-**Owner**: FirstTry Solutions  
-**Last Updated**: 2026-12-05  
-**Review Cycle**: Annual
+> **Implementation status (2026-12-10).** This document was written for an earlier design and has not been reconciled with the released app. Its statements about deleting scan results, deletion on request, scheduled collection or audit-ready output are not supported. The supported statements are in UNINSTALL_DELETION.md and CLAIMS_REGISTER.md.
 
-Last updated: 2026-12-05
+**Version**: Not versioned (supporting page outside the versioned enterprise pack)  
+**Owner**: FirstTry (named owner pending)  
+**Last Updated**: Not recorded in this page (see git history)  
+**Review Cycle**: Not yet established  
 
-This short page summarises the topic for release 3.0.0 of the app and points to the authoritative page. The authoritative pages are the [Privacy Policy](PRIVACY_POLICY.md) and [Uninstall and Deletion](UNINSTALL_DELETION.md).
+**Last updated: 2026-03-02**
 
----
+> This document describes data lifecycle management. For uninstall behavior, see **[UNINSTALL_DELETION.md](UNINSTALL_DELETION.md)**.
 
 ## Retention periods
 
-Snapshots, integrity chain entries and the history index: 90 days (not configurable). Deletion-confirmation record: expires after 10 minutes (enforced by the app; Atlassian removes it physically and asynchronously, documented up to 48 hours).
+FirstTry retains data only within your Jira Cloud instance:
+
+| Data Type | Retention Period | Storage Location |
+|-----------|------------------|------------------|
+| Scan results | Until manual deletion or uninstall | Forge Storage (tenant-isolated) |
+| Report HTML | Generated on-demand, not persisted | Ephemeral runtime memory |
+| Temporary processing data | Cleared after scan completion | Ephemeral runtime memory |
+| Audit metadata | Lifetime of containing scan result | Forge Storage |
+
+**Deletion note.** Deletion claims are bounded by the deletion registry, the deletion receipt and the disclosed exceptions. In earlier app versions (including 3.0.0), the delete function did not remove some legacy storage families, and its status could read as deleted while those records remained. The deletion receipt lists any families that remain; do not treat a deletion status as complete deletion unless the receipt lists none.
 
 ## Deletion process
 
-A Jira administrator can start a staged deletion of stored evidence from the gadget; deletion does not remove every stored record (see Uninstall and Data Handling) stored evidence in the app (typed DELETE confirmation; large histories are deleted in stages, oldest first). After uninstall, Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days; the app cannot shorten this.
+### Manual deletion
+
+Delete scan results at any time:
+1. Open FirstTry app in Jira
+2. Navigate to scan history
+3. Select result and click "Delete"
+4. The selected result is removed from Forge storage (bounded by what the app's deletion mechanism covers; see the deletion note below)
+
+### Automatic deletion on uninstall
+
+When you uninstall FirstTry:
+
+1. **Forge storage keys**: Removal follows Atlassian's documented lifecycle for Forge-hosted storage (see UNINSTALL_DELETION.md); this page does not state that removal is instant or complete
+2. **App permissions revoked**: Jira immediately revokes all API access
+3. **External copies**: The app does not send stored data to external hosts; exports you download are outside the app's control
+
+See **[UNINSTALL_DELETION.md](UNINSTALL_DELETION.md)** for technical details.
 
 ## Customer request
 
-Questions or requests can be sent to [contact.us@opsiq.solutions](mailto:contact.us@opsiq.solutions). Because FirstTry Solutions has no copy of customer evidence, deletion is performed by the customer's Jira administrator in the app.
+To request data deletion:
+
+1. **Self-service**: Use in-app deletion (instant)
+2. **Support request**: Email support (see [Support SLA](support-sla.md))
+3. **Uninstall**: Removal follows Atlassian's documented lifecycle; see UNINSTALL_DELETION.md
+
+**Response time**: No fixed response time is published.
+
+---
+
+**For comprehensive technical details, see:**
+- [UNINSTALL_DELETION.md](UNINSTALL_DELETION.md) - Uninstall behavior specification
+- [DATA_FLOW.md](DATA_FLOW.md) - Data flow architecture
 
 <!-- BEGIN: GENERATED_FACTS -->
 ### Retention & Deletion (Generated)
 
-**Retention policy:** fixed_days
+**Retention policy:** until_uninstall_or_customer_request
 
-Release 3.0.0. Stored evidence has a 90-day time-to-live that is not configurable. Expired records are refused on read before Atlassian physically deletes them (documented up to 48 hours). A Jira administrator can start a staged deletion of stored evidence from the gadget; deletion does not remove every stored record (see Uninstall and Data Handling). After uninstall Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. The deletion-confirmation record is stored for 10 minutes.
+Data is retained until the app is uninstalled OR customer explicitly requests deletion via support channel.
 
 **Deletion SLA:** We do not publish a fixed deletion SLA in calendar days. Upon receiving a deletion request via contact.us@opsiq.solutions, we will confirm completion per request (typically within a few business days).
 

@@ -495,10 +495,9 @@
     ],
     "familiesWithoutRetentionClass": [],
     "trustPolicyFile": {
-      "default_retention": "fixed_days",
-      "retention_days": 90,
+      "default_retention": "until_uninstall_or_customer_request",
       "deletion_sla_days": null,
-      "notes": "Release 3.0.0. Stored evidence has a 90-day time-to-live that is not configurable. Expired records are refused on read before Atlassian physically deletes them (documented up to 48 hours). A Jira administrator can start a staged deletion of stored evidence from the gadget; deletion does not remove every stored record (see Uninstall and Data Handling). After uninstall Atlassian keeps soft-deleted copies under its own retention policy, documented as 28 days. The deletion-confirmation record is stored for 10 minutes."
+      "notes": "Data is retained until the app is uninstalled OR customer explicitly requests deletion via support channel."
     }
   },
   "logging": {
