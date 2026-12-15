@@ -43,7 +43,7 @@ export interface TickDeps {
   readonly licence: { readonly evidence: LicenceEvidence; readonly entitlement: { readonly state: string; readonly reason: string } };
   readonly readPort: () => SnapshotReadPort; readonly liveSources: (deadlineMs: number) => readonly SnapshotSourcePort[]; readonly signer?: { readonly seedHex: string; readonly generation: number };
 }
-export type TickResult = { readonly status: 'SKIPPED'; readonly reason: string } | { readonly status: 'DONE'; readonly snapshotId: string; readonly provenance: unknown; readonly rotated: number } | { readonly status: 'FAILED'; readonly code: string };
+export type TickResult = { readonly status: 'SKIPPED'; readonly reason: string } | { readonly status: 'DONE'; readonly snapshotId: string; readonly provenance: unknown; readonly rotated: number; readonly housekeeping: readonly string[] } | { readonly status: 'FAILED'; readonly code: string; readonly housekeeping: readonly string[] };
 
 export async function runScheduledBackupTick(d: TickDeps): Promise<TickResult> {
   const now = d.nowMs(); const scope = scopeDigestOf(d.tenantId);
@@ -55,7 +55,9 @@ export async function runScheduledBackupTick(d: TickDeps): Promise<TickResult> {
   const a = auth as StandingAuthorisation;
   // one attempt per period: the claim is create-only (a duplicate delivery finds it and stops); a failed attempt releases it so the bounded retry can run after the backoff
   const claim = await createOnly(d.kv, key(d.tenantId, `p${dec.period}`), { startedAtMs: now }); if (claim === 'EXISTS') return { status: 'SKIPPED', reason: 'PERIOD_ALREADY_CLAIMED' }; if (claim === 'ERROR') return { status: 'SKIPPED', reason: 'SCHEDULE_STORE_UNAVAILABLE' };
-  const release = async (): Promise<void> => { try { await d.kv.delete(key(d.tenantId, `p${dec.period}`)); } catch { /* the period key expires with its TTL */ } };
+  // housekeeping failures are never discarded: they are listed in the result (the array is shared with the finally block, which may add the lease)
+  const housekeeping: string[] = [];
+  const release = async (): Promise<void> => { try { await d.kv.delete(key(d.tenantId, `p${dec.period}`)); } catch { housekeeping.push('PERIOD_KEY_NOT_RELEASED_EXPIRES_WITH_TTL'); } };
   // concurrency: a time-bounded lease; a stale one (older than the lease) is taken over, a live one stops this tick
   const lk = key(d.tenantId, 'lease'); const l = await createOnly(d.kv, lk, { atMs: now });
   if (l === 'EXISTS') { const cur = (await d.kv.get(lk)) as { atMs?: number } | undefined | null; if (cur && Number.isInteger(cur.atMs) && now - (cur.atMs as number) < LEASE_MS) { await release(); return { status: 'SKIPPED', reason: 'ANOTHER_TICK_RUNNING' }; } await d.kv.delete(lk); if ((await createOnly(d.kv, lk, { atMs: now })) !== 'CREATED') { await release(); return { status: 'SKIPPED', reason: 'ANOTHER_TICK_RUNNING' }; } }
@@ -64,13 +66,13 @@ export async function runScheduledBackupTick(d: TickDeps): Promise<TickResult> {
   try {
     if (!(await audit('SCHEDULED_BACKUP_STARTED', 'ALLOWED', `${op}_s`, null))) { await release(); return { status: 'SKIPPED', reason: 'AUDIT_UNAVAILABLE' }; }   // mandatory: no audit, no unattended work
     let out; try { out = await collectSnapshotCore({ kv: d.kv, nowMs: d.nowMs, tenantId: d.tenantId, env: d.env, requestId: dec.requestId, datasets: a.datasets, readPort: d.readPort, signer: d.signer, liveSources: d.liveSources, rotation: { keep: a.keep - 1, minAgeMs: MIN_RETAIN_MS } }); } catch { out = { ok: false as const, code: 'SCHEDULED_COLLECTION_EXCEPTION', detail: [] as string[] }; }
-    if ('code' in out) { const next = afterFailure(state, d.nowMs(), out.code); try { await d.kv.set(key(d.tenantId, 'state'), next, { ttl: ttl() }); } catch { /* the failure is still audited */ } await release(); await audit('SCHEDULED_BACKUP_FINISHED', 'FAILED', `${op}_f${next.consecutiveFailures}`, out.code.slice(0, 60)); return { status: 'FAILED', code: out.code }; }
+    if ('code' in out) { const next = afterFailure(state, d.nowMs(), out.code); try { await d.kv.set(key(d.tenantId, 'state'), next, { ttl: ttl() }); } catch { housekeeping.push('FAILURE_STATE_NOT_WRITTEN'); } await release(); await audit('SCHEDULED_BACKUP_FINISHED', 'FAILED', `${op}_f${next.consecutiveFailures}`, out.code.slice(0, 60)); return { status: 'FAILED', code: out.code, housekeeping }; }
     const data = out.data as { snapshotId: string; provenance: unknown; coverage?: Record<string, string>; retention?: { rotatedSnapshots?: number } };
     // an incomplete or unsigned scheduled snapshot is kept as honest evidence but is NOT a successful backup: it counts as a failure (backoff, then retry), so a gap is never reported as protection
     const complete = RESTORE_DATASETS.every((x) => data.coverage?.[x] === 'COMPLETE') && data.provenance === 'SIGNED';
-    if (!complete) { const next = afterFailure(state, d.nowMs(), 'SNAPSHOT_NOT_COMPLETE_AND_SIGNED'); await d.kv.set(key(d.tenantId, 'state'), next, { ttl: ttl() }); await release(); await audit('SCHEDULED_BACKUP_FINISHED', 'FAILED', `${op}_i${next.consecutiveFailures}`, 'SNAPSHOT_NOT_COMPLETE_AND_SIGNED'); return { status: 'FAILED', code: 'SNAPSHOT_NOT_COMPLETE_AND_SIGNED' }; }
+    if (!complete) { const next = afterFailure(state, d.nowMs(), 'SNAPSHOT_NOT_COMPLETE_AND_SIGNED'); await d.kv.set(key(d.tenantId, 'state'), next, { ttl: ttl() }); await release(); await audit('SCHEDULED_BACKUP_FINISHED', 'FAILED', `${op}_i${next.consecutiveFailures}`, 'SNAPSHOT_NOT_COMPLETE_AND_SIGNED'); return { status: 'FAILED', code: 'SNAPSHOT_NOT_COMPLETE_AND_SIGNED', housekeeping }; }
     await d.kv.set(key(d.tenantId, 'state'), afterSuccess(state, d.nowMs(), data.snapshotId), { ttl: ttl() });
     await audit('SCHEDULED_BACKUP_FINISHED', 'ALLOWED', `${op}_ok`, null);
-    return { status: 'DONE', snapshotId: data.snapshotId, provenance: data.provenance, rotated: data.retention?.rotatedSnapshots ?? 0 };
-  } finally { try { await d.kv.delete(lk); } catch { /* lease expires */ } }
+    return { status: 'DONE', snapshotId: data.snapshotId, provenance: data.provenance, rotated: data.retention?.rotatedSnapshots ?? 0, housekeeping };
+  } finally { try { await d.kv.delete(lk); } catch { housekeeping.push('LEASE_NOT_RELEASED_EXPIRES_AFTER_LEASE_MS'); } }
 }

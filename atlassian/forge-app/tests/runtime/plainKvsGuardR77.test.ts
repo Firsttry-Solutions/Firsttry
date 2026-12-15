@@ -59,6 +59,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'infra/enterprise/installSecret.ts': 2,
   'infra/enterprise/importedSourceStore.ts': 3,   // IMPORTED_SOURCE family (isrc: record, quota slot and revocation tombstone, create-only, 90-day TTL), written only after verifyImport; default-deny, never wired by the shipped shell
   'infra/enterprise/configSnapshotStore.ts': 2,   // CONFIG_SNAPSHOT family (csnp: header/payload create-only via createOnly, listing entry), flag ENTERPRISE_SNAPSHOT_COLLECTOR default OFF, registered
+  'infra/enterprise/scheduledBackup.ts': 6,   // CONFIG_SNAPSHOT family (csnp:...:sch: auth/state/lease/period keys; standing authorisation, create-only period claim, lease), SYSTEM_JOB tick not wired to any manifest, default OFF behind ENTERPRISE_SNAPSHOT_COLLECTOR + its own authorisation
   'infra/enterprise/inventoryStore.ts': 4,
   'infra/enterprise/licenceCoordination.ts': 1,
   'infra/enterprise/policyUpgradeService.ts': 1,
