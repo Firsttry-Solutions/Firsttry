@@ -47,17 +47,25 @@ export async function evaluatePolicyEnforcementStep(p: PolicyStepPorts): Promise
   const at = parseUtcIso(newest.createdAtUtc); if (at === null) return { skip: 'SNAPSHOT_TIME_INVALID' };
   const baseRule = policy.rules.find((r) => r.ruleId === 'PE_BASELINE_DRIFT');
   let baseline: Awaited<ReturnType<typeof readSnapshot>> | 'NOT_FOUND' | null = null;
-  if (baseRule) {
-    const want = String((baseRule.parameters as { baselineContentHash?: unknown }).baselineContentHash ?? '');
+  const baseParams = (baseRule?.parameters ?? {}) as { baselineContentHash?: unknown; baselineRunId?: unknown; baselineSubsetHash?: unknown };
+  const grantBaseline = baseRule !== undefined && typeof baseParams.baselineRunId === 'string';   // D07: the grant baseline names a committed run; the inventory baseline is not read for it
+  if (baseRule && !grantBaseline) {
+    const want = String(baseParams.baselineContentHash ?? '');
     const idx = (await listIndex(p.kv)).entries.find((e) => e.contentHash === want);
     baseline = idx ? ((await readSnapshot(p.kv, idx)) ?? 'NOT_FOUND') : 'NOT_FOUND';
   }
   let access: CommittedEvidenceDescriptor | null = null;
   const runId = current.payload.source.runId;
-  if (policy.rules.some((r) => r.ruleId === 'PE_NO_PUBLIC_GRANTS') && runId !== null) // Production default: the committed deep run's stored analysis (per-project browse/administer facts of the run the snapshot was taken from), via the existing deepDescriptor. Datasets that are not COMPLETE keep the rule NOT_EVALUATED.
+  if ((policy.rules.some((r) => r.ruleId === 'PE_NO_PUBLIC_GRANTS') || grantBaseline) && runId !== null) // Production default: the committed deep run's stored analysis (per-project browse/administer facts of the run the snapshot was taken from), via the existing deepDescriptor. Datasets that are not COMPLETE keep the rule NOT_EVALUATED.
     access = await (p.describeRun ?? ((kv, id, at) => deepDescriptor(kv, id, at, { schemeIds: true })))(p.kv, runId, new Date(nowMs).toISOString());
 
-  const reports: RuleReport[] = evaluateEnforcementPolicy({ policy, current, baseline, access, nowMs });
+  // D07: the designated baseline run, read through the same descriptor reader as the current run (this installation's store only). A run that is gone, unreadable or no longer carries the designated digest is NOT_FOUND (never compared).
+  let baselineAccess: CommittedEvidenceDescriptor | 'NOT_FOUND' | null = null;
+  if (grantBaseline) {
+    const d = await (p.describeRun ?? ((kv, id, at) => deepDescriptor(kv, id, at, { schemeIds: true })))(p.kv, String(baseParams.baselineRunId), new Date(nowMs).toISOString()).catch(() => null);
+    baselineAccess = d && d.subsetHash === baseParams.baselineSubsetHash ? d : 'NOT_FOUND';
+  }
+  const reports: RuleReport[] = evaluateEnforcementPolicy({ policy, current, baseline, access, nowMs, baselineAccess });
   const nowUtc = new Date(at).toISOString();
   const r = recommendViolations({ policy, reports, activeExceptions: active, inventoryHash: newest.contentHash, nowUtc });
   // A violation that a live recommendation already carries is not raised again (no churn between snapshots).

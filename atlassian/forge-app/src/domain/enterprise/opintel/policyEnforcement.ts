@@ -18,6 +18,7 @@ import { createPolicyVersion, type PolicyVersion } from '../policyVersion';
 import { diffInventory, fieldCandidates, type LoadedInventory } from '../inventory/inventory';
 import { createRiskPolicy, assessRisks, assessmentOf, type RiskAssessment } from '../policy/riskRules';
 import type { CommittedEvidenceDescriptor } from '../drift/comparableSubset';
+import { computeDrift } from '../drift/driftEngine';
 import { SEAL_SCHEMA, redactActor, sealOf, type ErasureSeal, type Json } from '../identitySeal';
 import { ERASED_ACTOR_REF } from '../roleAssignments';
 
@@ -35,6 +36,7 @@ const DAY = 86_400_000;
 export const EXCEPTION_REASONS = ['BUSINESS_NEED', 'MIGRATION_IN_PROGRESS', 'ACCEPTED_RISK', 'OTHER'] as const;
 export type ExceptionReason = typeof EXCEPTION_REASONS[number];
 const HEX64 = /^[0-9a-f]{64}$/;
+const RUN_ID = /^[A-Za-z0-9._-]{8,64}$/;
 const SUBJECT = /^[A-Za-z0-9_.:\- ]{1,100}$/;
 
 export const PE_STATEMENT = 'Policy evaluation reads the stored inventory and stored access evidence only. A violation is an identification: nothing was changed, nothing is approved, and nothing counts as remediation until an independent read-back verified it. "Unowned" means observed on no screen (the platform has no field owner); a rule whose data was not complete is NOT EVALUATED, never passed.';
@@ -45,13 +47,19 @@ const int = (v: unknown, lo: number, hi: number): v is number => typeof v === 'n
 /** Parameters of one rule (the mode is part of them, so a mode change is a new, hashed policy version). Unknown keys are refused. */
 export function checkRuleParameters(r: PeRuleInput): string[] {
   const p = (r.parameters ?? {}) as { [k: string]: unknown }; const errs: string[] = []; const keys = Object.keys(p);
-  const allowed: string[] = r.ruleId === 'PE_FIELD_HYGIENE' ? ['maxDuplicateGroups', 'maxNoScreenFields'] : r.ruleId === 'PE_STALE_FIELD' ? ['staleDays'] : r.ruleId === 'PE_BASELINE_DRIFT' ? ['baselineContentHash'] : [];
+  const allowed: string[] = r.ruleId === 'PE_FIELD_HYGIENE' ? ['maxDuplicateGroups', 'maxNoScreenFields'] : r.ruleId === 'PE_STALE_FIELD' ? ['staleDays'] : r.ruleId === 'PE_BASELINE_DRIFT' ? ['baselineContentHash', 'baselineRunId', 'baselineSubsetHash'] : [];
   if (!(PE_RULE_IDS as readonly string[]).includes(r.ruleId)) return ['RULE_UNKNOWN'];
   if (!(PE_MODES as readonly string[]).includes(r.mode)) errs.push('MODE_INVALID');
   if (keys.some((k) => !allowed.includes(k))) errs.push('PARAMETER_UNKNOWN');
   if (r.ruleId === 'PE_FIELD_HYGIENE') { if (!int(p.maxDuplicateGroups, 0, 1000)) errs.push('MAX_DUPLICATE_GROUPS_INVALID'); if (!int(p.maxNoScreenFields, 0, 1000)) errs.push('MAX_NO_SCREEN_FIELDS_INVALID'); }
   if (r.ruleId === 'PE_STALE_FIELD' && !int(p.staleDays, 30, 3650)) errs.push('STALE_DAYS_INVALID');
-  if (r.ruleId === 'PE_BASELINE_DRIFT' && !(typeof p.baselineContentHash === 'string' && HEX64.test(p.baselineContentHash))) errs.push('BASELINE_HASH_INVALID');
+  if (r.ruleId === 'PE_BASELINE_DRIFT') {
+    // D07 (additive): EXACTLY ONE designation. The existing inventory baseline (baselineContentHash) is unchanged; the grant baseline names one committed run (baselineRunId) bound to the digest of its comparable subset (baselineSubsetHash, set by the server at designation).
+    const hasHash = p.baselineContentHash !== undefined, hasRun = p.baselineRunId !== undefined || p.baselineSubsetHash !== undefined;
+    if (hasHash && hasRun) errs.push('BASELINE_DESIGNATION_AMBIGUOUS');
+    else if (hasRun) { if (!(typeof p.baselineRunId === 'string' && RUN_ID.test(p.baselineRunId))) errs.push('BASELINE_RUN_ID_INVALID'); if (!(typeof p.baselineSubsetHash === 'string' && HEX64.test(p.baselineSubsetHash))) errs.push('BASELINE_SUBSET_HASH_INVALID'); }
+    else if (!(typeof p.baselineContentHash === 'string' && HEX64.test(p.baselineContentHash))) errs.push('BASELINE_HASH_INVALID');
+  }
   return errs;
 }
 
@@ -140,6 +148,8 @@ export type RuleOutcome = 'PASS' | 'FAIL' | 'NOT_EVALUATED';
 export interface RuleReport { readonly ruleId: PeRuleId; readonly mode: PeMode; readonly outcome: RuleOutcome; readonly reason: string | null; readonly violations: readonly Violation[]; readonly violationTotal: number; readonly coverageLimits: readonly string[] }
 export interface EvaluationInput {
   readonly policy: PolicyVersion; readonly current: LoadedInventory; readonly baseline: LoadedInventory | null | 'NOT_FOUND'; readonly access: CommittedEvidenceDescriptor | null; readonly nowMs: number;
+  /** D07: the designated baseline run's stored access descriptor (only when the rule designates baselineRunId). 'NOT_FOUND' = the run is gone, unreadable, from another installation or its digest no longer matches the designated one. */
+  readonly baselineAccess?: CommittedEvidenceDescriptor | 'NOT_FOUND' | null;
 }
 const sortV = (a: Violation, b: Violation): number => (a.subjectId < b.subjectId ? -1 : a.subjectId > b.subjectId ? 1 : 0);
 const cap = (vs: Violation[]): { violations: Violation[]; total: number } => ({ violations: vs.sort(sortV).slice(0, MAX_VIOLATIONS_PER_RULE), total: vs.length });
@@ -168,7 +178,19 @@ function staleField(i: EvaluationInput, params: { [k: string]: unknown }, mode: 
   }
   return finish('PE_STALE_FIELD', mode, vs, [`${noInfo} custom field(s) have no recorded last use and cannot be judged stale`, 'Last use is an estimate reported by the platform; a stale field may still be referenced by filters, automation or apps (not read).']);
 }
+function grantBaselineDrift(i: EvaluationInput, params: { [k: string]: unknown }, mode: PeMode): RuleReport {
+  const R = 'PE_BASELINE_DRIFT' as const;
+  if (i.baselineAccess === undefined || i.baselineAccess === null || i.baselineAccess === 'NOT_FOUND') return notEval(R, mode, 'BASELINE_RUN_NOT_AVAILABLE');
+  if (i.access === null) return notEval(R, mode, 'NO_STORED_ACCESS_EVIDENCE');
+  if (i.baselineAccess.subsetHash !== params.baselineSubsetHash) return notEval(R, mode, 'BASELINE_DIGEST_MISMATCH');   // the designated baseline is immutable: any other content is refused, never compared
+  const d = computeDrift(i.baselineAccess, i.access);
+  if (d.status !== 'COMPARED') return notEval(R, mode, 'BASELINE_NOT_COMPARABLE', d.notices.slice(0, 10).map((n) => `${n.category}:${n.code}${n.dataset ? `:${n.dataset}` : ''}`));
+  const vs: Violation[] = d.items.map((x) => ({ ruleId: R, section: 'permission_grants', subjectId: x.id, subjectName: null, detail: `${x.entity} ${x.change}${x.permission ? ` (${x.permission})` : ''}${x.projectId ? ` on project ${x.projectId}` : ''} differs from the designated baseline run`, remediation: 'REVERT_TO_BASELINE' as const, executable: false, fieldType: null }));
+  const limits = [...d.limitations, ...(d.itemsTruncated ? [`${d.omittedItems} further difference(s) were omitted by the drift engine's item cap`] : []), 'Compares stored project and permission-grant evidence of two committed runs with the existing drift engine; nothing is changed, and a difference is an identification, not proof of who changed it or when.'];
+  return finish(R, mode, vs, limits);
+}
 function baselineDrift(i: EvaluationInput, params: { [k: string]: unknown }, mode: PeMode): RuleReport {
+  if (typeof params.baselineRunId === 'string') return grantBaselineDrift(i, params, mode);
   if (i.baseline === 'NOT_FOUND' || i.baseline === null) return notEval('PE_BASELINE_DRIFT', mode, 'BASELINE_SNAPSHOT_NOT_AVAILABLE');
   const d = diffInventory(i.baseline, i.current); const vs: Violation[] = []; const limits: string[] = []; let compared = 0;
   const secs = [['fields', d.fields], ['schemes', d.schemes], ['groupCatalogue', d.groupCatalogue], ['issueTypes', d.issueTypes]] as const;
