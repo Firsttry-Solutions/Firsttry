@@ -339,3 +339,19 @@ describe('assembly helper', () => {
     expect(assemblePackV5(plan, c => small.run.reader.readChunk(c.datasetId, c.index)).ok).toBe(true);
   });
 });
+
+describe('R77 P08: optional periodCoverage section', () => {
+  const PC = { periodStartUtc: small0().rs.periodStartUtc, periodEndUtc: small0().rs.periodEndUtc, expectedCadenceHours: 24, runs: [] as any[] };
+  function small0() { const s = packInput(tenant); return { rs: s.input.enterprise.reviewScope, s }; }
+  it('absent input: no periodCoverage key (the existing pack bytes are unchanged); present: the section is in enterprise.json, the report says so, and the bundled verifier still accepts the pack', () => {
+    expect(JSON.parse(pack.files['enterprise.json'].toString()).periodCoverage).toBeUndefined();
+    const s = packInput(tenant); const p = must(buildPackV5({ ...s.input, enterprise: { ...s.input.enterprise, periodCoverage: PC } }, s.run.reader));
+    const ent = JSON.parse(p.files['enterprise.json'].toString());
+    expect(ent.periodCoverage).toMatchObject({ schema: 'firsttry-period-coverage/1', committedRuns: 0 }); expect(ent.periodCoverage.statement).toMatch(/No committed collection/);
+    expect(verify(p.zip)).toMatchObject({ ok: true, failures: [] });
+  });
+  it('an invalid period coverage input refuses the whole pack (never a silently partial statement)', () => {
+    const s = packInput(tenant); const r: any = buildPackV5({ ...s.input, enterprise: { ...s.input.enterprise, periodCoverage: { ...PC, expectedCadenceHours: 0 } } }, s.run.reader);
+    expect(r.ok).toBe(false); expect(r.errors).toContain('PERIOD_COVERAGE_CADENCE_INVALID');
+  });
+});

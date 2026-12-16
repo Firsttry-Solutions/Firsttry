@@ -27,6 +27,7 @@ import {
 } from '../shardedEvidence';
 import type { AuditEvent } from '../sharedContracts';
 import { COVERAGE_DATASETS } from '../../../resolvers/coverage';
+import { buildPeriodCoverage, type PeriodCoverageInput } from './periodCoverage';
 import { HISTORY_LIMITATION_ID, buildHistorySection, type PackRecordRef, type RemediationHistoryInput } from './remediationHistoryExport';
 import { PACK_FORMAT, buildCsvFiles, canonicalJson as packCanonicalJson, renderReport, sha256, type PackContext } from '../../../export/evidencePack';
 import { buildCoverageManifest, buildCoverageSignatureFile, PACK_FORMAT_VERSION_6, COVERAGE_MANIFEST_PATH, COVERAGE_SIGNATURE_PATH, GENESIS_PREVIOUS_HASH, type PackCoverageInput, type ChainSegmentInput } from './packCoverage';
@@ -81,6 +82,8 @@ export interface EnterpriseInputs {
   chainSegment?: ChainSegmentInput | null;
   /** R75: the authorised remediation-history subset (already reduced to what the CURRENT exporter may see). Absent: the pack carries no remediationHistory section. */
   remediationHistory?: RemediationHistoryInput;
+  /** R77 P08: the run history of the review period. Absent: the pack carries no periodCoverage section (and says nothing about cadence). */
+  periodCoverage?: PeriodCoverageInput;
 }
 export interface PackV5Input {
   ctx: PackContext;
@@ -292,6 +295,8 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
   })).sort((a, b) => (a.kind < b.kind ? -1 : 1));
   const ids = requiredLimitationIds(datasets.map(d => ({ kind: d.kind, coverageState: d.coverage.state })), !!audit?.truncated, !!e.remediationHistory);
   const history = e.remediationHistory ? buildHistorySection(e.remediationHistory, labelOf, (itemId) => packRefsOf(exported, itemId)) : null;
+  const pcov = e.periodCoverage ? buildPeriodCoverage(e.periodCoverage) : null;
+  if (pcov && !pcov.ok) return fail(...pcov.errors);
   const first = manifests[0];
   const section = {
     schema: ENTERPRISE_SCHEMA,
@@ -302,6 +307,7 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
     policyVersions: policies,
     decisions: exported.decisions, approvals: exported.approvals, exceptions: exported.exceptions, remediation: exported.remediation, verificationOutcomes: exported.verificationOutcomes,
     ...(history ? { remediationHistory: history } : {}),
+    ...(pcov && pcov.ok ? { periodCoverage: pcov.value } : {}),
     auditExcerpt: audit,
     coverageLimitations: ids.map(id => ({ id, text: limitationText(id, manifests) })),
     chainLink: e.chainLink === null ? null : { chainIndex: e.chainLink.chainIndex, entryHash: e.chainLink.entryHash, runContentSha256: runContentHashOf(datasets) },
@@ -395,6 +401,7 @@ function reportExtra(section: any, enterpriseHash: string): PdfLine[] {
   L.push({ text: `Review scope: ${section.reviewScope.periodStartUtc} to ${section.reviewScope.periodEndUtc}. ${section.reviewScope.statement}` });
   for (const d of section.datasets) L.push({ text: `Dataset ${d.kind}: coverage ${d.coverage.state}, ${d.totalCount} records in ${d.chunkCount} chunk(s)` });
   L.push({ text: `Records included: ${section.decisions.length} decisions, ${section.approvals.length} approvals, ${section.exceptions.length} exceptions, ${section.remediation.length} remediation records, ${section.verificationOutcomes.length} verification outcomes, ${section.policyVersions.length} policy versions, ${section.auditExcerpt.includedCount} audit events.` });
+  if (section.periodCoverage) L.push({ text: `Period coverage: ${section.periodCoverage.statement}` });
   L.push({ text: 'Coverage limitations', bold: true, gap: 6 });
   for (const l of section.coverageLimitations) L.push({ text: `- ${l.text}` });
   return L;
