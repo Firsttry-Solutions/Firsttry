@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { known, UNKNOWN, rollup, validateMarketplaceMetrics, type MarketplaceMetrics } from '../../../src/domain/platform/marketplaceMetrics';
+import { known, UNKNOWN, rollup, buildCommandCentreView, validateMarketplaceMetrics, type MarketplaceMetrics } from '../../../src/domain/platform/marketplaceMetrics';
 
 const base = (o: Partial<MarketplaceMetrics> = {}): MarketplaceMetrics => ({
   platform: 'JIRA_CLOUD', marketplace: 'atlassian', asOfUtc: '2026-12-16T00:00:00Z',
@@ -24,5 +24,17 @@ describe('XP23 neutral marketplace metrics', () => {
     expect(r.genuineActiveInstalls).toEqual(known(15));
     expect(rollup([base(), base({ genuineActiveInstalls: UNKNOWN })]).genuineActiveInstalls).toEqual(UNKNOWN);
     expect(rollup([]).genuineActiveInstalls).toEqual(UNKNOWN);
+  });
+  it('command-centre view: targets UNKNOWN by default, weighted rating, invalid record blocks every total', () => {
+    const empty = buildCommandCentreView([]);
+    expect(empty.targets).toEqual({ genuineActiveInstalls: 'UNKNOWN', ratingOutOf5: 'UNKNOWN', reviewCount: 'UNKNOWN' });
+    const v = buildCommandCentreView([base({ genuineActiveInstalls: known(4000), reviewCount: known(100), ratingOutOf5: known(5) }), base({ platform: 'GITHUB', marketplace: 'gh', genuineActiveInstalls: known(1), reviewCount: known(50), ratingOutOf5: known(4) })]);
+    expect(v.rollup.genuineActiveInstalls).toEqual(known(4001));
+    expect(v.targets).toEqual({ genuineActiveInstalls: 'MET', ratingOutOf5: 'NOT_MET', reviewCount: 'MET' });
+    expect(v.ratingOutOf5.state === 'KNOWN' && Math.abs(v.ratingOutOf5.value - (500 + 200) / 150) < 1e-9).toBe(true);
+    const bad = buildCommandCentreView([base(), { nope: 1 }]);
+    expect(bad.invalid.length).toBe(1);
+    expect(bad.rollup.genuineActiveInstalls).toEqual(UNKNOWN);
+    expect(bad.targets.genuineActiveInstalls).toBe('UNKNOWN');
   });
 });

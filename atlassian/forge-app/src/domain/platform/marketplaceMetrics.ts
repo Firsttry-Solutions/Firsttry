@@ -57,3 +57,34 @@ const sum = (xs: readonly Known<number>[]): Known<number> => (xs.length === 0 ||
 export function rollup(list: readonly MarketplaceMetrics[]): MetricsRollup {
   return { genuineActiveInstalls: sum(list.map((m) => m.genuineActiveInstalls)), reviewCount: sum(list.map((m) => m.reviewCount)), payingOrganisations: sum(list.map((m) => m.payingOrganisations)), marketplaces: list.length };
 }
+
+// ---- Isolated, non-production command-centre view model (XP23): pure projection, no collector, no UI, not wired to any resolver. ----------------------------
+
+export const TARGETS = { genuineActiveInstalls: 4000, ratingOutOf5: 4.7, reviewCount: 145 } as const;
+export type TargetStatus = 'MET' | 'NOT_MET' | 'UNKNOWN';
+export interface CommandCentreView {
+  readonly rows: readonly MarketplaceMetrics[];
+  readonly rollup: MetricsRollup;
+  /** Rating across marketplaces is the review-weighted mean; UNKNOWN unless every marketplace has a known rating and a known review count. */
+  readonly ratingOutOf5: Known<number>;
+  readonly targets: { readonly genuineActiveInstalls: TargetStatus; readonly ratingOutOf5: TargetStatus; readonly reviewCount: TargetStatus };
+  readonly invalid: readonly { readonly index: number; readonly errors: readonly string[] }[];
+}
+
+const status = (k: Known<number>, target: number): TargetStatus => (k.state === 'UNKNOWN' ? 'UNKNOWN' : k.value >= target ? 'MET' : 'NOT_MET');
+
+/** Invalid records are listed and EXCLUDED from rows, and any exclusion makes every total UNKNOWN (never a total over a silently dropped marketplace). */
+export function buildCommandCentreView(input: readonly unknown[]): CommandCentreView {
+  const rows: MarketplaceMetrics[] = [];
+  const invalid: { index: number; errors: string[] }[] = [];
+  input.forEach((m, index) => { const v = validateMarketplaceMetrics(m); if (v.ok) rows.push(v.value); else invalid.push({ index, errors: v.errors }); });
+  const r = rollup(rows);
+  const blocked = invalid.length > 0;
+  const rollupSafe: MetricsRollup = blocked ? { genuineActiveInstalls: UNKNOWN, reviewCount: UNKNOWN, payingOrganisations: UNKNOWN, marketplaces: rows.length } : r;
+  let rating: Known<number> = UNKNOWN;
+  if (!blocked && rows.length > 0 && rows.every((x) => x.ratingOutOf5.state === 'KNOWN' && x.reviewCount.state === 'KNOWN')) {
+    const tot = rows.reduce((a, x) => a + (x.reviewCount as { value: number }).value, 0);
+    if (tot > 0) rating = known(rows.reduce((a, x) => a + (x.ratingOutOf5 as { value: number }).value * (x.reviewCount as { value: number }).value, 0) / tot);
+  }
+  return { rows, rollup: rollupSafe, ratingOutOf5: rating, invalid, targets: { genuineActiveInstalls: status(rollupSafe.genuineActiveInstalls, TARGETS.genuineActiveInstalls), ratingOutOf5: status(rating, TARGETS.ratingOutOf5), reviewCount: status(rollupSafe.reviewCount, TARGETS.reviewCount) } };
+}
