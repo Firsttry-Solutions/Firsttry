@@ -1,5 +1,6 @@
-# FirstTry Forge validation (READ-ONLY, manual). NOT a deployment or signing workflow.
-# - Runs only on workflow_dispatch; no push/pull_request/pull_request_target trigger, so it never runs on untrusted code and never consumes CI on push.
+# FirstTry Forge validation (READ-ONLY). NOT a deployment or signing workflow. OPTION B (owner-selected alternative): push-triggered on ONE dedicated branch.
+# - Runs only on a push to refs/heads/forge-validation/run that changes .github/forge-validation/request.json; no pull_request/pull_request_target/schedule/dispatch trigger.
+#   The request names the candidate SHA to validate; the candidate is only fetched and statically linted, never executed. The validation commit (workflow + lockfile) is reviewed separately.
 # - Secrets are scoped to the protected environment `firsttry-forge-validation` (required reviewer + deployment-branch restriction are configured on the
 #   environment by the owner, not in this file). No secret is available until the reviewer approves the run.
 # - No third-party actions: git, npm and the runner's Node are used directly, so there is no action dependency to pin or trust.
@@ -8,23 +9,9 @@
 name: Forge Validation (read-only, manual)
 
 on:
-  workflow_dispatch:
-    inputs:
-      sha:
-        description: "Exact 40-hex commit SHA to validate (must equal the SHA of the ref this run was dispatched from)"
-        required: true
-        type: string
-      app_dir:
-        description: "Directory containing manifest.yml"
-        required: false
-        default: "atlassian/forge-app"
-        type: string
-      provenance_environment:
-        description: "Forge environment for read-only deployment listing (none skips it)"
-        required: false
-        default: "none"
-        type: choice
-        options: ["none", "staging", "production"]
+  push:
+    branches: ["forge-validation/run"]
+    paths: [".github/forge-validation/request.json"]
 
 permissions:
   contents: read
@@ -41,24 +28,31 @@ env:
 jobs:
   validate:
     name: forge whoami, lint, read-only provenance
-    if: github.repository == 'firsttry-solutions/firsttry' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'firsttry-solutions/firsttry' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: firsttry-forge-validation
     steps:
-      - name: Validate inputs (no secrets used)
-        env:
-          IN_SHA: ${{ inputs.sha }}
-          IN_DIR: ${{ inputs.app_dir }}
+      - name: Fetch the validation commit (workflow, lockfile, validator) and refuse any unexpected ref
         run: |
           set -euo pipefail
-          [[ "$IN_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "sha must be 40 lowercase hex"; exit 1; }
-          [[ "$IN_SHA" == "$GITHUB_SHA" ]] || { echo "sha input must equal the dispatched ref SHA (workflow and validated code must be the same commit)"; exit 1; }
-          [[ "$IN_DIR" =~ ^[A-Za-z0-9._/-]{1,80}$ && "$IN_DIR" != *..* ]] || { echo "app_dir invalid"; exit 1; }
+          [[ "$GITHUB_REF" == "refs/heads/forge-validation/run" ]] || { echo "unexpected ref"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/val" && cd "$RUNNER_TEMP/val"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "fetched HEAD != pushed sha"; exit 1; }
 
-      - name: Fetch exact commit (no credentials, no checkout action)
-        env:
-          IN_SHA: ${{ inputs.sha }}
+      - name: Validate the request (strict schema, no secrets used)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/val"
+          node .github/forge-validation/validate_request.mjs .github/forge-validation/request.json "$GITHUB_REF" "$GITHUB_SHA" > "$RUNNER_TEMP/request.validated.json"
+          echo "IN_SHA=$(node -p "require('$RUNNER_TEMP/request.validated.json').sha")" >> "$GITHUB_ENV"
+          echo "IN_DIR=$(node -p "require('$RUNNER_TEMP/request.validated.json').app_dir")" >> "$GITHUB_ENV"
+          echo "IN_ENV=$(node -p "require('$RUNNER_TEMP/request.validated.json').provenance_environment")" >> "$GITHUB_ENV"
+
+      - name: Fetch the exact candidate commit (no credentials; never executed)
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/src" && cd "$RUNNER_TEMP/src"
@@ -66,12 +60,12 @@ jobs:
           git fetch -q --depth 1 origin "$IN_SHA"
           git checkout -q --detach FETCH_HEAD
           [[ "$(git rev-parse HEAD)" == "$IN_SHA" ]] || { echo "fetched HEAD != requested sha"; exit 1; }
-          echo "validated_sha=$IN_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "candidate_sha=$IN_SHA validation_commit=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install pinned Forge CLI from the committed lockfile (npm ci, no lifecycle scripts, no secrets in env)
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/src/.github/forge-validation"
+          cd "$RUNNER_TEMP/val/.github/forge-validation"
           [[ "$(sha256sum package-lock.json | cut -d' ' -f1)" == "$FORGE_LOCK_SHA256" ]] || { echo "lockfile hash differs from the reviewed lockfile"; exit 1; }
           npm ci --ignore-scripts --no-audit --no-fund >/dev/null
           [[ "$(node_modules/.bin/forge --version)" == "$FORGE_CLI_VERSION" ]] || { echo "unexpected Forge CLI version"; exit 1; }
@@ -96,7 +90,6 @@ jobs:
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
-          IN_DIR: ${{ inputs.app_dir }}
         run: |
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
@@ -111,12 +104,10 @@ jobs:
           exit $rc
 
       - name: Read-only deployment provenance (allow-listed fields only)
-        if: ${{ inputs.provenance_environment != 'none' }}
+        if: ${{ env.IN_ENV != 'none' }}
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
-          IN_DIR: ${{ inputs.app_dir }}
-          IN_ENV: ${{ inputs.provenance_environment }}
         run: |
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
