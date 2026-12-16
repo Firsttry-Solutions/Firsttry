@@ -139,6 +139,27 @@ export class RunLedger {
   }
 }
 
+/**
+ * R77 P08: the scheduled-run outcomes the ledger actually holds, for the period-coverage section. Every slot head is read (no tenant slot assignment is needed, so a wrong assignment can never invent
+ * missing slots); `observedFromUtc` is the EARLIEST slot found (nothing is said about earlier time: records expire and a ledger starts when scheduling was enabled). More heads than `maxHeads` => null
+ * (no statement). A record that cannot be read or has an unknown status THROWS: the caller reports a read failure, never a partial history.
+ */
+export async function readScheduledOutcomes(kv: KvStore, maxHeads = 400): Promise<{ observedFromUtc: string | null; slots: Array<{ slotStartUtc: string; status: string }> } | null> {
+  const prefix = lineageHeadKey('SCHEDULE_RUN', 'x').slice(0, -1); const keys: string[] = []; let cur: string | null = null;
+  do { const pg = await kv.list(prefix, cur, 50); keys.push(...pg.keys); cur = pg.nextCursor; if (keys.length > maxHeads) return null; } while (cur !== null);
+  const slots: Array<{ slotStartUtc: string; status: string }> = [];
+  for (const k of keys) {
+    const head = await kv.get(k) as Head | undefined; if (!head || typeof head.recordId !== 'string') throw new Error('LEDGER_HEAD_UNREADABLE');
+    const v = await kv.get(recordKey('SCHEDULE_RUN', head.recordId)); const r = v === undefined ? null : validateGovernanceRecord(v, { payloadValidators: LEDGER_VALIDATORS });
+    if (!r || !r.ok) throw new Error('LEDGER_RECORD_UNREADABLE');
+    const p = r.value.payload as unknown as RunLedgerPayload;
+    if (!['PLANNED', 'STARTED', 'COMPLETE', 'FAILED', 'SKIPPED', 'INTERRUPTED'].includes(p.status) || parseUtcIso(p.slotStartUtc) === null) throw new Error('LEDGER_RECORD_UNSUPPORTED');
+    slots.push({ slotStartUtc: p.slotStartUtc, status: p.status });
+  }
+  slots.sort((a, b) => (a.slotStartUtc < b.slotStartUtc ? -1 : 1));
+  return { observedFromUtc: slots[0]?.slotStartUtc ?? null, slots };
+}
+
 /** One SKIPPED_UNLICENSED record per UTC day (the idempotency key makes a second write a replay). */
 export async function writeSkippedUnlicensed(kv: KvStore, nowMs: number): Promise<'WRITTEN' | 'REPLAY'> {
   const e = skippedUnlicensedLedgerEntry(nowMs);
