@@ -88,3 +88,30 @@ export function buildCommandCentreView(input: readonly unknown[]): CommandCentre
   }
   return { rows, rollup: rollupSafe, ratingOutOf5: rating, invalid, targets: { genuineActiveInstalls: status(rollupSafe.genuineActiveInstalls, TARGETS.genuineActiveInstalls), ratingOutOf5: status(rating, TARGETS.ratingOutOf5), reviewCount: status(rollupSafe.reviewCount, TARGETS.reviewCount) } };
 }
+
+// ---- XP23 history (isolated, pure): append-only time series per marketplace. No storage, no collector. ----------------------------------------------------
+const keyOf = (m: MarketplaceMetrics): string => `${m.platform}/${m.marketplace}`;
+
+/** Append one validated observation. Rejects invalid records, exact-duplicate timestamps and out-of-order (older) observations for the same marketplace; never mutates the input. */
+export function appendMetricsHistory(history: readonly MarketplaceMetrics[], record: unknown): Validation<readonly MarketplaceMetrics[]> {
+  const v = validateMarketplaceMetrics(record);
+  if (!v.ok) return { ok: false, errors: v.errors };
+  const t = parseUtcIso(v.value.asOfUtc) as number;
+  for (const h of history) {
+    if (keyOf(h) !== keyOf(v.value)) continue;
+    const ht = parseUtcIso(h.asOfUtc) as number;
+    if (ht === t) return fail('METRICS_HISTORY_DUPLICATE');
+    if (ht > t) return fail('METRICS_HISTORY_OUT_OF_ORDER');
+  }
+  return { ok: true, value: [...history, v.value] };
+}
+
+/** Latest observation per marketplace (input for buildCommandCentreView). */
+export function latestPerMarketplace(history: readonly MarketplaceMetrics[]): readonly MarketplaceMetrics[] {
+  const best = new Map<string, MarketplaceMetrics>();
+  for (const h of history) {
+    const cur = best.get(keyOf(h));
+    if (!cur || (parseUtcIso(h.asOfUtc) as number) > (parseUtcIso(cur.asOfUtc) as number)) best.set(keyOf(h), h);
+  }
+  return [...best.values()];
+}

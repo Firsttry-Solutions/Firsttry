@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { known, UNKNOWN, rollup, buildCommandCentreView, validateMarketplaceMetrics, type MarketplaceMetrics } from '../../../src/domain/platform/marketplaceMetrics';
+import { appendMetricsHistory, latestPerMarketplace, known, UNKNOWN, rollup, buildCommandCentreView, validateMarketplaceMetrics, type MarketplaceMetrics } from '../../../src/domain/platform/marketplaceMetrics';
 
 const base = (o: Partial<MarketplaceMetrics> = {}): MarketplaceMetrics => ({
   platform: 'JIRA_CLOUD', marketplace: 'atlassian', asOfUtc: '2026-12-16T00:00:00Z',
@@ -36,5 +36,25 @@ describe('XP23 neutral marketplace metrics', () => {
     expect(bad.invalid.length).toBe(1);
     expect(bad.rollup.genuineActiveInstalls).toEqual(UNKNOWN);
     expect(bad.targets.genuineActiveInstalls).toBe('UNKNOWN');
+  });
+});
+
+describe('XP23 history', () => {
+  it('appends in order, rejects duplicate/out-of-order/invalid, never mutates', () => {
+    const h0: MarketplaceMetrics[] = [];
+    const a = appendMetricsHistory(h0, base());
+    expect(a.ok && a.value.length).toBe(1);
+    expect(h0.length).toBe(0);
+    const h1 = (a as { value: readonly MarketplaceMetrics[] }).value;
+    expect(appendMetricsHistory(h1, base()).errors).toContain('METRICS_HISTORY_DUPLICATE');
+    expect(appendMetricsHistory(h1, base({ asOfUtc: '2026-12-15T00:00:00Z' })).errors).toContain('METRICS_HISTORY_OUT_OF_ORDER');
+    expect(appendMetricsHistory(h1, { nope: 1 }).ok).toBe(false);
+    expect(appendMetricsHistory(h1, base({ platform: 'GITHUB', marketplace: 'gh', asOfUtc: '2026-12-15T00:00:00Z' })).ok).toBe(true);
+  });
+  it('latest per marketplace feeds the view', () => {
+    const h = [base({ asOfUtc: '2026-12-01T00:00:00Z', genuineActiveInstalls: known(1) }), base({ asOfUtc: '2026-12-10T00:00:00Z', genuineActiveInstalls: known(7) })];
+    const l = latestPerMarketplace(h);
+    expect(l.length).toBe(1);
+    expect(l[0].genuineActiveInstalls).toEqual(known(7));
   });
 });
