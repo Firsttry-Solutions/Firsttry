@@ -19,7 +19,9 @@ describe('forge-validation workflow safety contract (read-only, manual, isolated
     expect(code).not.toMatch(/forge (deploy(?! list)|install|uninstall|register|create|variables|storage|webtrigger|providers|login|logout|build|tunnel|module|custom-scopes)\b/);
     expect(code).not.toMatch(/--fix\b/);
     expect(code).toContain('--ignore-scripts');
-    expect(code).toMatch(/FORGE_CLI_INTEGRITY: "sha512-/);
+    expect(code).toContain('npm ci --ignore-scripts');
+    expect(code).not.toMatch(/npm (install|i)\b/);
+    expect(code).toMatch(/FORGE_LOCK_SHA256: "[0-9a-f]{64}"/);
   });
   it('scopes secrets to the Forge steps only and never echoes them', () => {
     const secretLines = code.split('\n').filter((l) => l.includes('secrets.'));

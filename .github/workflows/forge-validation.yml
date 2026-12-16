@@ -35,8 +35,8 @@ concurrency:
 
 env:
   FORGE_CLI_VERSION: "16.2.0"
-  # dist.integrity of @forge/cli@16.2.0 as published on npm (verified at preparation time).
-  FORGE_CLI_INTEGRITY: "sha512-meucDwgAuwkx3DEzeFP13jo6zkmHhx10ehCvZ0RNqOcGuar4HDqh2t7LCybCNzOwcFPyp2EpnGu5cDr9gPVzuQ=="
+  # sha256 of .github/forge-validation/package-lock.json (708 packages, every entry has an sha512 integrity and an npmjs.org resolved URL).
+  FORGE_LOCK_SHA256: "92170ebc62b7f1100f1dc2dbf20e69ab479fa4addbdc92dbc30d4d7a8849bb4d"
 
 jobs:
   validate:
@@ -68,16 +68,15 @@ jobs:
           [[ "$(git rev-parse HEAD)" == "$IN_SHA" ]] || { echo "fetched HEAD != requested sha"; exit 1; }
           echo "validated_sha=$IN_SHA" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Install pinned Forge CLI (no lifecycle scripts, integrity-checked, no secrets in env)
+      - name: Install pinned Forge CLI from the committed lockfile (npm ci, no lifecycle scripts, no secrets in env)
         run: |
           set -euo pipefail
-          got="$(npm view "@forge/cli@${FORGE_CLI_VERSION}" dist.integrity)"
-          [[ "$got" == "$FORGE_CLI_INTEGRITY" ]] || { echo "Forge CLI integrity mismatch"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/forge" && cd "$RUNNER_TEMP/forge"
-          npm init -y >/dev/null
-          npm install "@forge/cli@${FORGE_CLI_VERSION}" --ignore-scripts --no-audit --no-fund >/dev/null
-          echo "$RUNNER_TEMP/forge/node_modules/.bin" >> "$GITHUB_PATH"
-          forge settings set usage-analytics false >/dev/null
+          cd "$RUNNER_TEMP/src/.github/forge-validation"
+          [[ "$(sha256sum package-lock.json | cut -d' ' -f1)" == "$FORGE_LOCK_SHA256" ]] || { echo "lockfile hash differs from the reviewed lockfile"; exit 1; }
+          npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+          [[ "$(node_modules/.bin/forge --version)" == "$FORGE_CLI_VERSION" ]] || { echo "unexpected Forge CLI version"; exit 1; }
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/forge settings set usage-analytics false >/dev/null
 
       - name: forge whoami (stops the job on failure; output discarded)
         env:
