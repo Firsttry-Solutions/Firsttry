@@ -31,6 +31,9 @@ import { opsLicenceWiringFor } from '../ops-licence/opsLicenceFlag';
 import type { RunSource } from '../../src/infra/enterprise/opintelRecert';
 import type { SnapshotReadPort } from '../../src/infra/enterprise/snapshotJiraSource';
 import { createSnapshotSignerProvider } from '../../src/infra/enterprise/snapshotSignerProvider';
+import { runScheduledBackupTick, scheduledBackupStepBody } from '../../src/infra/enterprise/scheduledBackup';
+import { createLiveFieldsSource } from '../../src/infra/enterprise/liveFieldsSource';
+import { signerOf } from '../../src/resolvers/enterprise/modules/configSnapshots';
 import type { SecretPort } from '../../src/infra/enterprise/installSecret';
 import type { RandomPort } from '../../src/infra/enterprise/sealer';
 import type { SnapshotTrust } from '../../src/resolvers/enterprise/modules/configSnapshots';
@@ -79,4 +82,18 @@ export function composeOpsWiring(i: ComposeInput): ComposedSlots {
     ...(opsLicenceWiringFor(env()) ? { opsLicence: opsLicenceWiringFor(env()) } : {}),
     ...composeRecertWiring({ kv, removalTransport: i.removalTransport, nowMs, ...(i.runSource ? { runSource: i.runSource } : {}) }),
   } as unknown as ComposedSlots;
+}
+
+/**
+ * R77 scheduled protection: the pump port for step K.scheduledBackup, assembled from the SAME trust source and read port as the interactive backup entry (no second trust configuration, no second collector).
+ * The staged overlay supplies the tenant, the audit port and the trigger's own FRESH licence read (never an administrator's session); the signer comes only from the existing signer provider, so without an approved
+ * signing environment the tick records a failure (an unsigned snapshot is never counted as protection). Returns undefined (step not run) when the read port is absent. Not wired into any manifest; production unchanged.
+ */
+export function composeScheduledBackupPort(i: ComposeInput, ctx: { readonly tenantId: string; readonly audit: import('../../src/domain/enterprise/auditEvent').AuditPort; readonly licence: () => import('../../src/infra/enterprise/scheduledBackup').TickDeps['licence'] }): (() => Promise<string | { readonly skip: string }>) | undefined {
+  if (!i.snapshotReadPort) return undefined;
+  const readPort = i.snapshotReadPort; const w = composeOpsWiring(i);
+  return () => scheduledBackupStepBody(async () => {
+    const t = w.opsBackup?.trust(); const signer = t ? await signerOf(t) : undefined;
+    return runScheduledBackupTick({ kv: i.kv, nowMs: i.nowMs, tenantId: ctx.tenantId, env: i.env(), audit: ctx.audit, licence: ctx.licence(), readPort, ...(signer ? { signer } : {}), liveSources: (d) => [createLiveFieldsSource({ port: readPort, nowMs: i.nowMs, deadlineMs: d })] });
+  });
 }
