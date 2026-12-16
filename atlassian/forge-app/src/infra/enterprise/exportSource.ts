@@ -24,7 +24,7 @@ import type { ExportSource, MissingWhy, SourceLoad } from '../../domain/enterpri
 import type { EnterpriseInputs } from '../../domain/enterprise/reporting/packFormat5';
 import type { GovernanceExportReader } from '../../domain/enterprise/reporting/readerPorts';
 import type { RemediationHistoryInput } from '../../domain/enterprise/reporting/remediationHistoryExport';
-import { presentChunkIndexes, probeCommittedRun } from './reportingReaders';
+import { presentChunkIndexes, probeCommittedRun, newestCommittedRuns } from './reportingReaders';
 import { signPackCoverage } from '../../domain/enterprise/signingPurpose';
 import { signingKeyInfo, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
 import { canonicalJson } from '../../domain/enterprise/canonical';
@@ -74,6 +74,8 @@ export interface ExportSourceDeps {
   /** R75: the authorised remediation-history subset. Built per call from the exporter's CURRENT authority (the module constructs this source per request); absent: the pack has no remediationHistory section. */
   readonly history?: { assemble(runId: string): Promise<RemediationHistoryInput> };
   /** R76 AUDITLOG: the persisted audit trail of the period with its coverage statement (stored events only; free floor). Absent: the excerpt stays empty AND is declared not complete by the pack coverage. */
+  /** R77 P08: when set, the pack states the period coverage (committed runs, cadence gaps) over the review period from the stored committed runs. Failed runs are not recorded by this source (reported as null). Absent: no periodCoverage section. */
+  readonly periodCoverage?: { readonly expectedCadenceHours: number };
   readonly auditExcerpt?: (period: { startUtc: string; endUtc: string }) => Promise<import('../../domain/enterprise/auditEvent').AuditExcerptWithCoverage>;
 }
 
@@ -128,6 +130,13 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       const evidence = await deps.evidence.evidenceDocument({ runId: p.rec.runId, snapshotId: p.rec.snapshotId, manifests: p.manifests, collectedAtUtc: p.run.createdAtUtc }, ctx);
       if (evidence === null || evidence === undefined) return unavailable('EVIDENCE_DOCUMENT_UNAVAILABLE');
       let auditGap = false;
+      // P08: the committed runs of the review period. A truncated listing could show gaps that do not exist, so then NO statement is made (the section is omitted), never a partial one.
+      const withPeriodCoverage = async (e: EnterpriseInputs): Promise<EnterpriseInputs> => {
+        if (!deps.periodCoverage) return e;
+        const { probes, truncated } = await newestCommittedRuns(deps.kv, 500, { exhaustive: true });
+        if (truncated) return e;
+        return { ...e, periodCoverage: { periodStartUtc: e.reviewScope.periodStartUtc, periodEndUtc: e.reviewScope.periodEndUtc, expectedCadenceHours: deps.periodCoverage.expectedCadenceHours, failuresRecorded: false, runs: probes.map((q) => ({ atUtc: q.run.createdAtUtc, state: 'COMMITTED' as const })) } };
+      };
       const readSet = async (): Promise<EnterpriseInputs> => {
         const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
         const empty: EnterpriseInputs = {
@@ -146,7 +155,8 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         }   // R76 AUDITLOG: persisted events + coverage statement replace the hard-coded empty excerpt
         // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
         const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
-        const enterprise: EnterpriseInputs = withHistory.chainLink !== null ? withHistory : { ...withHistory, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
+        const withCoverage: EnterpriseInputs = await withPeriodCoverage(withHistory);
+        const enterprise: EnterpriseInputs = withCoverage.chainLink !== null ? withHistory : { ...withCoverage, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
         return enterprise;
       };
       const cov = deps.coverage;
