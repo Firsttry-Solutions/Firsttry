@@ -393,6 +393,20 @@ export function readmeTextV5(): string {
   ].join('\n');
 }
 
+export const REPORT_LISTED_RECORDS_MAX = 25;
+/** R77 P12: decisions and sign-offs in the human-readable report: identifiers, times and pack-local actor labels only (no free text, no account identifiers), capped; the full records are in enterprise.json. */
+export function decisionSignoffLines(section: { decisions: any[]; approvals: any[] }): PdfLine[] {
+  const L: PdfLine[] = [{ text: 'Decisions and sign-offs', bold: true, size: 12, gap: 10 }];
+  const one = (title: string, list: any[]): void => {
+    L.push({ text: `${title}: ${list.length} in this pack${list.length > REPORT_LISTED_RECORDS_MAX ? ` (first ${REPORT_LISTED_RECORDS_MAX} listed; all are in enterprise.json)` : ''}`, bold: true, gap: 4 });
+    if (list.length === 0) L.push({ text: '- none in this pack. Absence here does not show that none exist: the record set is not verified as complete.' });
+    for (const r of list.slice(0, REPORT_LISTED_RECORDS_MAX)) L.push({ text: `- ${r.recordId} at ${r.createdAtUtc} by ${r.actorLabel}, content hash ${String(r.contentHash).slice(0, 12)}${r.supersedes ? ', supersedes an earlier record' : ''}` });
+  };
+  one('Decisions', section.decisions); one('Sign-offs (approvals)', section.approvals);
+  L.push({ text: 'A sign-off here is a recorded approval of a decision in this pack. It is not a regulatory or compliance certification, and the pack does not show who the actors are beyond pack-local labels.' });
+  return L;
+}
+
 function reportExtra(section: any, enterpriseHash: string): PdfLine[] {
   const L: PdfLine[] = [];
   L.push({ text: 'Enterprise section (format 5)', bold: true, size: 12, gap: 12 });
@@ -402,6 +416,7 @@ function reportExtra(section: any, enterpriseHash: string): PdfLine[] {
   for (const d of section.datasets) L.push({ text: `Dataset ${d.kind}: coverage ${d.coverage.state}, ${d.totalCount} records in ${d.chunkCount} chunk(s)` });
   L.push({ text: `Records included: ${section.decisions.length} decisions, ${section.approvals.length} approvals, ${section.exceptions.length} exceptions, ${section.remediation.length} remediation records, ${section.verificationOutcomes.length} verification outcomes, ${section.policyVersions.length} policy versions, ${section.auditExcerpt.includedCount} audit events.` });
   if (section.periodCoverage) L.push({ text: `Period coverage: ${section.periodCoverage.statement}` });
+  L.push(...decisionSignoffLines(section));
   L.push({ text: 'Coverage limitations', bold: true, gap: 6 });
   for (const l of section.coverageLimitations) L.push({ text: `- ${l.text}` });
   return L;
