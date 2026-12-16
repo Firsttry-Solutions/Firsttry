@@ -33,7 +33,7 @@ const JOB = 'job_runtime_e_mod1';
 const evidencePort: EvidenceDocumentPort = { evidenceDocument: async (_r, ctx) => buildEvidenceDocument(syntheticSnapshot(TENANT, coverageObject()), ctx) };
 
 type Mem = ReturnType<typeof memoryReaders>;
-interface Opt { mem?: Mem; feature?: boolean; evidence?: EvidenceDocumentPort | null; audits?: unknown[]; style?: 'central' | 'sealed'; probe?: Parameters<typeof makeRig>[1] extends infer X ? X extends { probe?: infer P } ? P : never : never; now?: number; period?: { expectedCadenceHours: number } | ((c: unknown, r: unknown) => { expectedCadenceHours: number } | undefined) }
+interface Opt { mem?: Mem; feature?: boolean; evidence?: EvidenceDocumentPort | null; audits?: unknown[]; style?: 'central' | 'sealed'; probe?: Parameters<typeof makeRig>[1] extends infer X ? X extends { probe?: infer P } ? P : never : never; now?: number; listDecisions?: boolean; period?: { expectedCadenceHours: number } | ((c: unknown, r: unknown) => { expectedCadenceHours: number } | undefined) }
 function build(o: Opt = {}) {
   const mem = o.mem ?? memoryReaders();
   const audits: any[] = o.audits as any[] ?? [];
@@ -42,7 +42,7 @@ function build(o: Opt = {}) {
     evidence: createEvidenceReader({ kv: d.kv, clock: d.clock }), collection: createCollectionStatusReader({ kv: d.kv, clock: d.clock }),
     campaigns: mem.campaigns, decisions: mem.decisions, governanceExport: NO_GOVERNANCE_EXPORT,
     evidenceDocuments: o.evidence === null ? { evidenceDocument: async () => null } : (o.evidence ?? evidencePort), build: { appVersion: '3.1.0', buildSha: 'abc1234' },
-    authorizeFeature: o.feature === false ? undefined : ((f, r) => gate!(f, r)), onAudit: (e) => { audits.push(e); }, ...(o.period ? { periodCoverage: o.period as never } : {}),
+    authorizeFeature: o.feature === false ? undefined : ((f, r) => gate!(f, r)), onAudit: (e) => { audits.push(e); }, ...(o.period ? { periodCoverage: o.period as never } : {}), ...(o.listDecisions ? { listDecisionsInReport: true } : {}),
   }))], { style: o.style, probe: o.probe as never, now: o.now });
   gate = rig.featureGate;
   return { ...rig, mem, audits };
@@ -286,6 +286,14 @@ describe('export resolvers: reachable end to end through the registry', () => {
     expect((await enterpriseOf({ period: { expectedCadenceHours: 0 } })).periodCoverage).toBeUndefined();
     expect((await enterpriseOf({ period: () => undefined })).periodCoverage).toBeUndefined();
     expect([cadenceHoursOf('WEEKLY'), cadenceHoursOf('MONTHLY'), cadenceHoursOf(6), cadenceHoursOf('HOURLY'), cadenceHoursOf(0), cadenceHoursOf(1.5), cadenceHoursOf(9000), cadenceHoursOf('constructor')]).toEqual([168, 720, 6, null, null, null, null, null]);
+  }, 120000);
+  it('R77 P12: the decisions/sign-offs report listing is opt-in through the module port; default packs are byte-identical, the opt-in changes only report.pdf, and the pack still verifies', async () => {
+    const zipOf = async (o: Opt) => { const r = await exportRig(o); const op: any = await call(r, 'ft_exportOpen_v1', { runRef: JOB }); const out: any = await assembleExport({ plan: op.data, fetchPage: fetcher(r, JOB), hasher }); expect(out.status).toBe('COMPLETE'); return Buffer.from(out.zip); };
+    const { readZip } = (await import('../../../../../tools/verify_evidence_pack.mjs')) as any;
+    const off = await zipOf({}), off2 = await zipOf({}), on = await zipOf({ listDecisions: true });
+    expect(off.equals(off2)).toBe(true); expect(verify(on).failures).toEqual([]);
+    const a = readZip(off).entries, b = readZip(on).entries; const differing = [...a.keys()].filter((k: string) => k !== 'manifest.json' && !Buffer.from(a.get(k)).equals(Buffer.from(b.get(k))));
+    expect(differing.every((k: string) => k === 'report.pdf')).toBe(true);
   }, 120000);
   it('R76 final closure: the format 5 export of EXISTING evidence is free floor: an unlicensed / expired administrator exports (open and every page); a non-administrator is still refused; nothing is written', async () => {
     const r = await exportRig();

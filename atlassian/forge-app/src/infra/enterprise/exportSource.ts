@@ -76,6 +76,8 @@ export interface ExportSourceDeps {
   /** R76 AUDITLOG: the persisted audit trail of the period with its coverage statement (stored events only; free floor). Absent: the excerpt stays empty AND is declared not complete by the pack coverage. */
   /** R77 P08: when set, the pack states the period coverage (committed runs, cadence gaps) over the review period from the stored committed runs. Failed runs are not recorded by this source (reported as null). Absent: no periodCoverage section. */
   readonly periodCoverage?: { readonly expectedCadenceHours: number };
+  /** R77 P12: opt-in. The report (PDF) also lists decisions and sign-offs by pack-local label (no identity beyond what the pack already states). Absent/false: the report bytes are exactly as before. */
+  readonly listDecisionsInReport?: boolean;
   readonly auditExcerpt?: (period: { startUtc: string; endUtc: string }) => Promise<import('../../domain/enterprise/auditEvent').AuditExcerptWithCoverage>;
 }
 
@@ -160,7 +162,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         return enterprise;
       };
       const cov = deps.coverage;
-      if (!cov) return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: await readSet() } };
+      if (!cov) return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: await readSet(), ...(deps.listDecisionsInReport === true ? { listDecisionsInReport: true } : {}) } };
       if (typeof cov.installationDigest !== 'string' || !/^[0-9a-f]{64}$/.test(cov.installationDigest) || !cov.scope) return unavailable('COVERAGE_DEPS_INVALID');
       // Pinned heads before and after the single read of the build set: equal => nothing changed while it was read.
       let enterprise: EnterpriseInputs | null = null; let snapshot: { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts; unknown?: readonly string[] } = { pinnedHeads: [], pending: { auditPending: null, migrationPending: null } };
@@ -183,7 +185,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { keyHistoryFailed = true; /* history is best effort; the signature itself stays valid, and the load reports KEY_HISTORY_NOT_RECORDED */ } }
       const m = material;
       const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.signingEnvironment ? { ...cov.scope, signingEnvironment: cov.signingEnvironment } : cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: cov.unsignedReason ?? (signingReadFailed ? 'SIGNING_KEY_READ_FAILED' : 'SIGNING_KEY_UNAVAILABLE'), reasons: { auditExcerpt: !deps.auditExcerpt ? 'AUDIT_EXCERPT_NOT_SOURCED_NOT_COMPLETE' : auditGap ? 'AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP' : 'PRESENT' } };
-      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage }, ...(keyHistoryFailed || (snapshot.unknown && snapshot.unknown.length > 0) ? { diagnostics: [...(snapshot.unknown ?? []), ...(keyHistoryFailed ? ['KEY_HISTORY_NOT_RECORDED'] : [])] } : {}) };
+      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage, ...(deps.listDecisionsInReport === true ? { listDecisionsInReport: true } : {}) }, ...(keyHistoryFailed || (snapshot.unknown && snapshot.unknown.length > 0) ? { diagnostics: [...(snapshot.unknown ?? []), ...(keyHistoryFailed ? ['KEY_HISTORY_NOT_RECORDED'] : [])] } : {}) };
     },
   };
 }
