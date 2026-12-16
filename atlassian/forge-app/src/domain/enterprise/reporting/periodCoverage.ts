@@ -46,3 +46,10 @@ export function buildPeriodCoverage(i: PeriodCoverageInput): Validation<PeriodCo
   return { ok: true, value: { schema: PERIOD_COVERAGE_SCHEMA, periodStartUtc: i.periodStartUtc, periodEndUtc: i.periodEndUtc, expectedCadenceHours: i.expectedCadenceHours, committedRuns: committed.length, failedRuns: i.failuresRecorded === false ? null : failed, otherRuns: i.failuresRecorded === false ? null : other,
     firstCommittedAtUtc: committed.length ? iso(committed[0]) : null, lastCommittedAtUtc: committed.length ? iso(committed[committed.length - 1]) : null, gapThresholdHours: r1(limit), gapCount: gaps.length, gaps: listed, gapsTruncated: gaps.length > listed.length, statement } };
 }
+
+/** Named cadences for the configured collection schedule: a custom value is whole hours, 1 to 8760. Anything else is refused (null), never defaulted. */
+export const NAMED_CADENCE_HOURS = Object.freeze({ DAILY: 24, WEEKLY: 168, MONTHLY: 720 } as const);
+export function cadenceHoursOf(c: unknown): number | null {
+  if (typeof c === 'string') return Object.prototype.hasOwnProperty.call(NAMED_CADENCE_HOURS, c) ? NAMED_CADENCE_HOURS[c as keyof typeof NAMED_CADENCE_HOURS] : null;
+  return typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 8760 ? c : null;
+}
