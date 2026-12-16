@@ -14,6 +14,7 @@ import { VERIFIER_SOURCE } from '../../../../src/export/verifierSource.generated
 import { buildPackV5, buildPackV5Async, planPackV5, assemblePackV5, requiredLimitationIds, BASE_FILES_V5, datasetChunkPath, runContentHashOf } from '../../../../src/domain/enterprise/reporting/packFormat5';
 import { startJob, type JobState, type ChunkReader } from '../../../../src/domain/enterprise/shardedEvidence';
 import { generateTenant } from '../../../support/scale/index.mts';
+import { desc, base as driftBase } from '../../../support/reporting/driftDescriptors.mts';
 import { PACK_CTX, coverageObject, committedRun, evidenceDocument, governanceInputs, packInput, syntheticSnapshot, A1, A2 } from '../../../support/reporting/fixtures.mts';
 
 process.env.FT_VERIFY_NO_MAIN = '1';
@@ -360,5 +361,30 @@ describe('R77 P12: opt-in decisions and sign-offs in report.pdf', () => {
   it('default: report.pdf is unchanged (byte-identical to the pre-P12 report); opted in: the report differs, the pack still verifies', () => {
     const s = packInput(tenant); const off = must(buildPackV5(s.input, s.run.reader)); const on = must(buildPackV5({ ...s.input, listDecisionsInReport: true }, s.run.reader));
     expect(off.files['report.pdf'].equals(pack.files['report.pdf'])).toBe(true); expect(on.files['report.pdf'].equals(off.files['report.pdf'])).toBe(false); expect(verify(on.zip)).toMatchObject({ ok: true, failures: [] });
+  });
+});
+
+/** Like `reseal`, and also moves the enterprise hash stated in report.pdf (same length), so only the semantic check under test can object. */
+function resealPdf(files: Record<string, Buffer>, edit: (ent: any) => void): Buffer {
+  const ent = JSON.parse(files['enterprise.json'].toString()); edit(ent);
+  const next: Record<string, Buffer> = { ...files, 'enterprise.json': Buffer.from(JSON.stringify(ent, null, 2) + '\n') };
+  const m = JSON.parse(files['manifest.json'].toString()); const oldHash: string = m.enterpriseCanonicalSha256; m.enterpriseCanonicalSha256 = sha256(packCanon(ent));
+  let pdf = next['report.pdf'].toString('latin1'); pdf = pdf.split(oldHash.slice(0, 32)).join(m.enterpriseCanonicalSha256.slice(0, 32)).split(oldHash.slice(32)).join(m.enterpriseCanonicalSha256.slice(32)); next['report.pdf'] = Buffer.from(pdf, 'latin1');
+  m.files = m.files.map((f: any) => (next[f.path] ? { ...f, bytes: next[f.path].length, sha256: sha256(next[f.path]) } : f));
+  return rezip({ ...next, 'manifest.json': Buffer.from(JSON.stringify(m, null, 2) + '\n') });
+}
+describe('R77 D05: opt-in driftEvidence section (producer)', () => {
+  it('absent: no key; present: the result is computed from the two descriptors, the bundled verifier recomputes it (RECOMPUTED_MATCH), and tampering with the result or a descriptor is caught', () => {
+    const s = packInput(tenant); const older = desc({ ids: driftBase(3) }), newer = desc({ ids: driftBase(4), at: '2026-02-01T00:00:00Z' });
+    expect(JSON.parse(pack.files['enterprise.json'].toString()).driftEvidence).toBeUndefined();
+    const p = must(buildPackV5({ ...s.input, enterprise: { ...s.input.enterprise, driftEvidence: { older, newer } } }, s.run.reader));
+    const ent = JSON.parse(p.files['enterprise.json'].toString()); expect(ent.driftEvidence.result.status).toBe('COMPARED'); expect(ent.driftEvidence.result.items.length).toBeGreaterThan(0);
+    const r: any = verify(p.zip); expect(r).toMatchObject({ ok: true, failures: [] }); expect(r.statuses.drift).toMatchObject({ status: 'RECOMPUTED_MATCH', comparison: 'COMPARED', boundToStoredRuns: false });
+    const t1: any = verify(resealPdf(p.files, (e) => { e.driftEvidence.result.summary.added += 1; })); expect(t1.ok).toBe(false); expect(t1.failures.join()).toMatch(/DRIFT_RESULT_MISMATCH/);
+    const t2: any = verify(resealPdf(p.files, (e) => { e.driftEvidence.newer.subset.adminGroups = ['zz']; }));  expect(t2.statuses.drift).toEqual({ status: 'NOT_RECOMPUTABLE', reason: 'DRIFT_DESCRIPTOR_INVALID' });
+  });
+  it('an invalid descriptor refuses the whole pack (never a partial drift claim)', () => {
+    const s = packInput(tenant); const older = desc({ ids: driftBase(3) }), newer: any = JSON.parse(JSON.stringify(desc({ ids: driftBase(3), at: '2026-02-01T00:00:00Z' }))); newer.subsetHash = 'e'.repeat(64);
+    const r: any = buildPackV5({ ...s.input, enterprise: { ...s.input.enterprise, driftEvidence: { older, newer } } }, s.run.reader); expect(r.ok).toBe(false); expect(r.errors).toContain('DRIFT_EVIDENCE_DESCRIPTOR_INVALID');
   });
 });

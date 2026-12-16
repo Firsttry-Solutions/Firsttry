@@ -26,7 +26,7 @@ describe('report options panel', () => {
     const h = mount(invoke); await open(h);
     q<HTMLSelectElement>(h, '[data-ft-rs-cadence]').value = 'WEEKLY'; q<HTMLInputElement>(h, '[data-ft-rs-decisions]').checked = true;
     q<HTMLButtonElement>(h, '[data-ft-rs-save]').click(); await flush(); await flush();
-    expect(calls[1]).toEqual({ action: 'SET', expectedSeq: 0, periodCadence: 'WEEKLY', listDecisionsInReport: true }); expect(q(h, '[data-ft-rs-status]').textContent).toBe('Saved as version 1.');
+    expect(calls[1]).toEqual({ action: 'SET', expectedSeq: 0, periodCadence: 'WEEKLY', listDecisionsInReport: true, driftEvidenceInPack: false }); expect(q(h, '[data-ft-rs-status]').textContent).toBe('Saved as version 1.');
     q<HTMLButtonElement>(h, '[data-ft-rs-save]').click(); await flush(); await flush(); await flush();
     expect(q(h, '[data-ft-rs-status]').textContent).toMatch(/changed since you opened them/); expect(q<HTMLSelectElement>(h, '[data-ft-rs-cadence]').value).toBe('36');
   });

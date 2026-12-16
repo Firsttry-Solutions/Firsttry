@@ -25,6 +25,7 @@ import type { EnterpriseInputs } from '../../domain/enterprise/reporting/packFor
 import type { GovernanceExportReader } from '../../domain/enterprise/reporting/readerPorts';
 import type { RemediationHistoryInput } from '../../domain/enterprise/reporting/remediationHistoryExport';
 import { presentChunkIndexes, probeCommittedRun, newestCommittedRuns } from './reportingReaders';
+import { deepDescriptor } from './inventoryService';
 import { signPackCoverage } from '../../domain/enterprise/signingPurpose';
 import { signingKeyInfo, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
 import { canonicalJson } from '../../domain/enterprise/canonical';
@@ -78,6 +79,8 @@ export interface ExportSourceDeps {
   readonly periodCoverage?: { readonly expectedCadenceHours: number; /** R77 P08: the scheduled-run ledger reader (slots and outcomes). Absent or null: no `scheduled` section; a throwing reader also omits it (never a guess). */ readonly scheduled?: () => Promise<{ readonly observedFromUtc: string | null; readonly slots: ReadonlyArray<{ readonly slotStartUtc: string; readonly status: string }> } | null> };
   /** R77 P12: opt-in. The report (PDF) also lists decisions and sign-offs by pack-local label (no identity beyond what the pack already states). Absent/false: the report bytes are exactly as before. */
   readonly listDecisionsInReport?: boolean;
+  /** R77 D05: opt-in. The pack carries the descriptors of this run and of the committed run before it (same collection context) with the drift result, so the offline verifier recomputes it. Absent or false: no driftEvidence section. When either run cannot be read as a descriptor, NO section is written (never a partial claim). */
+  readonly driftEvidence?: boolean;
   readonly auditExcerpt?: (period: { startUtc: string; endUtc: string }) => Promise<import('../../domain/enterprise/auditEvent').AuditExcerptWithCoverage>;
 }
 
@@ -141,6 +144,18 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         if (deps.periodCoverage.scheduled) { try { const sc = await deps.periodCoverage.scheduled(); if (sc) scheduled = { observedFromUtc: sc.observedFromUtc, slots: [...sc.slots] }; } catch (err) { scheduled = { readFailure: err instanceof Error && err.name ? `READ_${err.name.toUpperCase()}` : 'READ_ERROR', observedFromUtc: null, slots: [] }; } }
         return { ...e, periodCoverage: { periodStartUtc: e.reviewScope.periodStartUtc, periodEndUtc: e.reviewScope.periodEndUtc, expectedCadenceHours: deps.periodCoverage.expectedCadenceHours, failuresRecorded: false, ...(scheduled ? { scheduled } : {}), runs: probes.map((q) => ({ atUtc: q.run.createdAtUtc, state: 'COMMITTED' as const })) } };
       };
+      const withDriftEvidence = async (e: EnterpriseInputs): Promise<EnterpriseInputs> => {
+        if (deps.driftEvidence !== true) return e;
+        try {
+          const { probes } = await newestCommittedRuns(deps.kv, 50);
+          const ctxOf = (q: { manifests: ReadonlyArray<{ collectionContext: string }> }): string => q.manifests[0]?.collectionContext ?? '';
+          const prev = probes.filter((q) => q.rec.runId !== p.rec.runId && q.run.createdAtUtc < p.run.createdAtUtc && ctxOf(q) === ctxOf(p))[0];
+          if (!prev) return e;
+          const nowIso = new Date(deps.clock.nowMs()).toISOString();
+          const [older, newer] = [await deepDescriptor(deps.kv, prev.rec.runId, nowIso), await deepDescriptor(deps.kv, p.rec.runId, nowIso)];
+          return older && newer ? { ...e, driftEvidence: { older, newer } } : e;
+        } catch { return e; }
+      };
       const readSet = async (): Promise<EnterpriseInputs> => {
         const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
         const empty: EnterpriseInputs = {
@@ -159,7 +174,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         }   // R76 AUDITLOG: persisted events + coverage statement replace the hard-coded empty excerpt
         // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
         const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
-        const withCoverage: EnterpriseInputs = await withPeriodCoverage(withHistory);
+        const withCoverage: EnterpriseInputs = await withDriftEvidence(await withPeriodCoverage(withHistory));
         const enterprise: EnterpriseInputs = withCoverage.chainLink !== null ? withHistory : { ...withCoverage, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
         return enterprise;
       };

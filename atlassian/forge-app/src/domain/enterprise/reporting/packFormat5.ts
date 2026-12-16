@@ -28,6 +28,7 @@ import {
 import type { AuditEvent } from '../sharedContracts';
 import { COVERAGE_DATASETS } from '../../../resolvers/coverage';
 import { buildPeriodCoverage, type PeriodCoverageInput } from './periodCoverage';
+import { computeDrift } from '../drift/driftEngine';
 import { HISTORY_LIMITATION_ID, buildHistorySection, type PackRecordRef, type RemediationHistoryInput } from './remediationHistoryExport';
 import { PACK_FORMAT, buildCsvFiles, canonicalJson as packCanonicalJson, renderReport, sha256, type PackContext } from '../../../export/evidencePack';
 import { buildCoverageManifest, buildCoverageSignatureFile, PACK_FORMAT_VERSION_6, COVERAGE_MANIFEST_PATH, COVERAGE_SIGNATURE_PATH, GENESIS_PREVIOUS_HASH, type PackCoverageInput, type ChainSegmentInput } from './packCoverage';
@@ -84,6 +85,8 @@ export interface EnterpriseInputs {
   remediationHistory?: RemediationHistoryInput;
   /** R77 P08: the run history of the review period. Absent: the pack carries no periodCoverage section (and says nothing about cadence). */
   periodCoverage?: PeriodCoverageInput;
+  /** R77 D05: the two committed evidence descriptors (older, newer) whose drift the pack carries WITH its result, so the offline verifier can recompute it. Absent: no driftEvidence section (bytes as before). */
+  driftEvidence?: { readonly older: unknown; readonly newer: unknown };
 }
 export interface PackV5Input {
   ctx: PackContext;
@@ -299,6 +302,13 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
   const history = e.remediationHistory ? buildHistorySection(e.remediationHistory, labelOf, (itemId) => packRefsOf(exported, itemId)) : null;
   const pcov = e.periodCoverage ? buildPeriodCoverage(e.periodCoverage) : null;
   if (pcov && !pcov.ok) return fail(...pcov.errors);
+  // D05: the result is computed here from the two descriptors (never supplied), and an invalid descriptor is refused rather than carried as a claim.
+  let driftEvidence: { older: unknown; newer: unknown; result: unknown } | null = null;
+  if (e.driftEvidence) {
+    const r = computeDrift(e.driftEvidence.older, e.driftEvidence.newer);
+    if (r.notices.some((n) => /_DESCRIPTOR_INVALID/.test(n.code))) return fail('DRIFT_EVIDENCE_DESCRIPTOR_INVALID');
+    driftEvidence = { older: cloneJson(e.driftEvidence.older), newer: cloneJson(e.driftEvidence.newer), result: cloneJson(r) };
+  }
   const first = manifests[0];
   const section = {
     schema: ENTERPRISE_SCHEMA,
@@ -310,6 +320,7 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
     decisions: exported.decisions, approvals: exported.approvals, exceptions: exported.exceptions, remediation: exported.remediation, verificationOutcomes: exported.verificationOutcomes,
     ...(history ? { remediationHistory: history } : {}),
     ...(pcov && pcov.ok ? { periodCoverage: pcov.value } : {}),
+    ...(driftEvidence ? { driftEvidence } : {}),
     auditExcerpt: audit,
     coverageLimitations: ids.map(id => ({ id, text: limitationText(id, manifests) })),
     chainLink: e.chainLink === null ? null : { chainIndex: e.chainLink.chainIndex, entryHash: e.chainLink.entryHash, runContentSha256: runContentHashOf(datasets) },

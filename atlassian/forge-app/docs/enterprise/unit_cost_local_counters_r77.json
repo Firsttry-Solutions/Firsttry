@@ -52,7 +52,7 @@
           "get": 53
         },
         "largestValueBytes": 3899,
-        "packBytes": 196664
+        "packBytes": 217963
       },
       "verifyOffline": {
         "kvsReads": 0,

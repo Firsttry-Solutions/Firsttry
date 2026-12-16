@@ -24,18 +24,20 @@ export function mountReportSettingsPanel(host: HTMLElement, invoke: GovInvoke): 
     const cb = el('input', { type: 'checkbox', id: 'ft-rs-decisions', 'data-ft-rs-decisions': '1' }) as HTMLInputElement; cb.checked = d.listDecisionsInReport === true;
     const l1 = el('label', { for: 'ft-rs-cadence', style: 'display:block;margin:6px 0;font-size:13px;' }, 'Expected review cadence '); l1.appendChild(sel);
     const l2 = el('label', { for: 'ft-rs-decisions', style: 'display:block;margin:6px 0;font-size:13px;' }); l2.append(cb, document.createTextNode(' List decisions in the report'));
+    const cb2 = el('input', { type: 'checkbox', id: 'ft-rs-drift', 'data-ft-rs-drift': '1' }) as HTMLInputElement; cb2.checked = d.driftEvidenceInPack === true;
+    const l3 = el('label', { for: 'ft-rs-drift', style: 'display:block;margin:6px 0;font-size:13px;' }); l3.append(cb2, document.createTextNode(' Include drift evidence in the pack (lets the offline verifier recompute the comparison)'));
     const save = el('button', { type: 'button', style: BTN_PRIMARY, 'data-ft-rs-save': '1' }, 'Save options');
     save.addEventListener('click', () => {
       const cad = sel.value === '' ? null : (/^\d+$/.test(sel.value) ? Number(sel.value) : sel.value);
       status.textContent = 'Saving...';
       void (async () => {
-        let r: any; try { r = await invoke('ft_reportSettings_v1', { action: 'SET', expectedSeq: d.seq, periodCadence: cad, listDecisionsInReport: cb.checked }); } catch { status.textContent = 'The options could not be saved.'; return; }
+        let r: any; try { r = await invoke('ft_reportSettings_v1', { action: 'SET', expectedSeq: d.seq, periodCadence: cad, listDecisionsInReport: cb.checked, driftEvidenceInPack: cb2.checked }); } catch { status.textContent = 'The options could not be saved.'; return; }
         if (r && r.ok === true && r.data && (r.data.status === 'APPLIED' || r.data.status === 'UNCHANGED')) { render(r.data); status.textContent = r.data.status === 'APPLIED' ? `Saved as version ${String(r.data.seq)}.` : 'No change: these options were already in place.'; return; }
         if (r && r.code === 'CONFLICT') { status.textContent = 'The options changed since you opened them. They were reloaded; check them and save again.'; load(status.textContent); return; }
         status.textContent = explain(r, 'The options could not be saved.');
       })();
     });
-    form.setAttribute('data-ft-state', 'READY'); form.replaceChildren(l1, l2, save, el('p', { style: 'font-size:12px;margin:6px 0;' }, d.seq === 0 ? 'Nothing has been saved yet: both options are off.' : `Current version: ${String(d.seq)}.`));
+    form.setAttribute('data-ft-state', 'READY'); form.replaceChildren(l1, l2, l3, save, el('p', { style: 'font-size:12px;margin:6px 0;' }, d.seq === 0 ? 'Nothing has been saved yet: both options are off.' : `Current version: ${String(d.seq)}.`));
   };
 
   const load = (keep?: string): void => {
