@@ -93,7 +93,7 @@ export function composeScheduledBackupPort(i: ComposeInput, ctx: { readonly tena
   if (!i.snapshotReadPort) return undefined;
   const readPort = i.snapshotReadPort; const w = composeOpsWiring(i);
   return () => scheduledBackupStepBody(async () => {
-    const t = w.opsBackup?.trust(); const signer = t ? await signerOf(t) : undefined;
+    const t = w.opsBackup?.trust({} as never); const signer = t ? await signerOf(t) : undefined;   // the trust source ignores the call (no administrator in a scheduled tick)
     return runScheduledBackupTick({ kv: i.kv, nowMs: i.nowMs, tenantId: ctx.tenantId, env: i.env(), audit: ctx.audit, licence: ctx.licence(), readPort, ...(signer ? { signer } : {}), liveSources: (d) => [createLiveFieldsSource({ port: readPort, nowMs: i.nowMs, deadlineMs: d })] });
   });
 }
