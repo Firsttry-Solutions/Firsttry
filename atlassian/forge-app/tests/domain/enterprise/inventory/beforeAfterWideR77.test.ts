@@ -25,3 +25,14 @@ describe('D09 wider before/after: every section states its evidence state', () =
   });
   it('text lines carry the state word and name no person', () => { const t = wideText(wideBeforeAfter({ diff: diff(), accessDrift: drift(), accessEvidence: 'READ' })).join('\n'); expect(t).toMatch(/\[OBSERVED\] CONFIGURATION/); expect(t).not.toMatch(/accountId|@|changed by/i); });
 });
+
+import { snapshotChangeDisplay } from '../../../../src/domain/enterprise/inventory/display';
+describe('D09 display rows', () => {
+  it('every wide section is a row led by its evidence state word; INFERRED is never an OBSERVED row; the display without wide is unchanged', () => {
+    const d: any = diff(); const meta = { fromSeq: 1, toSeq: 2, fromAtUtc: '2026-12-01T00:00:00.000Z', toAtUtc: '2026-12-02T00:00:00.000Z' };
+    const base = snapshotChangeDisplay(d, meta); const withWide = snapshotChangeDisplay(d, meta, wideBeforeAfter({ diff: d, accessDrift: drift(), accessEvidence: 'READ' }));
+    expect(withWide.sections.length).toBe(base.sections.length + 1);
+    const rows = withWide.sections[withWide.sections.length - 1].rows;
+    expect(rows.find((r) => r.label.startsWith('INFERRED'))!.state).not.toBe('OBSERVED'); expect(rows.find((r) => r.label.startsWith('UNAVAILABLE'))!.state).toBe('NOT_AVAILABLE'); expect(rows.every((r) => /^[A-Z]+: /.test(r.label))).toBe(true);
+  });
+});

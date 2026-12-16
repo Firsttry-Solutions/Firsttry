@@ -259,7 +259,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (ra !== null && rb !== null) { const nowIso = new Date(call.deps.clock.nowMs()).toISOString(); const [rx, ry] = await Promise.all([deepDescriptorChecked(() => deepDescriptor(call.deps.kv, ra, nowIso, { schemeIds: true })), deepDescriptorChecked(() => deepDescriptor(call.deps.kv, rb, nowIso, { schemeIds: true }))]); const x = rx.descriptor, y = ry.descriptor; if (x && y) { accessDrift = computeDrift(x, y); accessEvidence = 'READ'; } else accessEvidence = 'RUN_NOT_READABLE'; }
     const wide = wideBeforeAfter({ diff: d, accessDrift, accessEvidence });
     const text = beforeAfterText(d, meta) + '\n' + wideText(wide).join('\n');
-    return ok(call, { status: 'OK', ...meta, diffHash: d.diffHash, wide, reportText: text, filename: `firsttry-before-after-v${from.seq}-v${to.seq}.txt`, display: snapshotChangeDisplay(d, meta) });
+    return ok(call, { status: 'OK', ...meta, diffHash: d.diffHash, wide, reportText: text, filename: `firsttry-before-after-v${from.seq}-v${to.seq}.txt`, display: snapshotChangeDisplay(d, meta, wide) });
   };
 
   // ---- dry-run change plan (read only, no execution path) and licence review candidates (verified data only) ----
