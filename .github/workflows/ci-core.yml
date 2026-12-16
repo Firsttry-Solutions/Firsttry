@@ -27,7 +27,29 @@ permissions:
   contents: read
 
 jobs:
+  # R77 CI cost control: skip an identical-SHA PUSH re-validation (e.g. after a fast-forward of an integration branch). Never skips pull_request, main, develop or candidate branches; fail-open. See .github/scripts/ci_dedupe.sh.
+  dedupe:
+    name: Duplicate push check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.d.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          fetch-depth: 1
+      - id: d
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci_dedupe.sh ci-core.yml
+
   forge-app-tests:
+    needs: dedupe
+    if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' }}
     name: Forge App Unit Tests
     runs-on: ubuntu-latest
     # TEMPORARY (R77 CI runtime): 90 min. Run 48514278731 was cancelled at the previous 60 min cap while a normal run takes ~42 min; the same stages vary 600-1050 s between runners. This is a headroom

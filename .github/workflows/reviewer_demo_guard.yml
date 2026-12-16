@@ -15,7 +15,29 @@ on:
       - '.github/workflows/reviewer_demo_guard.yml'
 
 jobs:
+  # R77 CI cost control: skip an identical-SHA PUSH re-validation (e.g. after a fast-forward of an integration branch). Never skips pull_request, main, develop or candidate branches; fail-open. See .github/scripts/ci_dedupe.sh.
+  dedupe:
+    name: Duplicate push check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.d.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          fetch-depth: 1
+      - id: d
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci_dedupe.sh reviewer_demo_guard.yml
+
   reviewer-demo-guard:
+    needs: dedupe
+    if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
