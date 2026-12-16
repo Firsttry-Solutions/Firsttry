@@ -438,6 +438,136 @@ function chainStatus(ent, runHash, fail) {
   if (an.snapshotPayload.runContentSha256 !== runHash) fail('CHAIN_ANCHOR_MISMATCH', 'anchor payload does not name this run content hash');
   return { status: 'ANCHOR_ENTRY_RECOMPUTED', reason: 'the anchor entry was recomputed and bound to this run; earlier chain entries are not in the pack and the chain as a whole is not recomputed' };
 }
+// ---- drift recomputation (R77 D05) ---------------------------------------------------------------------------------------------------------------
+// A minimal, dependency-free re-statement of the drift comparison for the two COMMITTED evidence descriptors a pack may carry (enterprise.driftEvidence). It validates both descriptors
+// itself (shape, reference consistency, sorted/unique subset, subset hash, no identifier-shaped text), applies the same gates and produces the same result as the application engine; a
+// parity test (tests/tools/driftRecomputeParityR77.test.ts) runs both on generated pairs. An invalid descriptor is never compared: the answer is DESCRIPTOR_INVALID, not a drift claim.
+const DR_DATASETS = ['accounts', 'projects', 'projectSchemeMapping', 'projectRoles', 'permissionSchemes'];
+const DR_STATES = ['COMPLETE', 'PARTIAL', 'UNKNOWN', 'FAILED'];
+const DR_RANK = { COMPLETE: 0, PARTIAL: 1, UNKNOWN: 2, FAILED: 3 };
+const DR_FRESH = ['FRESH', 'CARRIED_FORWARD', 'STALE', 'UNAVAILABLE'];
+const DR_MAX_ITEMS = 5000, DR_MAX_NOTICES = 500, DR_MAX_PROJECTS = 30000;
+const DR_COUNTS = 'COUNT_CHANGED_NOT_WHO: Jira evidence stores counts for people, not identities.';
+const DR_LIMITATIONS = ['Drift is computed between two committed evidence runs of the same collection context, both complete and fresh for every coverage dataset; it describes what changed in what the FirstTry app could read, not who changed it or when between the two collections.', 'People are represented by counts only: a changed count says that the number changed, not which accounts.', 'A project that is not listed in a run is not necessarily deleted: archived and deleted projects are not covered, and listing depends on the collecting identity.'];
+const DR_ID_SHAPES = [/(?<![0-9A-Za-z])[0-9a-f]{24}(?![0-9A-Za-z])/, /(?<![0-9A-Za-z])\d{4,8}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9A-Za-z])/i, /[A-Za-z0-9._%+-]@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/];
+const drStr = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const drLen = (s) => [...s].length;
+const drName = (s) => typeof s === 'string' && drLen(s) >= 1 && drLen(s) <= 256;
+const drNullStr = (s) => s === null || (typeof s === 'string' && drLen(s) <= 256);
+const drList = (l) => Array.isArray(l) && l.length <= 1000 && l.every(drName);
+const drInt = (n) => Number.isInteger(n) && n >= 0;
+const drUtc = (v) => { if (typeof v !== 'string') return null; const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?Z$/.exec(v); if (!m) return null; const ms = Date.parse(v); if (!Number.isFinite(ms)) return null; const d = new Date(ms); return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() + 1 === Number(m[2]) && d.getUTCDate() === Number(m[3]) && d.getUTCHours() === Number(m[4]) && d.getUTCMinutes() === Number(m[5]) && d.getUTCSeconds() === Number(m[6]) ? ms : null; };
+const drHasIdentifier = (v, depth = 0) => { if (depth > 16) return false; if (typeof v === 'string') return DR_ID_SHAPES.some((re) => re.test(v)); if (Array.isArray(v)) return v.some((x) => drHasIdentifier(x, depth + 1)); if (isObj(v)) return Object.keys(v).some((k) => drHasIdentifier(k, depth + 1) || drHasIdentifier(v[k], depth + 1)); return false; };
+const drSorted = (a) => a.every((x, i) => i === 0 || a[i - 1] < x);
+function drPermOk(p) {
+  if (!sameKeys(p, ['anyone', 'anyLoggedIn', 'customerPortalOnly', 'applicationRoles', 'roles', 'dynamicHolders', 'groups', 'directUserGrants', 'roleUserActors'])) return false;
+  if (typeof p.anyone !== 'boolean' || typeof p.anyLoggedIn !== 'boolean' || typeof p.customerPortalOnly !== 'boolean' || !drInt(p.directUserGrants) || !drInt(p.roleUserActors)) return false;
+  if (![p.applicationRoles, p.roles, p.dynamicHolders].every((l) => drList(l) && drSorted(l))) return false;
+  if (!Array.isArray(p.groups) || p.groups.length > 5000 || !p.groups.every((g) => sameKeys(g, ['name', 'via']) && drName(g.name) && drName(g.via))) return false;
+  return p.groups.every((g, i) => i === 0 || `${p.groups[i - 1].name}\u0000${p.groups[i - 1].via}` < `${g.name}\u0000${g.via}`);
+}
+function drSubsetOk(s) {
+  if (!sameKeys(s, ['schemaVersion', 'projects', 'projectAccess', 'adminGroups', 'totals']) || s.schemaVersion !== 1 || !Array.isArray(s.projects) || !Array.isArray(s.projectAccess) || s.projects.length > DR_MAX_PROJECTS || s.projectAccess.length > DR_MAX_PROJECTS) return false;
+  const pid = /^[0-9]{1,20}$/;
+  for (const p of s.projects) if (!sameKeys(p, ['projectId', 'keyLabel', 'name', 'style', 'isPrivate', 'schemeId']) || !pid.test(p.projectId) || !drNullStr(p.keyLabel) || !drNullStr(p.name) || !drNullStr(p.style) || !(p.isPrivate === null || typeof p.isPrivate === 'boolean') || !(p.schemeId === null || (typeof p.schemeId === 'string' && pid.test(p.schemeId)))) return false;
+  for (const a of s.projectAccess) if (!sameKeys(a, ['projectId', 'browse', 'administer']) || !pid.test(a.projectId) || !drPermOk(a.browse) || !drPermOk(a.administer)) return false;
+  if (!drList(s.adminGroups) || !drSorted(s.adminGroups)) return false;
+  const t = s.totals; if (!sameKeys(t, ['accounts', 'globalAdmins', 'accountsByType']) || !(t.accounts === null || drInt(t.accounts)) || !(t.globalAdmins === null || drInt(t.globalAdmins)) || !isObj(t.accountsByType) || Object.keys(t.accountsByType).length > 16 || !Object.values(t.accountsByType).every(drInt)) return false;
+  const ids = s.projects.map((p) => p.projectId), aids = s.projectAccess.map((p) => p.projectId);
+  if (!drSorted(ids) || !drSorted(aids)) return false;
+  const listed = new Set(ids); if (aids.some((id) => !listed.has(id))) return false;
+  return !drHasIdentifier(s);
+}
+function drRefOk(r) {
+  if (!sameKeys(r, ['snapshotId', 'contentHash', 'hashKind', 'evidenceSchemaVersion', 'collectionContext', 'collectedAtUtc', 'coverage'])) return false;
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(r.snapshotId) || !HEX64.test(String(r.contentHash)) || !['CANONICAL_HASH', 'CONTENT_HASH'].includes(r.hashKind) || !/^[A-Za-z0-9._@-]{1,64}$/.test(r.evidenceSchemaVersion) || !COLLECTION_CONTEXTS.includes(r.collectionContext) || drUtc(r.collectedAtUtc) === null) return false;
+  const c = r.coverage; if (!sameKeys(c, ['legacy', 'overall', 'datasets', 'projectsBasis', 'historyTruncated', 'projectIdentityPresent']) || typeof c.legacy !== 'boolean' || !DR_STATES.includes(c.overall) || !sameKeys(c.datasets, DR_DATASETS) || !DR_DATASETS.every((d) => DR_STATES.includes(c.datasets[d])) || !/^[A-Z0-9_]{1,100}$/.test(c.projectsBasis) || typeof c.historyTruncated !== 'boolean' || typeof c.projectIdentityPresent !== 'boolean') return false;
+  if (DR_DATASETS.map((d) => c.datasets[d]).reduce((w, s) => (DR_RANK[s] > DR_RANK[w] ? s : w), 'COMPLETE') !== c.overall) return false;
+  if (c.legacy && DR_DATASETS.some((d) => c.datasets[d] === 'COMPLETE')) return false;
+  return !(c.projectsBasis === 'APP_LISTING_ONLY' && c.datasets.projects === 'COMPLETE');
+}
+function drDescriptorOk(d) {
+  if (!sameKeys(d, ['ref', 'commitState', 'datasets', 'subset', 'subsetHash']) || d.commitState !== 'COMMITTED' || !HEX64.test(String(d.subsetHash)) || !drRefOk(d.ref) || !sameKeys(d.datasets, DR_DATASETS)) return false;
+  for (const k of DR_DATASETS) { const x = d.datasets[k]; if (!sameKeys(x, ['state', 'freshness', 'readAtUtc']) || !DR_STATES.includes(x.state) || !DR_FRESH.includes(x.freshness) || !(x.readAtUtc === null || drUtc(x.readAtUtc) !== null)) return false; }
+  return drSubsetOk(d.subset) && d.subsetHash === chash({ kind: 'ft.comparable@1', subset: d.subset });
+}
+const drItem = (i) => { const base = { ...i, limitation: i.limitation === undefined ? null : i.limitation }; return { id: `drf_${sha256([base.entity, base.projectId ?? '', base.permission ?? '', base.subject ?? '', base.change].join('|')).slice(0, 32)}`, ...base }; };
+const drSet = (out, entity, projectId, permission, before, after) => { const b = new Set(before), a = new Set(after); for (const x of after) if (!b.has(x)) out.push(drItem({ change: 'ADDED', entity, direction: 'WIDENED', projectId, permission, subject: x, before: null, after: x })); for (const x of before) if (!a.has(x)) out.push(drItem({ change: 'REMOVED', entity, direction: 'NARROWED', projectId, permission, subject: x, before: x, after: null })); };
+const drFlag = (out, entity, projectId, permission, before, after) => { if (before === after) return; out.push(drItem({ change: after ? 'ADDED' : 'REMOVED', entity, direction: after ? 'WIDENED' : 'NARROWED', projectId, permission, subject: null, before, after })); };
+const drCount = (out, entity, projectId, permission, before, after) => { if (before === after) return; out.push(drItem({ change: 'CHANGED', entity, direction: after > before ? 'WIDENED' : 'NARROWED', projectId, permission, subject: null, before, after, limitation: DR_COUNTS })); };
+const DR_EMPTY = { anyone: false, anyLoggedIn: false, customerPortalOnly: false, applicationRoles: [], roles: [], dynamicHolders: [], groups: [], directUserGrants: 0, roleUserActors: 0 };
+function drPerm(out, projectId, permission, b, a) {
+  drFlag(out, 'ANYONE_GRANT', projectId, permission, b.anyone, a.anyone); drFlag(out, 'ANY_LOGGED_IN_GRANT', projectId, permission, b.anyLoggedIn, a.anyLoggedIn);
+  if (b.customerPortalOnly !== a.customerPortalOnly) out.push(drItem({ change: a.customerPortalOnly ? 'ADDED' : 'REMOVED', entity: 'CUSTOMER_PORTAL_GRANT', direction: 'UNDETERMINED', projectId, permission, subject: null, before: b.customerPortalOnly, after: a.customerPortalOnly }));
+  drSet(out, 'APPLICATION_ROLE_GRANT', projectId, permission, b.applicationRoles, a.applicationRoles); drSet(out, 'ROLE_GRANT', projectId, permission, b.roles, a.roles); drSet(out, 'DYNAMIC_HOLDER', projectId, permission, b.dynamicHolders, a.dynamicHolders);
+  drSet(out, 'GROUP_GRANT', projectId, permission, b.groups.map((g) => `${g.name}|${g.via}`), a.groups.map((g) => `${g.name}|${g.via}`));
+  drCount(out, 'DIRECT_USER_GRANTS', projectId, permission, b.directUserGrants, a.directUserGrants); drCount(out, 'ROLE_USER_ACTORS', projectId, permission, b.roleUserActors, a.roleUserActors);
+}
+function drDiff(older, newer, notices) {
+  const out = [], os = older.subset, ns = newer.subset;
+  const op = new Map(os.projects.map((p) => [p.projectId, p])), np = new Map(ns.projects.map((p) => [p.projectId, p])), oa = new Map(os.projectAccess.map((a) => [a.projectId, a])), na = new Map(ns.projectAccess.map((a) => [a.projectId, a]));
+  for (const [id, o] of op) {
+    const n = np.get(id);
+    if (!n) { out.push(drItem({ change: 'REMOVED', entity: 'PROJECT', direction: 'NEUTRAL', projectId: id, permission: null, subject: o.keyLabel, before: o.keyLabel, after: null, limitation: 'NOT_LISTED_ON_COMPLETE_LISTING: deleted, archived, moved or no longer listed; both listings were complete.' })); continue; }
+    if (o.keyLabel !== n.keyLabel) out.push(drItem({ change: 'CHANGED', entity: 'PROJECT_KEY_LABEL', direction: 'NEUTRAL', projectId: id, permission: null, subject: null, before: o.keyLabel, after: n.keyLabel }));
+    if (o.name !== n.name) out.push(drItem({ change: 'CHANGED', entity: 'PROJECT_NAME', direction: 'NEUTRAL', projectId: id, permission: null, subject: null, before: o.name, after: n.name }));
+    if (o.style !== n.style) out.push(drItem({ change: 'CHANGED', entity: 'PROJECT_STYLE', direction: 'UNDETERMINED', projectId: id, permission: null, subject: null, before: o.style, after: n.style }));
+    if (o.isPrivate !== n.isPrivate && o.isPrivate !== null && n.isPrivate !== null) out.push(drItem({ change: 'CHANGED', entity: 'PROJECT_PRIVACY', direction: n.isPrivate ? 'NARROWED' : 'WIDENED', projectId: id, permission: null, subject: null, before: o.isPrivate, after: n.isPrivate }));
+    if (o.schemeId !== n.schemeId) out.push(drItem({ change: 'CHANGED', entity: 'SCHEME_ASSIGNMENT', direction: 'UNDETERMINED', projectId: id, permission: null, subject: null, before: o.schemeId, after: n.schemeId }));
+  }
+  for (const [id, n] of np) if (!op.has(id)) out.push(drItem({ change: 'ADDED', entity: 'PROJECT', direction: 'NEUTRAL', projectId: id, permission: null, subject: n.keyLabel, before: null, after: n.keyLabel }));
+  for (const id of [...np.keys()].filter((i) => op.has(i))) {
+    const a = oa.get(id), b = na.get(id);
+    if (!a || !b) { notices.push({ category: 'INCOMPLETE_EVIDENCE', code: 'PROJECT_ACCESS_NOT_READ_ON_ONE_SIDE', projectId: id, dataset: 'projectSchemeMapping' }); continue; }
+    drPerm(out, id, 'BROWSE_PROJECTS', a.browse, b.browse); drPerm(out, id, 'ADMINISTER_PROJECTS', a.administer, b.administer);
+  }
+  for (const [id, b] of na) { if (op.has(id)) continue; drPerm(out, id, 'BROWSE_PROJECTS', DR_EMPTY, b.browse); drPerm(out, id, 'ADMINISTER_PROJECTS', DR_EMPTY, b.administer); }
+  for (const [id] of np) if (!op.has(id) && !na.has(id)) notices.push({ category: 'INCOMPLETE_EVIDENCE', code: 'NEW_PROJECT_ACCESS_NOT_READ', projectId: id, dataset: 'projectSchemeMapping' });
+  const og = new Set(os.adminGroups), ng = new Set(ns.adminGroups);
+  for (const g of ns.adminGroups) if (!og.has(g)) out.push(drItem({ change: 'ADDED', entity: 'ADMIN_GROUP', direction: 'WIDENED', projectId: null, permission: null, subject: g, before: null, after: g }));
+  for (const g of os.adminGroups) if (!ng.has(g)) out.push(drItem({ change: 'REMOVED', entity: 'ADMIN_GROUP', direction: 'NARROWED', projectId: null, permission: null, subject: g, before: g, after: null }));
+  const ot = os.totals, nt = ns.totals;
+  if (ot.accounts !== null && nt.accounts !== null && ot.accounts !== nt.accounts) out.push(drItem({ change: 'CHANGED', entity: 'ACCOUNT_TOTAL', direction: 'NEUTRAL', projectId: null, permission: null, subject: 'all', before: ot.accounts, after: nt.accounts, limitation: DR_COUNTS }));
+  for (const t of [...new Set([...Object.keys(ot.accountsByType), ...Object.keys(nt.accountsByType)])].sort(drStr)) { const b = ot.accountsByType[t] ?? 0, a = nt.accountsByType[t] ?? 0; if (b !== a) out.push(drItem({ change: 'CHANGED', entity: 'ACCOUNT_TOTAL', direction: 'NEUTRAL', projectId: null, permission: null, subject: t, before: b, after: a, limitation: DR_COUNTS })); }
+  if (ot.globalAdmins !== null && nt.globalAdmins !== null && ot.globalAdmins !== nt.globalAdmins) out.push(drItem({ change: 'CHANGED', entity: 'GLOBAL_ADMIN_COUNT', direction: nt.globalAdmins > ot.globalAdmins ? 'WIDENED' : 'NARROWED', projectId: null, permission: null, subject: null, before: ot.globalAdmins, after: nt.globalAdmins, limitation: DR_COUNTS }));
+  return out;
+}
+const drDedupe = (n) => { const seen = new Set(); const o = []; for (const x of n) { const k = `${x.category}|${x.code}|${x.projectId ?? ''}|${x.dataset ?? ''}`; if (!seen.has(k)) { seen.add(k); o.push(x); } } return o; };
+const drVisibility = (older, newer) => { const o = new Set(older.subset.projects.map((p) => p.projectId)), n = new Set(newer.subset.projects.map((p) => p.projectId)); const lost = [...o].filter((id) => !n.has(id)).sort(drStr); return { view: { olderListedCount: o.size, newerListedCount: n.size, lostCount: lost.length, gainedCount: [...n].filter((id) => !o.has(id)).length }, lost }; };
+function drNotComparable(older, newer, notices, visibility) {
+  const sorted = [...notices].sort((a, b) => drStr(`${a.category}|${a.code}|${a.projectId ?? ''}|${a.dataset ?? ''}`, `${b.category}|${b.code}|${b.projectId ?? ''}|${b.dataset ?? ''}`)); const kept = sorted.slice(0, DR_MAX_NOTICES);
+  const fromHash = older.subsetHash, toHash = newer.subsetHash;
+  return { schemaVersion: 1, status: 'NOT_COMPARABLE', fromSnapshotId: older.ref.snapshotId, toSnapshotId: newer.ref.snapshotId, fromHash, toHash, items: [], itemsTruncated: false, omittedItems: 0, notices: kept, noticesTruncated: sorted.length > kept.length, summary: { added: 0, removed: 0, changed: 0, widened: 0, narrowed: 0 }, visibility, limitations: DR_LIMITATIONS, driftHash: chash({ status: 'NOT_COMPARABLE', fromHash, toHash, items: [], notices: kept }) };
+}
+/** Recompute the drift of two descriptors. Returns null when either descriptor is invalid (no claim is made); otherwise the same result object the application engine produces. */
+function recomputeDrift(olderIn, newerIn) {
+  if (!drDescriptorOk(olderIn) || !drDescriptorOk(newerIn)) return null;
+  const older = olderIn, newer = newerIn, notices = [], unsupported = (code) => notices.push({ category: 'UNSUPPORTED_COMPARISON', code, projectId: null, dataset: null });
+  const o = older.ref, n = newer.ref; let comparable = true;
+  const insufficient = (side, r) => { const c = r.coverage; const why = []; if (c.legacy) why.push(['LEGACY_EVIDENCE', null]); if (c.historyTruncated) why.push(['HISTORY_TRUNCATED', null]); if (!c.projectIdentityPresent) why.push(['PROJECT_IDENTITY_MISSING', null]); for (const d of DR_DATASETS) if (c.datasets[d] !== 'COMPLETE') why.push(['DATASET_NOT_COMPLETE', d]); if (why.length > 0) { comparable = false; for (const [code, dataset] of why) notices.push({ category: 'INCOMPLETE_EVIDENCE', code: `${side}_${code}`, projectId: null, dataset }); } };
+  insufficient('OLDER', o); insufficient('NEWER', n);
+  if (o.collectionContext !== n.collectionContext) { comparable = false; unsupported('CONTEXT_MISMATCH'); }
+  if (o.evidenceSchemaVersion !== n.evidenceSchemaVersion) { comparable = false; unsupported('SCHEMA_VERSION_MISMATCH'); }
+  if (o.hashKind !== n.hashKind) { comparable = false; unsupported('HASH_KIND_MISMATCH'); }
+  if (o.snapshotId === n.snapshotId) { comparable = false; unsupported('SAME_SNAPSHOT'); }
+  if (!(drUtc(n.collectedAtUtc) > drUtc(o.collectedAtUtc))) { comparable = false; unsupported('NOT_CHRONOLOGICAL'); }
+  for (const [side, d] of [['OLDER', older], ['NEWER', newer]]) {
+    if (d.ref.hashKind !== 'CONTENT_HASH') unsupported(`${side}_HASH_KIND_NOT_CONTENT_HASH`); else if (d.ref.contentHash !== d.subsetHash) unsupported(`${side}_CONTENT_HASH_DOES_NOT_MATCH_SUBSET`);
+    for (const k of DR_DATASETS) if (d.datasets[k].state !== 'COMPLETE' || d.datasets[k].freshness !== 'FRESH') notices.push({ category: 'INCOMPLETE_EVIDENCE', code: `${side}_DATASET_NOT_COMPLETE_AND_FRESH`, projectId: null, dataset: k });
+  }
+  if (!(comparable && notices.length === 0)) {
+    let visibility = null;
+    if (o.collectionContext === n.collectionContext && older.datasets.projects.freshness === 'FRESH' && newer.datasets.projects.freshness === 'FRESH' && newer.datasets.projects.state !== 'FAILED' && older.datasets.projects.state !== 'FAILED') { const v = drVisibility(older, newer); visibility = v.view; for (const id of v.lost) notices.push({ category: 'LOST_VISIBILITY', code: 'PROJECT_NO_LONGER_LISTED', projectId: id, dataset: 'projects' }); }
+    return drNotComparable(older, newer, drDedupe(notices), visibility);
+  }
+  const items = drDiff(older, newer, notices);
+  const key = (a) => `${a.entity}|${a.projectId ?? ''}|${a.permission ?? ''}|${a.subject ?? ''}|${a.change}`;
+  const sorted = [...items].sort((a, b) => drStr(key(a), key(b))), kept = sorted.slice(0, DR_MAX_ITEMS);
+  const summary = { added: sorted.filter((i) => i.change === 'ADDED').length, removed: sorted.filter((i) => i.change === 'REMOVED').length, changed: sorted.filter((i) => i.change === 'CHANGED').length, widened: sorted.filter((i) => i.direction === 'WIDENED').length, narrowed: sorted.filter((i) => i.direction === 'NARROWED').length };
+  const dn = drDedupe(notices), nots = dn.slice(0, DR_MAX_NOTICES);
+  return { schemaVersion: 1, status: 'COMPARED', fromSnapshotId: o.snapshotId, toSnapshotId: n.snapshotId, fromHash: older.subsetHash, toHash: newer.subsetHash, items: kept, itemsTruncated: sorted.length > kept.length, omittedItems: sorted.length - kept.length, notices: nots, noticesTruncated: dn.length > nots.length, summary, visibility: drVisibility(older, newer).view, limitations: DR_LIMITATIONS, driftHash: chash({ status: 'COMPARED', fromHash: older.subsetHash, toHash: newer.subsetHash, items: kept, notices: nots }) };
+}
+
 // Drift: a drift result cites two evidence descriptors by hash. Recomputing it needs BOTH descriptors in the pack and the drift engine; a format 5 pack carries the
 // descriptor of its own run only (evidence.json), and this verifier does not embed the drift engine. A drift result is therefore never reported as verified.
 // Chain SEGMENT (optional, hash-only except where a payload is carried): predecessor links, contiguous sequence, no duplicates, declared head/count/root, and the chain link must be inside it.
@@ -471,6 +601,16 @@ function verifyChainSegment(ent, fail) {
   return { status: 'SEGMENT_LINKS_VERIFIED', entries: E.length, entryHashesRecomputed: recomputed, entriesLinkOnly: linkOnly, boundary: seg.startsAtGenesis ? 'FROM_GENESIS' : 'TRUNCATED_BEFORE_FIRST_ENTRY', headIndex: seg.declaredHeadIndex, headHash: seg.declaredHeadHash };
 }
 function driftStatus(ent, manifest, fail) {
+  // R77 D05: when the pack carries BOTH committed descriptors and the claimed result, the comparison is recomputed here and compared in full with the claim. The descriptors are checked for their own
+  // consistency (subset hash, reference rules); that they are the descriptors of runs stored by the application is a separate claim that this check does not make (boundToStoredRuns is always false).
+  const de = ent.driftEvidence;
+  if (de !== undefined) {
+    if (!sameKeys(de, ['older', 'newer', 'result'])) { fail('INVALID_ENTERPRISE', 'driftEvidence is malformed'); return { status: 'NOT_RECOMPUTABLE', reason: 'DRIFT_EVIDENCE_MALFORMED' }; }
+    const r = recomputeDrift(de.older, de.newer);
+    if (r === null) return { status: 'NOT_RECOMPUTABLE', reason: 'DRIFT_DESCRIPTOR_INVALID' };
+    if (chash(r) !== chash(de.result)) { fail('DRIFT_RESULT_MISMATCH', 'the drift result in the pack differs from the comparison recomputed from its two descriptors'); return { status: 'MISMATCH', recomputedDriftHash: r.driftHash }; }
+    return { status: 'RECOMPUTED_MATCH', comparison: r.status, driftHash: r.driftHash, items: r.items.length, boundToStoredRuns: false, note: 'The result equals the comparison recomputed from the two descriptors in the pack. It does not show that those descriptors are the stored runs; a NOT_COMPARABLE result is a recomputed non-claim, never "no change".' };
+  }
   const d = ent.driftResults;
   if (d === undefined) return { status: 'NOT_RECOMPUTABLE', reason: 'NO_DRIFT_RESULT_IN_PACK' };
   if (!Array.isArray(d) || d.some((x) => !isObj(x) || !HEX64.test(String(x.fromHash)) || !HEX64.test(String(x.toHash)))) { fail('INVALID_ENTERPRISE', 'driftResults is malformed'); return { status: 'NOT_RECOMPUTABLE', reason: 'DRIFT_RESULT_MALFORMED' }; }
