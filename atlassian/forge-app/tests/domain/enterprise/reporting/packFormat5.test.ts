@@ -355,3 +355,10 @@ describe('R77 P08: optional periodCoverage section', () => {
     expect(r.ok).toBe(false); expect(r.errors).toContain('PERIOD_COVERAGE_CADENCE_INVALID');
   });
 });
+
+describe('R77 P12: opt-in decisions and sign-offs in report.pdf', () => {
+  it('default: report.pdf is unchanged (byte-identical to the pre-P12 report); opted in: the report differs, the pack still verifies', () => {
+    const s = packInput(tenant); const off = must(buildPackV5(s.input, s.run.reader)); const on = must(buildPackV5({ ...s.input, listDecisionsInReport: true }, s.run.reader));
+    expect(off.files['report.pdf'].equals(pack.files['report.pdf'])).toBe(true); expect(on.files['report.pdf'].equals(off.files['report.pdf'])).toBe(false); expect(verify(on.zip)).toMatchObject({ ok: true, failures: [] });
+  });
+});

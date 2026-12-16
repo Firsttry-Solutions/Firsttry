@@ -94,6 +94,8 @@ export interface PackV5Input {
   enterprise: EnterpriseInputs;
   /** R76 format 6: when present the pack carries the signed coverage manifest (built from THIS final, filtered content). Absent: a format 5 (unsigned) pack. */
   coverage?: PackCoverageInput;
+  /** R77 P12: list the decisions and sign-offs in report.pdf. Default false (existing packs stay byte-identical). */
+  listDecisionsInReport?: boolean;
 }
 
 export interface ChunkFilePlan { path: string; datasetId: string; kind: DatasetKind; index: number; bytes: number; sha256: string }
@@ -407,7 +409,7 @@ export function decisionSignoffLines(section: { decisions: any[]; approvals: any
   return L;
 }
 
-function reportExtra(section: any, enterpriseHash: string): PdfLine[] {
+function reportExtra(section: any, enterpriseHash: string, listDecisions: boolean): PdfLine[] {
   const L: PdfLine[] = [];
   L.push({ text: 'Enterprise section (format 5)', bold: true, size: 12, gap: 12 });
   L.push({ text: `Enterprise section hash (SHA-256 of enterprise.json canonical form): ${enterpriseHash}` });
@@ -416,7 +418,7 @@ function reportExtra(section: any, enterpriseHash: string): PdfLine[] {
   for (const d of section.datasets) L.push({ text: `Dataset ${d.kind}: coverage ${d.coverage.state}, ${d.totalCount} records in ${d.chunkCount} chunk(s)` });
   L.push({ text: `Records included: ${section.decisions.length} decisions, ${section.approvals.length} approvals, ${section.exceptions.length} exceptions, ${section.remediation.length} remediation records, ${section.verificationOutcomes.length} verification outcomes, ${section.policyVersions.length} policy versions, ${section.auditExcerpt.includedCount} audit events.` });
   if (section.periodCoverage) L.push({ text: `Period coverage: ${section.periodCoverage.statement}` });
-  L.push(...decisionSignoffLines(section));
+  if (listDecisions) L.push(...decisionSignoffLines(section));   // opt-in: the default report stays byte-identical to existing format 5 packs (pinned)
   L.push({ text: 'Coverage limitations', bold: true, gap: 6 });
   for (const l of section.coverageLimitations) L.push({ text: `- ${l.text}` });
   return L;
@@ -434,7 +436,7 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
   const body: Record<string, Buffer> = {
     'README.txt': Buffer.from(input.coverage ? (input.coverage.sign ? readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM : readmeTextV5() + '\n' + READMEV6_ADDENDUM_UNSIGNED) : readmeTextV5(), 'utf8'),
     'evidence.json': Buffer.from(JSON.stringify(evidence, null, 2) + '\n', 'utf8'),
-    'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash)),
+    'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash, input.listDecisionsInReport === true)),
     'enterprise.json': Buffer.from(JSON.stringify(section, null, 2) + '\n', 'utf8'),
     ...Object.fromEntries(Object.entries(buildCsvFiles(evidence)).map(([k, v]) => [k, Buffer.from(v, 'utf8')])),
     'verify.mjs': Buffer.from(VERIFIER_SOURCE, 'utf8'),
