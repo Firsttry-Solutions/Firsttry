@@ -17,6 +17,7 @@ import { collectionModule } from './modules/collection';
 import { createCampaignsModule } from './modules/campaigns';
 import { decisionsModule, approvalSeparationCheck, type DecisionsDeps } from './modules/decisions';
 import { reportingModule } from './modules/reporting';
+import { reportSettingsModule } from './modules/reportSettings';
 import { policyModule } from './modules/policy';
 import { inventoryModule } from './modules/inventory';
 import { changesSinceReviewModule } from './modules/changesSinceReview';
@@ -91,4 +92,4 @@ export function declareWiring(m: EnterpriseResolverModule): EnterpriseResolverMo
   return Object.freeze({ ...m, classification: Object.freeze(classification), separation: Object.freeze(separation) });
 }
 
-export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, writeCreateTaskModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule, alertingModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRestoreModule, opsAccessModule, opsRecertModule, accessDeepeningModule, opsBackupModule, opsLicenceModule, opsRecertSourceModule, policyEnforceModule, opsDeployModule, opsDeployImportModule].map(declareWiring));
+export const ENTERPRISE_MODULES: readonly EnterpriseResolverModule[] = Object.freeze([storageModule, collectionModule, createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, inventoryModule, extendedDatasetsModule, configSnapshotsModule, writeRestoreFieldModule, writeCreateTaskModule, migrationModule, changesSinceReviewModule, accessIntelligenceModule, licenceReviewModule, remediationModule, privacyModule, verificationPolicyModule, policyUpgradeModule, governanceViewsModule, auditorAccessModule, roleAdminModule, auditRetentionModule, evidenceRetentionModule, signingKeysModule, attestationModule, alertingModule, opsJourneyModule, opsBulkModule, opsInboxModule, opsRestoreModule, opsAccessModule, opsRecertModule, accessDeepeningModule, opsBackupModule, opsLicenceModule, opsRecertSourceModule, policyEnforceModule, opsDeployModule, opsDeployImportModule, reportSettingsModule].map(declareWiring));

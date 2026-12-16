@@ -11,6 +11,11 @@
     "pattern": "activeJobs"
    }
   },
+  "ft_reportSettings_v1": {
+   "category": "CUSTOMER_FACING",
+   "status": "WORKFLOW_PENDING",
+   "justification": "Installation-wide opt-in report options (expected review cadence, decision listing in the report); default OFF, versioned and audited. The resolver and its tests exist; the administrator control in the gadget is not built yet, so the option is reachable only by resolver call."
+  },
   "ft_storageDeleteRuns_v1": {
    "category": "PRIVILEGED_ADMIN",
    "status": "ALTERNATIVE_UI_PATH",

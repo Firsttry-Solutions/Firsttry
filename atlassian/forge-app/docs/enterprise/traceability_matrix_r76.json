@@ -501,9 +501,13 @@
       {
         "name": "ops-deploy-import",
         "keyCount": 3
+      },
+      {
+        "name": "report-settings",
+        "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 246,
+    "enterpriseKeyCount": 247,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -828,6 +832,7 @@
     ],
     "gadgetUncalledEnterpriseKeys": [
       "ft_getCollectionJobStatus_v1",
+      "ft_reportSettings_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -857,7 +862,7 @@
       "srcDomainFiles": 302,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 625,
+    "bundleSize": 626,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -897,13 +902,15 @@
     ],
     "resolverClassification": {
       "byCategory": {
+        "CUSTOMER_FACING": 1,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
         "PRIVILEGED_ADMIN": 1
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
-        "PUMP_EQUIVALENT": 2
+        "PUMP_EQUIVALENT": 2,
+        "WORKFLOW_PENDING": 1
       }
     }
   },
