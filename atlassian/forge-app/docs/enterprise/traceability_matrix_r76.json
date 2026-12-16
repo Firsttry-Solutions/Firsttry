@@ -800,6 +800,7 @@
       "ft_remRefresh_v1",
       "ft_remRejectLink_v1",
       "ft_renewException_v1",
+      "ft_reportSettings_v1",
       "ft_revokeException_v1",
       "ft_revokeRole_v1",
       "ft_saveRemediation_v1",
@@ -832,7 +833,6 @@
     ],
     "gadgetUncalledEnterpriseKeys": [
       "ft_getCollectionJobStatus_v1",
-      "ft_reportSettings_v1",
       "ft_storageDeleteRuns_v1",
       "ft_storagePublishStatus_v1",
       "ft_storageReconcileDrafts_v1",
@@ -862,7 +862,7 @@
       "srcDomainFiles": 302,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 626,
+    "bundleSize": 627,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -902,15 +902,13 @@
     ],
     "resolverClassification": {
       "byCategory": {
-        "CUSTOMER_FACING": 1,
         "DIAGNOSTIC": 2,
         "INTERNAL_MAINTENANCE": 2,
         "PRIVILEGED_ADMIN": 1
       },
       "byStatus": {
         "ALTERNATIVE_UI_PATH": 3,
-        "PUMP_EQUIVALENT": 2,
-        "WORKFLOW_PENDING": 1
+        "PUMP_EQUIVALENT": 2
       }
     }
   },
