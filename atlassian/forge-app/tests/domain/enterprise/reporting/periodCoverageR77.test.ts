@@ -25,3 +25,16 @@ describe('P08 period coverage', () => {
   it.each([[{ periodStartUtc: 'x' }], [{ expectedCadenceHours: 0 }], [{ expectedCadenceHours: 1.5 }], [{ periodEndUtc: '2026-11-01T00:00:00.000Z' }]])('invalid input %j is refused', (o) => { expect(buildPeriodCoverage({ ...P, ...o, runs: [] } as never).ok).toBe(false); });
   it('a malformed run or state is refused', () => { expect(buildPeriodCoverage({ ...P, runs: [{ atUtc: 'bad', state: 'COMMITTED' }] } as never).ok).toBe(false); expect(buildPeriodCoverage({ ...P, runs: [{ atUtc: '2026-12-03T00:00:00.000Z', state: 'DONE' }] } as never).ok).toBe(false); });
 });
+
+describe('P08 scheduled outcomes (ledger) in the period coverage', () => {
+  const base = { periodStartUtc: '2026-12-01T00:00:00.000Z', periodEndUtc: '2026-12-10T00:00:00.000Z', expectedCadenceHours: 24, runs: [] as any[] };
+  const slot = (d: number, status: string) => ({ slotStartUtc: `2026-12-0${d}T02:00:00.000Z`, status });
+  it('counts only slots the ledger still holds inside the period; names what is not observed; absent input adds no section; unreadable/empty ledger never reads as success', () => {
+    expect((buildPeriodCoverage(base) as any).value.scheduled).toBeUndefined();
+    const r = (buildPeriodCoverage({ ...base, scheduled: { observedFromUtc: '2026-12-03T02:00:00.000Z', slots: [slot(2, 'FAILED'), slot(3, 'COMPLETE'), slot(4, 'FAILED'), slot(5, 'SKIPPED'), slot(6, 'INTERRUPTED'), slot(7, 'STARTED'), { slotStartUtc: '2026-12-20T02:00:00.000Z', status: 'COMPLETE' }] } }) as any).value.scheduled;
+    expect(r).toMatchObject({ slotsObserved: 5, complete: 1, failed: 1, skipped: 1, interrupted: 1, stillPlannedOrStarted: 1, notObservedBeforeUtc: '2026-12-03T02:00:00.000Z' }); expect(r.statement).toMatch(/nothing is stated before/);
+    const none = (buildPeriodCoverage({ ...base, scheduled: { observedFromUtc: null, slots: [] } }) as any).value.scheduled; expect(none).toMatchObject({ slotsObserved: 0, complete: 0 }); expect(none.statement).toMatch(/not a success/);
+    const bad = (buildPeriodCoverage({ ...base, scheduled: { readFailure: 'READ_ERROR', observedFromUtc: null, slots: [] } }) as any).value.scheduled; expect(bad.readFailure).toBe('READ_ERROR'); expect(bad.statement).toMatch(/could not be read/);
+    expect((buildPeriodCoverage({ ...base, scheduled: { observedFromUtc: 'nope', slots: [] } }) as any).ok).toBe(false); expect((buildPeriodCoverage({ ...base, scheduled: { observedFromUtc: null, slots: [{ slotStartUtc: slot(2, 'x').slotStartUtc, status: 'WEIRD' }] } }) as any).ok).toBe(false);
+  });
+});

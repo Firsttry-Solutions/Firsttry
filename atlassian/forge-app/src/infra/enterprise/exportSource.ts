@@ -75,7 +75,7 @@ export interface ExportSourceDeps {
   readonly history?: { assemble(runId: string): Promise<RemediationHistoryInput> };
   /** R76 AUDITLOG: the persisted audit trail of the period with its coverage statement (stored events only; free floor). Absent: the excerpt stays empty AND is declared not complete by the pack coverage. */
   /** R77 P08: when set, the pack states the period coverage (committed runs, cadence gaps) over the review period from the stored committed runs. Failed runs are not recorded by this source (reported as null). Absent: no periodCoverage section. */
-  readonly periodCoverage?: { readonly expectedCadenceHours: number };
+  readonly periodCoverage?: { readonly expectedCadenceHours: number; /** R77 P08: the scheduled-run ledger reader (slots and outcomes). Absent or null: no `scheduled` section; a throwing reader also omits it (never a guess). */ readonly scheduled?: () => Promise<{ readonly observedFromUtc: string | null; readonly slots: ReadonlyArray<{ readonly slotStartUtc: string; readonly status: string }> } | null> };
   /** R77 P12: opt-in. The report (PDF) also lists decisions and sign-offs by pack-local label (no identity beyond what the pack already states). Absent/false: the report bytes are exactly as before. */
   readonly listDecisionsInReport?: boolean;
   readonly auditExcerpt?: (period: { startUtc: string; endUtc: string }) => Promise<import('../../domain/enterprise/auditEvent').AuditExcerptWithCoverage>;
@@ -137,7 +137,9 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         if (!deps.periodCoverage) return e;
         const { probes, truncated } = await newestCommittedRuns(deps.kv, 500, { exhaustive: true });
         if (truncated) return e;
-        return { ...e, periodCoverage: { periodStartUtc: e.reviewScope.periodStartUtc, periodEndUtc: e.reviewScope.periodEndUtc, expectedCadenceHours: deps.periodCoverage.expectedCadenceHours, failuresRecorded: false, runs: probes.map((q) => ({ atUtc: q.run.createdAtUtc, state: 'COMMITTED' as const })) } };
+        let scheduled: { readFailure?: string; observedFromUtc: string | null; slots: Array<{ slotStartUtc: string; status: string }> } | undefined;
+        if (deps.periodCoverage.scheduled) { try { const sc = await deps.periodCoverage.scheduled(); if (sc) scheduled = { observedFromUtc: sc.observedFromUtc, slots: [...sc.slots] }; } catch (err) { scheduled = { readFailure: err instanceof Error && err.name ? `READ_${err.name.toUpperCase()}` : 'READ_ERROR', observedFromUtc: null, slots: [] }; } }
+        return { ...e, periodCoverage: { periodStartUtc: e.reviewScope.periodStartUtc, periodEndUtc: e.reviewScope.periodEndUtc, expectedCadenceHours: deps.periodCoverage.expectedCadenceHours, failuresRecorded: false, ...(scheduled ? { scheduled } : {}), runs: probes.map((q) => ({ atUtc: q.run.createdAtUtc, state: 'COMMITTED' as const })) } };
       };
       const readSet = async (): Promise<EnterpriseInputs> => {
         const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
