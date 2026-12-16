@@ -18,7 +18,7 @@ import type { CommittedEvidenceDescriptor } from '../../domain/enterprise/drift/
 import { INVENTORY_INDEX_ID, listIndex, readSnapshot, type IndexEntry } from './inventoryStore';
 import { saveRecommendationVersion, listRecommendations } from './opintelStore';
 import { currentPolicy, evalMarkerExists, listExceptions, saveEvalMarker, saveEvaluation } from './policyEnforceStore';
-import { deepDescriptor } from './inventoryService';
+import { deepDescriptor, deepDescriptorChecked } from './inventoryService';
 
 export type PolicyStepBody = string | null | { readonly skip: string };
 export interface PolicyStepPorts { readonly kv: KvStore; readonly clock: Clock; readonly describeRun?: (kv: KvStore, runId: string, nowIso: string) => Promise<CommittedEvidenceDescriptor | null> }
@@ -62,7 +62,7 @@ export async function evaluatePolicyEnforcementStep(p: PolicyStepPorts): Promise
   // D07: the designated baseline run, read through the same descriptor reader as the current run (this installation's store only). A run that is gone, unreadable or no longer carries the designated digest is NOT_FOUND (never compared).
   let baselineAccess: CommittedEvidenceDescriptor | 'NOT_FOUND' | null = null;
   if (grantBaseline) {
-    const d = await (p.describeRun ?? ((kv, id, at) => deepDescriptor(kv, id, at, { schemeIds: true })))(p.kv, String(baseParams.baselineRunId), new Date(nowMs).toISOString()).catch(() => null);
+    const { descriptor: d } = await deepDescriptorChecked(() => (p.describeRun ?? ((kv, id, at) => deepDescriptor(kv, id, at, { schemeIds: true })))(p.kv, String(baseParams.baselineRunId), new Date(nowMs).toISOString()));
     baselineAccess = d && d.subsetHash === baseParams.baselineSubsetHash ? d : 'NOT_FOUND';
   }
   const reports: RuleReport[] = evaluateEnforcementPolicy({ policy, current, baseline, access, nowMs, baselineAccess });

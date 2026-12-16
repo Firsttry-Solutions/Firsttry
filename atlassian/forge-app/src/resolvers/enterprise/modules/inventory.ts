@@ -39,7 +39,7 @@ import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
 
 export type InventoryPortProvider = () => AdminInventoryPort;
 type Json = Record<string, unknown>;
-import { deepDescriptor } from '../../../infra/enterprise/inventoryService';
+import { deepDescriptor, deepDescriptorChecked } from '../../../infra/enterprise/inventoryService';
 import { wideBeforeAfter, wideText } from '../../../domain/enterprise/inventory/beforeAfterWide';
 import { computeDrift, type DriftResult } from '../../../domain/enterprise/drift/driftEngine';
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
@@ -256,7 +256,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     // D09: wider sections (access drift between the two versions' committed runs through the EXISTING engine; other kinds named honestly).
     let accessDrift: DriftResult | null = null; let accessEvidence: 'NO_RUN_LINK' | 'RUN_NOT_READABLE' | 'READ' = 'NO_RUN_LINK';
     const ra = a.payload.source.runId, rb = b.payload.source.runId;
-    if (ra !== null && rb !== null) { const nowIso = new Date(call.deps.clock.nowMs()).toISOString(); const [x, y] = await Promise.all([deepDescriptor(call.deps.kv, ra, nowIso, { schemeIds: true }).catch(() => null), deepDescriptor(call.deps.kv, rb, nowIso, { schemeIds: true }).catch(() => null)]); if (x && y) { accessDrift = computeDrift(x, y); accessEvidence = 'READ'; } else accessEvidence = 'RUN_NOT_READABLE'; }
+    if (ra !== null && rb !== null) { const nowIso = new Date(call.deps.clock.nowMs()).toISOString(); const [rx, ry] = await Promise.all([deepDescriptorChecked(() => deepDescriptor(call.deps.kv, ra, nowIso, { schemeIds: true })), deepDescriptorChecked(() => deepDescriptor(call.deps.kv, rb, nowIso, { schemeIds: true }))]); const x = rx.descriptor, y = ry.descriptor; if (x && y) { accessDrift = computeDrift(x, y); accessEvidence = 'READ'; } else accessEvidence = 'RUN_NOT_READABLE'; }
     const wide = wideBeforeAfter({ diff: d, accessDrift, accessEvidence });
     const text = beforeAfterText(d, meta) + '\n' + wideText(wide).join('\n');
     return ok(call, { status: 'OK', ...meta, diffHash: d.diffHash, wide, reportText: text, filename: `firsttry-before-after-v${from.seq}-v${to.seq}.txt`, display: snapshotChangeDisplay(d, meta) });

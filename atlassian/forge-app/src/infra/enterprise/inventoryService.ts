@@ -162,6 +162,10 @@ export async function deepDescriptorOutcome(kv: KvStore, runId: string, nowIso: 
   try { const d = await deepDescriptor(kv, runId, nowIso); return d ? { status: 'OK', descriptor: d } : { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; } catch { return { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; }
 }
 /** `schemeIds`: fill each project's permission scheme id from the stored grant analysis of the SAME run (policy enforcement only: it must name the exact scheme of a grant). Default OFF so every comparison keeps its existing subset and hash. */
+/** D07/D09: a descriptor read whose failure is a NAMED outcome (never a silently discarded error): `descriptor` is null with `failure` set when the read threw. */
+export async function deepDescriptorChecked(read: () => Promise<CommittedEvidenceDescriptor | null>): Promise<{ readonly descriptor: CommittedEvidenceDescriptor | null; readonly failure: string | null }> {
+  try { return { descriptor: await read(), failure: null }; } catch (e) { return { descriptor: null, failure: e instanceof Error && e.name ? `READ_${e.name.toUpperCase()}` : 'READ_ERROR' }; }
+}
 export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string, opts: { readonly schemeIds?: boolean } = {}): Promise<CommittedEvidenceDescriptor | null> {
   const base = await descriptorOfRun(kv, runId, nowIso); if (!base) return null;
   const snap = await materializeShardedSnapshot(kv, runId); if (snap.status !== 'OK') return null;

@@ -1,6 +1,6 @@
 /**
  * Wider before/after report (R77 D09). Pure. Composes the SECTIONS of one comparison of two stored versions, each with an honest evidence state:
- *   OBSERVED    both sides were read completely and compared by the existing engine (inventory diff / computeDrift)
+ *   OBSERVED    both sides were complete and compared by the existing engine (inventory diff / computeDrift)
  *   INCOMPLETE  a side was not complete or comparable; nothing is inferred
  *   UNAVAILABLE no evidence of this kind is stored for the two versions (never "no change")
  *   UNSUPPORTED the app cannot observe this kind of change at all
@@ -38,7 +38,7 @@ export function wideBeforeAfter(i: WideInput): WideSection[] {
   out.push({ id: 'REMEDIATION_OUTCOMES', state: 'UNAVAILABLE', summary: 'Remediation outcomes are recorded in the remediation ledger, not in inventory versions; they are not joined here, so none is claimed.', counts: null, reasons: ['NOT_STORED_WITH_THESE_VERSIONS'] });
   out.push({ id: 'RECOVERY_OUTCOMES', state: 'UNAVAILABLE', summary: 'Recovery and restore results are stored in their own records and are not joined to these versions.', counts: null, reasons: ['NOT_STORED_WITH_THESE_VERSIONS'] });
   out.push({ id: 'LICENCE', state: d.accounts.status === 'COMPARED' ? 'OBSERVED' : 'INCOMPLETE', summary: d.accounts.status === 'COMPARED' ? `Accounts total ${d.accounts.delta.total >= 0 ? '+' : ''}${d.accounts.delta.total}, active ${d.accounts.delta.active >= 0 ? '+' : ''}${d.accounts.delta.active}; licence cost is not derived.` : 'Account counts are not comparable.', counts: d.accounts.status === 'COMPARED' ? { ...d.accounts.delta } : null, reasons: d.accounts.status === 'COMPARED' ? [] : [d.accounts.reason] });
-  out.push({ id: 'DEPENDENCY_EFFECTS', state: 'UNSUPPORTED', summary: 'Which objects depend on a changed item is answered by the dependency review for a named item; a whole-comparison effect is not computed.', counts: null, reasons: ['USE_ft_getDependencyImpact_v1_FOR_A_NAMED_ITEM'] });
+  out.push({ id: 'DEPENDENCY_EFFECTS', state: 'UNSUPPORTED', summary: 'Which objects depend on a changed item is answered by the dependency review for a named item; a whole-comparison effect is not computed.', counts: null, reasons: ['USE_DEPENDENCY_REVIEW_FOR_A_NAMED_ITEM'] });
   return out;
 }
 export const wideText = (s: readonly WideSection[]): string[] => ['', 'Wider view (each line states its evidence state):', ...s.map((x) => `  [${x.state}] ${x.id}: ${x.summary}${x.reasons.length ? ` (${x.reasons.slice(0, 4).join('; ')})` : ''}`)];
