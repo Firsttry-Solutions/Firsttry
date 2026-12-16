@@ -83,3 +83,17 @@ describe('access coverage panel: download', () => {
     btn(h, 'Download coverage document (JSON)')!.click(); await flush(); await flush(); expect(q(h, '[data-ft-cov-status]').textContent).toMatch(/could not be prepared/); expect(saved).toHaveLength(0);
   });
 });
+
+describe('access coverage panel: bounded history window (EFFCOV-HIST)', () => {
+  it('shows what a window analysed, offers older collections only when the server names a next offset, and asks with exactly {offset}; no control otherwise', async () => {
+    const base: any = answer([rc('a', '2026-12-01T00:00:00.000Z')]);
+    const win = { offset: 0, analysed: 12, totalDeepRuns: 30, remaining: 18, nextOffset: 12, listingTruncated: false, statement: 'This window analysed 12 of 30 stored deep collection(s).' };
+    const invoke = vi.fn(async (_k: string, p: any) => ({ ok: true, data: { ...base.data, historyWindow: p.offset ? { ...win, offset: 12, remaining: 6, nextOffset: null } : win } }));
+    const h = mount(invoke); await show(h);
+    expect(q(h, '[data-ft-cov-window]').textContent).toMatch(/analysed 12 of 30/); expect(h.querySelector('[data-ft-cov-newest]')).toBeNull();
+    q<HTMLButtonElement>(h, '[data-ft-cov-older]').click(); await flush(); await flush(); expect(invoke).toHaveBeenLastCalledWith('ft_getAccessCoverage_v1', { offset: 12 });
+    expect(h.querySelector('[data-ft-cov-older]')).toBeNull(); expect(q(h, '[data-ft-cov-newest]')).toBeDefined();
+    q<HTMLButtonElement>(h, '[data-ft-cov-newest]').click(); await flush(); await flush(); expect(invoke).toHaveBeenLastCalledWith('ft_getAccessCoverage_v1', {});
+    const h2 = mount(vi.fn(async () => answer([rc('a', '2026-12-01T00:00:00.000Z')]))); await show(h2); expect(h2.querySelector('[data-ft-cov-older]')).toBeNull(); expect(h2.querySelector('[data-ft-cov-window]')).toBeNull();
+  });
+});

@@ -43,12 +43,12 @@ export function mountAccessCoveragePanel(host: HTMLElement, invoke: GovInvoke, d
     })();
   };
 
-  const load = (): void => {
-    const again = (): void => { load(); };
+  const load = (offset = 0): void => {
+    const again = (): void => { load(offset); };
     setState('LOADING', 'Reading the stored collections...'); status.textContent = '';
     void (async () => {
       let r: any;
-      try { r = await invoke('ft_getAccessCoverage_v1', {}); } catch { setState('ERROR', 'The request could not be completed.', again); return; }
+      try { r = await invoke('ft_getAccessCoverage_v1', offset > 0 ? { offset } : {}); } catch { setState('ERROR', 'The request could not be completed.', again); return; }
       if (r && r.ok === false) {
         if (r.code === 'LICENSE_REQUIRED' || r.status === 'LICENSE_REQUIRED') { setState('LICENCE', explain(r, 'This needs an active FirstTry subscription. What is already stored stays readable and exportable.')); return; }
         if (stateOf(r) === 'UNAUTHORISED') setState('UNAUTHORISED', explain(r, 'Jira administrator permission is required.'));
@@ -63,11 +63,15 @@ export function mountAccessCoveragePanel(host: HTMLElement, invoke: GovInvoke, d
       out.setAttribute('data-ft-state', st); out.replaceChildren(node); actions.replaceChildren();
       status.textContent = st === 'NOT_AVAILABLE' ? 'No stored collection holds the permission datasets. Run a full collection first; nothing here says that nobody has access.' : st === 'PARTIAL' ? 'Shown below. Some layers were not evaluated completely: effective access is not fully known.' : 'Shown below. A read of stored collections: not a certification.';
       if (d.status === 'OK') { const dl = el('button', { type: 'button', style: BTN, 'data-ft-cov-export': '1' }, 'Download coverage document (JSON)'); dl.addEventListener('click', exportDoc); actions.appendChild(dl); }
-      const rf = el('button', { type: 'button', style: BTN }, 'Refresh'); rf.addEventListener('click', () => load()); actions.appendChild(rf);
+      const w = d.historyWindow;   // EFFCOV-HIST: older collections are read in bounded windows; the window says what it analysed and what remains
+      if (w && typeof w.statement === 'string') { const note = el('div', { style: 'margin-top:6px;font-size:12px;', 'data-ft-cov-window': '1' }, w.statement); actions.appendChild(note); }
+      if (w && Number.isInteger(w.nextOffset) && w.nextOffset > 0) { const older = el('button', { type: 'button', style: BTN, 'data-ft-cov-older': '1' }, 'Read older collections'); older.addEventListener('click', () => load(w.nextOffset)); actions.appendChild(older); }
+      if (offset > 0) { const newest = el('button', { type: 'button', style: BTN, 'data-ft-cov-newest': '1' }, 'Back to newest'); newest.addEventListener('click', () => load(0)); actions.appendChild(newest); }
+      const rf = el('button', { type: 'button', style: BTN }, 'Refresh'); rf.addEventListener('click', () => load(offset)); actions.appendChild(rf);
     })();
   };
 
-  const go = el('button', { type: 'button', style: BTN_PRIMARY, 'data-ft-cov-run': '1' }, 'Show access coverage'); go.addEventListener('click', load);
+  const go = el('button', { type: 'button', style: BTN_PRIMARY, 'data-ft-cov-run': '1' }, 'Show access coverage'); go.addEventListener('click', () => load());
   root.append(go, status, out, actions); host.appendChild(root);
   return { root, load };
 }
