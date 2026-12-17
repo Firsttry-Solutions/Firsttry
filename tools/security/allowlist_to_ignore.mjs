@@ -1,7 +1,7 @@
 // Validates secret_allowlist.json and writes a gitleaks ignore file (fingerprints only).
 import fs from 'node:fs';
 const [,, src, dst] = process.argv;
-const ALLOWED = new Set(['SYNTHETIC_FIXTURE', 'RESOLVER_OR_SYMBOL_NAME_MATCH', 'EXPIRED_TOKEN']);
+const ALLOWED = new Set(['SYNTHETIC_FIXTURE', 'RESOLVER_OR_SYMBOL_NAME_MATCH', 'EXPIRED_TOKEN', 'PUBLIC_EXAMPLE_VALUE', 'UPSTREAM_PUBLIC_CODE', 'STRUCTURALLY_INVALID_NON_CREDENTIAL']);
 const doc = JSON.parse(fs.readFileSync(src, 'utf8'));
 const errs = [];
 const seen = new Set();
