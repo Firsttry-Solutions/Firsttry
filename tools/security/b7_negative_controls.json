@@ -1,0 +1,89 @@
+{
+  "source": "B7 evidence archive negative controls (14), archive sha256 a61469366835767d1f20cfa0ec91e9bbcc10e0089b98341a9ff8b99fe5b0a2f4; tuples only, no secret material",
+  "controls": [
+    {
+      "control": "N1_new_file",
+      "rule": "aws-access-token",
+      "file": "negctl/new_creds.txt",
+      "line": 2
+    },
+    {
+      "control": "N1_new_file",
+      "rule": "stripe-access-token",
+      "file": "negctl/new_creds.txt",
+      "line": 3
+    },
+    {
+      "control": "N1_new_file",
+      "rule": "generic-api-key",
+      "file": "negctl/new_creds.txt",
+      "line": 4
+    },
+    {
+      "control": "N1_new_file",
+      "rule": "atlassian-api-token",
+      "file": "negctl/new_creds.txt",
+      "line": 5
+    },
+    {
+      "control": "N1_new_file",
+      "rule": "jwt",
+      "file": "negctl/new_creds.txt",
+      "line": 6
+    },
+    {
+      "control": "N1_new_file",
+      "rule": "private-key",
+      "file": "negctl/new_creds.txt",
+      "line": 7
+    },
+    {
+      "control": "N2_random_cred_at_excepted_file_line_rule",
+      "rule": "generic-api-key",
+      "file": "atlassian/forge-app/src/gadget-ui/src/main.ts",
+      "line": 18
+    },
+    {
+      "control": "N2_random_cred_at_excepted_file_line_rule",
+      "rule": "atlassian-api-token",
+      "file": "atlassian/forge-app/tests/credibility/gap1_pii_logging.test.ts",
+      "line": 14
+    },
+    {
+      "control": "N2_random_cred_at_excepted_file_line_rule",
+      "rule": "stripe-access-token",
+      "file": "atlassian/forge-app/tests/p1_logging_safety.test.ts",
+      "line": 73
+    },
+    {
+      "control": "N2_random_cred_at_excepted_file_line_rule",
+      "rule": "aws-access-token",
+      "file": "tests/enterprise/test_secrets_scanning.py",
+      "line": 86
+    },
+    {
+      "control": "N2_random_cred_at_excepted_file_line_rule",
+      "rule": "private-key",
+      "file": "tests/enterprise/test_secrets_scanning.py",
+      "line": 36
+    },
+    {
+      "control": "N3_modified_excepted_placeholder",
+      "rule": "aws-access-token",
+      "file": "scripts/strict_secret_scan.sh",
+      "line": 74
+    },
+    {
+      "control": "N3_modified_excepted_placeholder",
+      "rule": "stripe-access-token",
+      "file": "atlassian/forge-app/tests/p1_logging_safety.test.ts",
+      "line": 73
+    },
+    {
+      "control": "N4_exact_excepted_public_example_reintroduced",
+      "rule": "jwt",
+      "file": "atlassian/forge-app/tests/credibility/gap1_pii_logging.test.ts",
+      "line": 480
+    }
+  ]
+}

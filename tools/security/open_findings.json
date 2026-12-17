@@ -1,0 +1,72 @@
+{
+  "schema": "ft.open-secret-findings/1",
+  "recordedAt": "2026-12-17",
+  "policy": "These fingerprints MUST stay detected by the history gate. They must never appear in secret_allowlist.json (enforced by tests/ci/secret_allowlist_generator_b7.test.ts). No value is recorded here.",
+  "legacyR2": {
+    "count": 9,
+    "files": [
+      "S3_INTEGRATION_GUIDE.md lines 68-69 (3 commits)",
+      "audit_artifacts/repo_audit/_raw/rg_secrets.txt line 19742 (3 commits)"
+    ],
+    "status": "POTENTIALLY_GENUINE_UNRESOLVED",
+    "facts": "Cloudflare R2-shaped key pair from the legacy product documentation (commits dated 2025-11-07 and 2025-12-18). Removed from HEAD. Not present in the Forge app code. Issuer-side revocation/expiry NOT verified: no issuer evidence available; not claimed revoked, expired or harmless. History rewrite not authorised.",
+    "ownerAction": "Revoke/rotate at issuer or accept residual risk in writing; SECREP-31592 wording unchanged in scope."
+  },
+  "unknownProvenance": {
+    "count": 1,
+    "status": "UNKNOWN",
+    "facts": "Finding attributed to a commit whose file/line does not exist at that commit (merge attribution); content cannot be inspected; not proven benign."
+  },
+  "findings": [
+    {
+      "fingerprint": "914d7d00899285c1eac62bf8dd3fb6c85c8f3eb3:atlassian/forge-app/tests/infra/enterprise/configSnapshotAdversarial.r77.test.ts:generic-api-key:299",
+      "status": "OPEN_UNRESOLVED",
+      "category": "UNKNOWN_PROVENANCE_NOT_PROVABLE"
+    },
+    {
+      "fingerprint": "3186a28e56a9da4a23270b0034da87c5e5b253eb:audit_artifacts/repo_audit/_raw/rg_secrets.txt:generic-api-key:19742",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    },
+    {
+      "fingerprint": "0c157cc7b52b748eea54b2725fbf44eea80524f7:audit_artifacts/repo_audit/_raw/rg_secrets.txt:generic-api-key:19742",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    },
+    {
+      "fingerprint": "faf8db8344a09b690e3c3f34168d095b59ccba01:audit_artifacts/repo_audit/_raw/rg_secrets.txt:generic-api-key:19742",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    },
+    {
+      "fingerprint": "2f7d2a5644d5592ff53bae0540131559493e637b:S3_INTEGRATION_GUIDE.md:generic-api-key:68",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    },
+    {
+      "fingerprint": "2f7d2a5644d5592ff53bae0540131559493e637b:S3_INTEGRATION_GUIDE.md:generic-api-key:69",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    },
+    {
+      "fingerprint": "578927cce900652674d5837d574f87a51ec9a092:S3_INTEGRATION_GUIDE.md:generic-api-key:68",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    },
+    {
+      "fingerprint": "578927cce900652674d5837d574f87a51ec9a092:S3_INTEGRATION_GUIDE.md:generic-api-key:69",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    },
+    {
+      "fingerprint": "a772384f0ac9e42d5c4abda6bd8e25b11210dc4a:S3_INTEGRATION_GUIDE.md:generic-api-key:68",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    },
+    {
+      "fingerprint": "a772384f0ac9e42d5c4abda6bd8e25b11210dc4a:S3_INTEGRATION_GUIDE.md:generic-api-key:69",
+      "status": "OPEN_UNRESOLVED",
+      "category": "LEGACY_R2_SHAPED_POTENTIALLY_GENUINE"
+    }
+  ]
+}
