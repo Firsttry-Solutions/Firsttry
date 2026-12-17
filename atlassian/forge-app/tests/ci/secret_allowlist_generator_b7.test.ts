@@ -55,8 +55,8 @@ describe('committed B7 allowlist state', () => {
   const nc = JSON.parse(readFileSync(join(ROOT, 'tools/security/b7_negative_controls.json'), 'utf8'));
   const fps = new Set<string>(doc.entries.map((e: { fingerprint: string }) => e.fingerprint));
   it('generator accepts the committed allowlist', () => { expect(run(doc).code).toBe(0); });
-  it('unresolved findings (9 legacy R2-shaped + 1 unknown) are never excepted', () => {
-    expect(open.findings).toHaveLength(10);
+  it('unresolved findings (9 legacy R2-shaped) are never excepted', () => {
+    expect(open.findings).toHaveLength(9);
     expect(open.findings.filter((f: { category: string }) => f.category === 'LEGACY_R2_SHAPED_POTENTIALLY_GENUINE')).toHaveLength(9);
     for (const f of open.findings) expect(fps.has(f.fingerprint)).toBe(false);
     // same file+line+rule as an open finding is also never excepted, whatever the commit

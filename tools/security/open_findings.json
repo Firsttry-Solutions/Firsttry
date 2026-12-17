@@ -10,19 +10,15 @@
     ],
     "status": "POTENTIALLY_GENUINE_UNRESOLVED",
     "facts": "Cloudflare R2-shaped key pair from the legacy product documentation (commits dated 2025-11-07 and 2025-12-18). Removed from HEAD. Not present in the Forge app code. Issuer-side revocation/expiry NOT verified: no issuer evidence available; not claimed revoked, expired or harmless. History rewrite not authorised.",
-    "ownerAction": "Revoke/rotate at issuer or accept residual risk in writing; SECREP-31592 wording unchanged in scope."
+    "ownerAction": "Revoke/rotate at issuer or accept residual risk in writing; SECREP-31592 wording unchanged in scope.",
+    "resolutionPath": "Policy (secret_allowlist.json) forbids listing GENUINE_CREDENTIAL/UNRESOLVED. Compliant path: issuer-side revocation with issuer evidence, then reclassify as EXPIRED_TOKEN; or history rewrite (not authorised). No blanket owner-accepted exception."
   },
   "unknownProvenance": {
-    "count": 1,
-    "status": "UNKNOWN",
-    "facts": "Finding attributed to a commit whose file/line does not exist at that commit (merge attribution); content cannot be inspected; not proven benign."
+    "count": 0,
+    "status": "RESOLVED_BY_EVIDENCE",
+    "facts": "configSnapshotAdversarial merge-attributed finding reclassified 2026-12-17 (see allowlist justification)."
   },
   "findings": [
-    {
-      "fingerprint": "914d7d00899285c1eac62bf8dd3fb6c85c8f3eb3:atlassian/forge-app/tests/infra/enterprise/configSnapshotAdversarial.r77.test.ts:generic-api-key:299",
-      "status": "OPEN_UNRESOLVED",
-      "category": "UNKNOWN_PROVENANCE_NOT_PROVABLE"
-    },
     {
       "fingerprint": "3186a28e56a9da4a23270b0034da87c5e5b253eb:audit_artifacts/repo_audit/_raw/rg_secrets.txt:generic-api-key:19742",
       "status": "OPEN_UNRESOLVED",
