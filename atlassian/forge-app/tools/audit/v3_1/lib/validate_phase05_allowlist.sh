@@ -27,6 +27,14 @@ set -euo pipefail
 ALLOWLIST_FILE="tools/audit/v3_1/allowlists/phase05_storage_constants.txt"
 CURRENT_BATCH_FLOOR=9  # Minimum acceptable EXPIRY batch
 ALLOWED_REVIEWER="Arnab-Poddar"  # Only accepted REVIEWED-BY value
+# Calendar review deadline (UTC date). BATCH<N> labels never advance on their own, so they cannot expire an entry by themselves:
+# after this date every entry fails closed until it is re-reviewed and this date is moved. Move it only together with a recorded review.
+REVIEW_DEADLINE_UTC="2027-03-31"
+TODAY_UTC="${PHASE05_ALLOWLIST_TODAY_UTC:-$(date -u +%Y-%m-%d)}"
+if [[ ! "$REVIEW_DEADLINE_UTC" < "$TODAY_UTC" ]]; then :; else
+  echo "ERROR: Phase 05 allowlist review deadline $REVIEW_DEADLINE_UTC has passed (today $TODAY_UTC); re-review all entries and move the deadline" >&2
+  exit 1
+fi
 
 if [[ ! -f "$ALLOWLIST_FILE" ]]; then
   echo "ERROR: Allowlist file not found: $ALLOWLIST_FILE" >&2
