@@ -13,6 +13,7 @@ const seen = new Set();
 (doc.entries ?? []).forEach((e, i) => {
   const w = `entries[${i}]`;
   if (typeof e.fingerprint !== 'string' || !EXACT.test(e.fingerprint)) errs.push(`${w}: fingerprint missing/invalid or not exact (full 40-hex commit:file:rule:line, no wildcards)`);
+  if (e.classification === 'EXPIRED_TOKEN') { const a = e.attestation; if (!a || a.by !== 'owner' || !/^\d{4}-\d{2}-\d{2}$/.test(a.at ?? '') || typeof a.statement !== 'string' || a.statement.length < 20 || typeof a.issuerEvidence !== 'string' || typeof a.independentlyVerified !== 'boolean') errs.push(`${w}: EXPIRED_TOKEN requires an owner attestation {by:'owner',at,statement,issuerEvidence,independentlyVerified} (policy: owner records the resolution)`); else if (a.independentlyVerified === true && /^(NONE|NONE_RETRIEVED|)$/.test(a.issuerEvidence)) errs.push(`${w}: independentlyVerified=true requires an issuerEvidence reference`); }
   if (B7_CLASSES.includes(e.classification) && !approved.has(e.classification)) errs.push(`${w}: classification ${e.classification} requires recorded owner approval (approval.approvedClassifications)`);
   if (!ALLOWED.has(e.classification)) errs.push(`${w}: classification must be one of ${[...ALLOWED].join(',')} (got ${e.classification})`);
   if (typeof e.justification !== 'string' || e.justification.trim().length < 20) errs.push(`${w}: justification required (>=20 chars)`);

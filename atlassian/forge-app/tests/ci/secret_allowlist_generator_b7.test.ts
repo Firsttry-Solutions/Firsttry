@@ -55,14 +55,26 @@ describe('committed B7 allowlist state', () => {
   const nc = JSON.parse(readFileSync(join(ROOT, 'tools/security/b7_negative_controls.json'), 'utf8'));
   const fps = new Set<string>(doc.entries.map((e: { fingerprint: string }) => e.fingerprint));
   it('generator accepts the committed allowlist', () => { expect(run(doc).code).toBe(0); });
-  it('unresolved findings (9 legacy R2-shaped) are never excepted', () => {
-    expect(open.findings).toHaveLength(9);
-    expect(open.findings.filter((f: { category: string }) => f.category === 'LEGACY_R2_SHAPED_POTENTIALLY_GENUINE')).toHaveLength(9);
-    for (const f of open.findings) expect(fps.has(f.fingerprint)).toBe(false);
-    // same file+line+rule as an open finding is also never excepted, whatever the commit
-    const key = (x: string) => x.split(':').slice(1).join(':');
-    const openKeys = new Set(open.findings.map((f: { fingerprint: string }) => key(f.fingerprint)));
-    for (const e of doc.entries) expect(openKeys.has(key(e.fingerprint))).toBe(false);
+  it('the 9 legacy R2 findings are excepted ONLY as EXPIRED_TOKEN with an owner attestation that is not claimed as issuer evidence', () => {
+    const r2 = open.findings.filter((f: { category: string }) => f.category === 'LEGACY_R2_SHAPED_POTENTIALLY_GENUINE');
+    expect(r2).toHaveLength(9); expect(open.findings).toHaveLength(9);
+    for (const f of r2) {
+      const e = doc.entries.find((x: { fingerprint: string }) => x.fingerprint === f.fingerprint);
+      expect(e?.classification).toBe('EXPIRED_TOKEN'); expect(e.attestation).toMatchObject({ by: 'owner', independentlyVerified: false, issuerEvidence: 'NONE_RETRIEVED' });
+      expect(f.status).toBe('DISPOSITIONED_OWNER_ATTESTED_DELETED_NOT_ISSUER_VERIFIED'); expect(/false positive/i.test(e.justification) && !/not a false positive/i.test(e.justification)).toBe(false);
+    }
+    // no other entry may be EXPIRED_TOKEN, and none at the same file+line+rule as an R2 finding other than the 9 exact fingerprints
+    expect(doc.entries.filter((e: { classification: string }) => e.classification === 'EXPIRED_TOKEN')).toHaveLength(9);
+    const key = (x: string) => x.split(':').slice(1).join(':'); const r2k = new Set(r2.map((f: { fingerprint: string }) => key(f.fingerprint)));
+    for (const e of doc.entries) if (r2k.has(key(e.fingerprint))) expect(e.classification).toBe('EXPIRED_TOKEN');
+  });
+  it('EXPIRED_TOKEN needs a well-formed owner attestation and cannot claim independent verification without an issuer reference', () => {
+    const att = { by: 'owner', at: '2026-12-17', statement: 'owner states the token is deleted', issuerEvidence: 'NONE_RETRIEVED', independentlyVerified: false };
+    expect(run({ approval: APPROVAL, entries: [entry({ classification: 'EXPIRED_TOKEN', attestation: att })] }).code).toBe(0);
+    expect(run({ approval: APPROVAL, entries: [entry({ classification: 'EXPIRED_TOKEN' })] }).code).toBe(1);
+    expect(run({ approval: APPROVAL, entries: [entry({ classification: 'EXPIRED_TOKEN', attestation: { ...att, by: 'agent' } })] }).code).toBe(1);
+    expect(run({ approval: APPROVAL, entries: [entry({ classification: 'EXPIRED_TOKEN', attestation: { ...att, independentlyVerified: true } })] }).code).toBe(1);
+    expect(run({ approval: APPROVAL, entries: [entry({ classification: 'EXPIRED_TOKEN', attestation: { ...att, independentlyVerified: true, issuerEvidence: 'cloudflare-audit-log:ref-123' } })] }).code).toBe(0);
   });
   it('B7 negative controls: new-file controls match no exception; re-introduced credentials at excepted locations are bound to one exact historical commit', () => {
     expect(nc.controls).toHaveLength(14);
