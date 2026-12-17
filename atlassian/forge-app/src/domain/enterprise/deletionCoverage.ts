@@ -60,6 +60,7 @@ export type RegistryDisposition =
   | 'OPERATIONAL_RELEASED_AT_CLOSE'     // operational record the operation itself creates and removes when the job closes
   | 'MINIMAL_TOMBSTONE'                 // may remain after completion: holds no customer data, expires by TTL
   | 'NOT_STORED'                        // an in-memory structure; nothing persists
+  | 'VENDOR_SCOPE_NOT_INSTALLATION_DATA' // XP23 vendor-side business metrics: never written by a customer installation (a test pins that no shipped module imports the store); purged by the store's own purge()
   | 'OUT_OF_SCOPE_BY_DECISION';         // legacy keys the deletion tool deliberately does not touch (earlier owner decision); listed so a new key cannot hide
 export interface RegistryItem { id: string; store: RegistryStore; pattern: string; disposition: RegistryDisposition; verification: 'ENUMERATION_AND_DIRECT' | 'DIRECT_ONLY' | 'NONE'; note: string; /** R77: the key is `<tenant>:<pattern>...` (tenant-first); `pattern` is the part after the tenant. */ tenantFirst?: boolean }
 
@@ -111,6 +112,7 @@ export const STORAGE_REGISTRY: readonly RegistryItem[] = Object.freeze([
   { id: 'LEGACY:first-run', store: 'KVS_KEY', pattern: 'ft:firstrun:seen:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'first-run marker (see above)' },
   { id: 'LEGACY:backbone-sentinel', store: 'KVS_KEY', pattern: 'ft:sentinel:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'backbone sentinel' },
   { id: 'LEGACY:backbone-lock', store: 'KVS_KEY', pattern: 'ft:lock:scheduler:v1', disposition: 'OUT_OF_SCOPE_BY_DECISION', verification: 'NONE', note: 'backbone scheduler lock' },
+  { id: 'VENDOR:xp23-marketplace-metrics', store: 'KVS_PREFIX', pattern: 'ft:xp23:', disposition: 'VENDOR_SCOPE_NOT_INSTALLATION_DATA', verification: 'NONE', note: 'XP23 vendor-side marketplace metrics (counts/ratings, no customer data), scoped ft:xp23:<scope>:; not installation data and never instantiated in a customer installation; deletion/retention/recovery are the store methods purge/retain/rebuildIndex' },
 ]);
 
 /** A storage key (or prefix literal found in source) is covered when a registry pattern is a prefix of it or it is a prefix of a registry pattern. */
