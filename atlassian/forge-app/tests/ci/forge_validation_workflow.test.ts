@@ -24,7 +24,7 @@ describe('forge-validation workflow safety contract (Option B: read-only, one de
     expect(code).toContain("github.event_name == 'push'");
   });
   it('runs no Forge mutation command; installs from the hash-pinned lockfile without lifecycle scripts', () => {
-    expect(code).not.toMatch(/forge (deploy(?! list)|install|uninstall|register|create|variables|storage|webtrigger|providers|login|logout|build|tunnel|module|custom-scopes)\b/);
+    expect(code).not.toMatch(/forge (deploy(?! list)|install(?! list)|uninstall|register|create|variables|storage|webtrigger|providers|login|logout|build|tunnel|module|custom-scopes)\b/);
     expect(code).not.toMatch(/--fix\b/);
     expect(code).toContain('npm ci --ignore-scripts');
     expect(code).not.toMatch(/npm (install|i)\b/);
@@ -37,9 +37,13 @@ describe('forge-validation workflow safety contract (Option B: read-only, one de
     expect(validateIdx).toBeGreaterThan(0);
     expect(validateIdx).toBeLessThan(firstSecret);
     expect(code.split('\n').filter((l) => l.includes('secrets.FORGE_API_TOKEN')).length).toBe(3);
+    expect(code).toContain('forge install list --non-interactive');
+    expect(code).toContain('counts only');
+    expect(code).toContain('APP_ID_PRODUCTION: "21f0bae2-05f4-49ab-96a6-cc4f245bde86"');
     expect(code).not.toMatch(/echo[^\n]*\$\{?FORGE_API_TOKEN/);
     expect(code).not.toMatch(/--verbose/);
-    expect(code).toMatch(/forge whoami --non-interactive >\/dev\/null/);
+    expect(code).toMatch(/forge whoami --non-interactive > "\$RUNNER_TEMP\/who.out" 2>&1/);
+    expect(code).toContain('rm -f "$RUNNER_TEMP/who.out"');
     expect(code).toContain('does NOT establish the production Git SHA');
   });
 });
@@ -48,12 +52,15 @@ describe('request validator negative controls', () => {
   it('accepts exactly one well-formed request from the dedicated ref', () => {
     expect(validateRequest(req(), REF, VAL).ok).toBe(true);
     expect(validateRequest(req({ provenance_environment: 'production' }), REF, VAL).ok).toBe(true);
+    expect((validateRequest(req(), REF, VAL) as any).value.app_identity).toBe('manifest');
+    expect((validateRequest(req({ app_identity: 'production' }), REF, VAL) as any).value.app_identity).toBe('production');
   });
   it('refuses wrong ref, malformed JSON, extra or missing keys, bad sha, self-candidate, bad dir, bad environment', () => {
     expect(validateRequest(req(), 'refs/heads/main', VAL).ok).toBe(false);
     expect(validateRequest('{not json', REF, VAL).ok).toBe(false);
     expect(validateRequest(JSON.stringify([]), REF, VAL).ok).toBe(false);
     expect(validateRequest(req({ extra: 1 }), REF, VAL).ok).toBe(false);
+    for (const app_identity of ['dev', 'Production', '', 'production; id', 7]) expect(validateRequest(req({ app_identity }), REF, VAL).ok).toBe(false);
     expect(validateRequest(JSON.stringify({ sha: CAND }), REF, VAL).ok).toBe(false);
     for (const sha of ['', 'ABC', 'b'.repeat(39), 'B'.repeat(40), 'g'.repeat(40), 'main']) expect(validateRequest(req({ sha }), REF, VAL).ok).toBe(false);
     expect(validateRequest(req({ sha: VAL }), REF, VAL).ok).toBe(false);
