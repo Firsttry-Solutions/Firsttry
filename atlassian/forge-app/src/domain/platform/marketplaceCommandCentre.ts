@@ -117,3 +117,18 @@ export function renderCommandCentre(latest: readonly unknown[], nowUtc: string, 
     warnings,
   };
 }
+
+// ---- static report (Option C owner-run pipeline): the same rendered view as escaped, script-free, style-free HTML. Pure; the caller supplies the clock. --------
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+export function renderStaticReportHtml(view: RenderedCommandCentre, generatedAtUtc: string): string {
+  const head = ['platform', 'marketplace', 'as of (UTC)', 'freshness', 'source', 'genuine active installs', 'reviews', 'rating', 'paying orgs'];
+  const rows = view.rows.map((r) => [r.platform, r.marketplace, r.asOfUtc, r.freshness, r.source, r.genuineActiveInstalls, r.reviewCount, r.rating, r.payingOrganisations]);
+  const tr = (cells: readonly string[], tag: 'th' | 'td'): string => `<tr>${cells.map((c) => `<${tag}>${esc(c)}</${tag}>`).join('')}</tr>`;
+  return [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"><title>FirstTry marketplace command centre</title></head><body>',
+    '<h1>FirstTry marketplace command centre</h1>', `<p>Generated ${esc(generatedAtUtc)}. Unknown figures are shown as UNKNOWN, never zero. Vendor and test installs are not counted as genuine.</p>`,
+    `<p>${esc(view.totals)}</p>`, `<p>Targets: ${esc(view.targets)}</p>`,
+    `<table border="1">${tr(head, 'th')}${rows.map((r) => tr(r, 'td')).join('')}</table>`,
+    view.warnings.length ? `<h2>Warnings</h2><ul>${view.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '', '</body></html>',
+  ].join('\n');
+}
