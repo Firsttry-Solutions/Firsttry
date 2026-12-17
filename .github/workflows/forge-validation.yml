@@ -104,7 +104,6 @@ jobs:
           fi
 
       - name: forge lint on the selected application (sanitised output; the verdict step fails the job on a lint failure)
-        continue-on-error: true
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
@@ -124,7 +123,6 @@ jobs:
 
       - name: Read-only provenance and visibility (allow-listed fields and counts only; no site names, no customer identifiers)
         if: ${{ always() && env.IN_ENV != 'none' && env.LINT_RC != '' }}
-        continue-on-error: true
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
