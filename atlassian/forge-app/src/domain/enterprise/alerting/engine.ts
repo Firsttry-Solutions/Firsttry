@@ -139,8 +139,11 @@ export async function raiseAlert(d: AlertingDeps, raw: unknown): Promise<RaiseOu
 
 // ---- inbox -----------------------------------------------------------------------------------------------------------------------------------------
 const isInbox = (r: unknown): r is InboxRecord => !!r && typeof r === 'object' && (r as InboxRecord).schemaVersion === 1 && typeof (r as InboxRecord).alertId === 'string' && typeof (r as InboxRecord).kind === 'string';
-export type InboxList = { status: 'OK'; items: readonly InboxRecord[]; total: number; unacknowledged: number; unreadable: number; truncated: boolean; criticalUnresolved: number; critical: readonly InboxRecord[]; groups: readonly DigestLine[] } | { status: 'UNAVAILABLE' };
-export async function listInbox(d: Pick<AlertingDeps, 'kv'>, limit: unknown): Promise<InboxList> {
+export type InboxList = { status: 'OK'; items: readonly InboxRecord[]; total: number; unacknowledged: number; unreadable: number; truncated: boolean; criticalUnresolved: number; critical: readonly InboxRecord[]; groups: readonly DigestLine[];
+  /** G10 escalation (derived at read time, nothing is stored or sent): reminders still unacknowledged after REMINDER_ESCALATION_MS. Absent `nowMs`: not computed (null), never zero. */
+  reminderEscalation: { readonly afterMs: number; readonly count: number; readonly alerts: readonly InboxRecord[] } | null } | { status: 'UNAVAILABLE' };
+export const REMINDER_ESCALATION_MS = 3 * 86_400_000;
+export async function listInbox(d: Pick<AlertingDeps, 'kv'>, limit: unknown, nowMs?: number): Promise<InboxList> {
   const n = Number.isInteger(limit) && (limit as number) > 0 ? Math.min(limit as number, ALERT_LIMITS.inboxListMax) : 20;
   try {
     const l = await listAll(d.kv, alertInboxPrefix(), ALERT_LIMITS.inboxScanMax);
@@ -150,7 +153,8 @@ export async function listInbox(d: Pick<AlertingDeps, 'kv'>, limit: unknown): Pr
       const r = await d.kv.get(k); if (!isInbox(r)) { unreadable++; continue; } valid.push(r); if (r.acknowledgedAtUtc === null) unack++; if (items.length < n) items.push(r);
       if (r.severity === 'CRITICAL' && r.acknowledgedAtUtc === null) { critTotal++; if (critical.length < ALERT_LIMITS.inboxListMax) critical.push(r); }   // unresolved CRITICAL alerts are listed separately, so newer low-severity alerts can never push them out of view
     }
-    return { status: 'OK', items, total: keys.length, unacknowledged: unack, unreadable, truncated: l.truncated, criticalUnresolved: critTotal, critical, groups: digestOf(valid, (k) => KIND_LABEL[k as AlertKind] ?? 'Alert') };
+    const esc = typeof nowMs === 'number' && Number.isFinite(nowMs) ? valid.filter((r) => r.kind === 'REVIEW_REMINDER' && r.acknowledgedAtUtc === null && Number.isFinite(Date.parse(r.raisedAtUtc)) && nowMs - Date.parse(r.raisedAtUtc) >= REMINDER_ESCALATION_MS) : null;
+    return { status: 'OK', items, total: keys.length, unacknowledged: unack, unreadable, truncated: l.truncated, criticalUnresolved: critTotal, critical, reminderEscalation: esc === null ? null : { afterMs: REMINDER_ESCALATION_MS, count: esc.length, alerts: esc.slice(0, ALERT_LIMITS.inboxListMax) }, groups: digestOf(valid, (k) => KIND_LABEL[k as AlertKind] ?? 'Alert') };
   } catch { return { status: 'UNAVAILABLE' }; }
 }
 export type AckResult = { status: 'ACKNOWLEDGED' | 'ALREADY_ACKNOWLEDGED' | 'NOT_FOUND' | 'FAILED' };

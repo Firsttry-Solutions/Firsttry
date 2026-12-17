@@ -501,9 +501,13 @@
       {
         "name": "ops-deploy-import",
         "keyCount": 3
+      },
+      {
+        "name": "report-settings",
+        "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 246,
+    "enterpriseKeyCount": 247,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -576,6 +580,10 @@
       },
       "C.advanceDueRecurrences": {
         "capability": "SYSTEM_ADVANCE_RECURRENCE",
+        "tier": "PAID"
+      },
+      "K.scheduledBackup": {
+        "capability": "SYSTEM_SCHEDULED_BACKUP",
         "tier": "PAID"
       }
     },
@@ -792,6 +800,7 @@
       "ft_remRefresh_v1",
       "ft_remRejectLink_v1",
       "ft_renewException_v1",
+      "ft_reportSettings_v1",
       "ft_revokeException_v1",
       "ft_revokeRole_v1",
       "ft_saveRemediation_v1",
@@ -850,10 +859,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 300,
+      "srcDomainFiles": 303,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 623,
+    "bundleSize": 627,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",

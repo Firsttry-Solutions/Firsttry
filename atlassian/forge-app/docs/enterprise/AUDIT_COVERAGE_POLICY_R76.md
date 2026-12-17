@@ -140,6 +140,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_auditorRevoke_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_REVOKED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditorScopeReduce_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | DELEGATION_SCOPE_REDUCED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_exportOpen_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_EXPORT_OPENED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_reportSettings_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | REPORT_SETTINGS_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_storageRunRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_RETENTION_RUN_REQUESTED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_setCollectionFlags_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | COLLECTION_FLAGS_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_auditRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | AUDIT_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
@@ -321,6 +322,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `E.evaluateExceptions` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_ANALYSIS: ledger run reproducible from stored evidence; no decision is made |
 | `B.generateBriefings` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_DOCUMENT: briefing generated from existing records |
 | `N.deliverAlerts` | SYSTEM | NOT_AUDITED | NONE | - | DERIVED_NOTIFICATION: harvests alerts from existing briefing/ledger records into the in-product inbox (idempotent) and, only when egress is enabled, delivers minimised payloads; outcome counters are the trace |
+| `K.scheduledBackup` | SYSTEM | NOT_AUDITED | NONE | - | STEP_OF_AUDITED_OPERATION: the tick appends its own MANDATORY SCHEDULED_BACKUP_STARTED and SCHEDULED_BACKUP_FINISHED events (SYSTEM_JOB attribution); no unattended work runs without the start event |
 | `S.pumpStatus` | SYSTEM | NOT_AUDITED | NONE | - | VISIBILITY_RECORD: the status record is itself the trace of the pump |
 | `collection-pump` | SYSTEM | NOT_AUDITED | NONE | - | ROUTINE_COLLECTION: each run leaves its SCHEDULE_RUN record and hash-chain entry (the authoritative per-run record) |
 | `collection-consumer` | SYSTEM | NOT_AUDITED | NONE | - | ROUTINE_COLLECTION: continuation of an authorised collection; the job and run records are the trace |

@@ -39,11 +39,11 @@ const evidencePort = (over: { returns?: unknown; coverage?: Parameters<typeof co
   return p as never;
 };
 
-async function rig(o: { now?: number; governance?: GovernanceExportReader; evidence?: ReturnType<typeof evidencePort>; auth?: AuthDecision; pageMax?: number; items?: number } = {}) {
+async function rig(o: { now?: number; governance?: GovernanceExportReader; evidence?: ReturnType<typeof evidencePort>; auth?: AuthDecision; pageMax?: number; items?: number; periodCoverage?: { expectedCadenceHours: number } } = {}) {
   const w = mkWorldE();
   const input = await publishRun(w, { jobId: JOB, kinds: ALL_KINDS, items: o.items ?? 30, withProjectIds: true });
   const k = counting(kvOfWorld(w)); const evidence = o.evidence ?? evidencePort();
-  const source = createExportSource({ kv: k.s, clock: clockAt(o.now ?? NOW_MS), evidence, governance: o.governance ?? NO_GOVERNANCE_EXPORT, build: { appVersion: '3.1.0', buildSha: 'abc1234' } });
+  const source = createExportSource({ kv: k.s, clock: clockAt(o.now ?? NOW_MS), evidence, governance: o.governance ?? NO_GOVERNANCE_EXPORT, build: { appVersion: '3.1.0', buildSha: 'abc1234' }, ...(o.periodCoverage ? { periodCoverage: o.periodCoverage } : {}) });
   const deps: ExportDeps = { source, clock: clockAt(o.now ?? NOW_MS), auth: o.auth ?? ALLOW, pageMaxRawBytes: o.pageMax };
   return { w, input, k, evidence, source, deps };
 }
@@ -188,4 +188,15 @@ describe('authorisation and audit', () => {
       expect(out).toMatchObject({ status: 'INCOMPLETE', retryable: false }); expect(calls).toBe(1);
     }
   });
+});
+
+describe('R77 P08: period coverage in a real committed-run export', () => {
+  it('off by default (no section); on: the section is built from the stored committed runs, failures are NOT recorded (null, never zero), and the pack still verifies offline', async () => {
+    const off = await rig(); const planOff = ((await exportOpen(off.deps, { runRef: JOB })) as any).data as ExportPlan; expect((await fileOf(off.deps, planOff, 'enterprise.json')).periodCoverage).toBeUndefined();
+    const on = await rig({ periodCoverage: { expectedCadenceHours: 24 } }); const plan = ((await exportOpen(on.deps, { runRef: JOB })) as any).data as ExportPlan;
+    const ent = await fileOf(on.deps, plan, 'enterprise.json');
+    expect(ent.periodCoverage).toMatchObject({ schema: 'firsttry-period-coverage/1', failedRuns: null, otherRuns: null, expectedCadenceHours: 24 }); expect(ent.periodCoverage.committedRuns).toBeGreaterThanOrEqual(0);
+    const out = await assembleExport({ plan, fetchPage: fetcher(on.deps), hasher }); expect(out.status).toBe('COMPLETE');
+    expect(verify(Buffer.from((out as { zip: Uint8Array }).zip))).toMatchObject({ ok: true, failures: [] });
+  }, 60000);
 });

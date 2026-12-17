@@ -80,6 +80,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'resolvers/enterprise/modules/extendedDatasets.ts': 2,   // EXTENDED_DATASET family (xds:), flag OFF, registered; +1 previous-capture rotation (R77 CFG-CMP, flag ENTERPRISE_CONFIG_COMPARISON)
   'resolvers/enterprise/modules/inventory.ts': 1,
   'resolvers/enterprise/modules/policy.ts': 2,
+  'resolvers/enterprise/modules/reportSettings.ts': 1,   // R77 P08/P12: POLICY_VERSION family (create-only versioned report options), registered
   'resolvers/enterprise/modules/storage.ts': 1,
   'resolvers/ft_deleteSnapshots_v1.ts': 7
 

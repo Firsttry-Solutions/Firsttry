@@ -40,7 +40,7 @@
         "largestValueBytes": 3899
       },
       "export": {
-        "kvsReads": 71,
+        "kvsReads": 73,
         "kvsWrites": 0,
         "bytesRead": 80990,
         "bytesWritten": 0,
@@ -48,11 +48,11 @@
         "jiraPoints": 0,
         "queuePushes": 0,
         "opsByKind": {
-          "get": 53,
-          "query": 18
+          "query": 20,
+          "get": 53
         },
         "largestValueBytes": 3899,
-        "packBytes": 196664
+        "packBytes": 217963
       },
       "verifyOffline": {
         "kvsReads": 0,

@@ -16,6 +16,8 @@ import { listIndex } from '../../../infra/enterprise/inventoryStore';
 import { listRecommendations, loadRecommendation } from '../../../infra/enterprise/opintelStore';
 import { currentPolicy, latestEvaluation, listExceptions, loadException, loadLink, policyHistory, saveApproval, saveException, saveLink, savePolicy } from '../../../infra/enterprise/policyEnforceStore';
 import { opsJourneyModule } from './opsJourney';
+import { deepDescriptor, deepDescriptorChecked } from '../../../infra/enterprise/inventoryService';
+import { datasetsNotCompleteFresh } from '../../../domain/enterprise/drift/driftEngine';
 
 type Json = Record<string, unknown>;
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
@@ -67,6 +69,16 @@ export const policyEnforceModule: EnterpriseResolverModule = {
       if (!Array.isArray(p.rules)) return bad(call, 'REQUEST_INVALID', ['RULES_REQUIRED']);
       const rules: PeRuleInput[] = [];
       for (const r of p.rules as unknown[]) { const o = plain(r); if (!o || Object.keys(o).some((k) => k !== 'ruleId' && k !== 'mode' && k !== 'parameters')) return bad(call, 'REQUEST_INVALID', ['RULE_SHAPE_INVALID']); const pr = o.parameters === undefined ? {} : plain(o.parameters); if (!pr) return bad(call, 'REQUEST_INVALID', ['RULE_PARAMETERS_INVALID']); rules.push({ ruleId: str(o.ruleId) as PeRuleInput['ruleId'], mode: str(o.mode) as PeRuleInput['mode'], parameters: pr }); }
+      // D07: a grant baseline names ONE committed run of THIS installation; the server (never the client) binds its comparable-subset digest, and refuses a run that is missing, unreadable or not COMPLETE and FRESH in every compared dataset.
+      for (const r of rules) {
+        const pr = r.parameters as Json | undefined; if (r.ruleId !== 'PE_BASELINE_DRIFT' || !pr || pr.baselineRunId === undefined) continue;
+        if (pr.baselineSubsetHash !== undefined) return bad(call, 'REQUEST_INVALID', ['BASELINE_SUBSET_HASH_IS_SERVER_BOUND']);
+        if (typeof pr.baselineRunId !== 'string' || !/^[A-Za-z0-9._-]{8,64}$/.test(pr.baselineRunId)) return bad(call, 'POLICY_REFUSED', ['PE_BASELINE_DRIFT:BASELINE_RUN_ID_INVALID']);
+        const { descriptor: d } = await deepDescriptorChecked(() => deepDescriptor(call.deps.kv, pr.baselineRunId as string, nowUtc(call), { schemeIds: true }));
+        if (!d) return bad(call, 'POLICY_REFUSED', ['PE_BASELINE_DRIFT:BASELINE_RUN_NOT_AVAILABLE']);
+        const incomplete = datasetsNotCompleteFresh(d); if (incomplete.length > 0) return bad(call, 'POLICY_REFUSED', ['PE_BASELINE_DRIFT:BASELINE_RUN_INCOMPLETE', ...incomplete.slice(0, 6).map((k) => `DATASET:${k}`)]);
+        (r as { parameters: Json }).parameters = { ...pr, baselineSubsetHash: d.subsetHash };
+      }
       const cur = await currentPolicy(call.deps.kv); if (cur.status === 'INVALID') return bad(call, 'POLICY_RECORD_INVALID');
       const built = buildEnforcementPolicy(rules, nowUtc(call), cur.status === 'OK' ? cur.stored.policy : null);
       if (!built.ok) return bad(call, 'POLICY_REFUSED', built.errors.slice(0, 8));

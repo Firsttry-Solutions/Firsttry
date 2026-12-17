@@ -49,7 +49,9 @@ describe('strings, documents and rendered views of this lane contain no prohibit
     for (const m of noComments.match(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) ?? []) { const t = m.slice(1, -1).replace(/\$\{[^}]*\}/g, 'X'); if (/\s/.test(t)) parts.push(t); }
     return parts.join('\n');
   };
-  it.each(files.map(f => [f.slice(ROOT.length + 1), f] as const))('%s', (_n, f) => { const text = readFileSync(f, 'utf8'); expect(hits(f.endsWith('.md') ? text : prose(text))).toEqual([]); });
+  /** R77 D05: the verifier restates, byte for byte, two qualified sentences of the drift engine (src/domain/enterprise/drift/driftEngine.ts) so a recomputed result equals the engine's. Both state a PRECONDITION of a comparison ("both ... complete and fresh"), not a coverage claim, and tests/tools/driftRecomputeParityR77.test.ts fails if they diverge. Only these two exact sentences are exempt. */
+  const MIRRORED = ['Drift is computed between two committed evidence runs of the same collection context, both complete and fresh for every coverage dataset; it describes what changed in what the FirstTry app could read, not who changed it or when between the two collections.', 'NOT_LISTED_ON_COMPLETE_LISTING: deleted, archived, moved or no longer listed; both listings were complete.'];
+  it.each(files.map(f => [f.slice(ROOT.length + 1), f] as const))('%s', (_n, f) => { const text = readFileSync(f, 'utf8'); const t = f.endsWith('.md') ? text : prose(text); expect(hits(f.endsWith('verify_evidence_pack.mjs') ? MIRRORED.reduce((a, m) => a.split(m).join(''), t) : t)).toEqual([]); });
 
   const SKIP = new Set(['id', 'kind', 'state', 'statusKind', 'evidenceId', 'contentHash', 'statusSymbol', 'asOfUtc']);
   const strings = (v: unknown, out: string[] = []): string[] => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach(x => strings(x, out)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!SKIP.has(k)) strings(x, out); return out; };

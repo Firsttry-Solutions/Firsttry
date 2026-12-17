@@ -79,7 +79,7 @@ function mk(i: Omit<DriftItem, 'id' | 'limitation'> & { limitation?: string | nu
 
 // ---- gate ----------------------------------------------------------------------------------------------------------------------------------------
 
-function datasetsNotCompleteFresh(d: CommittedEvidenceDescriptor): DatasetName[] {
+export function datasetsNotCompleteFresh(d: CommittedEvidenceDescriptor): DatasetName[] {
   return COVERAGE_DATASETS.filter(k => d.datasets[k].state !== 'COMPLETE' || d.datasets[k].freshness !== 'FRESH');
 }
 

@@ -72,16 +72,18 @@ describe('R76 pump: shipped scheduler path', () => {
     expect(o.outcome).toBe('RAN');
     const names = (o.maintenance ?? []).map((m) => m.step);
     expect(names).toEqual(['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.sweepRetention', 'P.privacyMaintenance', 'P.backfillPriorityIndex', 'D.reevaluateAfterCollection', 'V.recordObservedVerification', 'E.evaluateExceptions', 'B.generateBriefings', 'N.deliverAlerts', 'C.advanceDueRecurrences']);
-    expect(Object.keys(PUMP_STEP_TIERS).sort()).toEqual([...names].sort());
+    // K.scheduledBackup (R77) is registered but runs only when a wiring supplies its port; the shipped composition supplies none
+    const UNWIRED = ['K.scheduledBackup'];
+    expect(Object.keys(PUMP_STEP_TIERS).filter((k) => !UNWIRED.includes(k)).sort()).toEqual([...names].sort());
     for (const m of o.maintenance ?? []) expect(m.detail, m.step).not.toMatch(/SYSTEM_AUTHORITY_DENIED/);
     expect((o.maintenance ?? []).filter((m) => m.status === 'FAILED'), JSON.stringify(o.maintenance)).toEqual([]);
     expect(stepOf(o, 'H.reconcileRemediationHistory')).toMatchObject({ status: 'DONE' }); expect(stepOf(o, 'H.reconcileRemediationHistory').detail).toMatch(/^scanned=1 anchored=5/);
     expect(stepOf(o, 'E.evaluateExceptions').status).toBe('DONE'); expect(stepOf(o, 'B.generateBriefings').status).toBe('DONE');
     // capability checks actually performed by the shipped authority, one per step, each its own capability (SYSTEM_COLLECT_SCHEDULED belongs to the collection driver, not to a maintenance step)
-    const wanted = Object.values(PUMP_STEP_TIERS).map((r) => r.capability).sort();
+    const wanted = Object.entries(PUMP_STEP_TIERS).filter(([k]) => !UNWIRED.includes(k)).map(([, r]) => r.capability).sort();
     expect([...H.caps].sort()).toEqual(wanted);
     expect([...new Set(wanted)].length).toBe(wanted.length);
-    expect(SYSTEM_CAPABILITIES.filter((c) => !wanted.includes(c as never))).toEqual(['SYSTEM_COLLECT_SCHEDULED']);
+    expect(SYSTEM_CAPABILITIES.filter((c) => !wanted.includes(c as never))).toEqual(['SYSTEM_COLLECT_SCHEDULED', 'SYSTEM_SCHEDULED_BACKUP']);
   }, 300000);
 
   it('LICENCE LAPSE through the shipped handler: active -> expired -> reactivated. Free-floor steps keep running on the lapse, every paid step is SKIPPED and writes nothing; paid steps resume on reactivation', async () => {

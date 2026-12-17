@@ -92,6 +92,7 @@ export const SYSTEM_AUDIT_POLICY: readonly SystemAuditRow[] = Object.freeze([
   sys('E.evaluateExceptions', 'NOT_AUDITED', null, null, 'DERIVED_ANALYSIS: ledger run reproducible from stored evidence; no decision is made'),
   sys('B.generateBriefings', 'NOT_AUDITED', null, null, 'DERIVED_DOCUMENT: briefing generated from existing records'),
   sys('N.deliverAlerts', 'NOT_AUDITED', null, null, 'DERIVED_NOTIFICATION: harvests alerts from existing briefing/ledger records into the in-product inbox (idempotent) and, only when egress is enabled, delivers minimised payloads; outcome counters are the trace'),
+  sys('K.scheduledBackup', 'NOT_AUDITED', null, null, 'STEP_OF_AUDITED_OPERATION: the tick appends its own MANDATORY SCHEDULED_BACKUP_STARTED and SCHEDULED_BACKUP_FINISHED events (SYSTEM_JOB attribution); no unattended work runs without the start event'),
   sys('S.pumpStatus', 'NOT_AUDITED', null, null, 'VISIBILITY_RECORD: the status record is itself the trace of the pump'),
   sys('collection-pump', 'NOT_AUDITED', null, null, 'ROUTINE_COLLECTION: each run leaves its SCHEDULE_RUN record and hash-chain entry (the authoritative per-run record)'),
   sys('collection-consumer', 'NOT_AUDITED', null, null, 'ROUTINE_COLLECTION: continuation of an authorised collection; the job and run records are the trace'),

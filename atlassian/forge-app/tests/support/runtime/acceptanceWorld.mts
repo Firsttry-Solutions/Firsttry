@@ -28,6 +28,7 @@ import { evidenceRetentionModule } from '../../../src/resolvers/enterprise/modul
 import { createInMemoryAuditRetentionStore } from '../../../src/infra/enterprise/auditRetentionStore';
 import { auditRetentionModule } from '../../../src/resolvers/enterprise/modules/auditRetention';
 import { signingKeysModule } from '../../../src/resolvers/enterprise/modules/signingKeys';
+import { reportSettingsModule } from '../../../src/resolvers/enterprise/modules/reportSettings';
 import { createInMemoryAuditorStore } from '../../../src/infra/enterprise/auditorGrantStore';
 import { createAuditorAccessModule } from '../../../src/resolvers/enterprise/modules/auditorAccess';
 import { InMemoryGovernanceStore } from '../../../src/domain/enterprise/decisions';
@@ -85,6 +86,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   if (o.evidenceRetention) modules.push(declareWiring(evidenceRetentionModule));
   modules.push(declareWiring(alertingModule));   // LMR-03
   modules.push(declareWiring(signingKeysModule));   // R76H: read-only signing key view
+  modules.push(declareWiring(reportSettingsModule));   // R77 P08/P12 report options
   const defs: Record<string, (r: unknown) => Promise<any>> = {};
   const errors: Array<{ key: string; stage: string; error: unknown }> = [];
   const keys = registerEnterpriseModules({ define: (k, f) => { defs[k] = f as never; } }, modules, deps, { onError: (key: string, stage: string, error: unknown) => { errors.push({ key, stage, error }); } } as never);

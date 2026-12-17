@@ -27,6 +27,8 @@ import {
 } from '../shardedEvidence';
 import type { AuditEvent } from '../sharedContracts';
 import { COVERAGE_DATASETS } from '../../../resolvers/coverage';
+import { buildPeriodCoverage, type PeriodCoverageInput } from './periodCoverage';
+import { computeDrift } from '../drift/driftEngine';
 import { HISTORY_LIMITATION_ID, buildHistorySection, type PackRecordRef, type RemediationHistoryInput } from './remediationHistoryExport';
 import { PACK_FORMAT, buildCsvFiles, canonicalJson as packCanonicalJson, renderReport, sha256, type PackContext } from '../../../export/evidencePack';
 import { buildCoverageManifest, buildCoverageSignatureFile, PACK_FORMAT_VERSION_6, COVERAGE_MANIFEST_PATH, COVERAGE_SIGNATURE_PATH, GENESIS_PREVIOUS_HASH, type PackCoverageInput, type ChainSegmentInput } from './packCoverage';
@@ -81,6 +83,10 @@ export interface EnterpriseInputs {
   chainSegment?: ChainSegmentInput | null;
   /** R75: the authorised remediation-history subset (already reduced to what the CURRENT exporter may see). Absent: the pack carries no remediationHistory section. */
   remediationHistory?: RemediationHistoryInput;
+  /** R77 P08: the run history of the review period. Absent: the pack carries no periodCoverage section (and says nothing about cadence). */
+  periodCoverage?: PeriodCoverageInput;
+  /** R77 D05: the two committed evidence descriptors (older, newer) whose drift the pack carries WITH its result, so the offline verifier can recompute it. Absent: no driftEvidence section (bytes as before). */
+  driftEvidence?: { readonly older: unknown; readonly newer: unknown };
 }
 export interface PackV5Input {
   ctx: PackContext;
@@ -91,6 +97,8 @@ export interface PackV5Input {
   enterprise: EnterpriseInputs;
   /** R76 format 6: when present the pack carries the signed coverage manifest (built from THIS final, filtered content). Absent: a format 5 (unsigned) pack. */
   coverage?: PackCoverageInput;
+  /** R77 P12: list the decisions and sign-offs in report.pdf. Default false (existing packs stay byte-identical). */
+  listDecisionsInReport?: boolean;
 }
 
 export interface ChunkFilePlan { path: string; datasetId: string; kind: DatasetKind; index: number; bytes: number; sha256: string }
@@ -292,6 +300,15 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
   })).sort((a, b) => (a.kind < b.kind ? -1 : 1));
   const ids = requiredLimitationIds(datasets.map(d => ({ kind: d.kind, coverageState: d.coverage.state })), !!audit?.truncated, !!e.remediationHistory);
   const history = e.remediationHistory ? buildHistorySection(e.remediationHistory, labelOf, (itemId) => packRefsOf(exported, itemId)) : null;
+  const pcov = e.periodCoverage ? buildPeriodCoverage(e.periodCoverage) : null;
+  if (pcov && !pcov.ok) return fail(...pcov.errors);
+  // D05: the result is computed here from the two descriptors (never supplied), and an invalid descriptor is refused rather than carried as a claim.
+  let driftEvidence: { older: unknown; newer: unknown; result: unknown } | null = null;
+  if (e.driftEvidence) {
+    const r = computeDrift(e.driftEvidence.older, e.driftEvidence.newer);
+    if (r.notices.some((n) => /_DESCRIPTOR_INVALID/.test(n.code))) return fail('DRIFT_EVIDENCE_DESCRIPTOR_INVALID');
+    driftEvidence = { older: cloneJson(e.driftEvidence.older), newer: cloneJson(e.driftEvidence.newer), result: cloneJson(r) };
+  }
   const first = manifests[0];
   const section = {
     schema: ENTERPRISE_SCHEMA,
@@ -302,6 +319,8 @@ export function buildEnterpriseSection(input: PackV5Input, manifests: ChunkManif
     policyVersions: policies,
     decisions: exported.decisions, approvals: exported.approvals, exceptions: exported.exceptions, remediation: exported.remediation, verificationOutcomes: exported.verificationOutcomes,
     ...(history ? { remediationHistory: history } : {}),
+    ...(pcov && pcov.ok ? { periodCoverage: pcov.value } : {}),
+    ...(driftEvidence ? { driftEvidence } : {}),
     auditExcerpt: audit,
     coverageLimitations: ids.map(id => ({ id, text: limitationText(id, manifests) })),
     chainLink: e.chainLink === null ? null : { chainIndex: e.chainLink.chainIndex, entryHash: e.chainLink.entryHash, runContentSha256: runContentHashOf(datasets) },
@@ -387,7 +406,21 @@ export function readmeTextV5(): string {
   ].join('\n');
 }
 
-function reportExtra(section: any, enterpriseHash: string): PdfLine[] {
+export const REPORT_LISTED_RECORDS_MAX = 25;
+/** R77 P12: decisions and sign-offs in the human-readable report: identifiers, times and pack-local actor labels only (no free text, no account identifiers), capped; the full records are in enterprise.json. */
+export function decisionSignoffLines(section: { decisions: any[]; approvals: any[] }): PdfLine[] {
+  const L: PdfLine[] = [{ text: 'Decisions and sign-offs', bold: true, size: 12, gap: 10 }];
+  const one = (title: string, list: any[]): void => {
+    L.push({ text: `${title}: ${list.length} in this pack${list.length > REPORT_LISTED_RECORDS_MAX ? ` (first ${REPORT_LISTED_RECORDS_MAX} listed; all are in enterprise.json)` : ''}`, bold: true, gap: 4 });
+    if (list.length === 0) L.push({ text: '- none in this pack. Absence here does not show that none exist: the record set is not verified as complete.' });
+    for (const r of list.slice(0, REPORT_LISTED_RECORDS_MAX)) L.push({ text: `- ${r.recordId} at ${r.createdAtUtc} by ${r.actorLabel}, content hash ${String(r.contentHash).slice(0, 12)}${r.supersedes ? ', supersedes an earlier record' : ''}` });
+  };
+  one('Decisions', section.decisions); one('Sign-offs (approvals)', section.approvals);
+  L.push({ text: 'A sign-off here is a recorded approval of a decision in this pack. It is not a regulatory or compliance certification, and the pack does not show who the actors are beyond pack-local labels.' });
+  return L;
+}
+
+function reportExtra(section: any, enterpriseHash: string, listDecisions: boolean): PdfLine[] {
   const L: PdfLine[] = [];
   L.push({ text: 'Enterprise section (format 5)', bold: true, size: 12, gap: 12 });
   L.push({ text: `Enterprise section hash (SHA-256 of enterprise.json canonical form): ${enterpriseHash}` });
@@ -395,6 +428,8 @@ function reportExtra(section: any, enterpriseHash: string): PdfLine[] {
   L.push({ text: `Review scope: ${section.reviewScope.periodStartUtc} to ${section.reviewScope.periodEndUtc}. ${section.reviewScope.statement}` });
   for (const d of section.datasets) L.push({ text: `Dataset ${d.kind}: coverage ${d.coverage.state}, ${d.totalCount} records in ${d.chunkCount} chunk(s)` });
   L.push({ text: `Records included: ${section.decisions.length} decisions, ${section.approvals.length} approvals, ${section.exceptions.length} exceptions, ${section.remediation.length} remediation records, ${section.verificationOutcomes.length} verification outcomes, ${section.policyVersions.length} policy versions, ${section.auditExcerpt.includedCount} audit events.` });
+  if (section.periodCoverage) L.push({ text: `Period coverage: ${section.periodCoverage.statement}` });
+  if (listDecisions) L.push(...decisionSignoffLines(section));   // opt-in: the default report stays byte-identical to existing format 5 packs (pinned)
   L.push({ text: 'Coverage limitations', bold: true, gap: 6 });
   for (const l of section.coverageLimitations) L.push({ text: `- ${l.text}` });
   return L;
@@ -412,7 +447,7 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
   const body: Record<string, Buffer> = {
     'README.txt': Buffer.from(input.coverage ? (input.coverage.sign ? readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM : readmeTextV5() + '\n' + READMEV6_ADDENDUM_UNSIGNED) : readmeTextV5(), 'utf8'),
     'evidence.json': Buffer.from(JSON.stringify(evidence, null, 2) + '\n', 'utf8'),
-    'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash)),
+    'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash, input.listDecisionsInReport === true)),
     'enterprise.json': Buffer.from(JSON.stringify(section, null, 2) + '\n', 'utf8'),
     ...Object.fromEntries(Object.entries(buildCsvFiles(evidence)).map(([k, v]) => [k, Buffer.from(v, 'utf8')])),
     'verify.mjs': Buffer.from(VERIFIER_SOURCE, 'utf8'),

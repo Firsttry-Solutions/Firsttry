@@ -24,7 +24,8 @@ import type { ExportSource, MissingWhy, SourceLoad } from '../../domain/enterpri
 import type { EnterpriseInputs } from '../../domain/enterprise/reporting/packFormat5';
 import type { GovernanceExportReader } from '../../domain/enterprise/reporting/readerPorts';
 import type { RemediationHistoryInput } from '../../domain/enterprise/reporting/remediationHistoryExport';
-import { presentChunkIndexes, probeCommittedRun } from './reportingReaders';
+import { presentChunkIndexes, probeCommittedRun, newestCommittedRuns } from './reportingReaders';
+import { deepDescriptor } from './inventoryService';
 import { signPackCoverage } from '../../domain/enterprise/signingPurpose';
 import { signingKeyInfo, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
 import { canonicalJson } from '../../domain/enterprise/canonical';
@@ -74,6 +75,12 @@ export interface ExportSourceDeps {
   /** R75: the authorised remediation-history subset. Built per call from the exporter's CURRENT authority (the module constructs this source per request); absent: the pack has no remediationHistory section. */
   readonly history?: { assemble(runId: string): Promise<RemediationHistoryInput> };
   /** R76 AUDITLOG: the persisted audit trail of the period with its coverage statement (stored events only; free floor). Absent: the excerpt stays empty AND is declared not complete by the pack coverage. */
+  /** R77 P08: when set, the pack states the period coverage (committed runs, cadence gaps) over the review period from the stored committed runs. Failed runs are not recorded by this source (reported as null). Absent: no periodCoverage section. */
+  readonly periodCoverage?: { readonly expectedCadenceHours: number; /** R77 P08: the scheduled-run ledger reader (slots and outcomes). Absent or null: no `scheduled` section; a throwing reader also omits it (never a guess). */ readonly scheduled?: () => Promise<{ readonly observedFromUtc: string | null; readonly slots: ReadonlyArray<{ readonly slotStartUtc: string; readonly status: string }> } | null> };
+  /** R77 P12: opt-in. The report (PDF) also lists decisions and sign-offs by pack-local label (no identity beyond what the pack already states). Absent/false: the report bytes are exactly as before. */
+  readonly listDecisionsInReport?: boolean;
+  /** R77 D05: opt-in. The pack carries the descriptors of this run and of the committed run before it (same collection context) with the drift result, so the offline verifier recomputes it. Absent or false: no driftEvidence section. When either run cannot be read as a descriptor, NO section is written (never a partial claim). */
+  readonly driftEvidence?: boolean;
   readonly auditExcerpt?: (period: { startUtc: string; endUtc: string }) => Promise<import('../../domain/enterprise/auditEvent').AuditExcerptWithCoverage>;
 }
 
@@ -128,6 +135,27 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       const evidence = await deps.evidence.evidenceDocument({ runId: p.rec.runId, snapshotId: p.rec.snapshotId, manifests: p.manifests, collectedAtUtc: p.run.createdAtUtc }, ctx);
       if (evidence === null || evidence === undefined) return unavailable('EVIDENCE_DOCUMENT_UNAVAILABLE');
       let auditGap = false;
+      // P08: the committed runs of the review period. A truncated listing could show gaps that do not exist, so then NO statement is made (the section is omitted), never a partial one.
+      const withPeriodCoverage = async (e: EnterpriseInputs): Promise<EnterpriseInputs> => {
+        if (!deps.periodCoverage) return e;
+        const { probes, truncated } = await newestCommittedRuns(deps.kv, 500, { exhaustive: true });
+        if (truncated) return e;
+        let scheduled: { readFailure?: string; observedFromUtc: string | null; slots: Array<{ slotStartUtc: string; status: string }> } | undefined;
+        if (deps.periodCoverage.scheduled) { try { const sc = await deps.periodCoverage.scheduled(); if (sc) scheduled = { observedFromUtc: sc.observedFromUtc, slots: [...sc.slots] }; } catch (err) { scheduled = { readFailure: err instanceof Error && err.name ? `READ_${err.name.toUpperCase()}` : 'READ_ERROR', observedFromUtc: null, slots: [] }; } }
+        return { ...e, periodCoverage: { periodStartUtc: e.reviewScope.periodStartUtc, periodEndUtc: e.reviewScope.periodEndUtc, expectedCadenceHours: deps.periodCoverage.expectedCadenceHours, failuresRecorded: false, ...(scheduled ? { scheduled } : {}), runs: probes.map((q) => ({ atUtc: q.run.createdAtUtc, state: 'COMMITTED' as const })) } };
+      };
+      const withDriftEvidence = async (e: EnterpriseInputs): Promise<EnterpriseInputs> => {
+        if (deps.driftEvidence !== true) return e;
+        try {
+          const { probes } = await newestCommittedRuns(deps.kv, 50);
+          const ctxOf = (q: { manifests: ReadonlyArray<{ collectionContext: string }> }): string => q.manifests[0]?.collectionContext ?? '';
+          const prev = probes.filter((q) => q.rec.runId !== p.rec.runId && q.run.createdAtUtc < p.run.createdAtUtc && ctxOf(q) === ctxOf(p))[0];
+          if (!prev) return e;
+          const nowIso = new Date(deps.clock.nowMs()).toISOString();
+          const [older, newer] = [await deepDescriptor(deps.kv, prev.rec.runId, nowIso), await deepDescriptor(deps.kv, p.rec.runId, nowIso)];
+          return older && newer ? { ...e, driftEvidence: { older, newer } } : e;
+        } catch { return e; }
+      };
       const readSet = async (): Promise<EnterpriseInputs> => {
         const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
         const empty: EnterpriseInputs = {
@@ -146,11 +174,12 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         }   // R76 AUDITLOG: persisted events + coverage statement replace the hard-coded empty excerpt
         // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
         const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
-        const enterprise: EnterpriseInputs = withHistory.chainLink !== null ? withHistory : { ...withHistory, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
+        const withCoverage: EnterpriseInputs = await withDriftEvidence(await withPeriodCoverage(withHistory));
+        const enterprise: EnterpriseInputs = withCoverage.chainLink !== null ? withHistory : { ...withCoverage, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
         return enterprise;
       };
       const cov = deps.coverage;
-      if (!cov) return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: await readSet() } };
+      if (!cov) return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: await readSet(), ...(deps.listDecisionsInReport === true ? { listDecisionsInReport: true } : {}) } };
       if (typeof cov.installationDigest !== 'string' || !/^[0-9a-f]{64}$/.test(cov.installationDigest) || !cov.scope) return unavailable('COVERAGE_DEPS_INVALID');
       // Pinned heads before and after the single read of the build set: equal => nothing changed while it was read.
       let enterprise: EnterpriseInputs | null = null; let snapshot: { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts; unknown?: readonly string[] } = { pinnedHeads: [], pending: { auditPending: null, migrationPending: null } };
@@ -173,7 +202,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       if (material && cov.onKeyUse) { try { await cov.onKeyUse(signingKeyInfo(material.seedHex, material.generation)); } catch { keyHistoryFailed = true; /* history is best effort; the signature itself stays valid, and the load reports KEY_HISTORY_NOT_RECORDED */ } }
       const m = material;
       const coverage: PackCoverageInput = { installationDigest: cov.installationDigest, scope: cov.signingEnvironment ? { ...cov.scope, signingEnvironment: cov.signingEnvironment } : cov.scope, snapshot: { pinnedHeads: snapshot.pinnedHeads, pending: snapshot.pending }, overrides, sign: m ? (md, sd) => signPackCoverage(md, sd, m.seedHex, m.generation) : null, unsignedReason: cov.unsignedReason ?? (signingReadFailed ? 'SIGNING_KEY_READ_FAILED' : 'SIGNING_KEY_UNAVAILABLE'), reasons: { auditExcerpt: !deps.auditExcerpt ? 'AUDIT_EXCERPT_NOT_SOURCED_NOT_COMPLETE' : auditGap ? 'AUDIT_PERSISTED_FROM_FEATURE_ENABLE_HISTORICAL_GAP' : 'PRESENT' } };
-      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage }, ...(keyHistoryFailed || (snapshot.unknown && snapshot.unknown.length > 0) ? { diagnostics: [...(snapshot.unknown ?? []), ...(keyHistoryFailed ? ['KEY_HISTORY_NOT_RECORDED'] : [])] } : {}) };
+      return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: withSeg, coverage, ...(deps.listDecisionsInReport === true ? { listDecisionsInReport: true } : {}) }, ...(keyHistoryFailed || (snapshot.unknown && snapshot.unknown.length > 0) ? { diagnostics: [...(snapshot.unknown ?? []), ...(keyHistoryFailed ? ['KEY_HISTORY_NOT_RECORDED'] : [])] } : {}) };
     },
   };
 }

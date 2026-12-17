@@ -125,10 +125,15 @@ export function verifyDisplay(v: { ok: boolean; code?: string; detail?: string |
       : [row('ATTENTION', 'The file failed the check', `Reason: ${v.code}${v.detail ? ` (${v.detail})` : ''}. Do not rely on it.`)] }] };
 }
 
-export function snapshotChangeDisplay(d: any, m: { fromSeq: number; toSeq: number; fromAtUtc: string; toAtUtc: string }): ReviewDisplay {
+/** D09: the wider sections as rows. The evidence state word leads every label; INFERRED is never shown as OBSERVED. */
+const WIDE_ROW_STATE: Readonly<Record<string, RowState>> = Object.freeze({ OBSERVED: 'OBSERVED', INFERRED: 'UNKNOWN', INCOMPLETE: 'PARTIAL', UNAVAILABLE: 'NOT_AVAILABLE', UNSUPPORTED: 'NOT_AVAILABLE' });
+export function wideSection(wide: ReadonlyArray<{ id: string; state: string; summary: string; reasons: readonly string[] }>): ReviewSection {
+  return { heading: 'Wider view: what each kind of change is based on', rows: wide.map((w) => row(WIDE_ROW_STATE[w.state] ?? 'UNKNOWN', `${w.state}: ${w.id.toLowerCase().replace(/_/g, ' ')}`, `${w.summary}${w.reasons.length ? ` (${w.reasons.slice(0, 3).join('; ')})` : ''}`)) };
+}
+export function snapshotChangeDisplay(d: any, m: { fromSeq: number; toSeq: number; fromAtUtc: string; toAtUtc: string }, wide?: ReadonlyArray<{ id: string; state: string; summary: string; reasons: readonly string[] }>): ReviewDisplay {
   const sec2 = changeSection({ ...d, fromSeq: m.fromSeq });
   const acc = d.accounts.status === 'COMPARED' ? row('OBSERVED', `Accounts: total ${d.accounts.delta.total}, active ${d.accounts.delta.active}, inactive ${d.accounts.delta.inactive} (change)`, 'Counts only; which accounts changed is not stored.') : row('UNKNOWN', 'Accounts: not comparable', String(d.accounts.reason));
-  return { id: 'change', title: `Before and after: version ${m.fromSeq} to ${m.toSeq}`, statement: d.statement, sections: [{ heading: `${m.fromAtUtc} to ${m.toAtUtc}`, rows: [acc] }, sec2] };
+  return { id: 'change', title: `Before and after: version ${m.fromSeq} to ${m.toSeq}`, statement: d.statement, sections: [{ heading: `${m.fromAtUtc} to ${m.toAtUtc}`, rows: [acc] }, sec2, ...(wide ? [wideSection(wide)] : [])] };
 }
 
 import type { ChangePlan, LicenceView } from './changePlan';

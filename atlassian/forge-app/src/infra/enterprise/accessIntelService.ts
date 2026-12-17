@@ -153,9 +153,10 @@ export async function utilisationReview(kv: KvStore) {
 // ---- coverage and historical completeness (XP07 / F03 / F06 / G17) -------------------------------------------------------------------------------------
 export const MAX_COVERAGE_RUN_READS = 12;
 /** Reads the coverage facts of the newest deep collections through the EXISTING run reader (no Jira call, no write, no account identifier) and states what each layer and each pair of collections can support. */
-export async function accessCoverage(kv: KvStore) {
+export async function accessCoverage(kv: KvStore, offset = 0, windowSize = MAX_COVERAGE_RUN_READS) {
   const { runs, truncated } = await listRuns(kv);
-  const deep = runs.filter((x) => x.deep); const wanted = deep.slice(0, MAX_COVERAGE_RUN_READS);
+  // EFFCOV-HIST: the per-call read budget stays MAX_COVERAGE_RUN_READS; older collections are reached by a bounded, resumable continuation (`offset` = deep collections already analysed), never by silently raising the cap.
+  const deep = runs.filter((x) => x.deep); const start = Number.isInteger(offset) && offset > 0 ? Math.min(offset, deep.length) : 0; const wanted = deep.slice(start, start + Math.max(1, Math.min(windowSize, MAX_COVERAGE_RUN_READS)));
   const deepRuns: RunCoverage[] = [];
   for (const x of wanted) {
     const a = await readRunAccess(kv, x.runId);
@@ -171,5 +172,8 @@ export async function accessCoverage(kv: KvStore) {
   else if (got.v && got.v.schema === 'ft.extended-dataset@1' && got.v.result?.id === 'groupMemberCounts') {
     const st = got.v.result.state; groupMemberCounts = { state: st === 'COMPLETE' || st === 'PARTIAL' || st === 'NOT_PERMITTED' || st === 'DISABLED' ? st : 'UNKNOWN', collectedAtUtc: typeof got.v.collectedAtUtc === 'string' ? got.v.collectedAtUtc : null };
   }
-  return coverageOf({ deepRuns, nonDeepRuns: runs.length - deep.length, historyTruncated: truncated || deep.length > wanted.length, groupMemberCounts, retentionDays: DEFAULT_RETENTION_DAYS });
+  const remaining = deep.length - start - wanted.length;
+  const cov = coverageOf({ deepRuns, nonDeepRuns: runs.length - deep.length, historyTruncated: truncated || remaining > 0 || start > 0, groupMemberCounts, retentionDays: DEFAULT_RETENTION_DAYS });
+  return { ...cov, historyWindow: { offset: start, analysed: wanted.length, totalDeepRuns: deep.length, remaining, nextOffset: remaining > 0 ? start + wanted.length : null, listingTruncated: truncated,
+    statement: remaining > 0 || start > 0 ? `This window analysed ${wanted.length} of ${deep.length} stored deep collection(s) (newest first, starting at ${start}); ${remaining} older collection(s) are not analysed in this window. Nothing is claimed about them or about the pair across the window boundary.` : `All ${deep.length} stored deep collection(s) were analysed.` } };
 }

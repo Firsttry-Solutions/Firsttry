@@ -27,6 +27,8 @@
 import type { AuditEvent, AuthDecision, AuthDenialReason, Capability } from '../../../domain/enterprise/sharedContracts';
 import type { FeatureId } from '../../../domain/enterprise/capabilityTiers';
 import { denialEnvelope } from '../licensedAdminOnly';
+import { effectiveReportOptions } from './reportSettings'
+import { readScheduledOutcomes } from '../../../infra/enterprise/scheduleRuntime';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseKeyClassification, EnterpriseResolverModule } from '../registry';
 import { GOVERNANCE_RESOLVERS } from '../../../domain/enterprise/reporting/wire';
 import { buildGovernanceDashboard, listPage, type ListKind, type SectionGate } from '../../../domain/enterprise/reporting/dashboardService';
@@ -57,6 +59,10 @@ export interface ReportingModulePorts extends ReportingPorts {
   /** Receives the audit event of every export response before it is returned. */
   readonly onAudit?: (event: AuditEvent) => Promise<void> | void;
   /** R76 format 6: signed coverage manifest dependencies (key, installation digest, scope, pinned heads, chain segment). Absent: format 5 (unsigned) packs, exactly as before. The scope is supplied by the export authorisation (AUDITOR2) AFTER filtering. */
+  /** R77 P08: opt-in period coverage in the pack (committed runs and cadence gaps over the review period). A configured cadence (see `cadenceHoursOf`: DAILY / WEEKLY / MONTHLY / custom hours); absent or undefined: no periodCoverage section, packs exactly as before. */
+  readonly periodCoverage?: { readonly expectedCadenceHours: number } | ((call: EnterpriseCall, request: unknown) => { readonly expectedCadenceHours: number } | undefined);
+  /** R77 P12: opt-in listing of decisions and sign-offs in report.pdf (default off: reports byte-identical to before). */
+  readonly listDecisionsInReport?: boolean | ((call: EnterpriseCall, request: unknown) => boolean);
   readonly packCoverage?: PackCoverageDeps | ((call: EnterpriseCall, request: unknown) => PackCoverageDeps | undefined);
   /** R75: the history subset in the pack. `port` defaults to the governance-store reader. `keyed` is the per-install keyed hash (absent: pack-local ordinals instead of keyed references). `canReadIssue` is a FRESH viewer-authorised Jira read for the exporter (never the app); absent: issue ids are never disclosed. `projects`: project visibility of the exporter. */
   readonly remediationHistory?: { readonly port?: RemediationHistoryReadPort; readonly keyed?: KeyedHash | null; readonly canReadIssue?: (issueId: string, request: unknown) => Promise<boolean>; readonly projects?: ExporterAuthority['projects'];
@@ -65,6 +71,7 @@ export interface ReportingModulePorts extends ReportingPorts {
     /** R76: delegated export override (tests / coordinator). Absent: EXPORT_DELEGATION_ENABLED (false = administrator-only). */
     readonly delegation?: boolean } | null;
 }
+type StoredOptions = Awaited<ReturnType<typeof effectiveReportOptions>>;
 export type ReportingPortsProvider = (deps: EnterpriseDeps) => ReportingModulePorts;
 
 export const NO_EVIDENCE_DOCUMENTS: EvidenceDocumentPort = Object.freeze({ evidenceDocument: async () => null });
@@ -144,9 +151,10 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     if (!d || typeof d !== 'object' || d.allow !== true || d.capability !== 'EXPORT_EVIDENCE') return { envelope: denialEnvelope(reasonOf(d)) };
     return { auth: d };
   }
-  const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision, request: unknown): ExportDeps => ({
-    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request), ...coverageOf(call, ports, request), ...(call.deps.audit && call.auth ? { auditExcerpt: (period: { startUtc: string; endUtc: string }) => auditExcerptInput(call.deps.audit as NonNullable<typeof call.deps.audit>, (call.auth as NonNullable<typeof call.auth>).tenantId, period) } : {}) }), clock: call.deps.clock, auth,
+  const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision, request: unknown, stored: StoredOptions): ExportDeps => ({
+    source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request), ...coverageOf(call, ports, request), ...periodOf(ports, call, request, stored), ...(stored.driftEvidenceInPack === true ? { driftEvidence: true } : {}), ...((typeof ports.listDecisionsInReport === 'function' ? ports.listDecisionsInReport(call, request) : ports.listDecisionsInReport ?? stored.listDecisionsInReport) === true ? { listDecisionsInReport: true } : {}), ...(call.deps.audit && call.auth ? { auditExcerpt: (period: { startUtc: string; endUtc: string }) => auditExcerptInput(call.deps.audit as NonNullable<typeof call.deps.audit>, (call.auth as NonNullable<typeof call.auth>).tenantId, period) } : {}) }), clock: call.deps.clock, auth,
   });
+  const periodOf = (ports: ReportingModulePorts, call: EnterpriseCall, request: unknown, stored: StoredOptions): { periodCoverage?: { expectedCadenceHours: number; scheduled: () => Promise<{ observedFromUtc: string | null; slots: Array<{ slotStartUtc: string; status: string }> } | null> } } => { const c = typeof ports.periodCoverage === 'function' ? ports.periodCoverage(call, request) : (ports.periodCoverage ?? (stored.expectedCadenceHours !== null ? { expectedCadenceHours: stored.expectedCadenceHours } : undefined)); return c && Number.isFinite(c.expectedCadenceHours) && c.expectedCadenceHours > 0 ? { periodCoverage: { expectedCadenceHours: c.expectedCadenceHours, scheduled: () => readScheduledOutcomes(call.deps.kv) } } : {}; };
   const coverageOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown): { coverage?: PackCoverageDeps } => { const c = (typeof ports.packCoverage === 'function' ? ports.packCoverage(call, request) : ports.packCoverage) ?? (call.deps.packCoverage ? call.deps.packCoverage(call.auth ? call.auth.tenantId : null, ADMIN_SCOPE_DECLARATION) : undefined); return c ? { coverage: c } : {}; };   // R76G: the owner / administrator export covers every class, project and campaign
   /** R75: every authority question is asked of the CURRENT request now (fresh decision per call, never cached, never taken from an earlier export). */
   const historyOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown) => {
@@ -171,7 +179,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     const ports = provider(call.deps);
     const a = await exportAuth(request, call, ports);
     if (a.envelope) return a.envelope;
-    return emit(ports, await exportOpen(exportDeps(call, ports, a.auth as AuthDecision, request), { runRef: p.runRef }));
+    return emit(ports, await exportOpen(exportDeps(call, ports, a.auth as AuthDecision, request, await effectiveReportOptions(call.deps.kv)), { runRef: p.runRef }));
   };
   const page: EnterpriseHandler = async (request, call) => {
     const p = strictPayload(payloadOf(request), ['runRef', 'planHash', 'pageIndex']);
@@ -180,7 +188,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     const ports = provider(call.deps);
     const a = await exportAuth(request, call, ports);
     if (a.envelope) return a.envelope;
-    return emit(ports, await exportPage(exportDeps(call, ports, a.auth as AuthDecision, request), { runRef: p.runRef, planHash: p.planHash, pageIndex: p.pageIndex }));
+    return emit(ports, await exportPage(exportDeps(call, ports, a.auth as AuthDecision, request, await effectiveReportOptions(call.deps.kv)), { runRef: p.runRef, planHash: p.planHash, pageIndex: p.pageIndex }));
   };
   return { dashboard, list, open, page };
 };
