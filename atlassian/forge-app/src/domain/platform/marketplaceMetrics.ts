@@ -11,10 +11,18 @@ export type Known<T> = { readonly state: 'KNOWN'; readonly value: T } | { readon
 export const known = <T>(value: T): Known<T> => ({ state: 'KNOWN', value });
 export const UNKNOWN: Known<never> = { state: 'UNKNOWN' };
 
+export const SOURCE_KINDS = ['MARKETPLACE_API', 'MARKETPLACE_EXPORT', 'OWNER_ENTERED'] as const;
+export interface MetricsSource { readonly kind: (typeof SOURCE_KINDS)[number]; readonly reference: string }
+
 export interface MarketplaceMetrics {
   readonly platform: PlatformId;
   readonly marketplace: string;
+  /** The moment the figures describe. */
   readonly asOfUtc: string;
+  /** When the figures were actually collected/entered (source attribution + freshness basis). */
+  readonly observedAtUtc: string;
+  /** Where the figures came from. Never fabricated: OWNER_ENTERED must name who/what recorded it in `reference`. */
+  readonly source: MetricsSource;
   readonly genuineActiveInstalls: Known<number>;
   readonly vendorOrTestInstalls: Known<number>;
   readonly reviewCount: Known<number>;
@@ -36,6 +44,9 @@ export function validateMarketplaceMetrics(m: unknown): Validation<MarketplaceMe
   if (!PLATFORM_IDS.includes(o.platform as PlatformId)) return fail('METRICS_PLATFORM_INVALID');
   if (typeof o.marketplace !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(o.marketplace)) return fail('METRICS_MARKETPLACE_INVALID');
   if (typeof o.asOfUtc !== 'string' || parseUtcIso(o.asOfUtc) === null) return fail('METRICS_ASOF_INVALID');
+  if (typeof o.observedAtUtc !== 'string' || parseUtcIso(o.observedAtUtc) === null) return fail('METRICS_OBSERVEDAT_INVALID');
+  const src = o.source as Partial<MetricsSource> | null | undefined;
+  if (typeof src !== 'object' || src === null || !SOURCE_KINDS.includes(src.kind as never) || typeof src.reference !== 'string' || !/^[\x20-\x7e]{1,200}$/.test(src.reference)) return fail('METRICS_SOURCE_INVALID');
   for (const k of ['genuineActiveInstalls', 'vendorOrTestInstalls', 'reviewCount', 'payingOrganisations'] as const) if (!knownOk(o[k], isCount)) return fail(`METRICS_${k}_INVALID`);
   if (!knownOk(o.ratingOutOf5, (n) => n >= 0 && n <= 5)) return fail('METRICS_ratingOutOf5_INVALID');
   const rating = o.ratingOutOf5 as Known<number>, reviews = o.reviewCount as Known<number>;
@@ -87,4 +98,39 @@ export function buildCommandCentreView(input: readonly unknown[]): CommandCentre
     if (tot > 0) rating = known(rows.reduce((a, x) => a + (x.ratingOutOf5 as { value: number }).value * (x.reviewCount as { value: number }).value, 0) / tot);
   }
   return { rows, rollup: rollupSafe, ratingOutOf5: rating, invalid, targets: { genuineActiveInstalls: status(rollupSafe.genuineActiveInstalls, TARGETS.genuineActiveInstalls), ratingOutOf5: status(rating, TARGETS.ratingOutOf5), reviewCount: status(rollupSafe.reviewCount, TARGETS.reviewCount) } };
+}
+
+// ---- XP23 history (isolated, pure): append-only time series per marketplace. No storage, no collector. ----------------------------------------------------
+const keyOf = (m: MarketplaceMetrics): string => `${m.platform}/${m.marketplace}`;
+
+/** Append one validated observation. Rejects invalid records, exact-duplicate timestamps and out-of-order (older) observations for the same marketplace; never mutates the input. */
+export function appendMetricsHistory(history: readonly MarketplaceMetrics[], record: unknown): Validation<readonly MarketplaceMetrics[]> {
+  const v = validateMarketplaceMetrics(record);
+  if (!v.ok) return { ok: false, errors: v.errors };
+  const t = parseUtcIso(v.value.asOfUtc) as number;
+  for (const h of history) {
+    if (keyOf(h) !== keyOf(v.value)) continue;
+    const ht = parseUtcIso(h.asOfUtc) as number;
+    if (ht === t) return fail('METRICS_HISTORY_DUPLICATE');
+    if (ht > t) return fail('METRICS_HISTORY_OUT_OF_ORDER');
+  }
+  return { ok: true, value: [...history, v.value] };
+}
+
+/** Latest observation per marketplace (input for buildCommandCentreView). */
+export function latestPerMarketplace(history: readonly MarketplaceMetrics[]): readonly MarketplaceMetrics[] {
+  const best = new Map<string, MarketplaceMetrics>();
+  for (const h of history) {
+    const cur = best.get(keyOf(h));
+    if (!cur || (parseUtcIso(h.asOfUtc) as number) > (parseUtcIso(cur.asOfUtc) as number)) best.set(keyOf(h), h);
+  }
+  return [...best.values()];
+}
+
+export type Freshness = 'FRESH' | 'STALE' | 'UNKNOWN';
+/** Pure freshness of one observation relative to an injected clock. Future-dated or unparsable observations are UNKNOWN, never FRESH. */
+export function freshness(m: MarketplaceMetrics, nowUtc: string, maxAgeMs: number): Freshness {
+  const now = parseUtcIso(nowUtc), obs = parseUtcIso(m.observedAtUtc);
+  if (now === null || obs === null || obs > now || !(maxAgeMs > 0)) return 'UNKNOWN';
+  return now - obs <= maxAgeMs ? 'FRESH' : 'STALE';
 }

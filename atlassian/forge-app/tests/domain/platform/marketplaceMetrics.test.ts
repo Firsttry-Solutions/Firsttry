@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { known, UNKNOWN, rollup, buildCommandCentreView, validateMarketplaceMetrics, type MarketplaceMetrics } from '../../../src/domain/platform/marketplaceMetrics';
+import { freshness, appendMetricsHistory, latestPerMarketplace, known, UNKNOWN, rollup, buildCommandCentreView, validateMarketplaceMetrics, type MarketplaceMetrics } from '../../../src/domain/platform/marketplaceMetrics';
 
 const base = (o: Partial<MarketplaceMetrics> = {}): MarketplaceMetrics => ({
-  platform: 'JIRA_CLOUD', marketplace: 'atlassian', asOfUtc: '2026-12-16T00:00:00Z',
+  platform: 'JIRA_CLOUD', marketplace: 'atlassian', asOfUtc: '2026-12-16T00:00:00Z', observedAtUtc: '2026-12-16T01:00:00Z', source: { kind: 'MARKETPLACE_EXPORT', reference: 'export-2026-12-16' },
   genuineActiveInstalls: known(10), vendorOrTestInstalls: known(2), reviewCount: known(3), ratingOutOf5: known(4.5), payingOrganisations: known(1), ...o,
 });
 
@@ -36,5 +36,42 @@ describe('XP23 neutral marketplace metrics', () => {
     expect(bad.invalid.length).toBe(1);
     expect(bad.rollup.genuineActiveInstalls).toEqual(UNKNOWN);
     expect(bad.targets.genuineActiveInstalls).toBe('UNKNOWN');
+  });
+});
+
+describe('XP23 history', () => {
+  it('appends in order, rejects duplicate/out-of-order/invalid, never mutates', () => {
+    const h0: MarketplaceMetrics[] = [];
+    const a = appendMetricsHistory(h0, base());
+    expect(a.ok && a.value.length).toBe(1);
+    expect(h0.length).toBe(0);
+    const h1 = (a as { value: readonly MarketplaceMetrics[] }).value;
+    expect(appendMetricsHistory(h1, base()).errors).toContain('METRICS_HISTORY_DUPLICATE');
+    expect(appendMetricsHistory(h1, base({ asOfUtc: '2026-12-15T00:00:00Z' })).errors).toContain('METRICS_HISTORY_OUT_OF_ORDER');
+    expect(appendMetricsHistory(h1, { nope: 1 }).ok).toBe(false);
+    expect(appendMetricsHistory(h1, base({ platform: 'GITHUB', marketplace: 'gh', asOfUtc: '2026-12-15T00:00:00Z' })).ok).toBe(true);
+  });
+  it('latest per marketplace feeds the view', () => {
+    const h = [base({ asOfUtc: '2026-12-01T00:00:00Z', genuineActiveInstalls: known(1) }), base({ asOfUtc: '2026-12-10T00:00:00Z', genuineActiveInstalls: known(7) })];
+    const l = latestPerMarketplace(h);
+    expect(l.length).toBe(1);
+    expect(l[0].genuineActiveInstalls).toEqual(known(7));
+  });
+});
+
+describe('XP23 provenance and freshness', () => {
+  it('requires source attribution and observation time', () => {
+    expect(validateMarketplaceMetrics(base({ source: undefined as never })).errors).toContain('METRICS_SOURCE_INVALID');
+    expect(validateMarketplaceMetrics(base({ source: { kind: 'GUESS', reference: 'x' } as never })).errors).toContain('METRICS_SOURCE_INVALID');
+    expect(validateMarketplaceMetrics(base({ source: { kind: 'OWNER_ENTERED', reference: '' } })).errors).toContain('METRICS_SOURCE_INVALID');
+    expect(validateMarketplaceMetrics(base({ observedAtUtc: 'nope' })).errors).toContain('METRICS_OBSERVEDAT_INVALID');
+  });
+  it('freshness is explicit and never FRESH for future or bad input', () => {
+    const m = base();
+    expect(freshness(m, '2026-12-16T02:00:00Z', 3_600_000 * 2)).toBe('FRESH');
+    expect(freshness(m, '2026-12-20T00:00:00Z', 3_600_000)).toBe('STALE');
+    expect(freshness(m, '2026-12-16T00:00:00Z', 3_600_000)).toBe('UNKNOWN');
+    expect(freshness(m, 'bad', 3_600_000)).toBe('UNKNOWN');
+    expect(freshness(m, '2026-12-16T02:00:00Z', 0)).toBe('UNKNOWN');
   });
 });
