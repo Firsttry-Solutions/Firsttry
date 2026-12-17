@@ -77,6 +77,9 @@ describe('request validator negative controls', () => {
     writeFileSync(lock, '{"a":2}');
     expect(verifyLock(lock, good)).toBe(false);
   });
+  it('the provenance step cannot run before the Forge CLI is installed and linted', () => {
+    expect(code).toMatch(/always\(\) && env.IN_ENV != 'none' && env.LINT_RC != ''/);
+  });
   it('the committed lockfile matches the hash pinned in the workflow', () => {
     const pinned = /FORGE_LOCK_SHA256: "([0-9a-f]{64})"/.exec(text)![1];
     expect(verifyLock(resolve(root, '.github/forge-validation/package-lock.json'), pinned)).toBe(true);

@@ -26,7 +26,7 @@ env:
   # Application identities (public Forge app ids, not secrets). The repository manifest names the DEV app; request.app_identity=production swaps the id in the throwaway candidate copy only.
   APP_ID_MANIFEST: "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
   APP_ID_PRODUCTION: "21f0bae2-05f4-49ab-96a6-cc4f245bde86"
-  FORGE_LOCK_SHA256: "92170ebc62b7f1100f1dc2dbf20e69ab479fa4addbdc92dbc30d4d7a8849bb4d"
+  FORGE_LOCK_SHA256: "2985c404e073b3768a7897fe12e7e266ba311da4931e054c52964481b26e6eec"
 
 jobs:
   validate:
@@ -123,7 +123,7 @@ jobs:
           exit 0
 
       - name: Read-only provenance and visibility (allow-listed fields and counts only; no site names, no customer identifiers)
-        if: ${{ always() && env.IN_ENV != 'none' }}
+        if: ${{ always() && env.IN_ENV != 'none' && env.LINT_RC != '' }}
         continue-on-error: true
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
