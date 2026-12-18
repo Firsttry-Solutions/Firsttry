@@ -1,0 +1,6 @@
+{
+  "name": "forge-acceptance-cli",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": { "@forge/cli": "16.0.0" }
+}
