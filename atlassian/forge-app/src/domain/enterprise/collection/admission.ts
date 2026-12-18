@@ -23,7 +23,7 @@ import { COLLECTION_POLICY, SIZE_CLASS_POLICY, msOf, utcHourKey, type SizeClassN
 import { hashedJitterMs } from './jitter';
 import type { QueuedAuthorisation } from './queuedAuthorisation';
 
-export interface ControlFlags { readonly collectionEnabled: boolean; readonly scheduleEnabled: boolean }
+export interface ControlFlags { readonly collectionEnabled: boolean; readonly scheduleEnabled: boolean; /** Administrator hourly point cap: can only LOWER the size-class safety cap (never raise it); null/absent = no administrator cap. */ readonly maxPointsPerHour?: number | null }
 export interface DatasetPlanLite { readonly datasets: readonly ProgressKey[]; readonly notAttempted: ReadonlyArray<{ readonly kind: ProgressKey; readonly reason: string }> }
 
 export type AdmissionRequest =

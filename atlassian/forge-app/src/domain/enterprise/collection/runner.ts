@@ -191,7 +191,9 @@ export class CollectionRunner {
 
     const holder: HolderRef = { holderId: this.d.holderId, generation: (job.lease as { generation: number }).generation };
     const budget = TimeBudget.of(this.d.clock, this.d.budgetKind ?? 'QUEUE_CONSUMER');
-    const cap = SIZE_CLASS_POLICY[this.d.sizeClass()].hourlyPointCap;
+    const classCap = SIZE_CLASS_POLICY[this.d.sizeClass()].hourlyPointCap;
+    const adminCap = (await this.d.flags()).maxPointsPerHour;
+    const cap = typeof adminCap === 'number' && Number.isFinite(adminCap) && adminCap > 0 ? Math.min(classCap, adminCap) : classCap;   // the configured limit lowers, never exceeds, the safety cap; points already charged in the window (control.quota) are kept
     const governor = this.d.makeGovernor(quotaAt(control.quota, now), cap);
     let batches = 0;
     let pointsBefore = governor.stats.pointsCharged;

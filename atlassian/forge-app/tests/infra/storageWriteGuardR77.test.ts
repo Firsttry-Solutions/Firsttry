@@ -134,7 +134,7 @@ describe('DETECT (production default): the write proceeds, the counter is bounde
     expect(writeShape({ kind: 'ENTITY', entityName: 'ftrogue', key: 'k' })).toBe('ENTITY:ftrogue:k'); expect(writeShape({ kind: 'KVS', key: '' })).toBe('KVS:<invalid-key>');
   });
   it('mode defaults: test = STRICT, production = DETECT, override honoured', () => {
-    expect(defaultGuardMode({ VITEST: '1' })).toBe('STRICT'); expect(defaultGuardMode({ NODE_ENV: 'test' })).toBe('STRICT'); expect(defaultGuardMode({})).toBe('DETECT');
+    expect(defaultGuardMode({ VITEST: '1' })).toBe('STRICT'); expect(defaultGuardMode({ NODE_ENV: 'test' })).toBe('STRICT'); expect(defaultGuardMode({})).toBe('STRICT');   // no readable platform identity: STRICT
     expect(defaultGuardMode({ FT_STORAGE_GUARD: 'off', VITEST: '1' })).toBe('OFF'); expect(defaultGuardMode({ FT_STORAGE_GUARD: 'strict' })).toBe('STRICT'); expect(defaultGuardMode({ FT_STORAGE_GUARD: 'detect', VITEST: '1' })).toBe('DETECT');
   });
   it('OFF performs no check', async () => {

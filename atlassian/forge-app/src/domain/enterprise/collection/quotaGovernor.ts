@@ -155,9 +155,9 @@ export class QuotaGovernor implements RequestBudget {
   private refund(points: number): void { this.state = { ...this.rolled(), pointsSpent: Math.max(0, this.state.pointsSpent - points) }; }
 
   /** AC8: may a new request start now? Used by manual-run admission. */
-  admission(): { open: true } | { open: false; resumeAfterMs: number; reason: 'STOP_ACTIVE' | 'LOCAL_HOURLY_CAP' } {
+  admission(): { open: true } | { open: false; resumeAfterMs: number; reason: WaitReason } {
     const now = msOf(this.deps.clock);
-    if (now < this.state.stopUntilMs) return { open: false, resumeAfterMs: this.state.stopUntilMs, reason: 'STOP_ACTIVE' };
+    if (now < this.state.stopUntilMs) return { open: false, resumeAfterMs: this.state.stopUntilMs, reason: this.activeStopReason() };
     if (this.rolled().pointsSpent >= this.deps.hourlyPointCap) return { open: false, resumeAfterMs: this.resumeTime(null, this.localCapJitterMaxMs), reason: 'LOCAL_HOURLY_CAP' };
     return { open: true };
   }
@@ -217,9 +217,18 @@ export class QuotaGovernor implements RequestBudget {
     }
   }
 
+  /** A pause already in force keeps the CAUSE that started it (local cap, Jira global/tenant quota, unknown long Retry-After) so a later refusal does not relabel it as a generic STOP_ACTIVE. Falls back to STOP_ACTIVE when the cause is unknown. */
+  private activeStopReason(): WaitReason {
+    const r = this.state.lastStopReason;
+    if (r === 'LOCAL_HOURLY_CAP') return 'LOCAL_HOURLY_CAP';
+    if (r === 'jira-quota-global-based') return 'GLOBAL_QUOTA';
+    if (r === 'jira-quota-tenant-based') return 'TENANT_QUOTA';
+    if (r === 'UNKNOWN_REASON_LONG_RETRY_AFTER') return 'UNKNOWN_REASON_LONG_RETRY_AFTER';
+    return 'STOP_ACTIVE';
+  }
   private checkStop(): GovernedOutcome | null {
     const now = msOf(this.deps.clock);
-    if (now < this.state.stopUntilMs) { this.stats.refusedWhileStopped++; return { kind: 'WAIT_QUOTA', resumeAfterMs: this.state.stopUntilMs, reason: 'STOP_ACTIVE' }; }
+    if (now < this.state.stopUntilMs) { this.stats.refusedWhileStopped++; return { kind: 'WAIT_QUOTA', resumeAfterMs: this.state.stopUntilMs, reason: this.activeStopReason() }; }
     return null;
   }
 

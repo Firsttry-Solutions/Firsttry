@@ -8,6 +8,7 @@ import { auditedStepBody } from '../../src/infra/enterprise/pumpMaintenance';
 import { createAuditStore } from '../../src/infra/enterprise/auditStore';
 import { AuditCapableGovernanceStore } from '../support/runtime/auditCapableStore.mts';
 import { AUDIT_ONLY_WHEN } from '../../src/domain/enterprise/auditedKeys';
+import { DEFAULT_FLAGS } from '../../src/domain/enterprise/collection/controlFlags';
 
 const DAY = 86_400_000; const HOUR = 3_600_000; let n = 0; const rid = (p: string) => `${p}-request-${String(++n).padStart(5, '0')}`;
 type W = Awaited<ReturnType<typeof world>>;
@@ -131,5 +132,24 @@ describe('scheduled system mutations (pump steps)', () => {
     expect(await st.reconcile('tenant-A')).toMatchObject({ appended: 1 });   // no grace wait: the outcome is known
     const pg = await st.page({ tenantId: 'tenant-A', limit: 10 }) as any; expect(pg.records).toHaveLength(1); expect(pg.records[0]).toMatchObject({ kind: 'EXCEPTION_EXPIRED_SYSTEM', outcome: 'ALLOWED', reasonCode: 'RECONCILED_FROM_OUTBOX' });
     expect(await st.reconcile('tenant-A')).toMatchObject({ appended: 0 }); expect(await st.pendingCount()).toBe(0); nowMs += 1;
+  });
+});
+
+describe('CORRECTIVE: administrator collection resume and abandon are classified by what they change', () => {
+  it('abandon is a MANDATORY attributable event with the job record ended; resume leaves a bounded BEST_EFFORT continuation trace; a refused abandon records nothing', async () => {
+    const w = await world({ identity: 'ON' });
+    expect((await w.a.rt.store.casFlags(0, { ...DEFAULT_FLAGS, version: 1, maxPointsPerHour: 100 })).ok).toBe(true);   // parks the job at the local cap so it stays active
+    const r = await admin(w, 'ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0777' }); const jobId = r.data.job.jobId as string;
+    expect((await admin(w, 'ft_resumeCollectionJob_v1', {})).ok).toBe(true);
+    expect(await kindsOf(w)).toEqual(expect.arrayContaining(['COLLECTION_JOB_RESUMED:BEST_EFFORT:ALLOWED']));
+    const n1 = (await events(w)).records.length;
+    expect((await admin(w, 'ft_abandonCollectionJob_v1', { jobId: 'job_not_active_xx', confirm: true })).ok).toBe(false);
+    expect((await events(w)).records.length).toBe(n1); expect(r.data.job.state).not.toBe('COMMITTED');
+    {
+      expect((await admin(w, 'ft_abandonCollectionJob_v1', { jobId, confirm: true })).ok).toBe(true);
+      expect(await kindsOf(w)).toEqual(expect.arrayContaining(['COLLECTION_JOB_ABANDONED:MANDATORY:ALLOWED']));
+    }
+    const jr = await admin(w, 'ft_resumeCollectionJob_v1', {}); expect(jr.ok).toBe(true);
+    expect(AUDIT_ONLY_WHEN.ft_abandonCollectionJob_v1).toBeUndefined();
   });
 });

@@ -71,14 +71,14 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
   const sizeClass = p.sizeClass ?? ((): SizeClassName => 'small');
   const firstSlice = p.firstSlice === true && opts.contextKind === 'ADMIN_INITIATED';
   const executor = new CollectionExecutor({ kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined, adminGrants: opts.contextKind === 'ADMIN_INITIATED' ? p.adminGrants : undefined, appGrants: opts.contextKind === 'SCHEDULED_APP' ? p.appGrants : undefined, appReadability: opts.contextKind === 'SCHEDULED_APP' ? p.appReadability : undefined, firstSlice: firstSlice });
-  const flagsOf = async () => { const f = await store.getFlags(); return { collectionEnabled: f.collectionEnabled, scheduleEnabled: f.scheduleEnabled }; };
+  const flagsOf = async () => { const f = await store.getFlags(); return { collectionEnabled: f.collectionEnabled, scheduleEnabled: f.scheduleEnabled, maxPointsPerHour: f.maxPointsPerHour }; };
   const runnerDeps: RunnerDeps = {
     store, clock: p.clock, queue, executor, holderId: p.newHolderId(), limits: COLLECTION_PLATFORM_LIMITS, budgetKind: opts.budgetKind, sizeClass,
     flags: flagsOf, deletionInProgress: p.deletionInProgress, emitAudit: p.emitAudit,
     // An administrator invocation has a 15 s soft budget: the default pessimistic first-batch estimate (the 60 s batch cap) would never start a batch. A batch is at most four paged reads.
     ...(opts.budgetKind === 'ADMIN_UI' ? { estimator: new BatchLatencyEstimator(0.3, 4_000) } : {}),
     makeGovernor: (initial, classCap) => {
-      // NOT YET APPLIED: the administrator cap (flags.maxPointsPerHour) should lower this class cap; the runner builds the governor synchronously and the flag read is asynchronous (reported limitation).
+      // The runner reads flags.maxPointsPerHour (async) before building the governor and passes min(class cap, administrator cap) as classCap.
       return new QuotaGovernor({ clock: p.clock, sleep: p.sleep, random: p.random, installationKey: p.tenantSlot, hourlyPointCap: classCap, initialState: initial, ...(firstSlice ? { config: { localCapJitterMaxMs: COLLECTION_POLICY.firstSliceLocalCapJitterMaxMs } } : {}) });
     },
   };
