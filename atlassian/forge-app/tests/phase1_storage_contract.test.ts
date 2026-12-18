@@ -39,7 +39,7 @@ function buildDashboardMetaContract(
     createdAtUtc,
     exportEligible: true,
     canonicalHash: snapshot?.canonicalHash || null,
-    immutabilityStatement: 'Timestamp recorded at snapshot creation (UTC) and cannot be modified.',
+    immutabilityStatement: 'Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).',
     exportDeclaration: 'This export contains governance evidence collected from a live Jira tenant.',
     schemaVersion: 'L0',
     containsText: 'Jira governance evidence snapshot (export for full details).',
@@ -126,7 +126,7 @@ describe('Phase 1 dashboardMeta — storage key contract (regression gate)', () 
   it('immutabilityStatement must use exact dashboard contract string', () => {
     const meta = buildDashboardMetaContract(MOCK_SNAPSHOT, MOCK_SNAPSHOT_ID, MOCK_CREATED_AT);
     expect(meta.immutabilityStatement).toBe(
-      'Timestamp recorded at snapshot creation (UTC) and cannot be modified.'
+      'Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).'
     );
   });
 

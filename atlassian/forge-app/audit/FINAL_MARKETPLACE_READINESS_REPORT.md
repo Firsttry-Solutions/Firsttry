@@ -107,7 +107,7 @@ GATE_PASS
 3. Restore file: freeze verify PASSES (EXIT=0)
 ```
 
-✅ **Freeze lock is deterministic, real, and detects tampering.**
+✅ **Freeze lock is deterministic and, in the recorded run, failed verification after a tracked file was modified.** It is a repository file-hash check run by a developer, not evidence about customer data and not independently authenticated.
 
 ### ⏳ Forge Toolchain Integration (Conditional)
 **Status**: REQUIRES MARKETPLACE REVIEWER AUTHENTICATION  

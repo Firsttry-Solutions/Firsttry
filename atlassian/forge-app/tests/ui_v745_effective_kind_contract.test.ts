@@ -191,6 +191,8 @@ describe('v7.45 normalizeSnapshotKind (unchanged)', () => {
 
 // ── 6. Dist bundle markers (post-build) ─────────────────────────────────────
 
+import { distUnavailable } from './support/distGate.mts';
+
 describe('v7.45 dist bundle proof markers', () => {
   const distDir = resolve(__dirname, '..', 'src', 'gadget-ui', 'dist');
 
@@ -207,31 +209,22 @@ describe('v7.45 dist bundle proof markers', () => {
     return readFileSync(join(distDir, jsFile), 'utf-8');
   }
 
-  it('dist contains FT_PROOF_UI_EFFECTIVE_KIND marker', () => {
+  it('dist contains FT_PROOF_UI_EFFECTIVE_KIND marker', (ctx) => {
     const bundle = getDistBundle();
-    if (!bundle) {
-      console.warn('[SKIP] dist/ not built yet — run npm run build first');
-      return;
-    }
-    expect(bundle).toContain('FT_PROOF_UI_EFFECTIVE_KIND');
+    if (!bundle) distUnavailable(ctx, 'dist/ bundle not built (run npm run build)');
+    expect(bundle!).toContain('FT_PROOF_UI_EFFECTIVE_KIND');
   });
 
-  it('dist contains FT_PROOF_UI_SNAPSHOT_REVERTED marker', () => {
+  it('dist contains FT_PROOF_UI_SNAPSHOT_REVERTED marker', (ctx) => {
     const bundle = getDistBundle();
-    if (!bundle) {
-      console.warn('[SKIP] dist/ not built yet — run npm run build first');
-      return;
-    }
-    expect(bundle).toContain('FT_PROOF_UI_SNAPSHOT_REVERTED');
+    if (!bundle) distUnavailable(ctx, 'dist/ bundle not built (run npm run build)');
+    expect(bundle!).toContain('FT_PROOF_UI_SNAPSHOT_REVERTED');
   });
 
-  it('dist contains FT_PROOF_UI_ACTION_MODEL_INITIAL marker', () => {
+  it('dist contains FT_PROOF_UI_ACTION_MODEL_INITIAL marker', (ctx) => {
     const bundle = getDistBundle();
-    if (!bundle) {
-      console.warn('[SKIP] dist/ not built yet — run npm run build first');
-      return;
-    }
-    expect(bundle).toContain('FT_PROOF_UI_ACTION_MODEL_INITIAL');
+    if (!bundle) distUnavailable(ctx, 'dist/ bundle not built (run npm run build)');
+    expect(bundle!).toContain('FT_PROOF_UI_ACTION_MODEL_INITIAL');
   });
 });
 

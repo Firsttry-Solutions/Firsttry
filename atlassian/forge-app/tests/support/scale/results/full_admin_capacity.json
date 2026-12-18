@@ -1,0 +1,130 @@
+{
+ "evidenceClass": "MEASURED_IN_HARNESS",
+ "note": "virtual time; hourly point cap 3,000 for large and xl (ASSUMPTION, policy.ts); no hosted measurement",
+ "classes": {
+  "medium": {
+   "state": "COMMITTED",
+   "terminalReason": "PARTIAL_COMMITTED",
+   "resolverCalls": 27,
+   "virtualHours": 4.2,
+   "jiraCalls": 1511,
+   "jiraPoints": 11522,
+   "projectSearchCalls": 13,
+   "uiInvocationMaxMs": 16056,
+   "sealed": [
+    "accounts",
+    "permissionSchemes",
+    "projectRoles",
+    "projectSchemeMapping",
+    "projects"
+   ],
+   "chunkKeysStored": 31,
+   "byEndpoint": {
+    "project/{key}/role/{id}": {
+     "calls": 1182,
+     "points": 8274
+    },
+    "users/search": {
+     "calls": 21,
+     "points": 2021
+    },
+    "project/search": {
+     "calls": 13,
+     "points": 607
+    },
+    "project/{key}/permissionscheme": {
+     "calls": 294,
+     "points": 588
+    },
+    "permissionscheme": {
+     "calls": 1,
+     "points": 32
+    }
+   },
+   "unfinished": []
+  },
+  "large": {
+   "state": "COMMITTED",
+   "terminalReason": "PARTIAL_COMMITTED",
+   "resolverCalls": 314,
+   "virtualHours": 45.3,
+   "jiraCalls": 18103,
+   "jiraPoints": 136204,
+   "projectSearchCalls": 120,
+   "uiInvocationMaxMs": 15908,
+   "sealed": [
+    "accounts",
+    "permissionSchemes",
+    "projectRoles",
+    "projectSchemeMapping",
+    "projects"
+   ],
+   "chunkKeysStored": 373,
+   "byEndpoint": {
+    "project/{key}/role/{id}": {
+     "calls": 14837,
+     "points": 103859
+    },
+    "users/search": {
+     "calls": 205,
+     "points": 20205
+    },
+    "project/search": {
+     "calls": 120,
+     "points": 6060
+    },
+    "project/{key}/permissionscheme": {
+     "calls": 2940,
+     "points": 5880
+    },
+    "permissionscheme": {
+     "calls": 1,
+     "points": 200
+    }
+   },
+   "unfinished": []
+  },
+  "xl": {
+   "state": "COMMITTED",
+   "terminalReason": "PARTIAL_COMMITTED",
+   "resolverCalls": 1080,
+   "virtualHours": 165,
+   "jiraCalls": 62046,
+   "jiraPoints": 497251,
+   "projectSearchCalls": 399,
+   "uiInvocationMaxMs": 16384,
+   "sealed": [
+    "accounts",
+    "permissionSchemes",
+    "projectSchemeMapping",
+    "projects"
+   ],
+   "chunkKeysStored": 1228,
+   "byEndpoint": {
+    "project/{key}/role/{id}": {
+     "calls": 50822,
+     "points": 355754
+    },
+    "users/search": {
+     "calls": 1024,
+     "points": 101024
+    },
+    "project/search": {
+     "calls": 399,
+     "points": 20199
+    },
+    "project/{key}/permissionscheme": {
+     "calls": 9800,
+     "points": 19600
+    },
+    "permissionscheme": {
+     "calls": 1,
+     "points": 674
+    }
+   },
+   "unfinished": [
+    "projectRoles:FAILED:DEADLINE_RESERVE"
+   ]
+  }
+ }
+}

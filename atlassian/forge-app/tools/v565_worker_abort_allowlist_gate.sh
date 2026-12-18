@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 ALLOWLIST="${1:-/tmp/ft_v565_allowlist_missing}"
 test -f "$ALLOWLIST" || (echo "FAIL: allowlist file not provided or missing: $ALLOWLIST" && exit 1)

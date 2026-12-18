@@ -7,8 +7,9 @@
  * Deterministic. No Date. Read-only analysis.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { errorFields } from '../shared/safeLog';
 
 export type TimelineEventType =
   | "SNAPSHOT_APPENDED"
@@ -33,7 +34,7 @@ export async function getTimeline(tenantKey: string): Promise<TimelineEvent[]> {
   const events: TimelineEvent[] = [];
 
   try {
-    const headData = await storage.get(headKey);
+    const headData = await kvs.get(headKey);
     if (!headData) {
       return [];
     }
@@ -96,14 +97,14 @@ export async function getTimeline(tenantKey: string): Promise<TimelineEvent[]> {
       // Walk backwards
       if (current.previousBlockKey) {
         try {
-          const parentData = await storage.get(current.previousBlockKey);
+          const parentData = await kvs.get(current.previousBlockKey);
           if (parentData) {
             current = typeof parentData === "string" ? JSON.parse(parentData) : parentData;
           } else {
             break;
           }
         } catch (err) {
-          console.error(`[timeline] Error reading block chain: ${err}`);
+          console.error(`[timeline] Error reading block chain: ${errorFields(err).errorClass}`);
           break;
         }
       } else {
@@ -111,7 +112,7 @@ export async function getTimeline(tenantKey: string): Promise<TimelineEvent[]> {
       }
     }
   } catch (err) {
-    console.error(`[timeline] Error: ${err}`);
+    console.error(`[timeline] Error: ${errorFields(err).errorClass}`);
   }
 
   // Sort chronologically (reverse since we walk backwards)

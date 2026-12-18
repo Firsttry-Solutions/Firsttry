@@ -11,7 +11,7 @@ UTC_TS=$(date -u +%Y%m%dT%H%M%SZ)
 RUN_DIR="/tmp/ft_dashboard_audit_${UTC_TS}"
 mkdir -p "$RUN_DIR"
 
-APP_ROOT="/workspaces/Firsttry/atlassian/forge-app"
+APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "[AUDIT] Starting dashboard audit: $UTC_TS"
 echo "[AUDIT] RUN_DIR: $RUN_DIR"

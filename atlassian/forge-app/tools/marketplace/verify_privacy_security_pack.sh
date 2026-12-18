@@ -31,7 +31,9 @@ fi
 TIMESTAMP=$(date -u +%Y%m%dT%H%M%SZ)
 E="/tmp/ft_marketplace_pack_${TIMESTAMP}_$$"
 mkdir -p "$E"/{00_inputs,01_presence,02_pages,03_links,04_content,05_verdict,artifacts,02_contacts,03_generated}
-ln -sfn "$E" /tmp/ft_marketplace_pack_latest
+# R77-L6: FT_PACK_LATEST isolates the "latest" link per job or worktree (prefreeze_check.mjs sets it per run); the default is unchanged.
+LATEST="${FT_PACK_LATEST:-/tmp/ft_marketplace_pack_latest}"
+ln -sfn "$E" "$LATEST"
 
 echo "[MARKETPLACE PACK] Privacy & Security + Trust Pack Verifier"
 echo "Evidence: $E"
@@ -542,7 +544,7 @@ if [[ $TOTAL_FAILURES -gt 0 ]]; then
   cat "$VERDICT_FILE"
   echo ""
   echo "Evidence: $E"
-  echo "Stable symlink: /tmp/ft_marketplace_pack_latest"
+  echo "Stable symlink: $LATEST"
   exit 1
 else
   echo "PASS" > "$VERDICT_FILE"
@@ -578,7 +580,7 @@ else
   cat "$VERDICT_FILE"
   echo ""
   echo "Evidence: $E"
-  echo "Stable symlink: /tmp/ft_marketplace_pack_latest"
+  echo "Stable symlink: $LATEST"
   echo ""
   echo "✓ MARKETPLACE PACK VERIFICATION: PASS"
   exit 0

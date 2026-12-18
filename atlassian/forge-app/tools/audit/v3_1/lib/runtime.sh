@@ -50,29 +50,31 @@ run_runtime() {
   local has_lint_script
   has_lint_script=$(jq -r '.scripts.lint // ""' "${repo_dir}/package.json" 2>/dev/null || echo "")
 
+  # R77: the lint gate is the project's own `npm run lint` (project-pinned eslint from node_modules, flat config eslint.config.mjs, ratchet lint-ratchet.json).
+  # A GLOBAL eslint (command -v eslint) is never used: it is unpinned, has no project config (exits 2 with "no config"), and would measure the container, not the project.
+  local local_eslint="${repo_dir}/node_modules/.bin/eslint"
   if [[ -n "$has_lint_script" ]] && [[ "$has_lint_script" != "echo"* ]]; then
-    (cd "${repo_dir}" && npm run lint 2>&1) > "${e}/PHASE_07_eslint.txt" 2>&1 || lint_exit=$?
+    if [[ ! -x "$local_eslint" ]]; then
+      echo "  project-pinned eslint missing (${local_eslint}); run npm ci" | tee -a "${e}/PHASE_07_eslint.txt"
+      lint_exit=127
+    else
+      (cd "${repo_dir}" && npm run lint 2>&1) > "${e}/PHASE_07_eslint.txt" 2>&1 || lint_exit=$?
+    fi
+    phase07_ran+=("eslint")
+  elif [[ -x "$local_eslint" ]] && compgen -G "${repo_dir}/eslint.config.*" >/dev/null; then
+    # Lineage without a real lint script but with a project-pinned eslint AND a project config: run exactly that binary.
+    (
+      cd "${repo_dir}"
+      "$local_eslint" src tools --max-warnings=0 2>&1
+    ) > "${e}/PHASE_07_eslint.txt" 2>&1 || lint_exit=$?
     phase07_ran+=("eslint")
   else
-    # Run eslint directly if available
-    if command -v eslint &>/dev/null || [[ -f "${repo_dir}/node_modules/.bin/eslint" ]]; then
-      (
-        cd "${repo_dir}"
-        npx eslint . --max-warnings=0 \
-          --ignore-pattern 'node_modules' \
-          --ignore-pattern 'src/gadget-ui/node_modules' \
-          --ignore-pattern 'dist' \
-          2>&1
-      ) > "${e}/PHASE_07_eslint.txt" 2>&1 || lint_exit=$?
-      phase07_ran+=("eslint")
-    else
-      echo "  eslint not found; skipping (no-op lint script detected)" \
-        | tee -a "${e}/PHASE_07_eslint.txt"
-      phase07_skipped+=("eslint:not_configured")
-      phase_flag "07" "LOW" "ESLint not configured or not runnable; lint gate skipped." \
-        "${e}/PHASE_07_eslint.txt"
-      lint_exit=0
-    fi
+    echo "  no project lint configured (no real lint script, or no project-pinned eslint with a project config); a global eslint is intentionally NOT used" \
+      | tee -a "${e}/PHASE_07_eslint.txt"
+    phase07_skipped+=("eslint:not_configured")
+    phase_flag "07" "LOW" "ESLint not configured (no project-pinned eslint/config); lint gate skipped. A global eslint is intentionally not used." \
+      "${e}/PHASE_07_eslint.txt"
+    lint_exit=0
   fi
 
   if [[ "$lint_exit" -ne 0 ]]; then

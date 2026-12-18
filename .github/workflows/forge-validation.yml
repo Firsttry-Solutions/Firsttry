@@ -1,0 +1,155 @@
+# FirstTry Forge validation (READ-ONLY). NOT a deployment or signing workflow. OPTION B (owner-selected alternative): push-triggered on ONE dedicated branch.
+# - Runs only on a push to refs/heads/forge-validation/run that changes .github/forge-validation/request.json; no pull_request/pull_request_target/schedule/dispatch trigger.
+#   The request names the candidate SHA to validate; the candidate is only fetched and statically linted, never executed. The validation commit (workflow + lockfile) is reviewed separately.
+# - Secrets are scoped to the protected environment `firsttry-forge-validation` (required reviewer + deployment-branch restriction are configured on the
+#   environment by the owner, not in this file). No secret is available until the reviewer approves the run.
+# - No third-party actions: git, npm and the runner's Node are used directly, so there is no action dependency to pin or trust.
+# - The public log never contains raw Forge output: whoami output is discarded, deployment data is reduced to an allow-listed summary.
+# - Forbidden here and refused by the guard step: deploy, install, uninstall, register, create, variables, storage, webtrigger, providers, logout/login.
+name: Forge Validation (read-only, manual)
+
+on:
+  push:
+    branches: ["forge-validation/run"]
+    paths: [".github/forge-validation/request.json"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firsttry-forge-validation
+  cancel-in-progress: false
+
+env:
+  FORGE_CLI_VERSION: "16.2.0"
+  # sha256 of .github/forge-validation/package-lock.json (708 packages, every entry has an sha512 integrity and an npmjs.org resolved URL).
+  # Application identities (public Forge app ids, not secrets). The repository manifest names the DEV app; request.app_identity=production swaps the id in the throwaway candidate copy only.
+  APP_ID_MANIFEST: "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
+  APP_ID_PRODUCTION: "21f0bae2-05f4-49ab-96a6-cc4f245bde86"
+  FORGE_LOCK_SHA256: "2985c404e073b3768a7897fe12e7e266ba311da4931e054c52964481b26e6eec"
+
+jobs:
+  validate:
+    name: forge whoami, lint, read-only provenance
+    if: github.repository == 'firsttry-solutions/firsttry' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: firsttry-forge-validation
+    steps:
+      - name: Fetch the validation commit (workflow, lockfile, validator) and refuse any unexpected ref
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/forge-validation/run" ]] || { echo "unexpected ref"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/val" && cd "$RUNNER_TEMP/val"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "fetched HEAD != pushed sha"; exit 1; }
+
+      - name: Validate the request (strict schema, no secrets used)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/val"
+          node .github/forge-validation/validate_request.mjs .github/forge-validation/request.json "$GITHUB_REF" "$GITHUB_SHA" > "$RUNNER_TEMP/request.validated.json"
+          echo "IN_SHA=$(node -p "require('$RUNNER_TEMP/request.validated.json').sha")" >> "$GITHUB_ENV"
+          echo "IN_DIR=$(node -p "require('$RUNNER_TEMP/request.validated.json').app_dir")" >> "$GITHUB_ENV"
+          echo "IN_ENV=$(node -p "require('$RUNNER_TEMP/request.validated.json').provenance_environment")" >> "$GITHUB_ENV"
+          echo "IN_IDENT=$(node -p "require('$RUNNER_TEMP/request.validated.json').app_identity")" >> "$GITHUB_ENV"
+
+      - name: Fetch the exact candidate commit (no credentials; never executed)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/src" && cd "$RUNNER_TEMP/src"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$IN_SHA"
+          git checkout -q --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$IN_SHA" ]] || { echo "fetched HEAD != requested sha"; exit 1; }
+          echo "candidate_sha=$IN_SHA validation_commit=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install pinned Forge CLI from the committed lockfile (npm ci, no lifecycle scripts, no secrets in env)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/val/.github/forge-validation"
+          [[ "$(sha256sum package-lock.json | cut -d' ' -f1)" == "$FORGE_LOCK_SHA256" ]] || { echo "lockfile hash differs from the reviewed lockfile"; exit 1; }
+          npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+          [[ "$(node_modules/.bin/forge --version)" == "$FORGE_CLI_VERSION" ]] || { echo "unexpected Forge CLI version"; exit 1; }
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/forge settings set usage-analytics false >/dev/null
+
+      - name: Select the application identity in the throwaway candidate copy (id swap only; the copy is never executed)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/src/$IN_DIR"
+          [[ "$(grep -c "app/${APP_ID_MANIFEST}" manifest.yml)" == "1" ]] || { echo "manifest does not name the expected app id exactly once"; exit 1; }
+          if [[ "$IN_IDENT" == "production" ]]; then sed -i "s#app/${APP_ID_MANIFEST}#app/${APP_ID_PRODUCTION}#" manifest.yml; fi
+          [[ "$IN_IDENT" == "production" ]] && want="$APP_ID_PRODUCTION" || want="$APP_ID_MANIFEST"
+          [[ "$(grep -c "app/${want}" manifest.yml)" == "1" ]] || { echo "app id selection failed"; exit 1; }
+          echo "app_identity=$IN_IDENT app_id_prefix=${want:0:8}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: forge whoami (account must equal the configured email; stops the job on failure; output discarded)
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          if forge whoami --non-interactive > "$RUNNER_TEMP/who.out" 2>&1; then
+            if grep -qiF -- "$FORGE_EMAIL" "$RUNNER_TEMP/who.out"; then acct=MATCHES_CONFIGURED_EMAIL; else acct=DIFFERS_FROM_CONFIGURED_EMAIL; fi
+            rm -f "$RUNNER_TEMP/who.out"
+            echo "forge_whoami=PASS account=$acct cli=$FORGE_CLI_VERSION" >> "$GITHUB_STEP_SUMMARY"
+          else
+            rm -f "$RUNNER_TEMP/who.out"
+            echo "forge_whoami=FAIL (authentication). Stopping; no further Forge commands run." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: forge lint on the selected application (sanitised output; the verdict step fails the job on a lint failure)
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/src/$IN_DIR"
+          echo "manifest_sha256=$(sha256sum manifest.yml | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          envflag=(); [[ "$IN_ENV" != "none" ]] && envflag=(-e "$IN_ENV")
+          set +e
+          forge lint --non-interactive "${envflag[@]}" > "$RUNNER_TEMP/lint.out" 2>&1
+          rc=$?
+          set -e
+          echo "LINT_RC=$rc" >> "$GITHUB_ENV"
+          { echo "forge_lint_exit=$rc"; grep -iE 'errorType|requestId|permission|denied|no issues|passed|error:' "$RUNNER_TEMP/lint.out" | grep -viF -- "$FORGE_EMAIL" | cut -c1-200 | head -n 20; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Read-only provenance and visibility (allow-listed fields and counts only; no site names, no customer identifiers)
+        if: ${{ always() && env.IN_ENV != 'none' && env.LINT_RC != '' }}
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/src/$IN_DIR"
+          set +e
+          forge deploy list --non-interactive -e "$IN_ENV" --since 365d --json > "$RUNNER_TEMP/deploys.json" 2>/dev/null; echo "deploy_list_exit=$?" >> "$GITHUB_STEP_SUMMARY"
+          forge install list --non-interactive -e "$IN_ENV" --json > "$RUNNER_TEMP/installs.json" 2> "$RUNNER_TEMP/installs.err"; irc=$?
+          set -e
+          echo "install_list_exit=$irc" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$irc" != "0" ]]; then grep -iE 'access|permission|denied|requestId' "$RUNNER_TEMP/installs.err" | grep -viF -- "$FORGE_EMAIL" | cut -c1-200 | head -n 5 >> "$GITHUB_STEP_SUMMARY" || true; fi
+          node - <<'NODE'
+          const fs = require('fs');
+          const read = (f) => { try { const r = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/' + f, 'utf8')); return Array.isArray(r) ? r : (r.deployments || r.installations || r.items || []); } catch { return null; } };
+          const keep = ['id','status','createdAt','created','environment','environmentKey','version','majorVersion','tag','appVersion'];
+          const dep = read('deploys.json');
+          const ins = read('installs.json');
+          const lines = ['provenance_count=' + (dep ? dep.length : 'UNREADABLE'), 'provenance_note=Forge version/time only; this does NOT establish the production Git SHA'];
+          if (dep) for (const d of dep.slice(0, 20)) { const row = {}; for (const k of keep) if (d && d[k] !== undefined && typeof d[k] !== 'object') row[k] = String(d[k]).slice(0, 80); lines.push(JSON.stringify(row)); }
+          lines.push('installation_count=' + (ins ? ins.length : 'UNAVAILABLE') + ' (counts only; site names and identifiers are never printed)');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          console.log(lines.join('\n'));
+          NODE
+
+      - name: Verdict (fails the job if forge lint failed)
+        if: ${{ always() }}
+        run: |
+          [[ "${LINT_RC:-unset}" == "0" ]] || { echo "forge_lint_failed_or_not_run rc=${LINT_RC:-unset}"; exit 1; }

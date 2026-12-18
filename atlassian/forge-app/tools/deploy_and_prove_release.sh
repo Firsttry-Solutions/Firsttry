@@ -12,11 +12,11 @@ fi
 echo "=== STEP 7: DEPLOY_AND_PROVE_RELEASE ===" | tee "$RUN_DIR/70_deploy_start.txt"
 echo "RUN_DIR=$RUN_DIR" >> "$RUN_DIR/70_deploy_start.txt"
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Hard gates
 echo "[GATE] Checking hard gates..." | tee "$RUN_DIR/71_hard_gates.txt"
-cd /workspaces/Firsttry
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 test -z "$(git status --porcelain=v1)" || { echo "FAIL: dirty tree"; exit 1; }
 test "$(git rev-parse --abbrev-ref HEAD)" = "main" || { echo "FAIL: not on main"; exit 1; }
 git fetch --prune origin >/dev/null 2>&1
@@ -27,7 +27,7 @@ echo "✓ Hard gates passed" | tee -a "$RUN_DIR/71_hard_gates.txt"
 
 # Build
 echo "[BUILD] Running npm run build:gadget..." | tee "$RUN_DIR/72_build.txt"
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 npm run build:gadget 2>&1 | tail -20 >> "$RUN_DIR/72_build.txt"
 echo "✓ Build passed" | tee -a "$RUN_DIR/72_build.txt"
 

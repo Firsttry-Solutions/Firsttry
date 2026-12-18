@@ -5,7 +5,7 @@
  * Used to verify whether expected data is present in storage.
  */
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import type { StorageProofV1 } from '../shared/invocationEnvelope';
 
 /**
@@ -26,7 +26,7 @@ export async function checkStorageProof(args: {
   const { keysToCheck } = args;
   const checkedAtIso = new Date().toISOString();
   const errors: string[] = [];
-  let foundKeys: string[] = [];
+  const foundKeys: string[] = [];
 
   // If no keys provided, return UNKNOWN state
   if (!keysToCheck || keysToCheck.length === 0) {
@@ -42,7 +42,7 @@ export async function checkStorageProof(args: {
   // Check each key in storage
   for (const key of keysToCheck) {
     try {
-      const value = await storage.get(key);
+      const value = await kvs.get(key);
       if (value !== null && value !== undefined) {
         foundKeys.push(key);
       }

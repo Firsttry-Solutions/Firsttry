@@ -54,7 +54,7 @@ export function sanitizeObject<T extends Record<string, any>>(obj: T): T {
 
   const sanitized = Array.isArray(obj) ? [...obj] : { ...obj };
 
-  for (const key in sanitized) {
+  for (const key of Object.keys(sanitized)) {
     if (Object.prototype.hasOwnProperty.call(sanitized, key)) {
       const value = sanitized[key];
 

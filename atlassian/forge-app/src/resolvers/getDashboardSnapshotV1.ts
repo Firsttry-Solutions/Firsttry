@@ -13,9 +13,10 @@
  *
  * Called by: Dashboard gadget UI (invoke('getDashboardSnapshotV1'))
  * Returns: DashboardSnapshotV1 contract
+ *
+ * @deprecated R76: no gadget caller invokes this key (the gadget reads getStatusSnapshot / ft_getDashboardState_v1); kept registered for an older cached bundle. Reachability: docs/enterprise/RESOLVER_CALLER_RECONCILIATION_R76.md.
  */
 
-import { storage } from '@forge/api';
 import {
   DashboardSnapshotV1,
   HealthStatus,
@@ -26,6 +27,7 @@ import {
 import { BACKEND_GIT_SHA, BACKEND_GIT_SHA_SHORT, BACKEND_BUILD_TIME_UTC, BACKEND_APP_VERSION } from '../build/buildIdentityBackend.gen';
 import { UI_GIT_SHA, UI_GIT_SHA_SHORT, UI_BUILD_TIME_UTC } from '../gadget-ui/src/build/buildIdentity.gen';
 import { randomUUID } from 'crypto';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Main resolver function
@@ -150,8 +152,8 @@ export async function getDashboardSnapshotV1_resolver(
     const errorMsg = error instanceof Error ? error.message : String(error);
     console.error('[getDashboardSnapshotV1] EXCEPTION', {
       correlationId,
-      error: errorMsg,
-      stack: error instanceof Error ? error.stack : undefined,
+      error: errorFields(error).errorClass,
+      stack: error instanceof Error ? errorFields(error).errorClass : undefined,
       timestamp: new Date().toISOString(),
     });
 

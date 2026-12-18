@@ -28,7 +28,7 @@ export const ALLOWLIST: AllowlistedMatch[] = [
     family: "outbound",
     ruleId: "SCAN_NO_FETCH",
     fileRel: "src/admin/phase5_admin_page.ts",
-    line: 1138,
+    line: 1139,
     lineMustInclude: "window.location.href",
     justification: "Same-origin fetch to admin page form handler (?action=generateNow). Not external. POST to self."
   },
@@ -36,7 +36,7 @@ export const ALLOWLIST: AllowlistedMatch[] = [
     family: "outbound",
     ruleId: "SCAN_NO_FETCH",
     fileRel: "src/admin/phase5_admin_page.ts",
-    line: 1167,
+    line: 1168,
     lineMustInclude: "export=json",
     justification: "Same-origin fetch to admin page JSON export handler (?export=json). Not external. GET from self."
   },
@@ -44,7 +44,7 @@ export const ALLOWLIST: AllowlistedMatch[] = [
     family: "outbound",
     ruleId: "SCAN_NO_FETCH",
     fileRel: "src/admin/phase5_admin_page.ts",
-    line: 1185,
+    line: 1186,
     lineMustInclude: "export=pdf",
     justification: "Same-origin fetch to admin page PDF export handler (?export=pdf). Not external. GET from self."
   }

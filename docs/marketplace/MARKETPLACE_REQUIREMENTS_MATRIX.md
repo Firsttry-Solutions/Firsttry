@@ -1,5 +1,7 @@
 # Marketplace Requirements Matrix
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 **Version:** 1.0  
 **Last Updated:** 2024-01-01
 
@@ -38,7 +40,7 @@ This document maps Atlassian Marketplace requirements to our implementation, dem
 | Data deletion on uninstall | ✅ Pass | Forge automatic cleanup | Phase 06 audit |
 | User-initiated deletion | ✅ Pass | "Clear Preferences" button | src/components/Settings.tsx |
 | GDPR compliance | ✅ Pass | Right to erasure, minimization | Multiple docs |
-| CCPA compliance | ✅ Pass | Deletion request process | MARKETPLACE_DATA_RETENTION_DELETION.md |
+| CCPA process documented (no compliance claim) | Documented | Deletion request process | MARKETPLACE_DATA_RETENTION_DELETION.md |
 | No PII logging | ✅ Pass | No console.log, no external logs | Phase 07 audit |
 | Subprocessors documented | ✅ Pass | Only Atlassian/AWS | MARKETPLACE_SUBPROCESSORS.md |
 | No third-party data sharing | ✅ Pass | Zero-egress policy | Phase 04 audit |
@@ -170,7 +172,7 @@ This document maps Atlassian Marketplace requirements to our implementation, dem
 | PII exposure check | ✅ Pass | No logging, no external transmission |
 | Uninstall completeness | ✅ Pass | Forge automatic cleanup |
 | Support responsiveness | ✅ Pass | SLA documented, contacts provided |
-| Legal compliance | ✅ Pass | GDPR, CCPA, marketplace policies |
+| Legal review | Not performed | No GDPR/CCPA compliance claim is made |
 
 ---
 

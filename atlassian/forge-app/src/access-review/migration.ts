@@ -11,6 +11,7 @@
  * - Marker: [FT_SCHEMA_MIGRATION_COMPLETE]
  */
 
+import { sha256HexV2 } from "../shared/canonicalV2";
 import * as crypto from "crypto";
 import { ReviewError } from "./types";
 import { failClosed } from "../shared/failClosed";
@@ -192,7 +193,6 @@ export class MigrationEngine {
   executeMigration(migration: SchemaMigration, data: any): MigrationExecutionRecord {
     const startTime = Date.now();
     let success = false;
-    let error: string | undefined;
     let recordsAffected = 0;
 
     try {
@@ -218,7 +218,6 @@ export class MigrationEngine {
       duration,
       success,
       recordsAffected,
-      error,
       checksum,
       appliedToVersion: this.state.currentVersion,
     };
@@ -395,9 +394,9 @@ export function validateDataIntegrity(
   }
 }
 
+/** hv:2: covers the whole data tree. (No checksum is persisted by this module, so there are no legacy checksums to verify.) */
 export function computeDataChecksum(data: any): string {
-  const normalized = JSON.stringify(data, Object.keys(data).sort());
-  return crypto.createHash("sha256").update(normalized).digest("hex");
+  return sha256HexV2(data);
 }
 
 // ============================================================================

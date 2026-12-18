@@ -1,3 +1,4 @@
+import { errorFields } from './shared/safeLog';
 /**
  * FirstTry Governance - Storage Debug Module (PHASE 1.1)
  * 
@@ -160,7 +161,7 @@ export async function getStorageProofSnapshot(
 
     return snapshot;
   } catch (error) {
-    console.error('[StorageDebug] Error getting snapshot:', error);
+    console.error('[StorageDebug] Error getting snapshot:', errorFields(error));
     return {
       org_key: orgKey,
       repo_key: repoKey,
@@ -219,7 +220,7 @@ export async function markLastIngest(
 
     return true;
   } catch (error) {
-    console.warn('[StorageDebug] Failed to write debug marker:', error);
+    console.warn('[StorageDebug] Failed to write debug marker:', errorFields(error));
     return false;
   }
 }

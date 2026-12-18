@@ -14,6 +14,7 @@
 
 import { Phase5Report } from '../phase5_report_contract';
 import { failClosed } from '../shared/failClosed';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Export Phase5Report as canonical JSON.
@@ -77,7 +78,7 @@ export async function generateJSONExportResponse(
       body: jsonContent,
     };
   } catch (error) {
-    console.error('[ExportJSON] Error generating JSON export:', error);
+    console.error('[ExportJSON] Error generating JSON export:', errorFields(error));
     throw error;
   }
 }

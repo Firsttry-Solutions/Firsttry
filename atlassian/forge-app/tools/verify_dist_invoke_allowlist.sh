@@ -105,7 +105,7 @@ else:
 
 # CHECK 2: Only allowed resolvers (if any literal invokes)
 fail = 0
-allowed_resolvers = {'ft_getDashboardState_v1', 'ping', 'ft_uiLogRelay_v1'}
+allowed_resolvers = {'ft_getDashboardState_v1', 'ping'}
 if literal_count > 0:
     forbidden = [r for r in literal_invokes if r not in allowed_resolvers]
     if forbidden:
@@ -114,7 +114,7 @@ if literal_count > 0:
             print(f"    {r}")
         fail = 1
     else:
-        print("[GATE_INVOKE_ALLOWLIST]   ✓ Only allowed resolvers (ft_getDashboardState_v1, ping, ft_uiLogRelay_v1)")
+        print("[GATE_INVOKE_ALLOWLIST]   ✓ Only allowed resolvers (ft_getDashboardState_v1, ping)")
     
     found_expected = any(r in literal_invokes for r in allowed_resolvers)
     if not found_expected:

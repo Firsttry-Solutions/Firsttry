@@ -1,3 +1,4 @@
+import { errorFields } from './shared/safeLog';
 /**
  * Ingestion Timeline Tracking (PHASE 2)
  * 
@@ -86,7 +87,7 @@ export async function update_ingest_timeline(org: string, eventAtISO: string): P
       }
     }
   } catch (error) {
-    console.error('[Timeline] Error updating ingest timeline:', error);
+    console.error('[Timeline] Error updating ingest timeline:', errorFields(error));
     // Do not throw; timeline update is optional for Phase 2
   }
 }
@@ -107,7 +108,7 @@ export async function get_ingest_timeline(org: string): Promise<{ first_event_at
       last_event_at: last,
     };
   } catch (error) {
-    console.error('[Timeline] Error getting ingest timeline:', error);
+    console.error('[Timeline] Error getting ingest timeline:', errorFields(error));
     return {};
   }
 }

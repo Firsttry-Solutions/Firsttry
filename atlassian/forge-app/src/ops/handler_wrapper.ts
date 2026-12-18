@@ -20,6 +20,7 @@ import { classifyError } from './errors';
 import { recordMetricEvent, OperationOutcome } from './metrics';
 import { TenantContext } from '../security/tenant_context';
 import { wrapRequestJira } from '../runtime_guards';
+import { errorFields } from '../shared/safeLog';
 
 export interface OperationRequest {
   [key: string]: unknown;
@@ -168,7 +169,7 @@ export function wrapHandler(
           );
         } catch (metricErr) {
           // Don't let metric recording failure break the response
-          console.error('[HandlerWrapper] Failed to record metric:', metricErr);
+          console.error('[HandlerWrapper] Failed to record metric:', errorFields(metricErr));
         }
       }
       

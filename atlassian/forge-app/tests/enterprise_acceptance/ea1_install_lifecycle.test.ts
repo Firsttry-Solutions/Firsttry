@@ -59,9 +59,9 @@ describe('EA1: Install Lifecycle Sanity', () => {
     evidence.details.manifest_parsed = true;
   });
 
-  it('app runtime is declared (nodejs20.x)', () => {
+  it('app runtime is declared (nodejs22.x)', () => {
     expect(manifest.app.runtime).toBeDefined();
-    expect(manifest.app.runtime.name).toBe('nodejs20.x');
+    expect(manifest.app.runtime.name).toBe('nodejs22.x');
     
     evidence.details.runtime = manifest.app.runtime.name;
   });
@@ -125,11 +125,15 @@ describe('EA1: Install Lifecycle Sanity', () => {
     }
   });
 
-  it('no admin page modules (future-safe removal)', () => {
+  it('exactly one admin page, reusing the gadget UI resource and resolver (no second code path, no new scope)', () => {
+    // Owner product decision (access-audit workspace): the primary workspace is a Jira admin page. It must not introduce a second UI or resolver.
     const adminPages = manifest.modules['jira:adminPage'] || [];
-    
-    expect(adminPages.length).toBe(0);
-    
-    evidence.details.admin_pages_status = 'REMOVED (no admin UI)';
+    const gadget = manifest.modules['jira:dashboardGadget'][0];
+    expect(adminPages.length).toBe(1);
+    expect(adminPages[0].resource).toBe(gadget.resource);
+    expect(adminPages[0].resolver.function).toBe(gadget.resolver.function);
+    expect(manifest.permissions.scopes).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+
+    evidence.details.admin_pages_status = 'ONE (reuses gadget resource and resolver)';
   });
 });

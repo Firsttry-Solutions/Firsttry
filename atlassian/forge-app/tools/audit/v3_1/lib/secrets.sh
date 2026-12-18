@@ -123,8 +123,17 @@ print(round(e,4))
   
   echo "[02] Counting git history..." | tee -a "$out_txt"
   local total_commits
-  total_commits=$(git -C "${repo_dir}" rev-list --all --count 2>/dev/null || echo 0)
+  local rev_list_ok=1
+  total_commits=$(git -C "${repo_dir}" rev-list --all --count 2>/dev/null) || { rev_list_ok=0; total_commits=0; }
   echo "  Total commits: ${total_commits}" | tee -a "$out_txt"
+  # F100 R76h: a history scan over zero commits is not evidence. Previously an unreadable repository (e.g. a clone whose
+  # alternates/objects were gone: rev-list exits non-zero) was coerced to 0 and the phase still reported "no secrets in history".
+  # Fail closed: an unreadable or empty history is a blocking HIGH flag (not allow-listed), never a PASS.
+  if [[ "$rev_list_ok" -eq 0 ]]; then
+    phase_flag "02" "HIGH" "git history unreadable (rev-list failed); history scan is VACUOUS and proves nothing" "$out_txt"
+  elif [[ "$total_commits" -eq 0 ]]; then
+    phase_flag "02" "HIGH" "git history has 0 commits; history scan is VACUOUS and proves nothing" "$out_txt"
+  fi
   echo "  Config: mode=${phase2_mode}, max_commits=${phase2_max_commits}, timeout=${phase2_timeout}s" | tee -a "$out_txt"
 
   local scan_limit="$phase2_max_commits"

@@ -21,11 +21,13 @@ import { SnapshotCapturer } from '../phase6/snapshot_capture';
 import {
   getIdempotencyKey,
 } from '../phase6/constants';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Core handler logic (extracted to prevent top-level side effects)
  */
-async function weeklySnapshotLogic(tenantId: string, cloudId: string): Promise<void> {
+import type { SnapshotLogicResult } from './snapshot_daily';
+async function weeklySnapshotLogic(tenantId: string, cloudId: string): Promise<SnapshotLogicResult> {
   try {
     // Idempotency: use week start date (Monday)
     const windowStart = new Date();
@@ -44,7 +46,9 @@ async function weeklySnapshotLogic(tenantId: string, cloudId: string): Promise<v
       100
     );
 
-    const alreadyRan = existingRuns.items.some(run => {
+    // A failed listing cannot show whether the run exists: record IDEMPOTENCY_CHECK_UNAVAILABLE and run anyway (a duplicate is keyed and harmless).
+    const idempotencyUnavailable = typeof existingRuns.list_error === 'string';
+    const alreadyRan = !idempotencyUnavailable && existingRuns.items.some(run => {
       const runDate = new Date(run.scheduled_for);
       const runDay = runDate.getDay();
       const runDaysToMonday = runDay === 0 ? 6 : runDay - 1;
@@ -54,8 +58,9 @@ async function weeklySnapshotLogic(tenantId: string, cloudId: string): Promise<v
 
     if (alreadyRan) {
       console.log(`Weekly snapshot already ran for ${idempotencyKey}, skipping`);
-      return;
+      return { skipped: 'ALREADY_RAN' };
     }
+    if (idempotencyUnavailable) console.warn(`[snapshot_weekly] IDEMPOTENCY_CHECK_UNAVAILABLE code=${existingRuns.list_error}; running`);
 
     // Capture snapshot
     const capturer = new SnapshotCapturer(tenantId, cloudId, 'weekly');
@@ -72,15 +77,16 @@ async function weeklySnapshotLogic(tenantId: string, cloudId: string): Promise<v
 
       // Enforce retention
       const enforcer = new RetentionEnforcer(tenantId, cloudId);
-      const { deleted_count, reason } = await enforcer.enforceRetention('weekly', new Date().toISOString());
+      const { deleted_count, reason } = await enforcer.enforceRetention('weekly');
       if (deleted_count > 0) {
         console.log(`Retention enforcement: ${reason}`);
       }
     }
 
     console.log(`Weekly snapshot completed: ${run.run_id}, status=${run.status}`);
+    return idempotencyUnavailable ? { idempotencyCheck: 'IDEMPOTENCY_CHECK_UNAVAILABLE', idempotencyCode: existingRuns.list_error } : {};
   } catch (error) {
-    console.error('Weekly snapshot handler error:', error);
+    console.error('Weekly snapshot handler error:', errorFields(error));
     throw error;
   }
 }
@@ -109,10 +115,10 @@ export async function handle(event: any, context: any) {
   const tenantId = cloudId; // Forge uses cloudId as tenant identifier
 
   try {
-    await weeklySnapshotLogic(tenantId, cloudId);
-    return { statusCode: 200, body: 'Weekly snapshot completed' };
+    const r = await weeklySnapshotLogic(tenantId, cloudId);
+    return { statusCode: 200, body: 'Weekly snapshot completed', ...r };
   } catch (error) {
-    console.error('Weekly snapshot handler error:', error);
+    console.error('Weekly snapshot handler error:', errorFields(error));
     return { statusCode: 500, body: `Error: ${error}` };
   }
 }

@@ -46,6 +46,7 @@ import {
 } from '../core/constants';
 import { runCollection } from '../status/runCollection';
 import { collectSnapshotCore } from '../status/collectSnapshotCore';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 // ============================================================================
 // SCHEDULER STATE HELPERS
@@ -72,7 +73,7 @@ async function updateSchedulerHeartbeat(cloudId?: string): Promise<void> {
     console.log(
       "SCHEDULER_HEARTBEAT_UPDATED",
       JSON.stringify({
-        cloudId,
+        tenantRef: tenantRef(cloudId),
         lastFiredUtc: now,
         ts: now
       })
@@ -80,7 +81,7 @@ async function updateSchedulerHeartbeat(cloudId?: string): Promise<void> {
   } catch (err) {
     console.error(
       "[updateSchedulerHeartbeat] Failed to update scheduler state:",
-      err
+      errorFields(err)
     );
     // Do not fail the scheduler if heartbeat update fails
   }
@@ -178,7 +179,7 @@ async function writeStatusSnapshot(
   } catch (error) {
     // Silently fail; this is informational write and should not block scheduler
     console.warn(
-      `[Phase5Scheduler] Failed to write status snapshot: ${error instanceof Error ? error.message : String(error)}`
+      `[Phase5Scheduler] Failed to write status snapshot: ${errorFields(error).errorClass}`
     );
   }
 }
@@ -241,7 +242,7 @@ async function updateMetrics(
   } catch (error) {
     // Silently fail
     console.warn(
-      `[Phase5Scheduler] Failed to update metrics: ${error instanceof Error ? error.message : String(error)}`
+      `[Phase5Scheduler] Failed to update metrics: ${errorFields(error).errorClass}`
     );
   }
 }
@@ -302,7 +303,7 @@ async function decideDueTrigger(
     // Nothing due
     return null;
   } catch (error) {
-    console.error(`[Phase5Scheduler] Error deciding due trigger for ${tenantKey}:`, error);
+    console.error(`[Phase5Scheduler] Error deciding due trigger for ${tenantRef(tenantKey)}:`, errorFields(error));
     return null;
   }
 }
@@ -334,7 +335,7 @@ async function shouldRetryAfterFailure(tenantKey: string): Promise<boolean> {
     const active = await isBackoffActive(tenantKey);
     return !active;
   } catch (error) {
-    console.error(`[Phase5Scheduler] Error checking backoff for ${tenantKey}:`, error);
+    console.error(`[Phase5Scheduler] Error checking backoff for ${tenantRef(tenantKey)}:`, errorFields(error));
     return false;
   }
 }
@@ -399,9 +400,9 @@ export async function phase5SchedulerHandler(
     const tenantKey = tenantId.tenantKey;
     const cloudId = tenantId.cloudId;
     
+    const cloudCtx = cloudId ? ' [cloud context available]' : ' [no cloudId available]';
     console.info(
-      `[Phase5Scheduler] Starting for tenantKey: ${tenantKey} (source: ${tenantId.source}) at ${startTime}` +
-      (cloudId ? ` [cloudId: ${cloudId}]` : ' [no cloudId available]')
+      `[Phase5Scheduler] Starting for tenantKey: ${tenantRef(tenantKey)} (source: ${tenantId.source}) at ${startTime}` + cloudCtx
     );
 
     // LIVE DASHBOARD: Call runCollection to write canonical snapshot + heartbeat
@@ -416,7 +417,7 @@ export async function phase5SchedulerHandler(
     } catch (statusErr) {
       console.error(
         `[Phase5Scheduler] Failed to write StatusSnapshot (will continue): ${
-          statusErr instanceof Error ? statusErr.message : String(statusErr)
+          errorFields(statusErr).errorClass
         }`
       );
     }
@@ -442,11 +443,11 @@ export async function phase5SchedulerHandler(
       // should not stop the scheduler from attempting normal flow
       if (backfillErrorMsg.includes('FAIL_CLOSED')) {
         console.warn(
-          `[Phase5Scheduler] Phase-4 backfill warning for ${tenantKey}: ${backfillErrorMsg}`
+          `[Phase5Scheduler] Phase-4 backfill warning for ${tenantRef(tenantKey)}`
         );
       } else {
         console.warn(
-          `[Phase5Scheduler] Unexpected Phase-4 backfill error for ${tenantKey}: ${backfillErrorMsg}`
+          `[Phase5Scheduler] Unexpected Phase-4 backfill error for ${tenantRef(tenantKey)}`
         );
       }
       // Continue to next step; missing evidence will be handled gracefully below
@@ -459,7 +460,7 @@ export async function phase5SchedulerHandler(
     const installationTimestamp = await loadInstallationTimestamp(cloudId);
 
     if (!installationTimestamp) {
-      console.warn(`[Phase5Scheduler] Installation timestamp not found for ${tenantKey}`);
+      console.warn(`[Phase5Scheduler] Installation timestamp not found for ${tenantRef(tenantKey)}`);
       return {
         statusCode: 200,
         body: JSON.stringify({
@@ -493,7 +494,7 @@ export async function phase5SchedulerHandler(
       if (auto12hDone || auto24hDone) {
         const doneTrigger = auto12hDone ? 'AUTO_12H' : 'AUTO_24H';
         console.info(
-          `[Phase5Scheduler] ${doneTrigger} has already been generated for ${tenantKey}`
+          `[Phase5Scheduler] ${doneTrigger} has already been generated for ${tenantRef(tenantKey)}`
         );
         // Update last_run_at
         state.last_run_at = startTime;
@@ -513,7 +514,7 @@ export async function phase5SchedulerHandler(
       }
 
       console.info(
-        `[Phase5Scheduler] No trigger due for ${tenantKey}; ` +
+        `[Phase5Scheduler] No trigger due for ${tenantRef(tenantKey)}; ` +
         `auto_12h_done=${auto12hDone}, auto_24h_done=${auto24hDone}`
       );
       // Update last_run_at
@@ -539,7 +540,7 @@ export async function phase5SchedulerHandler(
     const triggerDone = await hasCompletionMarker(tenantKey, dueTrigger);
     if (triggerDone) {
       console.info(
-        `[Phase5Scheduler] AUTHORITATIVE: ${dueTrigger} DONE_KEY exists; never regenerating for ${tenantKey}`
+        `[Phase5Scheduler] AUTHORITATIVE: ${dueTrigger} DONE_KEY exists; never regenerating for ${tenantRef(tenantKey)}`
       );
       // Update last_run_at
       state.last_run_at = startTime;
@@ -569,7 +570,7 @@ export async function phase5SchedulerHandler(
       const backoffExpiresAt = new Date(state.last_backoff_until!);
       const minutesRemaining = Math.ceil((backoffExpiresAt.getTime() - Date.now()) / (60 * 1000));
       console.info(
-        `[Phase5Scheduler] Backoff active for ${dueTrigger} (${minutesRemaining} min remaining); skipping for ${tenantKey}`
+        `[Phase5Scheduler] Backoff active for ${dueTrigger} (${minutesRemaining} min remaining); skipping for ${tenantRef(tenantKey)}`
       );
       // Update last_run_at but don't attempt
       state.last_run_at = startTime;
@@ -593,7 +594,7 @@ export async function phase5SchedulerHandler(
     // ====================================================================
 
     console.info(
-      `[Phase5Scheduler] Attempting ${dueTrigger} generation for ${tenantKey} (attempt #${attemptCount + 1})`
+      `[Phase5Scheduler] Attempting ${dueTrigger} generation for ${tenantRef(tenantKey)} (attempt #${attemptCount + 1})`
     );
     const newAttemptCount = attemptCount + 1;
     if (dueTrigger === 'AUTO_12H') {
@@ -614,7 +615,7 @@ export async function phase5SchedulerHandler(
       const result = await handleAutoTrigger(dueTrigger);
 
       if (result.success) {
-        console.info(`[Phase5Scheduler] ${dueTrigger} report generated successfully for ${tenantKey}`);
+        console.info(`[Phase5Scheduler] ${dueTrigger} report generated successfully for ${tenantRef(tenantKey)}`);
         reportGenerated = true;
 
         // AUTHORITATIVE: Write DONE marker (prevents future runs)
@@ -635,7 +636,7 @@ export async function phase5SchedulerHandler(
         // result.success === false, so we know result has 'error' field
         generationError = (result as { success: false; error: string }).error;
         console.error(
-          `[Phase5Scheduler] ${dueTrigger} generation failed (attempt #${newAttemptCount}) for ${tenantKey}: ${generationError}`
+          `[Phase5Scheduler] ${dueTrigger} generation failed (attempt #${newAttemptCount}) for ${tenantRef(tenantKey)}: GENERATION_ERROR`
         );
 
         // Apply bounded backoff on failure (specific to this trigger)
@@ -659,7 +660,7 @@ export async function phase5SchedulerHandler(
     } catch (err) {
       generationError = err instanceof Error ? err.message : String(err);
       console.error(
-        `[Phase5Scheduler] Unexpected error during ${dueTrigger} generation: ${generationError}`
+        `[Phase5Scheduler] Unexpected error during ${dueTrigger} generation: GENERATION_ERROR`
       );
 
       // Apply bounded backoff on unexpected error
@@ -716,7 +717,7 @@ export async function phase5SchedulerHandler(
     };
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);
-    console.error(`[Phase5Scheduler] Unexpected error in scheduler: ${errorMsg}`);
+    console.error(`[Phase5Scheduler] Unexpected error in scheduler: ${errorFields(err).errorClass}`);
 
     // FAIL CLOSED: Do not throw
     return {

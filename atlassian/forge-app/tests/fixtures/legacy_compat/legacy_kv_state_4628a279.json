@@ -1,0 +1,539 @@
+{
+ "ft:chain:v2:e:0000000000": {
+  "chainIndex": 0,
+  "snapshotHash": "33867fbf072f707e05befbb144a6c59da532ed39f579472733e6d15fdd7e8283",
+  "previousHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "chainHash": "266ac3ff519200a33eebccce542a32c34e7575ad1556d85227ec2f097614a1c6",
+  "appendedUtc": "2026-12-05T18:18:56.356Z",
+  "schemaVersion": "ecl.snapshot@1",
+  "ruleSetVersion": "ecl.ruleset@1",
+  "snapshotKey": "ft:snapshot:governance:1796494736356"
+ },
+ "ft:chain:v2:head": {
+  "lastIndex": 0,
+  "lastHash": "266ac3ff519200a33eebccce542a32c34e7575ad1556d85227ec2f097614a1c6"
+ },
+ "ft:snapshot:governance:1796494736356": {
+  "schemaVersion": "1.0",
+  "buildShaShort": "4628a27",
+  "buildUtc": "2026-12-05T18:18:56.355Z",
+  "siteId": "61eef8f68895",
+  "privilegeContext": "read-only",
+  "ruleSetVersion": "1.0",
+  "snapshotKind": "GOVERNANCE",
+  "exportEligible": true,
+  "totals": {
+   "totalUsers": 9,
+   "activeUsers": 8,
+   "externalUsers": 2
+  },
+  "exposure": {
+   "globalAdmins": [],
+   "globalAdminCount": 1,
+   "projectAdmins": {},
+   "publicProjects": [
+    "AAA",
+    "BBB"
+   ],
+   "externalElevatedUserCount": 0
+  },
+  "toxicFindings": [
+   {
+    "ruleId": "R_ADMIN_DENSITY",
+    "severity": "HIGH",
+    "finding": "1 global admins (11.1% of users)",
+    "affectedCount": 1
+   },
+   {
+    "ruleId": "R_EXTERNAL_ELEVATED",
+    "severity": "HIGH",
+    "finding": "2 external users detected alongside 2 public projects",
+    "affectedCount": 2
+   },
+   {
+    "ruleId": "R_PUBLIC_PROJECTS",
+    "severity": "MEDIUM",
+    "finding": "2 public projects detected",
+    "affected": [
+     "AAA",
+     "BBB"
+    ]
+   }
+  ],
+  "riskModel": {
+   "adminDensity": 0.111,
+   "externalExposureScore": 0.3,
+   "toxicHitCount": 3,
+   "publicProjectCount": 2,
+   "finalRiskScore": 0.561
+  },
+  "userBreakdown": {
+   "atlassian": 2,
+   "customer": 2,
+   "app": 5,
+   "other": 0,
+   "inactive": 1
+  },
+  "projectInventory": [
+   {
+    "key": "AAA",
+    "name": "Alpha",
+    "projectTypeKey": "software",
+    "style": "classic",
+    "isPrivate": false
+   },
+   {
+    "key": "BBB",
+    "name": "Beta",
+    "projectTypeKey": "business",
+    "style": "next-gen",
+    "isPrivate": true
+   }
+  ],
+  "adminGroupNames": [
+   "jira-admins-demo"
+  ],
+  "accessGrants": {
+   "status": "EVALUATED",
+   "reason": null,
+   "schemesRead": 1,
+   "projectsEvaluated": 2,
+   "projectsFailed": 0,
+   "jiraCalls": 7,
+   "projects": [
+    {
+     "key": "AAA",
+     "name": "Alpha",
+     "style": "classic",
+     "schemeId": "10",
+     "schemeName": "Test scheme",
+     "browse": {
+      "anyone": true,
+      "anyLoggedIn": true,
+      "applicationRoles": [],
+      "customerPortalOnly": false,
+      "groups": [
+       {
+        "name": "=HYPERLINK(\"http://x\")",
+        "via": "direct"
+       },
+       {
+        "name": "devs",
+        "via": "direct"
+       }
+      ],
+      "roles": [],
+      "directUserGrants": 0,
+      "roleUserActors": 0,
+      "dynamicHolders": []
+     },
+     "administer": {
+      "anyone": false,
+      "anyLoggedIn": false,
+      "applicationRoles": [],
+      "customerPortalOnly": false,
+      "groups": [
+       {
+        "name": "jira-admins-demo",
+        "via": "role:Administrators"
+       }
+      ],
+      "roles": [
+       "Administrators"
+      ],
+      "directUserGrants": 1,
+      "roleUserActors": 1,
+      "dynamicHolders": []
+     }
+    },
+    {
+     "key": "BBB",
+     "name": "Beta",
+     "style": "next-gen",
+     "schemeId": "10",
+     "schemeName": "Test scheme",
+     "browse": {
+      "anyone": true,
+      "anyLoggedIn": true,
+      "applicationRoles": [],
+      "customerPortalOnly": false,
+      "groups": [
+       {
+        "name": "=HYPERLINK(\"http://x\")",
+        "via": "direct"
+       },
+       {
+        "name": "devs",
+        "via": "direct"
+       }
+      ],
+      "roles": [],
+      "directUserGrants": 0,
+      "roleUserActors": 0,
+      "dynamicHolders": []
+     },
+     "administer": {
+      "anyone": false,
+      "anyLoggedIn": false,
+      "applicationRoles": [],
+      "customerPortalOnly": false,
+      "groups": [
+       {
+        "name": "jira-admins-demo",
+        "via": "role:Administrators"
+       }
+      ],
+      "roles": [
+       "Administrators"
+      ],
+      "directUserGrants": 1,
+      "roleUserActors": 1,
+      "dynamicHolders": []
+     }
+    }
+   ],
+   "groupProjectAccess": [
+    {
+     "group": "=HYPERLINK(\"http://x\")",
+     "projectKey": "AAA",
+     "permission": "BROWSE_PROJECTS",
+     "via": "direct",
+     "schemeName": "Test scheme"
+    },
+    {
+     "group": "=HYPERLINK(\"http://x\")",
+     "projectKey": "BBB",
+     "permission": "BROWSE_PROJECTS",
+     "via": "direct",
+     "schemeName": "Test scheme"
+    },
+    {
+     "group": "devs",
+     "projectKey": "AAA",
+     "permission": "BROWSE_PROJECTS",
+     "via": "direct",
+     "schemeName": "Test scheme"
+    },
+    {
+     "group": "devs",
+     "projectKey": "BBB",
+     "permission": "BROWSE_PROJECTS",
+     "via": "direct",
+     "schemeName": "Test scheme"
+    },
+    {
+     "group": "jira-admins-demo",
+     "projectKey": "AAA",
+     "permission": "ADMINISTER_PROJECTS",
+     "via": "role:Administrators",
+     "schemeName": "Test scheme"
+    },
+    {
+     "group": "jira-admins-demo",
+     "projectKey": "BBB",
+     "permission": "ADMINISTER_PROJECTS",
+     "via": "role:Administrators",
+     "schemeName": "Test scheme"
+    }
+   ],
+   "findings": [
+    {
+     "id": "ANY_LOGGED_IN_BROWSE",
+     "type": "ANY_LOGGED_IN_BROWSE",
+     "severity": "MEDIUM",
+     "title": "Projects any signed-in user can browse",
+     "detected": "2 project(s) grant Browse Projects to every user with access to the product (application-role holder without a specific role).",
+     "appliesTo": [
+      "AAA",
+      "BBB"
+     ],
+     "why": "The permission scheme contains a Browse Projects grant for an application role with no specific role key (shown in Jira as \"Any logged in user\").",
+     "evidence": [
+      "GET /rest/api/3/permissionscheme?expand=all"
+     ],
+     "limitations": [
+      "Customer and portal accounts are not necessarily covered by this grant."
+     ],
+     "investigate": "Jira settings > Issues > Permission schemes: confirm that every licensed user should see these projects."
+    },
+    {
+     "id": "DIRECT_USER_GRANTS",
+     "type": "DIRECT_USER_GRANTS",
+     "severity": "LOW",
+     "title": "Permissions granted to individual users",
+     "detected": "2 project(s) have Browse or Administer permission granted directly to individual users (not through a group or role).",
+     "appliesTo": [
+      "AAA",
+      "BBB"
+     ],
+     "why": "The permission scheme contains grants with holder type \"user\".",
+     "evidence": [
+      "GET /rest/api/3/permissionscheme?expand=all"
+     ],
+     "limitations": [
+      "Individual users are counted, not listed, to avoid storing account identifiers."
+     ],
+     "investigate": "Jira settings > Issues > Permission schemes: replace individual grants with a group or role where possible."
+    },
+    {
+     "id": "GROUP_PROJECT_ADMINISTRATION",
+     "type": "GROUP_PROJECT_ADMINISTRATION",
+     "severity": "INFO",
+     "title": "Groups with project administration rights",
+     "detected": "1 group(s) hold Administer Projects on 2 project(s), directly or through a project role: jira-admins-demo.",
+     "appliesTo": [
+      "AAA",
+      "BBB"
+     ],
+     "why": "The group is a direct holder of Administer Projects or is an actor of a project role that holds it.",
+     "evidence": [
+      "GET /rest/api/3/permissionscheme?expand=all",
+      "GET /rest/api/3/project/{key}/role/{id}"
+     ],
+     "limitations": [
+      "Nested groups are not expanded."
+     ],
+     "investigate": "Jira project settings > People, and Jira settings > User management > Groups: confirm each group is expected to administer these projects."
+    },
+    {
+     "id": "PUBLIC_PROJECT_ACCESS",
+     "type": "PUBLIC_PROJECT_ACCESS",
+     "severity": "HIGH",
+     "title": "Projects open to anonymous users",
+     "detected": "2 project(s) use a permission scheme that grants Browse Projects to \"Anyone\" (anonymous).",
+     "appliesTo": [
+      "AAA",
+      "BBB"
+     ],
+     "why": "The permission scheme assigned to each project contains a Browse Projects grant with holder type \"anyone\".",
+     "evidence": [
+      "GET /rest/api/3/permissionscheme?expand=all",
+      "GET /rest/api/3/project/{key}/permissionscheme"
+     ],
+     "limitations": [
+      "Anonymous access also depends on the site-level \"Allow anonymous access\" setting, which is not read here."
+     ],
+     "investigate": "Jira settings > Issues > Permission schemes: open the scheme and review the Browse Projects grant; confirm the exposure is intended."
+    },
+    {
+     "id": "TEAM_MANAGED_INDICATIVE",
+     "type": "TEAM_MANAGED_INDICATIVE",
+     "severity": "INFO",
+     "title": "Team-managed projects: indicative only",
+     "detected": "1 team-managed project(s) were assessed from the permission scheme returned for them.",
+     "appliesTo": [
+      "BBB"
+     ],
+     "why": "Team-managed projects keep their own access settings; the API returned a simplified permission scheme for them.",
+     "evidence": [
+      "GET /rest/api/3/project/{key}/permissionscheme"
+     ],
+     "limitations": [
+      "Atlassian does not document permission-scheme data for team-managed projects."
+     ],
+     "investigate": "Open each team-managed project: Project settings > Access, and confirm its access level."
+    }
+   ],
+   "limitations": [
+    "Only grants stored in permission schemes and project roles are read. Dynamic holders (assignee, reporter, project lead, custom-field holders) depend on each issue and cannot be resolved to people.",
+    "Group membership is not expanded and nested groups are not resolved: this shows which groups hold access, not every individual who has it.",
+    "Global permissions (such as Administer Jira) are not project permissions and are reported separately by administrator-group name.",
+    "Issue-level security levels, customer-portal access and organisation-level sharing are not evaluated.",
+    "Team-managed projects returned a permission scheme on the tested site, but Atlassian does not document this for team-managed projects: treat those rows as indicative.",
+    "The result reflects what the invoking Jira administrator is allowed to read."
+   ]
+  },
+  "collection": {
+   "collectedAtUtc": "2026-12-05T18:18:56.356Z",
+   "durationMs": 24,
+   "usersPages": 4,
+   "projectsPages": 1,
+   "groupLookups": 9,
+   "jiraCalls": 21,
+   "usersComplete": true,
+   "projectsComplete": true,
+   "appVersion": "2.14.0"
+  },
+  "evaluation": {
+   "externalUsers": "EVALUATED_BY_ACCOUNT_TYPE_CUSTOMER",
+   "globalAdmins": "EVALUATED_BY_GROUP_NAME",
+   "publicProjects": "EVALUATED_BY_PERMISSION_SCHEME",
+   "permissionGrants": "EVALUATED",
+   "appAccounts": 5
+  },
+  "canonicalHash": "4f38f5f3002d544dba544bb78ae49ed5856c0f4af55c053ff6204c2cd20cdd6b"
+ },
+ "ft:snapshot:last:v1": {
+  "snapshotId": "ft:snapshot:governance:1796494736356",
+  "snapshotKind": "GOVERNANCE",
+  "origin": "ON_DEMAND",
+  "initiator": "user",
+  "createdAtUtc": "2026-12-05T18:18:56.356Z",
+  "exportEligible": true,
+  "canonicalHash": "4f38f5f3002d544dba544bb78ae49ed5856c0f4af55c053ff6204c2cd20cdd6b",
+  "immutabilityStatement": "Timestamp recorded at snapshot creation (UTC) and cannot be modified.",
+  "exportDeclaration": "This export contains governance evidence collected from a live Jira tenant.",
+  "schemaVersion": "L0",
+  "containsText": "Jira governance evidence snapshot (export for full details).",
+  "totals": {
+   "totalUsers": 9,
+   "activeUsers": 8,
+   "externalUsers": 2
+  },
+  "riskModel": {
+   "adminDensity": 0.111,
+   "externalExposureScore": 0.3,
+   "toxicHitCount": 3,
+   "publicProjectCount": 2,
+   "finalRiskScore": 0.561
+  },
+  "exposure": {
+   "globalAdmins": [],
+   "globalAdminCount": 1,
+   "projectAdmins": {},
+   "publicProjects": [
+    "AAA",
+    "BBB"
+   ],
+   "externalElevatedUserCount": 0
+  },
+  "toxicFindings": [
+   {
+    "ruleId": "R_ADMIN_DENSITY",
+    "severity": "HIGH",
+    "finding": "1 global admins (11.1% of users)",
+    "affectedCount": 1
+   },
+   {
+    "ruleId": "R_EXTERNAL_ELEVATED",
+    "severity": "HIGH",
+    "finding": "2 external users detected alongside 2 public projects",
+    "affectedCount": 2
+   },
+   {
+    "ruleId": "R_PUBLIC_PROJECTS",
+    "severity": "MEDIUM",
+    "finding": "2 public projects detected",
+    "affected": [
+     "AAA",
+     "BBB"
+    ]
+   }
+  ],
+  "data": {
+   "phase1AccessScan": true,
+   "riskModel": {
+    "adminDensity": 0.111,
+    "externalExposureScore": 0.3,
+    "toxicHitCount": 3,
+    "publicProjectCount": 2,
+    "finalRiskScore": 0.561
+   },
+   "totals": {
+    "totalUsers": 9,
+    "activeUsers": 8,
+    "externalUsers": 2
+   },
+   "canonicalHash": "4f38f5f3002d544dba544bb78ae49ed5856c0f4af55c053ff6204c2cd20cdd6b"
+  }
+ },
+ "ft:snapshot:index:v1": {
+  "schemaVersion": 1,
+  "entries": [
+   {
+    "snapshotId": "ft:snapshot:governance:1796494736356",
+    "createdAtUtc": "2026-12-05T18:18:56.356Z",
+    "canonicalHash": "4f38f5f3002d544dba544bb78ae49ed5856c0f4af55c053ff6204c2cd20cdd6b",
+    "totalUsers": 9,
+    "activeUsers": 8,
+    "customerAccounts": 2,
+    "appAccounts": 5,
+    "projects": 2,
+    "globalAdminCount": 1,
+    "findingKeys": [
+     "ANY_LOGGED_IN_BROWSE:AAA",
+     "ANY_LOGGED_IN_BROWSE:BBB",
+     "DIRECT_USER_GRANTS:AAA",
+     "DIRECT_USER_GRANTS:BBB",
+     "PUBLIC_PROJECT_ACCESS:AAA",
+     "PUBLIC_PROJECT_ACCESS:BBB"
+    ],
+    "grantsStatus": "EVALUATED"
+   }
+  ]
+ },
+ "ft:snapshot:latest:governance": {
+  "snapshotId": "ft:snapshot:governance:1796494736356",
+  "snapshotKind": "GOVERNANCE",
+  "origin": "ON_DEMAND",
+  "initiator": "user",
+  "createdAtUtc": "2026-12-05T18:18:56.356Z",
+  "exportEligible": true,
+  "canonicalHash": "4f38f5f3002d544dba544bb78ae49ed5856c0f4af55c053ff6204c2cd20cdd6b",
+  "immutabilityStatement": "Timestamp recorded at snapshot creation (UTC) and cannot be modified.",
+  "exportDeclaration": "This export contains governance evidence collected from a live Jira tenant.",
+  "schemaVersion": "L0",
+  "containsText": "Jira governance evidence snapshot (export for full details).",
+  "totals": {
+   "totalUsers": 9,
+   "activeUsers": 8,
+   "externalUsers": 2
+  },
+  "riskModel": {
+   "adminDensity": 0.111,
+   "externalExposureScore": 0.3,
+   "toxicHitCount": 3,
+   "publicProjectCount": 2,
+   "finalRiskScore": 0.561
+  },
+  "exposure": {
+   "globalAdmins": [],
+   "globalAdminCount": 1,
+   "projectAdmins": {},
+   "publicProjects": [
+    "AAA",
+    "BBB"
+   ],
+   "externalElevatedUserCount": 0
+  },
+  "toxicFindings": [
+   {
+    "ruleId": "R_ADMIN_DENSITY",
+    "severity": "HIGH",
+    "finding": "1 global admins (11.1% of users)",
+    "affectedCount": 1
+   },
+   {
+    "ruleId": "R_EXTERNAL_ELEVATED",
+    "severity": "HIGH",
+    "finding": "2 external users detected alongside 2 public projects",
+    "affectedCount": 2
+   },
+   {
+    "ruleId": "R_PUBLIC_PROJECTS",
+    "severity": "MEDIUM",
+    "finding": "2 public projects detected",
+    "affected": [
+     "AAA",
+     "BBB"
+    ]
+   }
+  ],
+  "data": {
+   "phase1AccessScan": true,
+   "riskModel": {
+    "adminDensity": 0.111,
+    "externalExposureScore": 0.3,
+    "toxicHitCount": 3,
+    "publicProjectCount": 2,
+    "finalRiskScore": 0.561
+   },
+   "totals": {
+    "totalUsers": 9,
+    "activeUsers": 8,
+    "externalUsers": 2
+   },
+   "canonicalHash": "4f38f5f3002d544dba544bb78ae49ed5856c0f4af55c053ff6204c2cd20cdd6b"
+  }
+ }
+}

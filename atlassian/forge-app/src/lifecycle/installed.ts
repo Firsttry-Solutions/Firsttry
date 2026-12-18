@@ -30,6 +30,7 @@
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
 import { seedFirstSnapshotIfMissingOrRepair } from "./seedSnapshot";
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Backward compatibility alias
@@ -52,12 +53,12 @@ export async function seedFirstSnapshotIfMissing() {
  * Result: Dashboard gadget will render AVAILABLE on first load
  * (ft_getDashboardState_v1 will find snapshot + return okEnvelope)
  */
-export const handler = async (event: any) => {
+export const handler = async (_event: any) => {
   const startTs = new Date().toISOString();
   
   console.log(JSON.stringify({
     marker: "[FT_INSTALLED_TRIGGER_START]",
-    trigger: event?.trigger || "avi:forge:installed:app",
+    trigger: "avi:forge:installed:app",
     ts: startTs,
     buildSha: BACKEND_BUILD_SHA,
     releaseVersion: FT_RELEASE_VERSION
@@ -79,19 +80,18 @@ export const handler = async (event: any) => {
     
     return result;
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
     
     console.log(JSON.stringify({
       marker: "[FT_INSTALLED_TRIGGER_END]",
       action: "FAILED",
       ran: false,
       ts: new Date().toISOString(),
-      error: errorMsg,
+      error: errorFields(err).errorClass,
       buildSha: BACKEND_BUILD_SHA,
       releaseVersion: FT_RELEASE_VERSION
     }));
     
-    console.error("[FT_INSTALLED] Fatal error during install handler:", errorMsg);
+    console.error("[FT_INSTALLED] Fatal error during install handler:", errorFields(err).errorClass);
     throw err;
   }
 };

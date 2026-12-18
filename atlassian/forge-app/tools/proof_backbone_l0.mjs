@@ -16,7 +16,8 @@ const contractPath = join(__dirname, "../src/backbone/contract.ts");
 const contractContent = fs.readFileSync(contractPath, "utf-8");
 
 // Verify contract doesn't contain forbidden runtime strings
-const forbidden = ["UNKNOWN", "INITIALIZING", "NOT_AVAILABLE"];
+// INITIALIZING is a genuine first-run state (owner decision); UNKNOWN and NOT_AVAILABLE remain forbidden.
+const forbidden = ["UNKNOWN", "NOT_AVAILABLE"];
 let hasError = false;
 
 for (const term of forbidden) {
@@ -62,7 +63,7 @@ for (const file of backboneFiles) {
 
 // Manifest wiring is verified against the CURRENT product contract by tools/verify_backbone_contract.mjs
 // (handler resolution, no webtrigger, scheduler WIRED or NOT_WIRED with NOT_CONFIGURED supported).
-// ftBackboneScheduled/ftRunNow were removed from the manifest in 06737ccb (ccfb31790 on main); this script only reports
+// ftBackboneScheduled/ftRunNow were removed from the manifest in 06737ccb; this script only reports
 // whether they are present and no longer fails on their absence.
 const manifestPath = join(__dirname, "../manifest.yml");
 const manifestContent = fs.readFileSync(manifestPath, "utf-8");

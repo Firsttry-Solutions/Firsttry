@@ -1,0 +1,36 @@
+{
+  "schema": "firsttry.variant_overlay/1",
+  "variant": "ops-composed",
+  "wires": [
+    "deps.writeCreateTask",
+    "deps.writeRestore",
+    "deps.opsJourney",
+    "deps.opsRestore",
+    "deps.opsAccess",
+    "deps.opsDeploy",
+    "deps.opsDeployImport",
+    "deps.opsRecert",
+    "deps.opsLicence",
+    "deps.opsBackup",
+    "pump scheduledBackup"
+  ],
+  "shims": [
+    {
+      "from": "variants/ops-composed/overlay/deps.overlay.ts",
+      "to": "src/infra/enterprise/deps.ts",
+      "keepOriginalAs": "src/infra/enterprise/deps.base.ts"
+    }
+  ],
+  "patches": [
+    {
+      "file": "src/enterprise/scheduled.ts",
+      "find": "import { forgeAlertSecretPort } from '../infra/enterprise/alertSecrets';",
+      "replace": "import { forgeAlertSecretPort } from '../infra/enterprise/alertSecrets';\nimport { scheduledBackupPortFor } from '../../variants/ops-composed/scheduledBackupForge';"
+    },
+    {
+      "file": "src/enterprise/scheduled.ts",
+      "find": "return runPumpMaintenance({ alerting: {",
+      "replace": "const scheduledBackup = scheduledBackupPortFor({ kv: ports.kv, env: forgeEnvironment, nowMs: () => ports.clock.nowMs(), tenantId: auditTenant, audit: auditStore as never, secrets: forgeSecretPort(fencedKvs(kvs) as any), random: { bytes: (n: number) => Uint8Array.from(randomBytes(n)) }, entitlement });\n  return runPumpMaintenance({ ...(scheduledBackup ? { scheduledBackup } : {}), alerting: {"
+    }
+  ]
+}

@@ -32,6 +32,7 @@ const { route } = require('@forge/api') as typeof import('@forge/api');
 import type { ConfigInventory } from '../models';
 import { canonicalizeValue } from '../canonicalize';
 import { failClosed } from '../../shared/failClosed';
+import { errorFields } from '../../shared/safeLog';
 
 interface GlobalPermission {
   id: string;
@@ -161,7 +162,7 @@ export async function buildConfigInventory(
 
     return inventory;
   } catch (error) {
-    console.error('[InventoryEngine] Error building config inventory:', error);
+    console.error('[InventoryEngine] Error building config inventory:', errorFields(error));
     throw error;
   }
 }

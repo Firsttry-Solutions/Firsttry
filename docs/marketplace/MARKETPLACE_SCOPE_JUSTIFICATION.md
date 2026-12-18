@@ -1,5 +1,7 @@
 # Scope Justification
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 **Version:** 1.0  
 **Last Updated:** 2024-01-01
 
@@ -213,9 +215,9 @@ Users can revoke access by:
 ### 12.2 Automatic Cleanup
 
 Upon uninstall:
-- All storage cleared
+- The app's hosted storage is soft-deleted by the Forge platform and destroyed after Atlassian's documented retention period
 - No residual permissions
-- Complete removal from Jira
+- The app is removed from Jira
 
 ## 13. Security Considerations
 

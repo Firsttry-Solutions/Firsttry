@@ -16,6 +16,7 @@ import { StatusSnapshot, generateSnapshotId } from "./statusSnapshot";
 import { getStatusSnapshot, putStatusSnapshot, createNoSchedulerSnapshot } from "./statusStorage";
 import { appendRunEntry, type RunLedgerEntry } from "./runLedger";
 import { applyHealthComputation, computeFreshness } from "./computeStatus";
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 export async function runCollection(params: {
   tenantKey: string;
@@ -67,7 +68,7 @@ export async function runCollection(params: {
       // For now, mark as successful (will be wired once we know the evidence collector)
       collectionSuccess = true;
     } catch (err) {
-      console.error(`[runCollection] Evidence collection failed for ${params.tenantKey}:`, err);
+      console.error(`[runCollection] Evidence collection failed for ${tenantRef(params.tenantKey)}:`, errorFields(err));
       collectionError = {
         code: "COLLECTION_ERROR",
         message: String(err),
@@ -127,7 +128,7 @@ export async function runCollection(params: {
     console.log(
       JSON.stringify({
         action: "runCollection",
-        tenantKey: params.tenantKey,
+        tenantRef: tenantRef(params.tenantKey),
         mode: params.mode,
         success: collectionSuccess,
         snapshotId: snapshot.snapshotId,
@@ -140,7 +141,7 @@ export async function runCollection(params: {
     return snapshot;
   } catch (err) {
     // Fail-closed: ensure we still write some snapshot
-    console.error(`[runCollection] Critical error for ${params.tenantKey}:`, err);
+    console.error(`[runCollection] Critical error for ${tenantRef(params.tenantKey)}:`, errorFields(err));
 
     let snapshot = (await getStatusSnapshot(params.tenantKey)) || createNoSchedulerSnapshot(params.tenantKey);
 
@@ -157,7 +158,7 @@ export async function runCollection(params: {
     try {
       await putStatusSnapshot(snapshot);
     } catch (writeErr) {
-      console.error(`[runCollection] Failed to write snapshot after error:`, writeErr);
+      console.error(`[runCollection] Failed to write snapshot after error:`, errorFields(writeErr));
     }
 
     throw err;

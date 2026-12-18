@@ -270,8 +270,8 @@ function computeObjectDiffs(
     const stateB = mapB.get(key) || null;
 
     let changeType: ChangeType;
-    let beforeState = stateA;
-    let afterState = stateB;
+    const beforeState = stateA;
+    const afterState = stateB;
 
     if (!stateA && stateB) {
       changeType = ChangeType.ADDED;

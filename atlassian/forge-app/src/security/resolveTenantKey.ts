@@ -7,11 +7,13 @@
  * RULES:
  * - Deterministic per Jira site/installation (stable across page loads)
  * - Fails closed if required identity missing
- * - Returns both raw tenantKey and tenantKeyHash (privacy-safe for logs)
+ * - Returns both raw tenantKey and tenantKeyHash (an UNKEYED 12-hex SHA-256 prefix: a response/proof field only; LMR-01: logs use tenantRef() from shared/safeLog, a keyed pseudonym)
  * - NOT dependent on viewer/user account identity
  */
 
 import * as crypto from 'crypto';
+import { isValidTenantToken } from '../core/tenant_identity';
+import { errorFields } from '../shared/safeLog';
 
 export type TenantKeyInfo = {
   tenantKey: string;
@@ -38,22 +40,22 @@ export function resolveTenantKey(context: any): TenantKeyInfo {
   let source: string = 'UNKNOWN';
 
   // Priority 1: installationId
-  if (context.installationId && typeof context.installationId === 'string') {
-    tenantKey = context.installationId;
+  if (isValidTenantToken(context.installationId)) {
+    tenantKey = context.installationId.trim();
     source = 'installationId';
   }
   // Priority 2: cloudId
-  else if (context.cloudId && typeof context.cloudId === 'string') {
-    tenantKey = context.cloudId;
+  else if (isValidTenantToken(context.cloudId)) {
+    tenantKey = context.cloudId.trim();
     source = 'cloudId';
   }
   // Priority 3: siteUrl or hostUrl
-  else if (context.siteUrl && typeof context.siteUrl === 'string') {
-    tenantKey = context.siteUrl;
+  else if (isValidTenantToken(context.siteUrl)) {
+    tenantKey = context.siteUrl.trim();
     source = 'siteUrl';
   }
-  else if (context.hostUrl && typeof context.hostUrl === 'string') {
-    tenantKey = context.hostUrl;
+  else if (isValidTenantToken(context.hostUrl)) {
+    tenantKey = context.hostUrl.trim();
     source = 'hostUrl';
   }
 
@@ -77,11 +79,20 @@ export function resolveTenantKey(context: any): TenantKeyInfo {
  * Wrapper for safe calling (returns null on error instead of throwing).
  * Use this when you want to handle errors gracefully without throwing.
  */
-export function resolveTenantKeyOrNull(context: any): TenantKeyInfo | null {
+export type TenantKeyOutcome = { ok: true; key: TenantKeyInfo } | { ok: false; code: string };
+
+/** Structured form: a resolution failure is a typed `{ ok: false, code }` (the error class), never a bare null. */
+export function resolveTenantKeyOutcome(context: any): TenantKeyOutcome {
   try {
-    return resolveTenantKey(context);
+    return { ok: true, key: resolveTenantKey(context) };
   } catch (err) {
-    console.error('[resolveTenantKey] Error:', err instanceof Error ? err.message : String(err));
-    return null;
+    const ef = errorFields(err); const code = ef.errorCode || ef.errorClass || 'TENANT_KEY_UNRESOLVED';
+    console.error('[resolveTenantKey] Error:', code);
+    return { ok: false, code };
   }
+}
+
+export function resolveTenantKeyOrNull(context: any): TenantKeyInfo | null {
+  const o = resolveTenantKeyOutcome(context);
+  return o.ok ? o.key : null;
 }

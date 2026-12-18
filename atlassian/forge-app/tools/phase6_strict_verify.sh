@@ -257,7 +257,7 @@ done < "$RUN_DIR/25_git_status_postbuild.txt"
 echo "✓ Post-build dirty files within whitelist" | tee "$RUN_DIR/25_whitelist_ok.txt"
 
 # === STEP 10: Cleanup (revert generated, don't delete) ===
-cd /workspaces/Firsttry
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 git checkout -- atlassian/forge-app/src/gadget-ui/src/ui_build_meta.ts || true
 rm -rf atlassian/forge-app/src/gadget-ui/dist || true
 

@@ -2,6 +2,7 @@
 
 import { runCanonicalSelfTest } from "../canonicalJson.selftest";
 import { generatePhase4FullProofBundle } from "./phase4Bundle";
+import { errorFields } from '../../shared/safeLog';
 
 async function main() {
   runCanonicalSelfTest(); // fail-closed
@@ -10,6 +11,6 @@ async function main() {
 
 main().catch((e) => {
   console.error("FT_PROOF:PHASE4_FULL_BUNDLE_FAIL");
-  console.error(e?.stack || String(e));
+  console.error(errorFields(e).errorClass || errorFields(e).errorClass);
   process.exit(1);
 });

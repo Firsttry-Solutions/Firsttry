@@ -19,14 +19,14 @@ FT_PROOF_DEPLOY_RESET_AWARE_v1
 ## FirstTry platform responsibilities
 
 - Generate deterministic, canonical governance snapshots
-- Provide SHA-256 public hashes for independent verification
+- Provide SHA-256 public hashes that a third party can recompute (integrity and internal consistency; not authenticity)
 - Record schedule run outcomes (success, skipped, failed) in storage
 - Disclose deploy-offset behavior and missed-run signals in evidence exports
 - Fail-closed on export when review state is incomplete
 
 ## Hashing model
 
-- **publicHash** = SHA-256(canonicalPayload) — externally verifiable by any party
+- **publicHash** = SHA-256(canonicalPayload) — recomputable by any party; shows consistency, not who produced the payload
 - **tenantTag** = HMAC-SHA256(tenantSecret, publicHash) — optional defense-in-depth; not externally verifiable without the tenant secret
 - The external verifier warns (does not fail) when tenantTag is present but cannot be verified
 
@@ -35,5 +35,5 @@ FT_PROOF_DEPLOY_RESET_AWARE_v1
 All exported evidence packs include:
 - Schema version identifier
 - Canonical serializer output (deterministic, sorted keys)
-- SHA-256 hash chain for ledger blocks
+- SHA-256 chain over snapshot digests, stored in the same Forge storage as the data (integrity and ordering only; not independent tamper evidence; no signature in any released version)
 - Verification script for auditor replay

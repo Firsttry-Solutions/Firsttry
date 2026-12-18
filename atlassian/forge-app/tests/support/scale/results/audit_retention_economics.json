@@ -1,0 +1,109 @@
+{
+ "evidenceClass": "LOCAL_HARNESS",
+ "note": "event rates are ASSUMPTION (see MODEL); per-event costs are measured with the real audit store over the harness store; not hosted, not customer data",
+ "model": {
+  "cycleDays": 90,
+  "mandatoryPerFinding": 4,
+  "exceptionEventsPerFinding": 0.5,
+  "campaignSetupEvents": 5,
+  "itemsPerAssignEvent": 25,
+  "systemEventsPerDay": 3,
+  "adminAndDelegationPerDay": 1,
+  "reviewWindowDays": 14
+ },
+ "measured": {
+  "bytesPerEvent": 588,
+  "append": {
+   "reads": 2,
+   "writes": 3
+  },
+  "mandatory": {
+   "reads": 2,
+   "writes": 4,
+   "deletes": 1
+  },
+  "trim": {
+   "events": 102,
+   "reads": 113,
+   "listQueries": 1,
+   "writes": 6,
+   "deletes": 306
+  },
+  "idle": {
+   "reads": 1,
+   "listQueries": 1,
+   "writes": 0,
+   "deletes": 0
+  }
+ },
+ "sizes": [
+  {
+   "size": "small",
+   "findings": 6,
+   "eventsPerDay": 4.4,
+   "peakWeekEventsPerDay": 1.9,
+   "capReachedInDaysAtPeak": 2592.6,
+   "defaultEffectiveDays": 364,
+   "defaultLimit": "TTL",
+   "maxSettingsEffectiveDays": 364,
+   "minSettingsEffectiveDays": 30,
+   "retainedEventsDefault": 1587,
+   "storedKBDefault": 911,
+   "kvsWritesPerDay": 15.3,
+   "kvsReadsPerDay": 13.1,
+   "trimDeletesPerDay": 0,
+   "shorterThan365": true
+  },
+  {
+   "size": "medium",
+   "findings": 57,
+   "eventsPerDay": 6.9,
+   "peakWeekEventsPerDay": 18.3,
+   "capReachedInDaysAtPeak": 272.9,
+   "defaultEffectiveDays": 364,
+   "defaultLimit": "TTL",
+   "maxSettingsEffectiveDays": 364,
+   "minSettingsEffectiveDays": 30,
+   "retainedEventsDefault": 2523,
+   "storedKBDefault": 1449,
+   "kvsWritesPerDay": 24.3,
+   "kvsReadsPerDay": 20.8,
+   "trimDeletesPerDay": 0,
+   "shorterThan365": true
+  },
+  {
+   "size": "large",
+   "findings": 570,
+   "eventsPerDay": 32.8,
+   "peakWeekEventsPerDay": 183.2,
+   "capReachedInDaysAtPeak": 27.3,
+   "defaultEffectiveDays": 152.4,
+   "defaultLimit": "CAP",
+   "maxSettingsEffectiveDays": 364,
+   "minSettingsEffectiveDays": 30,
+   "retainedEventsDefault": 5000,
+   "storedKBDefault": 2871,
+   "kvsWritesPerDay": 114.8,
+   "kvsReadsPerDay": 98.4,
+   "trimDeletesPerDay": 98.4,
+   "shorterThan365": true
+  },
+  {
+   "size": "xl",
+   "findings": 1900,
+   "eventsPerDay": 99.9,
+   "peakWeekEventsPerDay": 610.7,
+   "capReachedInDaysAtPeak": 8.2,
+   "defaultEffectiveDays": 50.1,
+   "defaultLimit": "CAP",
+   "maxSettingsEffectiveDays": 200.2,
+   "minSettingsEffectiveDays": 10,
+   "retainedEventsDefault": 5000,
+   "storedKBDefault": 2871,
+   "kvsWritesPerDay": 349.7,
+   "kvsReadsPerDay": 299.7,
+   "trimDeletesPerDay": 299.7,
+   "shorterThan365": true
+  }
+ ]
+}

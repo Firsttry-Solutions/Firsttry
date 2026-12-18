@@ -150,7 +150,9 @@ describe("CI ENFORCEMENT: Resolver No-Throw + Trace ID Contract", () => {
       expect(logObj.trace_id_stable).toBe("abc123def456abc1");
       expect(logObj.trace_id_instance).toBe("xyz789uvw012xyz7");
       expect(logObj.error_code).toBe("STORAGE_ERROR");
-      expect(logObj.message).toBe("Database connection failed");
+      // LMR-01: the free-text message is never logged (it can carry tenant keys, e-mail addresses or user input); the stable error_code classifies it.
+      expect(logObj.message).toBeUndefined();
+      expect(logLine).not.toContain("Database connection failed");
       expect(logObj.resolver).toBe("refreshNow");
 
       consoleErrorSpy.mockRestore();

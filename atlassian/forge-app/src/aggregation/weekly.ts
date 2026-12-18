@@ -25,6 +25,7 @@ try {
 
 import { index_weekly_aggregate, get_daily_aggregates_for_day } from '../storage_index';
 import { canonicalize } from '../canonicalize';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Weekly aggregate schema
@@ -258,7 +259,7 @@ export async function recompute_week(
 
       return aggregate;
     } catch (err) {
-      console.error('[recompute_week] Error:', err);
+      console.error('[recompute_week] Error:', errorFields(err));
       throw err;
     }
 }

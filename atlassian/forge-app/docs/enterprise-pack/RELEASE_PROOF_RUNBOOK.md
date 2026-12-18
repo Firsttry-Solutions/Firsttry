@@ -1,6 +1,6 @@
 # Release Proof Runbook
 
-Non-bypassable operator flow for producing tamper-evident release proof that the FirstTry dashboard loads and renders correctly in production Jira.
+Non-bypassable operator flow for producing release proof with SHA-256 sums (internal consistency only; not independently authenticated) that the FirstTry dashboard loads and renders correctly in production Jira.
 
 ## Purpose
 
@@ -8,7 +8,7 @@ Non-bypassable operator flow for producing tamper-evident release proof that the
 - Forces `FT_UI_SMOKE=1` (cannot be disabled by the operator)
 - Rejects any `FT_E2E_ISSUE_URL` that is not on `firsttry.atlassian.net`
 - Runs the full `npm run proof` gate (all 259+ Vitest tests + Playwright UI smoke)
-- Writes a tamper-evident evidence directory with SHA-256 sums
+- Writes an evidence directory with SHA-256 sums (these show file consistency against the sums file; they do not authenticate who produced them)
 
 ## One-time setup: save operator session
 

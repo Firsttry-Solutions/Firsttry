@@ -1,0 +1,12 @@
+# DRAFT of /.well-known/security.txt (RFC 9116). NOT PUBLISHED. Not served by any pipeline in this repository.
+# Why: GitHub project pages cannot serve /.well-known/ at the host root, and opsiq.solutions is a separate Vercel project
+# outside this repository. The owner must publish this file there (or on a domain the owner controls) after verifying the
+# contact. The pages publication gates deliberately forbid publishing security.txt text until a monitored channel exists.
+# Remove these comment lines only when publishing.
+
+Contact: mailto:contact.us@opsiq.solutions
+# Contact: tel:OWNER-TO-FILL   (optional; only if the owner supplies a number. Atlassian requires phone on the Marketplace security contact, not here.)
+Expires: 2027-06-09T00:00:00.000Z
+Preferred-Languages: en
+Policy: https://firsttry-solutions.github.io/Firsttry/trust/vulnerability-disclosure-policy.html
+Canonical: OWNER-TO-FILL (must be the final https URL of /.well-known/security.txt on the host that serves it)

@@ -1,22 +1,17 @@
 # Export Format and Schema
 
-Schema versioning
-- `export_schema_version`: v1
-- Stability policy: schema v1 is the initial export schema. Breaking changes will increment the major version and be documented in `CHANGELOG.md`.
+Verified against the code in this tree on 2026-11-29. The export is produced by a Jira administrator from the gadget for the stored access-review record. Earlier text that described JSON/PDF exports of a "proof-of-life report", `export_schema_version: v1` and compatibility commitments did not describe this export.
 
-Metadata fields (example)
-- `schema_version`: string (e.g. "v1")
-- `generated_at`: ISO-8601 timestamp
-- `tenant_cloudId`: string
-- `report_type`: string (e.g. "phase5_proof_of_life")
-- `report_id`: string
-- `summary`: object
+What the export is
+- A ZIP archive generated in memory and returned to the browser as a download; it is not stored by the app (a small metadata record of the export is stored).
+- The ZIP contains the stored scan record as JSON, a labelled heuristic access report and risk summary (JSON), a manifest and a schema-version file, and report/verification files whose content is under revision. Do not rely on a PDF or verification script in the ZIP as evidence until this document is updated to describe them.
 
-JSON export characteristics
-- Exports include the latest generated report and summary metadata. Exports are served as browser downloads and are not sent to third parties by default.
+What the contents show
+- The counts, the (up to 10) members of `jira-administrators`, the (up to 10) keys of projects flagged "public", and heuristic indications, as they were when the scan ran. Completeness is PARTIAL and the risk tier is UNKNOWN.
 
-PDF export characteristics
-- PDF export is a rendering of the JSON report for human consumption; PDF generation may omit certain raw fields for readability.
+What the contents do not show
+- Permission schemes, project roles, other groups, external or guest status, public exposure, any compliance control, or history.
+- Integrity values are content digests computed and stored by the app. The export is not tamper-evident or signed.
 
-Versioning and compatibility
-- Consumers should check `schema_version` in the export. Backward compatibility guarantees will be documented in `CHANGELOG.md` when schema changes occur.
+Versioning
+- The ZIP carries a schema-version file. No compatibility commitment is made by this document.

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
+import { distUnavailable } from './support/distGate.mts';
 
 /**
  * Contract: UI fatal handling must be customer-safe and must not leak raw JS errors.
@@ -107,12 +108,9 @@ describe('ui_fatal_customer_safety_contract', () => {
   // -------------------------------------------------------------------------
   // Test 6: dist bundle gate (post-build) — forbidden strings absent
   // -------------------------------------------------------------------------
-  it('dist bundle must not contain "Backend invoke failed: " as a literal customer string (post-build)', () => {
+  it('dist bundle must not contain "Backend invoke failed: " as a literal customer string (post-build)', (ctx) => {
     const distDir = path.resolve(__dirname, '../src/gadget-ui/dist');
-    if (!fs.existsSync(distDir)) {
-      console.log('[SKIP] dist not found — run after build for full coverage');
-      return;
-    }
+    if (!fs.existsSync(distDir) || !fs.readdirSync(distDir).some((f) => f.endsWith('.js'))) distUnavailable(ctx, 'dist JS bundle not built');
 
     // Check if dist is STALE (built before our source fix).
     // The source fix removes the forbidden string, so if dist still has it,
@@ -136,8 +134,7 @@ describe('ui_fatal_customer_safety_contract', () => {
         }
       }
       if (!distClean) {
-        console.log('[SKIP] dist is stale (pre-fix build). Rebuild to validate dist gate.');
-        return;
+        distUnavailable(ctx, 'dist is stale (pre-fix build); rebuild to validate the dist gate');
       }
     }
   });

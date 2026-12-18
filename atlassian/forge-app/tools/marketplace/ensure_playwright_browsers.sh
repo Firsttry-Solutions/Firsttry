@@ -65,7 +65,7 @@ echo ""
 
 echo "[2/4] Checking Playwright availability..."
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 if ! npx --no-install playwright --version >/dev/null 2>&1; then
   echo "FAIL: Playwright not available via npx --no-install"

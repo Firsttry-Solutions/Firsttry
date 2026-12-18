@@ -37,8 +37,8 @@
   position: relative;
   padding: 1rem;
   border-radius: 8px;
-  border: 2px solid #e0e0e0;
-  background: #ffffff;
+  border: 2px solid var(--ft-border);
+  background: var(--ft-surface);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: all 0.3s ease;
 
@@ -58,22 +58,22 @@
   /* Color variants */
   &.kpi-tile--green {
     border-left: 4px solid #36b37e;
-    background: linear-gradient(135deg, #ffffff 0%, #f0f9f7 100%);
+    background: linear-gradient(135deg, var(--ft-surface) 0%, #f0f9f7 100%);
   }
 
   &.kpi-tile--yellow {
     border-left: 4px solid #f5cd47;
-    background: linear-gradient(135deg, #ffffff 0%, #fef7e0 100%);
+    background: linear-gradient(135deg, var(--ft-surface) 0%, #fef7e0 100%);
   }
 
   &.kpi-tile--red {
     border-left: 4px solid #f87462;
-    background: linear-gradient(135deg, #ffffff 0%, #ffe6e6 100%);
+    background: linear-gradient(135deg, var(--ft-surface) 0%, #ffe6e6 100%);
   }
 
   &.kpi-tile--gray {
     border-left: 4px solid #626f86;
-    background: linear-gradient(135deg, #ffffff 0%, #f5f6f7 100%);
+    background: linear-gradient(135deg, var(--ft-surface) 0%, var(--ft-surface-subtle) 100%);
   }
 }
 
@@ -102,7 +102,7 @@
 
   &.badge--yellow {
     background: #f5cd47;
-    color: #172b4d;
+    color: var(--ft-text);
   }
 
   &.badge--red {
@@ -137,7 +137,7 @@
   margin: 0 0 0.5rem 0;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #626f86;
+  color: var(--ft-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -146,14 +146,14 @@
   margin: 0 0 0.5rem 0;
   font-size: 2rem;
   font-weight: bold;
-  color: #172b4d;
+  color: var(--ft-text);
   line-height: 1.2;
 }
 
 .kpi-tile__secondary {
   margin: 0;
   font-size: 0.75rem;
-  color: #626f86;
+  color: var(--ft-text-muted);
   font-style: italic;
 }
 
@@ -185,9 +185,9 @@
   border-radius: 8px;
   background: linear-gradient(
     90deg,
-    #f5f6f7 25%,
+    var(--ft-surface-subtle) 25%,
     #e6e9ed 50%,
-    #f5f6f7 75%
+    var(--ft-surface-subtle) 75%
   );
   background-size: 200% 100%;
   animation: loading 1.5s infinite;
@@ -206,8 +206,8 @@
 .kpi-tiles-empty {
   padding: 2rem;
   text-align: center;
-  color: #626f86;
+  color: var(--ft-text-muted);
   font-style: italic;
-  background: #f5f6f7;
+  background: var(--ft-surface-subtle);
   border-radius: 8px;
 }

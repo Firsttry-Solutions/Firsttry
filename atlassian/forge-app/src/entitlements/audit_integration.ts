@@ -1,3 +1,4 @@
+import { errorFields } from '../shared/safeLog';
 /**
  * P7 STEP 5: Audit & Metrics Integration
  *
@@ -67,7 +68,7 @@ export function emitEntitlementAuditEvent(event: EntitlementAuditEvent): boolean
     return true;
   } catch (error) {
     // Fail-open: audit failure should not prevent business operation
-    console.error('[P7 Audit] Failed to emit entitlement event:', error);
+    console.error('[P7 Audit] Failed to emit entitlement event:', errorFields(error));
     return false;
   }
 }
@@ -86,7 +87,7 @@ export function recordEntitlementMetricEvent(event: EntitlementMetricEvent): boo
     return true;
   } catch (error) {
     // Fail-open: metric failure should not prevent business operation
-    console.error('[P7 Metrics] Failed to record entitlement metric:', error);
+    console.error('[P7 Metrics] Failed to record entitlement metric:', errorFields(error));
     return false;
   }
 }

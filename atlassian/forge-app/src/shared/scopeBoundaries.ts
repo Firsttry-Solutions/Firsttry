@@ -36,7 +36,7 @@ export const SCOPE_BOUNDARIES_COPY = `
 
 ### Data Retention
 
-- **Snapshots**: Retained for 30 days in Forge storage (configurable retention policy per workspace).
+- **Snapshots**: Written to Forge storage and retained until deleted or the app is uninstalled (a TTL argument is passed but the storage API in use ignores it); no per-workspace retention policy is offered.
 - **Logs**: Accessible via \`forge logs\` for the current environment (typically 7-30 days depending on Forge service SLA).
 - **No Permanent External Storage**: Assessment results are never persisted outside Atlassian infrastructure.
 
@@ -91,7 +91,7 @@ export const SCOPE_BOUNDARIES_HTML = `
 
   <h3>Data Retention</h3>
   <ul>
-    <li><strong>Snapshots:</strong> Retained for 30 days in Forge storage (configurable retention policy per workspace).</li>
+    <li><strong>Snapshots:</strong> Written to Forge storage and retained until deleted or the app is uninstalled (a TTL argument is passed but the storage API in use ignores it); no per-workspace retention policy is offered.</li>
     <li><strong>Logs:</strong> Accessible via <code>forge logs</code> for the current environment (typically 7-30 days depending on Forge service SLA).</li>
     <li><strong>No Permanent External Storage:</strong> Assessment results are never persisted outside Atlassian infrastructure.</li>
   </ul>

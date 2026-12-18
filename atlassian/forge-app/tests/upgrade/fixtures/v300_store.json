@@ -1,0 +1,2026 @@
+{
+ "provenance": {
+  "label": "GENERATED_BY_REAL_V3_0_0_CODE",
+  "sourceSha": "4628a279 (production 3.0.0 approved SHA; detached checkout, src unmodified)",
+  "how": "two RUN_ACCESS_REVIEW invocations one virtual hour apart on a synthetic 50-user / 8-project tenant, through the scale harness at 8dc9ba2f (the harness version that predates platformLimits), then a stored-snapshot export and delete-all on the same store. Generator: fixtures/gen_v300_store.generator.txt",
+  "caveats": [
+   "buildShaShort/buildUtc inside the stored snapshots come from the generated build-identity files of the generating checkout, not from the production bundle",
+   "virtual clock: createdAt values are 2026-12-05T10:00Z and 11:00Z",
+   "expireAtMs is the absolute expiry the 3.0.0 code asked the (fake) platform for; tests re-base it"
+  ]
+ },
+ "records": [
+  {
+   "key": "ft:chain:v2:e:0000000000",
+   "value": {
+    "chainIndex": 0,
+    "snapshotHash": "91959ba73ca668a9222f762a5ded5167859ec8834a2871e65e4b6eb1b0c3dfcb",
+    "previousHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "chainHash": "97d3807b65cf65494371af5086da647b406590acdf333d7ffa20347a6207a5a2",
+    "appendedUtc": "2026-12-05T10:00:00.160Z",
+    "schemaVersion": "ecl.snapshot@1",
+    "ruleSetVersion": "ecl.ruleset@1",
+    "snapshotKey": "ft:snapshot:governance:1796464800120"
+   },
+   "expireAtMs": 1804240800260.7595
+  },
+  {
+   "key": "ft:chain:v2:e:0000000001",
+   "value": {
+    "chainIndex": 1,
+    "snapshotHash": "4cfe4b1f6d517f9dde6c51bde2fda13812d212b21c5fa5e6c4704c045af221b6",
+    "previousHash": "97d3807b65cf65494371af5086da647b406590acdf333d7ffa20347a6207a5a2",
+    "chainHash": "03a0cd73a220394a1ced9ce8e520a0c2b5580a1df7fdabb751336631f1bfb8c7",
+    "appendedUtc": "2026-12-05T11:00:00.521Z",
+    "schemaVersion": "ecl.snapshot@1",
+    "ruleSetVersion": "ecl.ruleset@1",
+    "snapshotKey": "ft:snapshot:governance:1796468400481"
+   },
+   "expireAtMs": 1804244400561.519
+  },
+  {
+   "key": "ft:chain:v2:head",
+   "value": {
+    "lastIndex": 1,
+    "lastHash": "03a0cd73a220394a1ced9ce8e520a0c2b5580a1df7fdabb751336631f1bfb8c7"
+   },
+   "expireAtMs": 1804244400581.519
+  },
+  {
+   "key": "ft:snapshot:governance:1796464800120",
+   "value": {
+    "schemaVersion": "1.0",
+    "buildShaShort": "a9ab218",
+    "buildUtc": "2026-12-05T10:00:00.120Z",
+    "siteId": "61eef8f68895",
+    "privilegeContext": "read-only",
+    "ruleSetVersion": "1.0",
+    "snapshotKind": "GOVERNANCE",
+    "exportEligible": true,
+    "totals": {
+     "totalUsers": 50,
+     "activeUsers": 47,
+     "externalUsers": 4
+    },
+    "exposure": {
+     "globalAdmins": [],
+     "globalAdminCount": 1,
+     "projectAdmins": {},
+     "publicProjects": [
+      "P006"
+     ],
+     "externalElevatedUserCount": 0
+    },
+    "toxicFindings": [
+     {
+      "ruleId": "R_EXTERNAL_ELEVATED",
+      "severity": "HIGH",
+      "finding": "4 external users detected alongside 1 public projects",
+      "affectedCount": 4
+     },
+     {
+      "ruleId": "R_PUBLIC_PROJECTS",
+      "severity": "MEDIUM",
+      "finding": "1 public projects detected",
+      "affected": [
+       "P006"
+      ]
+     }
+    ],
+    "riskModel": {
+     "adminDensity": 0.02,
+     "externalExposureScore": 0.3,
+     "toxicHitCount": 2,
+     "publicProjectCount": 1,
+     "finalRiskScore": 0.42
+    },
+    "userBreakdown": {
+     "atlassian": 45,
+     "customer": 4,
+     "app": 1,
+     "other": 0,
+     "inactive": 3
+    },
+    "projectInventory": [
+     {
+      "key": "P000",
+      "name": "Partner Security Service Desk",
+      "projectTypeKey": "business",
+      "style": "next-gen",
+      "isPrivate": false
+     },
+     {
+      "key": "P001",
+      "name": "Legacy Logistics Team",
+      "projectTypeKey": "business",
+      "style": "next-gen",
+      "isPrivate": false
+     },
+     {
+      "key": "P002",
+      "name": "Commercial Logistics Office",
+      "projectTypeKey": "service_desk",
+      "style": "next-gen",
+      "isPrivate": false
+     },
+     {
+      "key": "P003",
+      "name": "Customer Legal Team",
+      "projectTypeKey": "business",
+      "style": "next-gen",
+      "isPrivate": true
+     },
+     {
+      "key": "P004",
+      "name": "Legacy Research Office",
+      "projectTypeKey": "service_desk",
+      "style": "next-gen",
+      "isPrivate": true
+     },
+     {
+      "key": "P005",
+      "name": "Shared Security Service Desk",
+      "projectTypeKey": "service_desk",
+      "style": "next-gen",
+      "isPrivate": true
+     },
+     {
+      "key": "P006",
+      "name": "Strategic Analytics Hub",
+      "projectTypeKey": "software",
+      "style": "next-gen",
+      "isPrivate": false
+     },
+     {
+      "key": "P007",
+      "name": "Core Analytics Team",
+      "projectTypeKey": "service_desk",
+      "style": "next-gen",
+      "isPrivate": true
+     }
+    ],
+    "adminGroupNames": [
+     "jira-administrators"
+    ],
+    "accessGrants": {
+     "status": "EVALUATED",
+     "reason": null,
+     "schemesRead": 14,
+     "projectsEvaluated": 8,
+     "projectsFailed": 0,
+     "jiraCalls": 49,
+     "projects": [
+      {
+       "key": "P000",
+       "name": "Partner Security Service Desk",
+       "style": "next-gen",
+       "schemeId": "10000",
+       "schemeName": "Core Service Desk Permission Scheme 0",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "legal-team-contributors-37",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "product-discovery-jsm-demo-1",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 11,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "legal-team-contributors-37",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P001",
+       "name": "Legacy Logistics Team",
+       "style": "next-gen",
+       "schemeId": "10001",
+       "schemeName": "Platform Hub Permission Scheme 1",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-13",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "contributors-legal-team-2",
+          "via": "direct"
+         },
+         {
+          "name": "legal-team-contributors-7",
+          "via": "role:Developers"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 10,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-13",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P002",
+       "name": "Commercial Logistics Office",
+       "style": "next-gen",
+       "schemeId": "10002",
+       "schemeName": "Commercial Office Permission Scheme 2",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-3",
+          "via": "direct"
+         },
+         {
+          "name": "confluence-finance-19",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 11,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "confluence-finance-19",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P003",
+       "name": "Customer Legal Team",
+       "style": "next-gen",
+       "schemeId": "20014",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "developers-product-discovery-4",
+          "via": "direct"
+         },
+         {
+          "name": "jsm-demo-agents-30",
+          "via": "role:Developers"
+         },
+         {
+          "name": "product-discovery-jsm-demo-51",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 1,
+        "roleUserActors": 10,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "product-discovery-jsm-demo-51",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P004",
+       "name": "Legacy Research Office",
+       "style": "next-gen",
+       "schemeId": "20017",
+       "schemeName": "Regional Engineering Permission Scheme 4 (any logged in user)",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": true,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "confluence-finance-9",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "reviewers-site-5",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 11,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "confluence-finance-9",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P005",
+       "name": "Shared Security Service Desk",
+       "style": "next-gen",
+       "schemeId": "20021",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": true,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-23",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "developers-product-discovery-34",
+          "via": "role:Developers"
+         },
+         {
+          "name": "finance-reviewers-6",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 10,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-23",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P006",
+       "name": "Strategic Analytics Hub",
+       "style": "next-gen",
+       "schemeId": "20024",
+       "schemeName": "Shared Service Desk Permission Scheme 6 (open to anyone)",
+       "browse": {
+        "anyone": true,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "finance-reviewers-56",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "legal-team-contributors-7",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 11,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "finance-reviewers-56",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P007",
+       "name": "Core Analytics Team",
+       "style": "next-gen",
+       "schemeId": "10007",
+       "schemeName": "Customer Hub Permission Scheme 7",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "confluence-finance-29",
+          "via": "role:Developers"
+         },
+         {
+          "name": "developers-product-discovery-24",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "site-confluence-8",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 10,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "developers-product-discovery-24",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      }
+     ],
+     "groupProjectAccess": [
+      {
+       "group": "agents-developers-13",
+       "projectKey": "P001",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Platform Hub Permission Scheme 1"
+      },
+      {
+       "group": "agents-developers-13",
+       "projectKey": "P001",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Platform Hub Permission Scheme 1"
+      },
+      {
+       "group": "agents-developers-23",
+       "projectKey": "P005",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)"
+      },
+      {
+       "group": "agents-developers-23",
+       "projectKey": "P005",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)"
+      },
+      {
+       "group": "agents-developers-3",
+       "projectKey": "P002",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Commercial Office Permission Scheme 2"
+      },
+      {
+       "group": "confluence-finance-19",
+       "projectKey": "P002",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Commercial Office Permission Scheme 2"
+      },
+      {
+       "group": "confluence-finance-19",
+       "projectKey": "P002",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Commercial Office Permission Scheme 2"
+      },
+      {
+       "group": "confluence-finance-29",
+       "projectKey": "P007",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Developers",
+       "schemeName": "Customer Hub Permission Scheme 7"
+      },
+      {
+       "group": "confluence-finance-9",
+       "projectKey": "P004",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Regional Engineering Permission Scheme 4 (any logged in user)"
+      },
+      {
+       "group": "confluence-finance-9",
+       "projectKey": "P004",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Regional Engineering Permission Scheme 4 (any logged in user)"
+      },
+      {
+       "group": "contributors-legal-team-2",
+       "projectKey": "P001",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Platform Hub Permission Scheme 1"
+      },
+      {
+       "group": "developers-product-discovery-24",
+       "projectKey": "P007",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Customer Hub Permission Scheme 7"
+      },
+      {
+       "group": "developers-product-discovery-24",
+       "projectKey": "P007",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Customer Hub Permission Scheme 7"
+      },
+      {
+       "group": "developers-product-discovery-34",
+       "projectKey": "P005",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Developers",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)"
+      },
+      {
+       "group": "developers-product-discovery-4",
+       "projectKey": "P003",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)"
+      },
+      {
+       "group": "finance-reviewers-56",
+       "projectKey": "P006",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Shared Service Desk Permission Scheme 6 (open to anyone)"
+      },
+      {
+       "group": "finance-reviewers-56",
+       "projectKey": "P006",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Shared Service Desk Permission Scheme 6 (open to anyone)"
+      },
+      {
+       "group": "finance-reviewers-6",
+       "projectKey": "P005",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)"
+      },
+      {
+       "group": "jsm-demo-agents-30",
+       "projectKey": "P003",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Developers",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)"
+      },
+      {
+       "group": "legal-team-contributors-37",
+       "projectKey": "P000",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Core Service Desk Permission Scheme 0"
+      },
+      {
+       "group": "legal-team-contributors-37",
+       "projectKey": "P000",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Core Service Desk Permission Scheme 0"
+      },
+      {
+       "group": "legal-team-contributors-7",
+       "projectKey": "P001",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Developers",
+       "schemeName": "Platform Hub Permission Scheme 1"
+      },
+      {
+       "group": "legal-team-contributors-7",
+       "projectKey": "P006",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Shared Service Desk Permission Scheme 6 (open to anyone)"
+      },
+      {
+       "group": "product-discovery-jsm-demo-1",
+       "projectKey": "P000",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Core Service Desk Permission Scheme 0"
+      },
+      {
+       "group": "product-discovery-jsm-demo-51",
+       "projectKey": "P003",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)"
+      },
+      {
+       "group": "product-discovery-jsm-demo-51",
+       "projectKey": "P003",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)"
+      },
+      {
+       "group": "reviewers-site-5",
+       "projectKey": "P004",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Regional Engineering Permission Scheme 4 (any logged in user)"
+      },
+      {
+       "group": "site-confluence-8",
+       "projectKey": "P007",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Customer Hub Permission Scheme 7"
+      }
+     ],
+     "findings": [
+      {
+       "id": "ANY_LOGGED_IN_BROWSE",
+       "type": "ANY_LOGGED_IN_BROWSE",
+       "severity": "MEDIUM",
+       "title": "Projects any signed-in user can browse",
+       "detected": "2 project(s) grant Browse Projects to every user with access to the product (application-role holder without a specific role).",
+       "appliesTo": [
+        "P004",
+        "P005"
+       ],
+       "why": "The permission scheme contains a Browse Projects grant for an application role with no specific role key (shown in Jira as \"Any logged in user\").",
+       "evidence": [
+        "GET /rest/api/3/permissionscheme?expand=all"
+       ],
+       "limitations": [
+        "Customer and portal accounts are not necessarily covered by this grant."
+       ],
+       "investigate": "Jira settings > Issues > Permission schemes: confirm that every licensed user should see these projects."
+      },
+      {
+       "id": "DIRECT_USER_GRANTS",
+       "type": "DIRECT_USER_GRANTS",
+       "severity": "LOW",
+       "title": "Permissions granted to individual users",
+       "detected": "1 project(s) have Browse or Administer permission granted directly to individual users (not through a group or role).",
+       "appliesTo": [
+        "P003"
+       ],
+       "why": "The permission scheme contains grants with holder type \"user\".",
+       "evidence": [
+        "GET /rest/api/3/permissionscheme?expand=all"
+       ],
+       "limitations": [
+        "Individual users are counted, not listed, to avoid storing account identifiers."
+       ],
+       "investigate": "Jira settings > Issues > Permission schemes: replace individual grants with a group or role where possible."
+      },
+      {
+       "id": "GROUP_PROJECT_ADMINISTRATION",
+       "type": "GROUP_PROJECT_ADMINISTRATION",
+       "severity": "INFO",
+       "title": "Groups with project administration rights",
+       "detected": "8 group(s) hold Administer Projects on 8 project(s), directly or through a project role: agents-developers-13, agents-developers-23, confluence-finance-19, confluence-finance-9, developers-product-discovery-24, finance-reviewers-56, legal-team-contributors-37, product-discovery-jsm-demo-51.",
+       "appliesTo": [
+        "P000",
+        "P001",
+        "P002",
+        "P003",
+        "P004",
+        "P005",
+        "P006",
+        "P007"
+       ],
+       "why": "The group is a direct holder of Administer Projects or is an actor of a project role that holds it.",
+       "evidence": [
+        "GET /rest/api/3/permissionscheme?expand=all",
+        "GET /rest/api/3/project/{key}/role/{id}"
+       ],
+       "limitations": [
+        "Nested groups are not expanded."
+       ],
+       "investigate": "Jira project settings > People, and Jira settings > User management > Groups: confirm each group is expected to administer these projects."
+      },
+      {
+       "id": "PUBLIC_PROJECT_ACCESS",
+       "type": "PUBLIC_PROJECT_ACCESS",
+       "severity": "HIGH",
+       "title": "Projects open to anonymous users",
+       "detected": "1 project(s) use a permission scheme that grants Browse Projects to \"Anyone\" (anonymous).",
+       "appliesTo": [
+        "P006"
+       ],
+       "why": "The permission scheme assigned to each project contains a Browse Projects grant with holder type \"anyone\".",
+       "evidence": [
+        "GET /rest/api/3/permissionscheme?expand=all",
+        "GET /rest/api/3/project/{key}/permissionscheme"
+       ],
+       "limitations": [
+        "Anonymous access also depends on the site-level \"Allow anonymous access\" setting, which is not read here."
+       ],
+       "investigate": "Jira settings > Issues > Permission schemes: open the scheme and review the Browse Projects grant; confirm the exposure is intended."
+      },
+      {
+       "id": "TEAM_MANAGED_INDICATIVE",
+       "type": "TEAM_MANAGED_INDICATIVE",
+       "severity": "INFO",
+       "title": "Team-managed projects: indicative only",
+       "detected": "8 team-managed project(s) were assessed from the permission scheme returned for them.",
+       "appliesTo": [
+        "P000",
+        "P001",
+        "P002",
+        "P003",
+        "P004",
+        "P005",
+        "P006",
+        "P007"
+       ],
+       "why": "Team-managed projects keep their own access settings; the API returned a simplified permission scheme for them.",
+       "evidence": [
+        "GET /rest/api/3/project/{key}/permissionscheme"
+       ],
+       "limitations": [
+        "Atlassian does not document permission-scheme data for team-managed projects."
+       ],
+       "investigate": "Open each team-managed project: Project settings > Access, and confirm its access level."
+      }
+     ],
+     "limitations": [
+      "Only grants stored in permission schemes and project roles are read. Dynamic holders (assignee, reporter, project lead, custom-field holders) depend on each issue and cannot be resolved to people.",
+      "Group membership is not expanded and nested groups are not resolved: this shows which groups hold access, not every individual who has it.",
+      "Global permissions (such as Administer Jira) are not project permissions and are reported separately by administrator-group name.",
+      "Issue-level security levels, customer-portal access and organisation-level sharing are not evaluated.",
+      "Team-managed projects returned a permission scheme on the tested site, but Atlassian does not document this for team-managed projects: treat those rows as indicative.",
+      "The result reflects what the invoking Jira administrator is allowed to read."
+     ]
+    },
+    "collection": {
+     "collectedAtUtc": "2026-12-05T10:00:00.120Z",
+     "durationMs": 117,
+     "usersPages": 2,
+     "projectsPages": 1,
+     "groupLookups": 50,
+     "jiraCalls": 102,
+     "usersComplete": true,
+     "projectsComplete": true,
+     "appVersion": "2.14.0"
+    },
+    "evaluation": {
+     "externalUsers": "EVALUATED_BY_ACCOUNT_TYPE_CUSTOMER",
+     "globalAdmins": "EVALUATED_BY_GROUP_NAME",
+     "publicProjects": "EVALUATED_BY_PERMISSION_SCHEME",
+     "permissionGrants": "EVALUATED",
+     "appAccounts": 1
+    },
+    "canonicalHash": "ee706ccfe201110b1e31cf8846bfd8586e3b748f1628675461096193e91d0962"
+   },
+   "expireAtMs": 1804240800300.7595
+  },
+  {
+   "key": "ft:snapshot:governance:1796468400481",
+   "value": {
+    "schemaVersion": "1.0",
+    "buildShaShort": "a9ab218",
+    "buildUtc": "2026-12-05T11:00:00.481Z",
+    "siteId": "61eef8f68895",
+    "privilegeContext": "read-only",
+    "ruleSetVersion": "1.0",
+    "snapshotKind": "GOVERNANCE",
+    "exportEligible": true,
+    "totals": {
+     "totalUsers": 50,
+     "activeUsers": 47,
+     "externalUsers": 4
+    },
+    "exposure": {
+     "globalAdmins": [],
+     "globalAdminCount": 1,
+     "projectAdmins": {},
+     "publicProjects": [
+      "P006"
+     ],
+     "externalElevatedUserCount": 0
+    },
+    "toxicFindings": [
+     {
+      "ruleId": "R_EXTERNAL_ELEVATED",
+      "severity": "HIGH",
+      "finding": "4 external users detected alongside 1 public projects",
+      "affectedCount": 4
+     },
+     {
+      "ruleId": "R_PUBLIC_PROJECTS",
+      "severity": "MEDIUM",
+      "finding": "1 public projects detected",
+      "affected": [
+       "P006"
+      ]
+     }
+    ],
+    "riskModel": {
+     "adminDensity": 0.02,
+     "externalExposureScore": 0.3,
+     "toxicHitCount": 2,
+     "publicProjectCount": 1,
+     "finalRiskScore": 0.42
+    },
+    "userBreakdown": {
+     "atlassian": 45,
+     "customer": 4,
+     "app": 1,
+     "other": 0,
+     "inactive": 3
+    },
+    "projectInventory": [
+     {
+      "key": "P000",
+      "name": "Partner Security Service Desk",
+      "projectTypeKey": "business",
+      "style": "next-gen",
+      "isPrivate": false
+     },
+     {
+      "key": "P001",
+      "name": "Legacy Logistics Team",
+      "projectTypeKey": "business",
+      "style": "next-gen",
+      "isPrivate": false
+     },
+     {
+      "key": "P002",
+      "name": "Commercial Logistics Office",
+      "projectTypeKey": "service_desk",
+      "style": "next-gen",
+      "isPrivate": false
+     },
+     {
+      "key": "P003",
+      "name": "Customer Legal Team",
+      "projectTypeKey": "business",
+      "style": "next-gen",
+      "isPrivate": true
+     },
+     {
+      "key": "P004",
+      "name": "Legacy Research Office",
+      "projectTypeKey": "service_desk",
+      "style": "next-gen",
+      "isPrivate": true
+     },
+     {
+      "key": "P005",
+      "name": "Shared Security Service Desk",
+      "projectTypeKey": "service_desk",
+      "style": "next-gen",
+      "isPrivate": true
+     },
+     {
+      "key": "P006",
+      "name": "Strategic Analytics Hub",
+      "projectTypeKey": "software",
+      "style": "next-gen",
+      "isPrivate": false
+     },
+     {
+      "key": "P007",
+      "name": "Core Analytics Team",
+      "projectTypeKey": "service_desk",
+      "style": "next-gen",
+      "isPrivate": true
+     }
+    ],
+    "adminGroupNames": [
+     "jira-administrators"
+    ],
+    "accessGrants": {
+     "status": "EVALUATED",
+     "reason": null,
+     "schemesRead": 14,
+     "projectsEvaluated": 8,
+     "projectsFailed": 0,
+     "jiraCalls": 49,
+     "projects": [
+      {
+       "key": "P000",
+       "name": "Partner Security Service Desk",
+       "style": "next-gen",
+       "schemeId": "10000",
+       "schemeName": "Core Service Desk Permission Scheme 0",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "legal-team-contributors-37",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "product-discovery-jsm-demo-1",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 11,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "legal-team-contributors-37",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P001",
+       "name": "Legacy Logistics Team",
+       "style": "next-gen",
+       "schemeId": "10001",
+       "schemeName": "Platform Hub Permission Scheme 1",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-13",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "contributors-legal-team-2",
+          "via": "direct"
+         },
+         {
+          "name": "legal-team-contributors-7",
+          "via": "role:Developers"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 10,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-13",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P002",
+       "name": "Commercial Logistics Office",
+       "style": "next-gen",
+       "schemeId": "10002",
+       "schemeName": "Commercial Office Permission Scheme 2",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-3",
+          "via": "direct"
+         },
+         {
+          "name": "confluence-finance-19",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 11,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "confluence-finance-19",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P003",
+       "name": "Customer Legal Team",
+       "style": "next-gen",
+       "schemeId": "20014",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "developers-product-discovery-4",
+          "via": "direct"
+         },
+         {
+          "name": "jsm-demo-agents-30",
+          "via": "role:Developers"
+         },
+         {
+          "name": "product-discovery-jsm-demo-51",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 1,
+        "roleUserActors": 10,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "product-discovery-jsm-demo-51",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P004",
+       "name": "Legacy Research Office",
+       "style": "next-gen",
+       "schemeId": "20017",
+       "schemeName": "Regional Engineering Permission Scheme 4 (any logged in user)",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": true,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "confluence-finance-9",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "reviewers-site-5",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 11,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "confluence-finance-9",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P005",
+       "name": "Shared Security Service Desk",
+       "style": "next-gen",
+       "schemeId": "20021",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": true,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-23",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "developers-product-discovery-34",
+          "via": "role:Developers"
+         },
+         {
+          "name": "finance-reviewers-6",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 10,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "agents-developers-23",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P006",
+       "name": "Strategic Analytics Hub",
+       "style": "next-gen",
+       "schemeId": "20024",
+       "schemeName": "Shared Service Desk Permission Scheme 6 (open to anyone)",
+       "browse": {
+        "anyone": true,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "finance-reviewers-56",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "legal-team-contributors-7",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 11,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "finance-reviewers-56",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      },
+      {
+       "key": "P007",
+       "name": "Core Analytics Team",
+       "style": "next-gen",
+       "schemeId": "10007",
+       "schemeName": "Customer Hub Permission Scheme 7",
+       "browse": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "confluence-finance-29",
+          "via": "role:Developers"
+         },
+         {
+          "name": "developers-product-discovery-24",
+          "via": "role:Administrators"
+         },
+         {
+          "name": "site-confluence-8",
+          "via": "direct"
+         }
+        ],
+        "roles": [
+         "Administrators",
+         "Developers",
+         "Service Desk Team",
+         "Viewers"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 10,
+        "dynamicHolders": []
+       },
+       "administer": {
+        "anyone": false,
+        "anyLoggedIn": false,
+        "applicationRoles": [],
+        "customerPortalOnly": false,
+        "groups": [
+         {
+          "name": "developers-product-discovery-24",
+          "via": "role:Administrators"
+         }
+        ],
+        "roles": [
+         "Administrators"
+        ],
+        "directUserGrants": 0,
+        "roleUserActors": 2,
+        "dynamicHolders": []
+       }
+      }
+     ],
+     "groupProjectAccess": [
+      {
+       "group": "agents-developers-13",
+       "projectKey": "P001",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Platform Hub Permission Scheme 1"
+      },
+      {
+       "group": "agents-developers-13",
+       "projectKey": "P001",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Platform Hub Permission Scheme 1"
+      },
+      {
+       "group": "agents-developers-23",
+       "projectKey": "P005",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)"
+      },
+      {
+       "group": "agents-developers-23",
+       "projectKey": "P005",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)"
+      },
+      {
+       "group": "agents-developers-3",
+       "projectKey": "P002",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Commercial Office Permission Scheme 2"
+      },
+      {
+       "group": "confluence-finance-19",
+       "projectKey": "P002",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Commercial Office Permission Scheme 2"
+      },
+      {
+       "group": "confluence-finance-19",
+       "projectKey": "P002",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Commercial Office Permission Scheme 2"
+      },
+      {
+       "group": "confluence-finance-29",
+       "projectKey": "P007",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Developers",
+       "schemeName": "Customer Hub Permission Scheme 7"
+      },
+      {
+       "group": "confluence-finance-9",
+       "projectKey": "P004",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Regional Engineering Permission Scheme 4 (any logged in user)"
+      },
+      {
+       "group": "confluence-finance-9",
+       "projectKey": "P004",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Regional Engineering Permission Scheme 4 (any logged in user)"
+      },
+      {
+       "group": "contributors-legal-team-2",
+       "projectKey": "P001",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Platform Hub Permission Scheme 1"
+      },
+      {
+       "group": "developers-product-discovery-24",
+       "projectKey": "P007",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Customer Hub Permission Scheme 7"
+      },
+      {
+       "group": "developers-product-discovery-24",
+       "projectKey": "P007",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Customer Hub Permission Scheme 7"
+      },
+      {
+       "group": "developers-product-discovery-34",
+       "projectKey": "P005",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Developers",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)"
+      },
+      {
+       "group": "developers-product-discovery-4",
+       "projectKey": "P003",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)"
+      },
+      {
+       "group": "finance-reviewers-56",
+       "projectKey": "P006",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Shared Service Desk Permission Scheme 6 (open to anyone)"
+      },
+      {
+       "group": "finance-reviewers-56",
+       "projectKey": "P006",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Shared Service Desk Permission Scheme 6 (open to anyone)"
+      },
+      {
+       "group": "finance-reviewers-6",
+       "projectKey": "P005",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Strategic Programme Permission Scheme 5 (any logged in user)"
+      },
+      {
+       "group": "jsm-demo-agents-30",
+       "projectKey": "P003",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Developers",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)"
+      },
+      {
+       "group": "legal-team-contributors-37",
+       "projectKey": "P000",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Core Service Desk Permission Scheme 0"
+      },
+      {
+       "group": "legal-team-contributors-37",
+       "projectKey": "P000",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Core Service Desk Permission Scheme 0"
+      },
+      {
+       "group": "legal-team-contributors-7",
+       "projectKey": "P001",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Developers",
+       "schemeName": "Platform Hub Permission Scheme 1"
+      },
+      {
+       "group": "legal-team-contributors-7",
+       "projectKey": "P006",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Shared Service Desk Permission Scheme 6 (open to anyone)"
+      },
+      {
+       "group": "product-discovery-jsm-demo-1",
+       "projectKey": "P000",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Core Service Desk Permission Scheme 0"
+      },
+      {
+       "group": "product-discovery-jsm-demo-51",
+       "projectKey": "P003",
+       "permission": "ADMINISTER_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)"
+      },
+      {
+       "group": "product-discovery-jsm-demo-51",
+       "projectKey": "P003",
+       "permission": "BROWSE_PROJECTS",
+       "via": "role:Administrators",
+       "schemeName": "Internal Team Permission Scheme 3 (direct users)"
+      },
+      {
+       "group": "reviewers-site-5",
+       "projectKey": "P004",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Regional Engineering Permission Scheme 4 (any logged in user)"
+      },
+      {
+       "group": "site-confluence-8",
+       "projectKey": "P007",
+       "permission": "BROWSE_PROJECTS",
+       "via": "direct",
+       "schemeName": "Customer Hub Permission Scheme 7"
+      }
+     ],
+     "findings": [
+      {
+       "id": "ANY_LOGGED_IN_BROWSE",
+       "type": "ANY_LOGGED_IN_BROWSE",
+       "severity": "MEDIUM",
+       "title": "Projects any signed-in user can browse",
+       "detected": "2 project(s) grant Browse Projects to every user with access to the product (application-role holder without a specific role).",
+       "appliesTo": [
+        "P004",
+        "P005"
+       ],
+       "why": "The permission scheme contains a Browse Projects grant for an application role with no specific role key (shown in Jira as \"Any logged in user\").",
+       "evidence": [
+        "GET /rest/api/3/permissionscheme?expand=all"
+       ],
+       "limitations": [
+        "Customer and portal accounts are not necessarily covered by this grant."
+       ],
+       "investigate": "Jira settings > Issues > Permission schemes: confirm that every licensed user should see these projects."
+      },
+      {
+       "id": "DIRECT_USER_GRANTS",
+       "type": "DIRECT_USER_GRANTS",
+       "severity": "LOW",
+       "title": "Permissions granted to individual users",
+       "detected": "1 project(s) have Browse or Administer permission granted directly to individual users (not through a group or role).",
+       "appliesTo": [
+        "P003"
+       ],
+       "why": "The permission scheme contains grants with holder type \"user\".",
+       "evidence": [
+        "GET /rest/api/3/permissionscheme?expand=all"
+       ],
+       "limitations": [
+        "Individual users are counted, not listed, to avoid storing account identifiers."
+       ],
+       "investigate": "Jira settings > Issues > Permission schemes: replace individual grants with a group or role where possible."
+      },
+      {
+       "id": "GROUP_PROJECT_ADMINISTRATION",
+       "type": "GROUP_PROJECT_ADMINISTRATION",
+       "severity": "INFO",
+       "title": "Groups with project administration rights",
+       "detected": "8 group(s) hold Administer Projects on 8 project(s), directly or through a project role: agents-developers-13, agents-developers-23, confluence-finance-19, confluence-finance-9, developers-product-discovery-24, finance-reviewers-56, legal-team-contributors-37, product-discovery-jsm-demo-51.",
+       "appliesTo": [
+        "P000",
+        "P001",
+        "P002",
+        "P003",
+        "P004",
+        "P005",
+        "P006",
+        "P007"
+       ],
+       "why": "The group is a direct holder of Administer Projects or is an actor of a project role that holds it.",
+       "evidence": [
+        "GET /rest/api/3/permissionscheme?expand=all",
+        "GET /rest/api/3/project/{key}/role/{id}"
+       ],
+       "limitations": [
+        "Nested groups are not expanded."
+       ],
+       "investigate": "Jira project settings > People, and Jira settings > User management > Groups: confirm each group is expected to administer these projects."
+      },
+      {
+       "id": "PUBLIC_PROJECT_ACCESS",
+       "type": "PUBLIC_PROJECT_ACCESS",
+       "severity": "HIGH",
+       "title": "Projects open to anonymous users",
+       "detected": "1 project(s) use a permission scheme that grants Browse Projects to \"Anyone\" (anonymous).",
+       "appliesTo": [
+        "P006"
+       ],
+       "why": "The permission scheme assigned to each project contains a Browse Projects grant with holder type \"anyone\".",
+       "evidence": [
+        "GET /rest/api/3/permissionscheme?expand=all",
+        "GET /rest/api/3/project/{key}/permissionscheme"
+       ],
+       "limitations": [
+        "Anonymous access also depends on the site-level \"Allow anonymous access\" setting, which is not read here."
+       ],
+       "investigate": "Jira settings > Issues > Permission schemes: open the scheme and review the Browse Projects grant; confirm the exposure is intended."
+      },
+      {
+       "id": "TEAM_MANAGED_INDICATIVE",
+       "type": "TEAM_MANAGED_INDICATIVE",
+       "severity": "INFO",
+       "title": "Team-managed projects: indicative only",
+       "detected": "8 team-managed project(s) were assessed from the permission scheme returned for them.",
+       "appliesTo": [
+        "P000",
+        "P001",
+        "P002",
+        "P003",
+        "P004",
+        "P005",
+        "P006",
+        "P007"
+       ],
+       "why": "Team-managed projects keep their own access settings; the API returned a simplified permission scheme for them.",
+       "evidence": [
+        "GET /rest/api/3/project/{key}/permissionscheme"
+       ],
+       "limitations": [
+        "Atlassian does not document permission-scheme data for team-managed projects."
+       ],
+       "investigate": "Open each team-managed project: Project settings > Access, and confirm its access level."
+      }
+     ],
+     "limitations": [
+      "Only grants stored in permission schemes and project roles are read. Dynamic holders (assignee, reporter, project lead, custom-field holders) depend on each issue and cannot be resolved to people.",
+      "Group membership is not expanded and nested groups are not resolved: this shows which groups hold access, not every individual who has it.",
+      "Global permissions (such as Administer Jira) are not project permissions and are reported separately by administrator-group name.",
+      "Issue-level security levels, customer-portal access and organisation-level sharing are not evaluated.",
+      "Team-managed projects returned a permission scheme on the tested site, but Atlassian does not document this for team-managed projects: treat those rows as indicative.",
+      "The result reflects what the invoking Jira administrator is allowed to read."
+     ]
+    },
+    "collection": {
+     "collectedAtUtc": "2026-12-05T11:00:00.481Z",
+     "durationMs": 118,
+     "usersPages": 2,
+     "projectsPages": 1,
+     "groupLookups": 50,
+     "jiraCalls": 102,
+     "usersComplete": true,
+     "projectsComplete": true,
+     "appVersion": "2.14.0"
+    },
+    "evaluation": {
+     "externalUsers": "EVALUATED_BY_ACCOUNT_TYPE_CUSTOMER",
+     "globalAdmins": "EVALUATED_BY_GROUP_NAME",
+     "publicProjects": "EVALUATED_BY_PERMISSION_SCHEME",
+     "permissionGrants": "EVALUATED",
+     "appAccounts": 1
+    },
+    "canonicalHash": "ac6f20d8562f5d803c8c6d9fbfc4771f0425e8283dad479e3152cfad34716e7c"
+   },
+   "expireAtMs": 1804244400601.519
+  },
+  {
+   "key": "ft:snapshot:index:v1",
+   "value": {
+    "schemaVersion": 1,
+    "entries": [
+     {
+      "snapshotId": "ft:snapshot:governance:1796468400481",
+      "createdAtUtc": "2026-12-05T11:00:00.501Z",
+      "canonicalHash": "ac6f20d8562f5d803c8c6d9fbfc4771f0425e8283dad479e3152cfad34716e7c",
+      "totalUsers": 50,
+      "activeUsers": 47,
+      "customerAccounts": 4,
+      "appAccounts": 1,
+      "projects": 8,
+      "globalAdminCount": 1,
+      "findingKeys": [
+       "ANY_LOGGED_IN_BROWSE:P004",
+       "ANY_LOGGED_IN_BROWSE:P005",
+       "DIRECT_USER_GRANTS:P003",
+       "PUBLIC_PROJECT_ACCESS:P006"
+      ],
+      "grantsStatus": "EVALUATED"
+     },
+     {
+      "snapshotId": "ft:snapshot:governance:1796464800120",
+      "createdAtUtc": "2026-12-05T10:00:00.140Z",
+      "canonicalHash": "ee706ccfe201110b1e31cf8846bfd8586e3b748f1628675461096193e91d0962",
+      "totalUsers": 50,
+      "activeUsers": 47,
+      "customerAccounts": 4,
+      "appAccounts": 1,
+      "projects": 8,
+      "globalAdminCount": 1,
+      "findingKeys": [
+       "ANY_LOGGED_IN_BROWSE:P004",
+       "ANY_LOGGED_IN_BROWSE:P005",
+       "DIRECT_USER_GRANTS:P003",
+       "PUBLIC_PROJECT_ACCESS:P006"
+      ],
+      "grantsStatus": "EVALUATED"
+     }
+    ]
+   },
+   "expireAtMs": 1804244400601.519
+  },
+  {
+   "key": "ft:snapshot:last:v1",
+   "value": {
+    "snapshotId": "ft:snapshot:governance:1796468400481",
+    "snapshotKind": "GOVERNANCE",
+    "origin": "ON_DEMAND",
+    "initiator": "user",
+    "createdAtUtc": "2026-12-05T11:00:00.501Z",
+    "exportEligible": true,
+    "canonicalHash": "ac6f20d8562f5d803c8c6d9fbfc4771f0425e8283dad479e3152cfad34716e7c",
+    "immutabilityStatement": "Timestamp recorded at snapshot creation (UTC) and cannot be modified.",
+    "exportDeclaration": "This export contains governance evidence collected from a live Jira tenant.",
+    "schemaVersion": "L0",
+    "containsText": "Jira governance evidence snapshot (export for full details).",
+    "totals": {
+     "totalUsers": 50,
+     "activeUsers": 47,
+     "externalUsers": 4
+    },
+    "riskModel": {
+     "adminDensity": 0.02,
+     "externalExposureScore": 0.3,
+     "toxicHitCount": 2,
+     "publicProjectCount": 1,
+     "finalRiskScore": 0.42
+    },
+    "exposure": {
+     "globalAdmins": [],
+     "globalAdminCount": 1,
+     "projectAdmins": {},
+     "publicProjects": [
+      "P006"
+     ],
+     "externalElevatedUserCount": 0
+    },
+    "toxicFindings": [
+     {
+      "ruleId": "R_EXTERNAL_ELEVATED",
+      "severity": "HIGH",
+      "finding": "4 external users detected alongside 1 public projects",
+      "affectedCount": 4
+     },
+     {
+      "ruleId": "R_PUBLIC_PROJECTS",
+      "severity": "MEDIUM",
+      "finding": "1 public projects detected",
+      "affected": [
+       "P006"
+      ]
+     }
+    ],
+    "data": {
+     "phase1AccessScan": true,
+     "riskModel": {
+      "adminDensity": 0.02,
+      "externalExposureScore": 0.3,
+      "toxicHitCount": 2,
+      "publicProjectCount": 1,
+      "finalRiskScore": 0.42
+     },
+     "totals": {
+      "totalUsers": 50,
+      "activeUsers": 47,
+      "externalUsers": 4
+     },
+     "canonicalHash": "ac6f20d8562f5d803c8c6d9fbfc4771f0425e8283dad479e3152cfad34716e7c"
+    }
+   },
+   "expireAtMs": 1804244400601.519
+  },
+  {
+   "key": "ft:snapshot:latest:governance",
+   "value": {
+    "snapshotId": "ft:snapshot:governance:1796468400481",
+    "snapshotKind": "GOVERNANCE",
+    "origin": "ON_DEMAND",
+    "initiator": "user",
+    "createdAtUtc": "2026-12-05T11:00:00.501Z",
+    "exportEligible": true,
+    "canonicalHash": "ac6f20d8562f5d803c8c6d9fbfc4771f0425e8283dad479e3152cfad34716e7c",
+    "immutabilityStatement": "Timestamp recorded at snapshot creation (UTC) and cannot be modified.",
+    "exportDeclaration": "This export contains governance evidence collected from a live Jira tenant.",
+    "schemaVersion": "L0",
+    "containsText": "Jira governance evidence snapshot (export for full details).",
+    "totals": {
+     "totalUsers": 50,
+     "activeUsers": 47,
+     "externalUsers": 4
+    },
+    "riskModel": {
+     "adminDensity": 0.02,
+     "externalExposureScore": 0.3,
+     "toxicHitCount": 2,
+     "publicProjectCount": 1,
+     "finalRiskScore": 0.42
+    },
+    "exposure": {
+     "globalAdmins": [],
+     "globalAdminCount": 1,
+     "projectAdmins": {},
+     "publicProjects": [
+      "P006"
+     ],
+     "externalElevatedUserCount": 0
+    },
+    "toxicFindings": [
+     {
+      "ruleId": "R_EXTERNAL_ELEVATED",
+      "severity": "HIGH",
+      "finding": "4 external users detected alongside 1 public projects",
+      "affectedCount": 4
+     },
+     {
+      "ruleId": "R_PUBLIC_PROJECTS",
+      "severity": "MEDIUM",
+      "finding": "1 public projects detected",
+      "affected": [
+       "P006"
+      ]
+     }
+    ],
+    "data": {
+     "phase1AccessScan": true,
+     "riskModel": {
+      "adminDensity": 0.02,
+      "externalExposureScore": 0.3,
+      "toxicHitCount": 2,
+      "publicProjectCount": 1,
+      "finalRiskScore": 0.42
+     },
+     "totals": {
+      "totalUsers": 50,
+      "activeUsers": 47,
+      "externalUsers": 4
+     },
+     "canonicalHash": "ac6f20d8562f5d803c8c6d9fbfc4771f0425e8283dad479e3152cfad34716e7c"
+    }
+   },
+   "expireAtMs": 1804244400601.519
+  }
+ ],
+ "reference": {
+  "latestSnapshotKey": "ft:snapshot:governance:1796468400481",
+  "firstSnapshotKey": "ft:snapshot:governance:1796464800120",
+  "export": {
+   "ok": true,
+   "snapshotId": "ft:snapshot:governance:1796468400481",
+   "canonicalHash": "c2f6aa1940fee7c8dd5794f3291cf32e27145eb0280f67ef93d8930aefd16123",
+   "zipSha256": "b5cf0ee8b9b968895be48ae25b2bd5a4f0a718ec41a86d8b0a850a2091b43d7f",
+   "zipBytes": 72458,
+   "filename": "firsttry-evidence-pack-20261205110000.zip",
+   "fileCount": 8
+  },
+  "deleteAll": {
+   "finalStatus": "DELETED",
+   "steps": [
+    {
+     "action": "PREVIEW",
+     "status": "PREVIEW",
+     "completeness": "PROVEN"
+    },
+    {
+     "action": "CONFIRM",
+     "status": "DELETED",
+     "deleted": 4,
+     "remaining": 0,
+     "completeness": "PROVEN"
+    }
+   ],
+   "keysLeftAfterDeleteAll": [
+    "ft:delete:token:v1"
+   ]
+  }
+ }
+}

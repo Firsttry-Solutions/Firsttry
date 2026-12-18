@@ -24,6 +24,7 @@ import {
 } from '../run_ledgers';
 import { recompute_week } from '../aggregation/weekly';
 import { evaluate_readiness, write_readiness_status } from '../readiness_gate';
+import { errorFields } from '../shared/safeLog';
 
 let api: any;
 try {
@@ -109,7 +110,7 @@ export async function weeklyPipelineHandler(event: any): Promise<{ statusCode: n
           error instanceof Error
             ? error.message
             : String(error);
-        console.error(`[WeeklyPipeline] Error processing org ${org}:`, errorMsg);
+        console.error(`[WeeklyPipeline] Error processing org ${org}:`, errorFields(error).errorClass);
         
         try {
           await record_last_error(org, `Weekly pipeline error: ${errorMsg}`, nowISO);
@@ -133,7 +134,7 @@ export async function weeklyPipelineHandler(event: any): Promise<{ statusCode: n
       }),
     };
   } catch (error) {
-    console.error('[WeeklyPipeline] Fatal error:', error);
+    console.error('[WeeklyPipeline] Fatal error:', errorFields(error));
     const errorMsg = error instanceof Error ? error.message : String(error);
     return {
       statusCode: 500,
@@ -164,9 +165,9 @@ export async function process_org_weekly(org: string, nowISO: string): Promise<v
     console.info(`[WeeklyPipeline] Org ${org}: running weekly agg for ${currentWeek}`);
     await recompute_week(org, currentWeek);
   } catch (error) {
-    const errorMsg = error instanceof Error ? error.message : String(error);
+    const errorClass = errorFields(error).errorClass;
     console.error(
-      `[WeeklyPipeline] Org ${org}: weekly agg failed for ${currentWeek}: ${errorMsg}`
+      `[WeeklyPipeline] Org ${org}: weekly agg failed for ${currentWeek}: ${errorClass}`
     );
     // Continue anyway (best-effort)
   }
@@ -178,8 +179,8 @@ export async function process_org_weekly(org: string, nowISO: string): Promise<v
     await write_readiness_status(org, status, reason, nowISO);
     console.info(`[WeeklyPipeline] Org ${org}: readiness = ${status}`);
   } catch (error) {
-    const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error(`[WeeklyPipeline] Org ${org}: readiness eval failed: ${errorMsg}`);
+    const errorClass = errorFields(error).errorClass;
+    console.error(`[WeeklyPipeline] Org ${org}: readiness eval failed: ${errorClass}`);
     // Continue anyway (best-effort)
   }
 

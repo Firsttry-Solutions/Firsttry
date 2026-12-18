@@ -19,6 +19,7 @@ import { handle as snapshotDailyHandle } from './snapshot_daily';
 import { run as configVisibilityRun } from './config_visibility_scheduler';
 import { run as perfSignalsRun } from './perf_signals_scheduler';
 import { runDaily as phase4RunDaily } from './phase4_scheduler';
+import { errorFields } from '../shared/safeLog';
 
 interface StepResult {
   name: string;
@@ -61,7 +62,7 @@ export async function runDailyDispatch(
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       console.error(
-        `[DAILY_DISPATCH] STEP "${step.name}" FAIL: ${error.message}`
+        `[DAILY_DISPATCH] STEP "${step.name}" FAIL: ${errorFields(error).errorClass}`
       );
       results.push({
         name: step.name,

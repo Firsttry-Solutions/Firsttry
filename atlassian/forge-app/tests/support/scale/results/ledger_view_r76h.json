@@ -1,0 +1,545 @@
+{
+ "evidenceClass": "LOCAL_HARNESS",
+ "label": "MEASURED_LOCAL",
+ "note": "FakeKvs, virtual time, injected evidence descriptor; not hosted; wall-clock fields excluded from comparison",
+ "cases": {
+  "findings999": {
+   "projects": 333,
+   "findingsGenerated": 999,
+   "pumpsToConverge": 5,
+   "ledgerEntries": 999,
+   "entriesInFullRead": 999,
+   "ledgerCoverage": {
+    "state": "COMPLETE",
+    "unknownScopes": []
+   },
+   "oldReader": {
+    "status": "COMPLETED",
+    "responseBytes": 677305,
+    "virtualMs": 5080,
+    "kvsReads": 254,
+    "bytesRead": 697760
+   },
+   "headline": {
+    "status": "COMPLETED",
+    "responseBytes": 145627,
+    "virtualMs": 8020,
+    "kvsReads": 401,
+    "bytesRead": 1081160,
+    "items": 200,
+    "notShown": 799,
+    "summaryActionable": 999,
+    "bySeverity": {
+     "MEDIUM": 333,
+     "HIGH": 333,
+     "INFO": 333
+    },
+    "byFinding": {
+     "ANY_LOGGED_IN_BROWSE": 333,
+     "PUBLIC_PROJECT_ACCESS": 333,
+     "TEAM_MANAGED_INDICATIVE": 333
+    },
+    "projectsDistinct": 333,
+    "topProjectsListed": 20
+   },
+   "detail": {
+    "pacingMsBetweenPages": 1000,
+    "pages": 11,
+    "itemsReturned": 999,
+    "duplicates": 0,
+    "maxPageResponseBytes": 72841,
+    "totalResponseBytes": 727236,
+    "maxPageVirtualMs": 1020,
+    "totalKvsReads": 543,
+    "totalBytesRead": 2029637,
+    "snapshotVersions": [
+     1
+    ],
+    "statuses": [
+     "COMPLETED/OK"
+    ]
+   },
+   "unpacedBurst": null,
+   "actionableExpected": 999,
+   "filter": {
+    "severity": "MEDIUM",
+    "itemsReturned": 333,
+    "summaryCount": 333,
+    "pages": 11
+   }
+  },
+  "findings5001": {
+   "projects": 1667,
+   "findingsGenerated": 5001,
+   "pumpsToConverge": 5,
+   "ledgerEntries": 5001,
+   "entriesInFullRead": 5001,
+   "ledgerCoverage": {
+    "state": "COMPLETE",
+    "unknownScopes": []
+   },
+   "oldReader": {
+    "status": "COMPLETED",
+    "responseBytes": 3387995,
+    "virtualMs": 5180,
+    "kvsReads": 259,
+    "bytesRead": 3039246
+   },
+   "headline": {
+    "status": "COMPLETED",
+    "responseBytes": 145642,
+    "virtualMs": 8120,
+    "kvsReads": 406,
+    "bytesRead": 4668525,
+    "items": 200,
+    "notShown": 4801,
+    "summaryActionable": 5001,
+    "bySeverity": {
+     "MEDIUM": 1667,
+     "HIGH": 1667,
+     "INFO": 1667
+    },
+    "byFinding": {
+     "ANY_LOGGED_IN_BROWSE": 1667,
+     "PUBLIC_PROJECT_ACCESS": 1667,
+     "TEAM_MANAGED_INDICATIVE": 1667
+    },
+    "projectsDistinct": 1667,
+    "topProjectsListed": 20
+   },
+   "detail": {
+    "pacingMsBetweenPages": 1000,
+    "pages": 51,
+    "itemsReturned": 5001,
+    "duplicates": 0,
+    "maxPageResponseBytes": 72893,
+    "totalResponseBytes": 3640266,
+    "maxPageVirtualMs": 380,
+    "totalKvsReads": 765,
+    "totalBytesRead": 10780681,
+    "snapshotVersions": [
+     1
+    ],
+    "statuses": [
+     "COMPLETED/OK"
+    ]
+   },
+   "unpacedBurst": null,
+   "actionableExpected": 5001,
+   "filter": {
+    "severity": "MEDIUM",
+    "itemsReturned": 1667,
+    "summaryCount": 1667,
+    "pages": 11
+   }
+  },
+  "findings9999": {
+   "projects": 3333,
+   "findingsGenerated": 9999,
+   "pumpsToConverge": 5,
+   "ledgerEntries": 9999,
+   "entriesInFullRead": 9999,
+   "ledgerCoverage": {
+    "state": "COMPLETE",
+    "unknownScopes": []
+   },
+   "oldReader": {
+    "status": "RESPONSE_TOO_LARGE",
+    "responseBytes": 6773307,
+    "virtualMs": 5180,
+    "kvsReads": 259,
+    "bytesRead": 5959811
+   },
+   "headline": {
+    "status": "COMPLETED",
+    "responseBytes": 145642,
+    "virtualMs": 8120,
+    "kvsReads": 406,
+    "bytesRead": 9165805,
+    "items": 200,
+    "notShown": 9799,
+    "summaryActionable": 9999,
+    "bySeverity": {
+     "MEDIUM": 3333,
+     "HIGH": 3333,
+     "INFO": 3333
+    },
+    "byFinding": {
+     "ANY_LOGGED_IN_BROWSE": 3333,
+     "PUBLIC_PROJECT_ACCESS": 3333,
+     "TEAM_MANAGED_INDICATIVE": 3333
+    },
+    "projectsDistinct": 3333,
+    "topProjectsListed": 20
+   },
+   "detail": {
+    "pacingMsBetweenPages": 1000,
+    "pages": 100,
+    "itemsReturned": 9999,
+    "duplicates": 0,
+    "maxPageResponseBytes": 72933,
+    "totalResponseBytes": 7277469,
+    "maxPageVirtualMs": 260,
+    "totalKvsReads": 1010,
+    "totalBytesRead": 23510970,
+    "snapshotVersions": [
+     1
+    ],
+    "statuses": [
+     "COMPLETED/OK"
+    ]
+   },
+   "unpacedBurst": null,
+   "actionableExpected": 9999,
+   "filter": {
+    "severity": "MEDIUM",
+    "itemsReturned": 3333,
+    "summaryCount": 3333,
+    "pages": 17
+   }
+  },
+  "findings19998": {
+   "projects": 6666,
+   "findingsGenerated": 19998,
+   "pumpsToConverge": 5,
+   "ledgerEntries": 19998,
+   "entriesInFullRead": 19998,
+   "ledgerCoverage": {
+    "state": "COMPLETE",
+    "unknownScopes": []
+   },
+   "oldReader": {
+    "status": "RESPONSE_TOO_LARGE",
+    "responseBytes": 13545965,
+    "virtualMs": 5180,
+    "kvsReads": 259,
+    "bytesRead": 11802572
+   },
+   "headline": {
+    "status": "COMPLETED",
+    "responseBytes": 145649,
+    "virtualMs": 8120,
+    "kvsReads": 406,
+    "bytesRead": 18147818,
+    "items": 200,
+    "notShown": 19798,
+    "summaryActionable": 19998,
+    "bySeverity": {
+     "MEDIUM": 6666,
+     "HIGH": 6666,
+     "INFO": 6666
+    },
+    "byFinding": {
+     "ANY_LOGGED_IN_BROWSE": 6666,
+     "PUBLIC_PROJECT_ACCESS": 6666,
+     "TEAM_MANAGED_INDICATIVE": 6666
+    },
+    "projectsDistinct": 6666,
+    "topProjectsListed": 20
+   },
+   "detail": {
+    "pacingMsBetweenPages": 1000,
+    "pages": 200,
+    "itemsReturned": 19998,
+    "duplicates": 0,
+    "maxPageResponseBytes": 73112,
+    "totalResponseBytes": 14555160,
+    "maxPageVirtualMs": 180,
+    "totalKvsReads": 1510,
+    "totalBytesRead": 55729120,
+    "snapshotVersions": [
+     1
+    ],
+    "statuses": [
+     "COMPLETED/OK"
+    ]
+   },
+   "unpacedBurst": {
+    "code": "RATE_LIMITED",
+    "reasons": [
+     "Storage is busy; try again in 10 second(s). Nothing was changed."
+    ],
+    "afterPages": 124,
+    "recovered": true
+   },
+   "actionableExpected": 19998,
+   "filter": {
+    "severity": "MEDIUM",
+    "itemsReturned": 6666,
+    "summaryCount": 6666,
+    "pages": 34
+   }
+  },
+  "findings20001": {
+   "projects": 6667,
+   "findingsGenerated": 20001,
+   "pumpsToConverge": 5,
+   "ledgerEntries": 20000,
+   "entriesInFullRead": 20000,
+   "ledgerCoverage": {
+    "state": "PARTIAL",
+    "unknownScopes": [
+     "FINDINGS_TRUNCATED:1"
+    ]
+   },
+   "oldReader": {
+    "status": "RESPONSE_TOO_LARGE",
+    "responseBytes": 14347395,
+    "virtualMs": 5180,
+    "kvsReads": 259,
+    "bytesRead": 11803818
+   },
+   "headline": {
+    "status": "COMPLETED",
+    "responseBytes": 153728,
+    "virtualMs": 8120,
+    "kvsReads": 406,
+    "bytesRead": 18149609,
+    "items": 200,
+    "notShown": 19800,
+    "summaryActionable": 20000,
+    "bySeverity": {
+     "MEDIUM": 6667,
+     "HIGH": 6667,
+     "INFO": 6666
+    },
+    "byFinding": {
+     "ANY_LOGGED_IN_BROWSE": 6667,
+     "PUBLIC_PROJECT_ACCESS": 6667,
+     "TEAM_MANAGED_INDICATIVE": 6666
+    },
+    "projectsDistinct": 6667,
+    "topProjectsListed": 20
+   },
+   "detail": {
+    "pacingMsBetweenPages": 1000,
+    "pages": 200,
+    "itemsReturned": 20000,
+    "duplicates": 0,
+    "maxPageResponseBytes": 77112,
+    "totalResponseBytes": 15356600,
+    "maxPageVirtualMs": 180,
+    "totalKvsReads": 1510,
+    "totalBytesRead": 55743625,
+    "snapshotVersions": [
+     1
+    ],
+    "statuses": [
+     "COMPLETED/OK"
+    ]
+   },
+   "unpacedBurst": {
+    "code": "RATE_LIMITED",
+    "reasons": [
+     "Storage is busy; try again in 10 second(s). Nothing was changed."
+    ],
+    "afterPages": 124,
+    "recovered": true
+   },
+   "actionableExpected": 20000,
+   "filter": {
+    "severity": "MEDIUM",
+    "itemsReturned": 6667,
+    "summaryCount": 6667,
+    "pages": 34
+   }
+  },
+  "findings50001": {
+   "projects": 16667,
+   "findingsGenerated": 50001,
+   "pumpsToConverge": 5,
+   "ledgerEntries": 20000,
+   "entriesInFullRead": 20000,
+   "ledgerCoverage": {
+    "state": "PARTIAL",
+    "unknownScopes": [
+     "FINDINGS_TRUNCATED:30001"
+    ]
+   },
+   "oldReader": {
+    "status": "RESPONSE_TOO_LARGE",
+    "responseBytes": 14377393,
+    "virtualMs": 5180,
+    "kvsReads": 259,
+    "bytesRead": 11770480
+   },
+   "headline": {
+    "status": "COMPLETED",
+    "responseBytes": 154492,
+    "virtualMs": 8120,
+    "kvsReads": 406,
+    "bytesRead": 18087532,
+    "items": 200,
+    "notShown": 19800,
+    "summaryActionable": 20000,
+    "bySeverity": {
+     "MEDIUM": 3333,
+     "HIGH": 16667
+    },
+    "byFinding": {
+     "ANY_LOGGED_IN_BROWSE": 3333,
+     "PUBLIC_PROJECT_ACCESS": 16667
+    },
+    "projectsDistinct": 16667,
+    "topProjectsListed": 20
+   },
+   "detail": {
+    "pacingMsBetweenPages": 1000,
+    "pages": 200,
+    "itemsReturned": 20000,
+    "duplicates": 0,
+    "maxPageResponseBytes": 77134,
+    "totalResponseBytes": 15386415,
+    "maxPageVirtualMs": 180,
+    "totalKvsReads": 1510,
+    "totalBytesRead": 55584787,
+    "snapshotVersions": [
+     1
+    ],
+    "statuses": [
+     "COMPLETED/OK"
+    ]
+   },
+   "unpacedBurst": {
+    "code": "RATE_LIMITED",
+    "reasons": [
+     "Storage is busy; try again in 10 second(s). Nothing was changed."
+    ],
+    "afterPages": 125,
+    "recovered": true
+   },
+   "actionableExpected": 20000,
+   "filter": {
+    "severity": "MEDIUM",
+    "itemsReturned": 3333,
+    "summaryCount": 3333,
+    "pages": 17
+   }
+  },
+  "findings100002": {
+   "projects": 33334,
+   "findingsGenerated": 100002,
+   "pumpsToConverge": 2,
+   "ledgerEntries": 0,
+   "entriesInFullRead": 0,
+   "ledgerCoverage": {
+    "state": "UNKNOWN",
+    "unknownScopes": []
+   },
+   "oldReader": {
+    "status": "COMPLETED",
+    "responseBytes": 881,
+    "virtualMs": 60,
+    "kvsReads": 3,
+    "bytesRead": 807
+   },
+   "headline": {
+    "status": "COMPLETED",
+    "responseBytes": 1457,
+    "virtualMs": 60,
+    "kvsReads": 3,
+    "bytesRead": 807,
+    "items": 0,
+    "notShown": 0,
+    "summaryActionable": 0,
+    "bySeverity": {},
+    "byFinding": {},
+    "projectsDistinct": 0,
+    "topProjectsListed": 0
+   },
+   "detail": {
+    "pacingMsBetweenPages": 1000,
+    "pages": 1,
+    "itemsReturned": 0,
+    "duplicates": 0,
+    "maxPageResponseBytes": 336,
+    "totalResponseBytes": 336,
+    "maxPageVirtualMs": 60,
+    "totalKvsReads": 3,
+    "totalBytesRead": 807,
+    "snapshotVersions": [
+     1
+    ],
+    "statuses": [
+     "COMPLETED/OK"
+    ]
+   },
+   "unpacedBurst": null,
+   "actionableExpected": 0,
+   "filter": {
+    "itemsReturned": 0,
+    "pages": 0
+   }
+  },
+  "findings89997": {
+   "projects": 29999,
+   "findingsGenerated": 89997,
+   "pumpsToConverge": 5,
+   "ledgerEntries": 20000,
+   "entriesInFullRead": 20000,
+   "ledgerCoverage": {
+    "state": "PARTIAL",
+    "unknownScopes": [
+     "FINDINGS_TRUNCATED:69997"
+    ]
+   },
+   "oldReader": {
+    "status": "RESPONSE_TOO_LARGE",
+    "responseBytes": 14340730,
+    "virtualMs": 5180,
+    "kvsReads": 259,
+    "bytesRead": 11737152
+   },
+   "headline": {
+    "status": "COMPLETED",
+    "responseBytes": 154441,
+    "virtualMs": 8120,
+    "kvsReads": 406,
+    "bytesRead": 18056105,
+    "items": 200,
+    "notShown": 19800,
+    "summaryActionable": 20000,
+    "bySeverity": {
+     "HIGH": 20000
+    },
+    "byFinding": {
+     "PUBLIC_PROJECT_ACCESS": 20000
+    },
+    "projectsDistinct": 20000,
+    "topProjectsListed": 20
+   },
+   "detail": {
+    "pacingMsBetweenPages": 1000,
+    "pages": 200,
+    "itemsReturned": 20000,
+    "duplicates": 0,
+    "maxPageResponseBytes": 76750,
+    "totalResponseBytes": 15349785,
+    "maxPageVirtualMs": 180,
+    "totalKvsReads": 1510,
+    "totalBytesRead": 55500962,
+    "snapshotVersions": [
+     1
+    ],
+    "statuses": [
+     "COMPLETED/OK"
+    ]
+   },
+   "unpacedBurst": {
+    "code": "RATE_LIMITED",
+    "reasons": [
+     "Storage is busy; try again in 10 second(s). Nothing was changed."
+    ],
+    "afterPages": 125,
+    "recovered": true
+   },
+   "actionableExpected": 20000,
+   "filter": {
+    "severity": "HIGH",
+    "itemsReturned": 20000,
+    "summaryCount": 20000,
+    "pages": 100
+   }
+  }
+ }
+}

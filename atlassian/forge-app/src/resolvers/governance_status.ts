@@ -822,7 +822,7 @@ function createDegradedPayload(reasonCode: string): Record<string, unknown> {
 export async function get(request: any, context: any): Promise<Record<string, unknown>> {
   try {
     // Resolve tenant identity from Forge context
-    const tenantId = await resolveTenantIdentity(context);
+    const tenantId = resolveTenantIdentity(context);
 
     if (!tenantId || !tenantId.cloudId) {
       return createDegradedPayload('TENANT_IDENTITY_UNAVAILABLE');

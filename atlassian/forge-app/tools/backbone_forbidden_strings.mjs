@@ -1,6 +1,7 @@
 // Layer-0 forbidden-value gate, syntax-tree based (fail closed).
-// A resolver response must never carry the status values UNKNOWN, INITIALIZING or NOT_AVAILABLE (the same three
-// tokens tools/proof_backbone_l0.mjs and assertNoUnknownStrings in src/backbone/contract.ts forbid on main).
+// A resolver response must never carry the status values UNKNOWN or NOT_AVAILABLE.
+// OWNER DECISION (R18 product reality check): INITIALIZING is a GENUINE first-run state (new install, no evidence yet) and is allowed;
+// the contract for it (explained, time-limited, distinguishable from failure) is tests/ci/first_run_contract.test.ts.
 // The gate parses each file with the TypeScript compiler and statically evaluates every string-producing expression
 // (literals, + and += concatenation, template spans, arrays/objects/spread/destructuring, sequential reassignment, pure string and
 // array methods incl. join/replace/slice/split/reverse/padStart, String.fromCharCode, atob, one-hop relative imports of constants) plus every property key (identifier, string, computed). A value that evaluates to a
@@ -11,13 +12,13 @@
 //     whose UNKNOWN is legitimate.
 // SCOPE (by design): FOUR files only (gadget-resolver.ts, backbone/scheduler.ts, backbone/forge-entry.ts, resolvers/refreshNow.ts).
 // The values actually returned by getStatusSnapshot are built in other modules (resolvers/getStatusSnapshot.ts, shared/statusSchema.ts)
-// that this scan does NOT cover; a runtime response-value test (present on later trees, not on main) is the intended complement. src/shared/DashboardSnapshotV1.ts and
+// that this scan does NOT cover; tests/ci/l0_runtime_response_values.test.ts checks real responses and pins the known deviations. src/shared/DashboardSnapshotV1.ts and
 // statusSchema.ts define SEPARATE legacy contracts with their own legitimate enums; scanning them would need an
 // allowlist, so they are out of this gate's scope and are not claimed to be covered.
 // KNOWN LIMITS (recorded; not claimed covered): string building through loops or higher-order callbacks (for/while accumulation,
 // map/filter/reduce), values flowing through function parameters, spread-argument fromCharCode, regex replace, runtime-computed
 // values (JSON.parse, base64, decodeURIComponent), dynamic import()/require, re-exports (`export ... from`), path aliases, and
-// constants imported from further than one hop. The runtime complement (a response-value test, not yet on main) calls the real
+// constants imported from further than one hop. The runtime complement tests/ci/l0_runtime_response_values.test.ts calls the real
 // resolver entry and inspects actual response values, which is what catches the runtime-computed forms.
 // Exit: 0 clean, 1 forbidden value found, 2 gate error (parse/IO), 3 source file missing. (127 is returned by the .sh wrapper.)
 import fs from 'node:fs';
@@ -27,7 +28,7 @@ const require = createRequire(import.meta.url);
 let ts;
 try { ts = require('typescript'); } catch { console.error('MISSING_REQUIRED_TOOL: typescript'); process.exit(127); }
 
-const TOKENS = ['UNKNOWN', 'INITIALIZING', 'NOT_AVAILABLE'];
+const TOKENS = ['UNKNOWN', 'NOT_AVAILABLE'];
 const ALLOWED_FIELDS = new Set(['riskTier', 'snapshotKind', 'snapshotKindNormalized']);
 const root = process.env.FT_L0_ROOT || path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const files = process.argv.slice(2).length ? process.argv.slice(2)

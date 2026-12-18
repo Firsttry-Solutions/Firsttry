@@ -185,7 +185,7 @@ export async function deleteMetricsRun(
 
   // Update index
   const indexKey = metricsRunIndexKey(tenantId, cloudId);
-  let index = await storage.get(indexKey);
+  const index = await storage.get(indexKey);
   if (index) {
     const runIndex: Array<{ id: string; computed_at: string }> = JSON.parse(index);
     const filtered = runIndex.filter(r => r.id !== metricsRunId);

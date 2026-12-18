@@ -16,6 +16,7 @@
  * This is the single source of truth for product capabilities.
  */
 
+import { HASH_VERSION_V2, canonicalJsonV2, legacyCanonicalJsonV1, sha256HexV2, legacySha256HexV1, checkVersionedHash, type VersionedHashCheck } from '../shared/canonicalV2';
 import { createHash } from 'crypto';
 import type { CounterfactualProof } from '../phase9_5a/counterfactual_ledger';
 
@@ -46,6 +47,9 @@ export interface ProcurementPacket {
 
   // Canonical Hash (for integrity)
   packet_hash?: string;
+
+  // Hash version: "hv:2" = packet_hash covers the whole packet incl. nested sections; absent = legacy hash (top-level scalar fields only)
+  hash_version?: 'hv:2';
 }
 
 export interface DataHandling {
@@ -261,7 +265,7 @@ function canonicalizeProcurementPacket(packet: ProcurementPacket): string {
   const { packet_hash, ...forHashing } = packet;
 
   // Convert to canonical JSON (sorted keys, minimal whitespace)
-  return JSON.stringify(forHashing, Object.keys(forHashing).sort(), 0);
+  return packet.hash_version === HASH_VERSION_V2 ? canonicalJsonV2(forHashing) : legacyCanonicalJsonV1(forHashing);
 }
 
 /**
@@ -281,6 +285,7 @@ export function generateProcurementPacket(
   recordingStartedAt?: string
 ): ProcurementPacket {
   const packet = createProcurementPacket(tenantId, cloudId, recordingStartedAt);
+  packet.hash_version = HASH_VERSION_V2;   // R77 hv:2: new packets hash their whole content (the tag is inside the hashed content)
   packet.packet_hash = computeProcurementPacketHash(packet);
   return packet;
 }
@@ -292,8 +297,13 @@ export function verifyProcurementPacketHash(packet: ProcurementPacket): boolean 
   const storedHash = packet.packet_hash;
   if (!storedHash) return false;
 
-  const recomputedHash = computeProcurementPacketHash(packet);
-  return storedHash === recomputedHash;
+  return checkProcurementPacketHash(packet).ok;
+}
+
+/** Verification result with the guarantee that applies: hv:2 (whole packet) or hv:1-legacy (nested sections NOT covered). */
+export function checkProcurementPacketHash(packet: ProcurementPacket): VersionedHashCheck {
+  const { packet_hash, ...rest } = packet;
+  return checkVersionedHash(packet.hash_version, packet_hash, () => sha256HexV2(rest), () => legacySha256HexV1(rest));
 }
 
 /**

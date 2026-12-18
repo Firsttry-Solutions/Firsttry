@@ -66,6 +66,7 @@ function safeReadJson(file: string): unknown {
     const raw = fs.readFileSync(file, 'utf8');
     return JSON.parse(raw);
   } catch {
+    // AUDIT-ALLOW: documented contract of safeReadJson (see doc comment): any read or parse error yields null, callers treat null as "bundle file absent/unreadable"
     return null;
   }
 }
@@ -78,6 +79,7 @@ function safeReadText(file: string): string | null {
   try {
     return fs.readFileSync(file, 'utf8');
   } catch {
+    // AUDIT-ALLOW: documented contract of safeReadText (see doc comment): any read error yields null, callers treat null as "file absent/unreadable"
     return null;
   }
 }
@@ -93,6 +95,7 @@ function sumDirBytesDeterministic(dir: string): number {
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
+    // AUDIT-ALLOW: documented contract of sumDirBytesDeterministic: an unreadable directory (concurrent sandbox cleanup) counts as 0 bytes
     return 0;
   }
   // Deterministic: sort lexicographically by name
@@ -106,7 +109,7 @@ function sumDirBytesDeterministic(dir: string): number {
         const stat = fs.statSync(fullPath);
         total += stat.size;
       } catch {
-        // Skip files that disappear during traversal
+        // AUDIT-ALLOW: documented contract of sumDirBytesDeterministic: files that disappear during traversal are skipped (concurrent sandbox cleanup)
       }
     }
   }
@@ -163,6 +166,7 @@ export async function listProofBundles(): Promise<ProofBundleEntry[]> {
   try {
     tmpEntries = fs.readdirSync(TMP_DIR, { withFileTypes: true });
   } catch {
+    // AUDIT-ALLOW: documented contract of listProofBundles (see doc comment): returns [] on any top-level error, never throws
     return [];
   }
 

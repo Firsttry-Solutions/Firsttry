@@ -7,6 +7,8 @@
  * Called from dashboard resolver to build complete enterprise panel state.
  * 
  * FAIL-CLOSED: Returns graceful fallbacks on any error, never throws
+ *
+ * @deprecated R76: no gadget caller invokes ft_getEnterpriseSellabilityPanels_v1 (the governance panel uses ft_getEnterpriseGovernanceState_v1); kept registered for an older cached bundle. See docs/enterprise/RESOLVER_CALLER_RECONCILIATION_R76.md.
  */
 
 import { buildLifecyclePanelState, LifecyclePanelState } from "../enterprise/lifecyclePanel";
@@ -16,6 +18,7 @@ import { getVerifyAudit, VerifyAuditState } from "../enterprise/verifyAudit";
 import { getSnapshotFrequency, SnapshotFrequencyResult } from "../enterprise/snapshotFrequency";
 import { getTimeline, TimelineEvent } from "../enterprise/timeline";
 import { runCertificationPrecheck, CertPrecheckResult } from "../enterprise/certPrecheck";
+import { errorFields } from '../shared/safeLog';
 
 export interface EnterpriseSellabilityPanelState {
   lifecycle: LifecyclePanelState | null;
@@ -52,49 +55,49 @@ export async function buildEnterpriseSellabilityPanels(
   try {
     lifecycle = await buildLifecyclePanelState(tenantKey, snapshot || {});
   } catch (err) {
-    console.error("[enterprise] Lifecycle panel error:", err);
+    console.error("[enterprise] Lifecycle panel error:", errorFields(err));
     errors.push(`Lifecycle panel failed: ${err}`);
   }
 
   try {
     storage = await getStorageMetrics(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Storage metrics error:", err);
+    console.error("[enterprise] Storage metrics error:", errorFields(err));
     errors.push(`Storage metrics failed: ${err}`);
   }
 
   try {
     restore = await detectPossibleRestore(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Restore detection error:", err);
+    console.error("[enterprise] Restore detection error:", errorFields(err));
     errors.push(`Restore detection failed: ${err}`);
   }
 
   try {
     verify = await getVerifyAudit(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Verify audit error:", err);
+    console.error("[enterprise] Verify audit error:", errorFields(err));
     errors.push(`Verify audit failed: ${err}`);
   }
 
   try {
     frequency = await getSnapshotFrequency(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Snapshot frequency error:", err);
+    console.error("[enterprise] Snapshot frequency error:", errorFields(err));
     errors.push(`Snapshot frequency failed: ${err}`);
   }
 
   try {
     timeline = await getTimeline(tenantKey);
   } catch (err) {
-    console.error("[enterprise] Timeline error:", err);
+    console.error("[enterprise] Timeline error:", errorFields(err));
     errors.push(`Timeline failed: ${err}`);
   }
 
   try {
     certPrecheck = await runCertificationPrecheck(tenantKey, snapshot);
   } catch (err) {
-    console.error("[enterprise] Cert precheck error:", err);
+    console.error("[enterprise] Cert precheck error:", errorFields(err));
     errors.push(`Cert precheck failed: ${err}`);
   }
 
@@ -127,7 +130,7 @@ export function formatEnterprisePanelsUI(state: EnterpriseSellabilityPanelState)
 - Ledger Created: ${state.lifecycle.ledgerCreatedAtUtc || "Unknown"}
 - Oldest Segment: ${state.lifecycle.oldestSegmentRetained || "None"}
 - Retention Policy: ${state.lifecycle.retentionPolicy}
-- Reset Detected: ${state.lifecycle.resetDetected ? "⚠️ Yes" : "No"}
+- Reset Detected: ${state.lifecycle.resetDetected ? "⚠️ Yes" : state.lifecycle.resetCheckIncomplete ? "Not determined" : "No"}
 ${state.lifecycle.resetMessage ? `- Reset Reason: ${state.lifecycle.resetMessage}` : ""}
     `);
   }
@@ -157,6 +160,7 @@ ${state.restore.reason ? `- Reason: ${state.restore.reason}` : ""}
     panels.push(`
 ## Verification Status
 - Last Window Verify: ${state.verify.lastWindowStatus || "Not run"}
+- Verification Evidence: ${state.verify.lastWindowEvidence ? `${state.verify.lastWindowEvidence.evidenceClass} (guarantee ${state.verify.lastWindowEvidence.guarantee || "n/a"}, coverage ${state.verify.lastWindowEvidence.coverage || "n/a"}, chain complete ${state.verify.lastWindowEvidence.chainComplete === null ? "unknown" : state.verify.lastWindowEvidence.chainComplete ? "yes" : "no"})` : "Not recorded"}
 - Last Window Time: ${state.verify.lastWindowVerifyAtUtc || "Never"}
 - Last Full Verify: ${state.verify.lastFullVerifyAtUtc || "Never"}
     `);
@@ -184,7 +188,9 @@ ${recentEvents.map((e) => `- ${e.observedAtUtc.slice(0, 10)}: ${e.type}`).join("
   if (state.certPrecheck) {
     panels.push(`
 ## Certification Precheck
-- Allowed: ${state.certPrecheck.allowed ? "✅ Yes" : `❌ No - ${state.certPrecheck.blockedReason}`}
+- Allowed (full strength): ${state.certPrecheck.allowed ? "✅ Yes" : `❌ No - ${state.certPrecheck.blockedReason}`}
+${state.certPrecheck.tier ? `- Tier: ${state.certPrecheck.tier}` : ""}
+${(state.certPrecheck.disclosures || []).map((d) => `- Disclosure: ${d}`).join("\n")}
     `);
   }
 

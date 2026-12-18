@@ -5,6 +5,7 @@
 
 import { storage } from "@forge/api";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 export type RunLedgerEntry = {
   startedIso: string;
@@ -30,7 +31,7 @@ export async function appendRunEntry(
     const key = `${RUN_LEDGER_PREFIX(tenantKey)}:${entry.startedIso}`;
     await storage.set(key, entry);
   } catch (err) {
-    console.error(`[runLedger] Error appending entry for ${tenantKey}:`, err);
+    console.error(`[runLedger] Error appending entry for ${tenantRef(tenantKey)}:`, errorFields(err));
     throw err;
   }
 }
@@ -49,7 +50,7 @@ export async function getFailuresLast7d(tenantKey: string): Promise<number> {
     );
     return 0;
   } catch (err) {
-    console.error(`[runLedger] Error in getFailuresLast7d for ${tenantKey}:`, err);
+    console.error(`[runLedger] Error in getFailuresLast7d for ${tenantRef(tenantKey)}:`, errorFields(err));
     return 0;
   }
 }

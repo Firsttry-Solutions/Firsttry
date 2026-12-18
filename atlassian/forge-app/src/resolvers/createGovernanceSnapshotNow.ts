@@ -22,6 +22,7 @@ import {
   ErrorCode,
 } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
+import { errorFields } from '../shared/safeLog';
 
 export interface CreateGovernanceSnapshotResult {
   ok: boolean;
@@ -55,7 +56,7 @@ export async function createGovernanceSnapshotNow_resolver(
 
   try {
     // Guard: verify tenant identity
-    const tenantIdentity = await resolveTenantIdentity(context);
+    const tenantIdentity = resolveTenantIdentity(context);
     if (!tenantIdentity || !tenantIdentity.cloudId) {
       const err = new Error('Tenant identity unavailable');
       const errorCode: ErrorCode = "TENANT_CONTEXT_MISSING";
@@ -167,7 +168,7 @@ export async function createGovernanceSnapshotNow_resolver(
         marker: "CREATE_GOVERNANCE_SNAPSHOT_ERROR",
         ui_req_id: uiReqId,
         error_code: errorCode,
-        error_message: errorMsg,
+        error_message: errorFields(err).errorClass,
         trace_id_stable: traceIdStable,
         trace_id_instance: traceIdInstance,
         backend_build_sha: backendBuildSha,

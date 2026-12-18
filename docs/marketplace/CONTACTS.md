@@ -1,47 +1,15 @@
-# Official Contact Information
+# Contact Information
 
-**Organization:** FirstTry Solutions  
-**Last Updated:** 2026-03-04
+**Organization:** FirstTry Solutions
+**Last Updated:** 2026-12-02
 
-## Primary Contacts
+## Contact (provisional, shared)
 
-### Support
-- **Email:** support@firsttry.solutions
-- **Purpose:** General product support, customer inquiries, installation assistance
+- **Email:** contact.us@opsiq.solutions
+- **Used for:** support, security reports and vulnerability disclosure.
 
-### Security
-- **Email:** security@firsttry.solutions  
-- **Purpose:** Security vulnerability reports, incident response, security questions
+This single mailbox is the only published contact. It has been confirmed to receive mail; continuous monitoring and role separation are not yet verified (see `docs/CONTACTS.md`).
 
-### Privacy
-- **Email:** privacy@firsttry.solutions
-- **Purpose:** Data privacy inquiries, GDPR/CCPA requests, data retention questions
+## Response times
 
-### Legal
-- **Email:** legal@firsttry.solutions
-- **Purpose:** Legal inquiries, contract questions, compliance matters
-
-### Responsible Disclosure
-- **Email:** disclosures@firsttry.solutions
-- **Purpose:** Security vulnerability disclosures, coordinated disclosure process
-
-## Response Times
-
-| Contact Type | Expected Response Time |
-|--------------|----------------------|
-| Support (General) | 2 business days |
-| Support (Critical) | 24 hours |
-| Security (Critical) | 1 hour |
-| Security (High) | 3 business days |
-| Privacy Requests | 5 business days |
-| Legal Inquiries | 5 business days |
-
-## Notes
-
-- These contact addresses are monitored during business hours (Monday-Friday, 9 AM - 6 PM IST)
-- For urgent security matters, use security@firsttry.solutions with [URGENT] in the subject line
-- All contacts are confidential and handled according to our privacy policy
-
----
-
-**This file is the single source of truth for all FirstTry Solutions contact information used in marketplace documentation.**
+No response-time commitment is made. Earlier versions of this file listed role-specific `@firsttry.solutions` addresses, business-hours monitoring and response targets; those were not verified and have been withdrawn.

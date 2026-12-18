@@ -1,3 +1,4 @@
+import { errorFields } from '../shared/safeLog';
 /**
  * PHASE-9: LOG REDACTION
  *
@@ -194,7 +195,7 @@ export const safeLogger = {
 
   error: (message: string, error?: any, context?: any) => {
     const safeError = error ? redactErrorObject(error) : undefined;
-    console.error(message, safeError, redactHttpObject(context));
+    console.error(message, errorFields(safeError), redactHttpObject(context));
   },
 
   // For request/response pairs

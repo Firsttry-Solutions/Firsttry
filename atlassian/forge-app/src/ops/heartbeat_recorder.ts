@@ -39,6 +39,7 @@
 
 import api from '@forge/api';
 import { storage } from '@forge/api';
+import { errorFields } from '../shared/safeLog';
 
 interface HeartbeatRecord {
   status: 'RUNNING' | 'INITIALIZING' | 'DEGRADED';
@@ -154,7 +155,7 @@ export async function recordHeartbeatCheck(
       // Persist back to storage
       await storage.set(storageKey, record);
     } catch (error) {
-    console.error('[Heartbeat] Error recording check:', error);
+    console.error('[Heartbeat] Error recording check:', errorFields(error));
     // Do not throw - we never want heartbeat failures to disrupt the main app
   }
 }
@@ -196,7 +197,7 @@ export async function recordSnapshot(cloudId: string): Promise<void> {
 
     await storage.set(storageKey, record);
   } catch (error) {
-    console.error('[Heartbeat] Error recording snapshot:', error);
+    console.error('[Heartbeat] Error recording snapshot:', errorFields(error));
     // Do not throw
   }
 }
@@ -244,7 +245,7 @@ export async function recordPlatformPing(cloudId: string): Promise<void> {
 
     await storage.set(storageKey, record);
   } catch (error) {
-    console.error('[Heartbeat] Error recording platform ping:', error);
+    console.error('[Heartbeat] Error recording platform ping:', errorFields(error));
     // Do not throw
   }
 }
@@ -269,7 +270,7 @@ export async function getHeartbeat(cloudId: string): Promise<HeartbeatRecord | n
     const record = await storage.get(storageKey);
     return (record as HeartbeatRecord) || null;
   } catch (error) {
-    console.error('[Heartbeat] Error reading record:', error);
+    console.error('[Heartbeat] Error reading record:', errorFields(error));
     return null;
   }
 }

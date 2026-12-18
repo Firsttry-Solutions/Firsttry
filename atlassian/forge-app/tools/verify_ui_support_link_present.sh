@@ -5,9 +5,10 @@ set -euo pipefail
 echo "Gate: verify:ui-support-link"
 echo "==============================="
 
-# Check source has mailto: marker
-if ! grep -r "mailto:" src/gadget-ui/src > /dev/null 2>&1; then
-  echo "✗ GATE FAILED: No mailto: found in UI source"
+# The support link is rendered by l0_snapshot_mapper.ts; mailto: must be present THERE (not merely somewhere in the UI source).
+MAPPER="src/gadget-ui/src/l0_snapshot_mapper.ts"
+if [ ! -f "$MAPPER" ] || ! grep -q "mailto:" "$MAPPER"; then
+  echo "✗ GATE FAILED: No mailto: found in $MAPPER"
   exit 1
 fi
 echo "✓ Source has mailto: marker"

@@ -1,3 +1,4 @@
+import { safeHref } from './safeHref';
 /**
  * CSP Violation Listener & Forensics
  * 
@@ -48,7 +49,7 @@ export function initCSPViolationListener(): void {
           lineNumber: event.lineNumber || 0,
           columnNumber: event.columnNumber || 0,
           sample: event.sample || undefined,
-          documentURI: event.documentURI || document.location.href,
+          documentURI: safeHref(event.documentURI || document.location.href),
           ts: new Date().toISOString(),
         };
 

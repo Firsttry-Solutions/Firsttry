@@ -37,13 +37,19 @@ export type TenantIdentity = {
  * @param context - Forge request context
  * @returns TenantIdentity if derivable, null otherwise
  */
+const PLACEHOLDER_TENANTS = new Set(['unknown', 'undefined', 'null', 'app-context', 'none', 'n/a', 'tenant', 'default']);
+/** A tenant identifier must be a non-blank string that is not a placeholder such as "unknown". */
+export function isValidTenantToken(v: unknown): v is string {
+  return typeof v === 'string' && v.trim().length > 0 && !PLACEHOLDER_TENANTS.has(v.trim().toLowerCase());
+}
+
 export function resolveTenantIdentity(context: any): TenantIdentity | null {
   if (!context || typeof context !== 'object') {
     return null;
   }
 
   // Strategy 1: installContext (PRIMARY - matches production log keys)
-  if (context.installContext && typeof context.installContext === 'string') {
+  if (isValidTenantToken(context.installContext)) {
     const tenantKey = context.installContext.trim();
     if (tenantKey.length > 0) {
       const cloudId = extractCloudIdFromAri(tenantKey);
@@ -56,7 +62,7 @@ export function resolveTenantIdentity(context: any): TenantIdentity | null {
   }
 
   // Strategy 2: installationContext (back-compat)
-  if (context.installationContext && typeof context.installationContext === 'string') {
+  if (isValidTenantToken(context.installationContext)) {
     const tenantKey = context.installationContext.trim();
     if (tenantKey.length > 0) {
       const cloudId = extractCloudIdFromAri(tenantKey);
@@ -69,7 +75,7 @@ export function resolveTenantIdentity(context: any): TenantIdentity | null {
   }
 
   // Strategy 3: Direct cloudId
-  if (context.cloudId && typeof context.cloudId === 'string') {
+  if (isValidTenantToken(context.cloudId)) {
     const cloudId = context.cloudId.trim();
     if (cloudId.length > 0) {
       return {

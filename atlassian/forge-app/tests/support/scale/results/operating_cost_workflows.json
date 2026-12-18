@@ -1,0 +1,382 @@
+{
+ "evidenceClass": "LOCAL_HARNESS",
+ "note": "FakeKvs/FakeJira and in-memory governance doubles, virtual time; not hosted; wall-clock fields excluded from comparison",
+ "cases": {
+  "product_small": {
+   "collectionAsync900s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 5635,
+    "responseBytes": 790,
+    "kvsReads": 11,
+    "kvsWrites": 5,
+    "bytesRead": 49159,
+    "bytesWritten": 53868,
+    "jiraCalls": 202,
+    "jiraPoints": 1571,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 8,
+     "entitySet": 1,
+     "query": 2,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 49159,
+    "wallMs": 43
+   },
+   "dashboardRead": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 310,
+    "responseBytes": 20792,
+    "kvsReads": 8,
+    "kvsWrites": 0,
+    "bytesRead": 55328,
+    "bytesWritten": 0,
+    "jiraCalls": 1,
+    "jiraPoints": 2,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 6,
+     "query": 1
+    },
+    "largestValueBytes": 49159,
+    "wallMs": 4
+   },
+   "exportPack": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 230,
+    "responseBytes": 345625,
+    "kvsReads": 4,
+    "kvsWrites": 0,
+    "bytesRead": 99910,
+    "bytesWritten": 0,
+    "jiraCalls": 1,
+    "jiraPoints": 2,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 3
+    },
+    "largestValueBytes": 49159,
+    "wallMs": 9
+   },
+   "collectionAsUi25s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 5635,
+    "kvsReads": 11,
+    "kvsWrites": 5,
+    "bytesRead": 49159,
+    "bytesWritten": 53868,
+    "jiraCalls": 202,
+    "jiraPoints": 1571,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 8,
+     "entitySet": 1,
+     "query": 2,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 49159,
+    "wallMs": 13
+   },
+   "storedSnapshotBytes": 49211
+  },
+  "product_medium": {
+   "collectionAsync900s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 23189,
+    "responseBytes": 790,
+    "kvsReads": 11,
+    "kvsWrites": 5,
+    "bytesRead": 42894,
+    "bytesWritten": 46882,
+    "jiraCalls": 1036,
+    "jiraPoints": 13723,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 8,
+     "entitySet": 1,
+     "query": 2,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 42894,
+    "wallMs": 31
+   },
+   "dashboardRead": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 310,
+    "responseBytes": 10695,
+    "kvsReads": 8,
+    "kvsWrites": 0,
+    "bytesRead": 48103,
+    "bytesWritten": 0,
+    "jiraCalls": 1,
+    "jiraPoints": 2,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 6,
+     "query": 1
+    },
+    "largestValueBytes": 42894,
+    "wallMs": 2
+   },
+   "exportPack": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 230,
+    "responseBytes": 315001,
+    "kvsReads": 4,
+    "kvsWrites": 0,
+    "bytesRead": 87141,
+    "bytesWritten": 0,
+    "jiraCalls": 1,
+    "jiraPoints": 2,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 3
+    },
+    "largestValueBytes": 42894,
+    "wallMs": 6
+   },
+   "collectionAsUi25s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 23189,
+    "kvsReads": 11,
+    "kvsWrites": 5,
+    "bytesRead": 42894,
+    "bytesWritten": 46882,
+    "jiraCalls": 1036,
+    "jiraPoints": 13723,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 8,
+     "entitySet": 1,
+     "query": 2,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 42894,
+    "wallMs": 26
+   },
+   "storedSnapshotBytes": 42946
+  },
+  "product_large": {
+   "collectionAsync900s": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 222696,
+    "responseBytes": 387,
+    "kvsReads": 10,
+    "kvsWrites": 4,
+    "bytesRead": 0,
+    "bytesWritten": 644,
+    "jiraCalls": 10326,
+    "jiraPoints": 156868,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 8,
+     "entitySet": 1,
+     "query": 1,
+     "set": 2,
+     "transact": 2
+    },
+    "largestValueBytes": 419,
+    "wallMs": 168
+   },
+   "dashboardRead": {
+    "status": "COMPLETED",
+    "virtualInvocationMs": 80,
+    "responseBytes": 463,
+    "kvsReads": 3,
+    "kvsWrites": 1,
+    "bytesRead": 0,
+    "bytesWritten": 26,
+    "jiraCalls": 0,
+    "jiraPoints": 0,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 2,
+     "set": 1
+    },
+    "largestValueBytes": 419,
+    "wallMs": 1
+   },
+   "exportPack": null,
+   "collectionAsUi25s": {
+    "status": "KILLED_TIMEOUT",
+    "virtualInvocationMs": 25000,
+    "kvsReads": 3,
+    "kvsWrites": 1,
+    "bytesRead": 0,
+    "bytesWritten": 132,
+    "jiraCalls": 145,
+    "jiraPoints": 14386,
+    "queuePushes": 0,
+    "opsByKind": {
+     "entityGet": 1,
+     "get": 2,
+     "entitySet": 1
+    },
+    "largestValueBytes": 0,
+    "wallMs": 33
+   },
+   "storedSnapshotBytes": null
+  },
+  "remediationList_20": {
+   "campaignItems": 20,
+   "page1Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 48,
+    "kvsWrites": 0,
+    "bytesRead": 14637,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 13001,
+    "wallMs": 14
+   },
+   "page2Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 48,
+    "kvsWrites": 0,
+    "bytesRead": 14637,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 12791,
+    "wallMs": 9
+   },
+   "discoverEightRows": {
+    "kvsReads": 56,
+    "kvsWrites": 24,
+    "bytesRead": 37312,
+    "jiraSearch": 16,
+    "jiraDirectReads": 16
+   },
+   "page1EightLinked": {
+    "visibleRows": 8,
+    "kvsReads": 36,
+    "kvsWrites": 0,
+    "bytesRead": 18869,
+    "listCalls": 1,
+    "jiraSearch": 0,
+    "jiraBatchedSearch": 0,
+    "jiraDirectReads": 8,
+    "jiraProjectKey": 0,
+    "responseBytes": 14372,
+    "wallMs": 4
+   }
+  },
+  "remediationList_300": {
+   "campaignItems": 300,
+   "page1Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 59,
+    "kvsWrites": 0,
+    "bytesRead": 49088,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 13006,
+    "wallMs": 13
+   },
+   "page2Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 59,
+    "kvsWrites": 0,
+    "bytesRead": 49088,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 12796,
+    "wallMs": 11
+   },
+   "discoverEightRows": {
+    "kvsReads": 56,
+    "kvsWrites": 24,
+    "bytesRead": 124696,
+    "jiraSearch": 16,
+    "jiraDirectReads": 16
+   },
+   "page1EightLinked": {
+    "visibleRows": 8,
+    "kvsReads": 47,
+    "kvsWrites": 0,
+    "bytesRead": 53320,
+    "listCalls": 1,
+    "jiraSearch": 0,
+    "jiraBatchedSearch": 0,
+    "jiraDirectReads": 8,
+    "jiraProjectKey": 0,
+    "responseBytes": 14377,
+    "wallMs": 9
+   }
+  },
+  "remediationList_990": {
+   "campaignItems": 990,
+   "page1Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 87,
+    "kvsWrites": 0,
+    "bytesRead": 134178,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 13006,
+    "wallMs": 23
+   },
+   "page2Unlinked": {
+    "visibleRows": 8,
+    "kvsReads": 87,
+    "kvsWrites": 0,
+    "bytesRead": 134178,
+    "listCalls": 1,
+    "jiraSearch": 5,
+    "jiraBatchedSearch": 1,
+    "jiraDirectReads": 0,
+    "jiraProjectKey": 2,
+    "responseBytes": 12796,
+    "wallMs": 21
+   },
+   "discoverEightRows": {
+    "kvsReads": 56,
+    "kvsWrites": 24,
+    "bytesRead": 339976,
+    "jiraSearch": 16,
+    "jiraDirectReads": 16
+   },
+   "page1EightLinked": {
+    "visibleRows": 8,
+    "kvsReads": 75,
+    "kvsWrites": 0,
+    "bytesRead": 138410,
+    "listCalls": 1,
+    "jiraSearch": 0,
+    "jiraBatchedSearch": 0,
+    "jiraDirectReads": 8,
+    "jiraProjectKey": 0,
+    "responseBytes": 14377,
+    "wallMs": 19
+   }
+  }
+ }
+}

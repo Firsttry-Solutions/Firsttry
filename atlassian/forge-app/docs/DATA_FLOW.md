@@ -1,25 +1,24 @@
 # Data Flow (text diagram)
 
-**⚠️ HISTORICAL NOTE:** This document describes Phase-5 architecture (admin page UI). Current builds expose no admin UI surface; all metrics are collected automatically and stored in Forge Storage. The dashboard gadget provides read-only transparency. This document is retained for architectural context.
-
----
+Verified against the code in this tree on 2026-11-29. Earlier versions of this document described scheduled ingestion pipelines, drift computation and "Phase-5/Phase-6 reports" as if they ran today; they do not.
 
 Inputs
-- Jira Cloud REST API (via Forge `requestJira`): project list, issue type metadata, statuses, fields, search results (timestamps/ids).
+- Jira Cloud REST API through Forge `requestJira`, only when a Jira administrator runs an access review: `GET /rest/api/3/users/search`, `GET /rest/api/3/user/groups` (one call per user), `GET /rest/api/3/project/search`. The administrator-permission check calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the viewing user.
+- The optional weekly snapshot function (off by default) reads project and field metadata.
 
 Processing
-- Scheduled ingestion pipelines parse Jira metadata, aggregate daily/weekly metrics, compute drift signals, and generate Phase-5/Phase-6 reports.
-- Deterministic verification harness validates outputs and reduces nondeterministic results (see `EVIDENCE_INTEGRITY.md`).
+- The scan counts users, active users and projects, looks up membership of the group `jira-administrators`, applies name/flag heuristics, and builds a record. User names and email addresses are read in memory; the stored record keeps counts and account IDs.
+- The daily drift function does no Jira collection and records a failed run.
 
 Storage
-- All generated artifacts (snapshots, reports, ledgers) are stored in Atlassian Forge Storage API — tenant-scoped. See `DATA_RETENTION.md`.
+- The scan record, pointers to it, export metadata and configuration are stored in the app's Forge storage (tenant-scoped by the platform). No deletion job is active. See `DATA_RETENTION.md`.
 
 Outputs / Exports
-- Metrics are stored in Forge Storage and accessible via programmatic APIs. No user-facing admin UI is exposed in current builds.
+- The gadget shows the stored record. A Jira administrator can export it as a ZIP of report files (`EXPORT_FORMAT.md`).
 
 External sharing
-- None: no external third-party APIs are used. Only Atlassian platform APIs and same-origin app endpoints are invoked (see `EXTERNAL_APIS.md`).
+- None: the manifest declares no external permissions and the reachable code calls no external hosts (see `EXTERNAL_APIS.md`).
 
 Text diagram
 
-Jira Cloud (requestJira) --> Scheduled ingest pipelines --> Aggregation/Drift compute --> Forge Storage (tenant-scoped) --> Admin UI (view/export)
+Jira Cloud (requestJira, administrator-triggered scan) --> Scan and heuristics (in memory) --> Forge Storage (stored record) --> Gadget view / administrator export (ZIP)

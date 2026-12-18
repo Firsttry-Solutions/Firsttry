@@ -1,19 +1,21 @@
 # PHASE P4: EVIDENCE MODEL & ARCHITECTURE
 
-**Date:** December 21, 2025  
-**Status:** Complete  
-**Lock:** Non-negotiable contracts enforced
+> **Implementation status (2026-11-29).** This document was written for an earlier design and has not been reconciled with the code in `atlassian/forge-app/`. Where it describes scheduled or automatic evidence collection, drift or compliance monitoring or scoring, 90-day or other age-based retention or deletion, an immutable, signed or tamper-evident ledger or export, 5-minute, 15-minute or daily cadences, or user data that is not accessed, treat that text as design intent, not shipped behaviour. What the app does today: a Jira administrator runs an access review (user list, membership of the group `jira-administrators`, project list) from a dashboard gadget; the app stores the result in its Forge storage and the administrator can export it as a ZIP; the app deletes no stored data; the daily drift function records a failed run and the weekly snapshot function is off by default; exports are not tamper-evident; the scan reads user display names and email addresses in memory and stores account IDs. See `README.md` in the app root and `docs/README.md` for the current statement.
+
+**Date:** December 21, 2025 (design); body edited to match the code on 2026-11-29  
+**Status:** Describes the `src/evidence` library and its unit tests. A search of the imports in `src/` found no code outside `src/evidence`, `src/procurement`, `src/policy` and tests that imports it, so it is not part of the functions the manifest exposes.
 
 ---
 
 ## 1. Overview
 
-Phase P4 implements forensic-grade evidence bundling and regeneration guarantees. Every output is now bound to immutable, cryptographically-verified evidence that can be:
+Phase P4 is a library (`src/evidence`) for bundling evidence and regenerating outputs from it. For a bundle passed to it, the library can:
 
-- Explained after the fact
-- Regenerated deterministically
-- Verified as untampered
-- Defended in audits and procurement
+- Compute a SHA-256 digest of the canonical JSON
+- Regenerate an output deterministically from the bundle
+- Detect that a stored bundle no longer matches its digest (accidental change; a digest is not a signature and does not stop someone who can write the data from recomputing it)
+
+It is not wired to the access-review functions, so stored access-review data is not bound to it.
 
 ### Core Principle
 
@@ -96,13 +98,13 @@ hash = SHA-256(canonical_json, utf8)
 **Identical semantic evidence always produces identical hash.**
 
 Any modification—no matter how small—changes the hash. This enables:
-- Integrity verification (hash verification detects tampering)
+- Integrity verification (a changed bundle no longer matches its digest; this is not tamper-proof)
 - Reproducibility testing (same inputs → same hash)
 - Audit trails (mismatch records invariant violation)
 
 ---
 
-## 4. Evidence Store (Immutable, Append-Only)
+## 4. Evidence Store (write-once per evidence id; library only)
 
 ### Storage Keys
 
@@ -118,7 +120,7 @@ p4:evidence_index:{tenant_key}:0        → List of evidence IDs
 - Computes hash
 - Checks immutability (fails if evidence already exists)
 - Stores atomically (bundle + hash together, or not at all)
-- Adds TTL if specified (90 days default)
+- Passes `retentionSeconds` to storage as a TTL only if the caller gives one; there is no default, and the app sets none
 - Returns evidenceId + hash
 
 **Throws error if:**
@@ -135,28 +137,23 @@ p4:evidence_index:{tenant_key}:0        → List of evidence IDs
 
 - Recomputes hash
 - Compares with stored hash
-- Reports tampering detection
+- Reports whether the stored bundle still matches its digest
 
-### Immutability Guarantee
+### Write-once behaviour
 
-Once persisted, evidence cannot be:
-- Updated
-- Deleted (except via retention policy)
-- Modified
-
-Attempts to overwrite raise INVARIANT error.
+`persistEvidence()` refuses to write a second record under the same evidence id (it raises an invariant error). This is a check inside the library; it does not stop other code, or the Forge storage API, from writing or deleting the key. The library has no delete function.
 
 ### Tenant Isolation
 
 - All keys prefixed by `tenantKey`
-- Storage layer enforces isolation
+- Isolation is by key prefix inside the app's own Forge storage
 - Cross-tenant access requires explicit tenant parameter (no default fallback)
 
 ### Retention Control
 
-- TTL set at persistence time (default 90 days)
-- Forge storage layer auto-deletes expired records
-- Audit trail records deletion reason
+- A TTL is set at persistence time only if the caller passes `retentionSeconds`; the app sets none and enforces no retention period
+- What the Forge platform does when a TTL expires has not been verified here
+- No audit event for a deletion is written by the app (the app deletes nothing)
 
 ---
 
@@ -328,24 +325,16 @@ p4:evidence:tenant-b:evidence-001    ← Tenant B only
 
 ## 10. Retention & Lifecycle
 
-### Default Retention
+### Retention
 
-- Max age: 90 days
-- Configurable per evidence
-- TTL set at persistence time
+- The app enforces no retention period and has no default max age.
+- The library accepts an optional per-record `retentionSeconds` (passed to storage as a TTL). Nothing in the app calls it.
 
 ### Deletion
 
-Evidence is deleted by Forge storage layer (automatic TTL expiry):
-1. Record becomes inaccessible
-2. Audit event records deletion
-3. No manual delete operations allowed
-
-### Why 90 Days?
-
-- Aligns with P1/P2 retention policy
-- Gives time for audit and compliance
-- Evidence can be exported and archived before expiry
+- The app implements no deletion and no clean-up job.
+- Behaviour on uninstall and on TTL expiry is Forge platform behaviour, not verified here.
+- There is no 90-day policy in the app.
 
 ---
 
@@ -383,7 +372,7 @@ auditStore.listEventsByType('p4_regeneration_verification')
 #### Evidence Immutability (5 tests)
 - Append-only enforcement
 - Overwrite rejection
-- Hash verification detects tampering
+- Hash verification detects a changed bundle (accidental change; not tamper-proof)
 - Tenant isolation
 - Missing data preservation
 
@@ -520,14 +509,14 @@ if (!result.verified) {
 - No optional enforcement (all-or-nothing)
 - No bypasses or feature flags
 
-### What P4 Guarantees
+### What the P4 library does (unit-tested; not wired to the app)
 
-- Every output is bound to evidence
-- Evidence is immutable and verifiable
-- Regeneration is deterministic
-- Mismatches are explicit (never silent)
-- Tenant data is isolated
-- Retention is enforced
+- Binds an output to the evidence bundle passed in
+- Detects a digest mismatch for a bundle (not a signature; not tamper-proof)
+- Regenerates deterministically from the bundle
+- Raises explicit errors on mismatch
+- Separates keys by tenant prefix
+- Enforces no retention: the app deletes nothing
 
 ---
 
@@ -537,7 +526,7 @@ if (!result.verified) {
 |------|-----------|
 | **Evidence** | Minimum set of facts to explain and regenerate an output |
 | **Evidence Bundle** | Canonical structure containing evidence (EvidenceBundle type) |
-| **Evidence Hash** | SHA-256 of canonical evidence (immutable binding) |
+| **Evidence Hash** | SHA-256 of canonical evidence (detects accidental change; not a signature) |
 | **Regeneration** | Recomputing output truth from stored evidence |
 | **Invariant** | Non-negotiable rule (violations raise explicit errors) |
 | **Determinism** | Same evidence always produces same regenerated truth |
@@ -548,10 +537,4 @@ if (!result.verified) {
 
 ## Conclusion
 
-Phase P4 completes the forensic-grade evidence chain:
-- P1 captures facts
-- P2 computes truth
-- P3 proves determinism
-- **P4 binds everything together with immutable, verifiable evidence**
-
-Every output is now explainable, reproducible, and defensible.
+Phase P4 is a library of evidence-bundling and regeneration functions with unit tests (mocked storage). It is not wired to the access-review functions, and nothing in it deletes data. Whether any of it runs in a deployed app has not been verified here.

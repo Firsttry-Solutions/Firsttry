@@ -1,0 +1,9 @@
+# FirstTry historical secret scanning config (R77 SECIMP).
+# Extends the full upstream gitleaks default ruleset. Rules are NEVER disabled here.
+# Allow-listing is done ONLY by per-finding fingerprint in
+# tools/security/secret_allowlist.json (each entry needs classification + justification),
+# which tools/security/run_secret_history_scan.sh turns into a .gitleaksignore at run time.
+title = "FirstTry gitleaks config"
+
+[extend]
+useDefault = true

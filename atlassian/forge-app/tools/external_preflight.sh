@@ -41,7 +41,7 @@ echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] EXTERNAL_PREFLIGHT starting, evidence: $E
   env | grep -E "^(PATH|NODE_|FORGE_|GIT_)" | sort || true
 } | tee "$EVID/00_meta.txt"
 
-cd /workspaces/Firsttry/atlassian/forge-app || exit 1
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 
 # ============================================================================
 # STEP 1: Repo + build metadata (local, deterministic)

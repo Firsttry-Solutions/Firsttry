@@ -77,13 +77,15 @@ interface ScopeFreeze {
  * 
  * Fail-closed: Returns null if no bundles found, caller throws
  */
-export function findLatestProofBundleDir(): string | null {
+export type ProofBundleDirOutcome = { status: 'FOUND'; dir: string } | { status: 'NONE' } | { status: 'FAILED'; code: string };
+/** Structured form: no bundle is NONE; a directory listing that failed is FAILED with a code (never confused with 'no bundle'). */
+export function findLatestProofBundleDirOutcome(): ProofBundleDirOutcome {
   try {
     const tmpDir = '/tmp';
     
     // List all directories matching pattern
     if (!fs.existsSync(tmpDir)) {
-      return null;
+      return { status: 'NONE' };
     }
     
     const entries = fs.readdirSync(tmpDir, { withFileTypes: true });
@@ -92,7 +94,7 @@ export function findLatestProofBundleDir(): string | null {
     });
     
     if (proofDirs.length === 0) {
-      return null;
+      return { status: 'NONE' };
     }
     
     // Extract timestamps from directory names for sorting (no mtime dependency)
@@ -111,11 +113,17 @@ export function findLatestProofBundleDir(): string | null {
         return b.path.localeCompare(a.path);
       });
     
-    return dirsWithTimestamp[0]?.path || null;
+    const latest = dirsWithTimestamp[0]?.path;
+    return latest ? { status: 'FOUND', dir: latest } : { status: 'NONE' };
   } catch (err) {
-    // Fail-closed: return null on any error
-    return null;
+    // Fail-closed: the wrapper still returns null, the outcome names the failure
+    return { status: 'FAILED', code: (err as { code?: unknown } | null)?.code && typeof (err as { code?: unknown }).code === 'string' ? (err as { code: string }).code : 'PROOF_BUNDLE_SCAN_FAILED' };
   }
+}
+
+export function findLatestProofBundleDir(): string | null {
+  const o = findLatestProofBundleDirOutcome();
+  return o.status === 'FOUND' ? o.dir : null;
 }
 
 // ============================================================================

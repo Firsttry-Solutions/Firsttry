@@ -1,0 +1,27 @@
+import { describe, it, vi } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { createWorld, customSpec, scaleLatency, STAGING_LATENCY, JiraQuotaPool } from '../support/scale/index.mts';
+import { resolverMock, runReview, dashboard, warmUp, deleteEverything, exportPack } from '../support/scale/product.mts';
+const H = vi.hoisted(() => ({ world: null as any }));
+vi.mock('@forge/api', async () => (await import('../support/scale/index.mts')).forgeApiMock(() => H.world));
+vi.mock('@forge/kvs', async () => (await import('../support/scale/index.mts')).forgeKvsMock(() => H.world));
+vi.mock('@forge/resolver', () => resolverMock());
+process.env.FT_VERIFY_NO_MAIN = '1';
+vi.setConfig({ testTimeout: 240000, hookTimeout: 60000 });
+describe('gen', () => { it('dump', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const spec = customSpec('medium', { name: 'upg', users: 50, customerAccounts: 4, appAccounts: 1, inactiveAccounts: 3, globalAdmins: 1, hiddenFromApp: 0, projects: 8, planted: { publicProjects: 1, anyLoggedIn: 2, directUser: 1 } });
+  H.world = createWorld({ tenant: spec, onTick: (ms) => vi.setSystemTime(ms), startMs: Date.UTC(2026, 11, 5, 10, 0, 0), pool: new JiraQuotaPool(1e12, 'global'), jira: { burst: false, latency: scaleLatency(STAGING_LATENCY, 0.02) } });
+  const w = H.world; const out: any = { sources: 'RUN_ACCESS_REVIEW x2 + dashboard read by 4628a279 code', steps: [] };
+  const r1 = await runReview(w, 'async'); out.steps.push({ s: 'review1', r: JSON.stringify((r1 as any).value).slice(0,600) });
+  await w.advance(3600_000);
+  const r2 = await runReview(w, 'async'); out.steps.push({ s: 'review2', status: r2.status, ok: (r2 as any).value?.ok });
+  const d = await w.runUi(() => dashboard()); out.steps.push({ s: 'dashboard', status: d.status, ok: (d as any).value?.ok });
+  out.records = w.kvs.rawKeys('').map((k) => ({ key: k, value: w.kvs.rawGet(k), expireAtMs: w.kvs.rawExpire(k) }));
+  out.entities = {};
+  const sid = out.records.filter((r: any) => r.key.startsWith('ft:snapshot:governance:')).pop().key; const ex = await w.runAsync(() => exportPack(sid)); out.exportFull = (ex as any).value; out.exportOk = (ex as any).value?.ok; out.exportRaw = JSON.stringify((ex as any).value).slice(0, 500); out.exportKeys = Object.keys((ex as any).value?.data ?? {});
+  const del = await deleteEverything(w); out.deleteFinal = del.finalStatus; out.deleteSteps = del.steps; out.afterDeleteKeys = w.kvs.rawKeys('');
+  writeFileSync('/tmp/ft-stage/v300_store.json', JSON.stringify(out, null, 1));
+  writeFileSync('/tmp/ft-stage/v300_export.json', JSON.stringify(out.exportFull, null, 1)); writeFileSync('/tmp/ft-stage/v300_result.json', JSON.stringify({ exportRaw: out.exportRaw, exportOk: out.exportOk, exportKeys: out.exportKeys, final: out.deleteFinal, steps: out.deleteSteps, after: out.afterDeleteKeys }, null, 1));
+  console.log('RESULT', JSON.stringify({ exportRaw: out.exportRaw, exportOk: out.exportOk, exportKeys: out.exportKeys, final: out.deleteFinal, steps: out.deleteSteps, after: out.afterDeleteKeys }));
+}); });

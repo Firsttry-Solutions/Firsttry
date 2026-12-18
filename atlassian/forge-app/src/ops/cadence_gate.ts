@@ -24,6 +24,7 @@
 
 import api from '@forge/api';
 import { getHeartbeat } from './heartbeat_recorder';
+import { errorFields } from '../shared/safeLog';
 
 const CADENCE_INTERVAL_MINUTES = 15;
 
@@ -72,7 +73,7 @@ export async function isCadenceDue(cloudId: string): Promise<boolean> {
 
     return elapsedMs >= cadenceIntervalMs;
   } catch (error) {
-    console.error('[CadenceGate] Error checking if due:', error);
+    console.error('[CadenceGate] Error checking if due:', errorFields(error));
     // On error, assume due (fail-safe: run the check)
     return true;
   }

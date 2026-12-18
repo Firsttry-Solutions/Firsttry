@@ -1,5 +1,10 @@
 # FirstTry Security Model
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
+
+**Setup requirements:** The app is installed on a Jira Cloud site by a Jira/site administrator who approves the scopes declared in `manifest.yml`. Running an access review, exporting its result, reading or changing configuration and changing the schedule require Jira administrator permission, checked on the server (`atlassian/forge-app/src/security/requireJiraAdmin.ts`). The weekly snapshot schedule is off until an administrator enables it. No external service, API key or credential is required. Administrator action is part of installing and operating it.
+
 **Version**: 1.0  
 **Last Updated**: 2025-12-22
 
@@ -134,7 +139,7 @@ Response time target: 48 hours for critical issues, 2 weeks for moderate.
 
 ## 5. Threat Model
 
-FirstTry is a **zero-touch, read-only** Atlassian Forge app with minimal attack surface:
+FirstTry is a Forge app whose Jira access is limited to read requests (see Setup requirements above) with a small attack surface:
 
 ### 5.1 In Scope Threats (FirstTry Responsibility)
 

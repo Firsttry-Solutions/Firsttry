@@ -131,16 +131,11 @@ done
 
 echo "✓ All docs have required headers"
 
-# THREAT_MODEL.md table check
+# (Step 5 removed 2026-11-30: it required the STRIDE table of the withdrawn THREAT_MODEL page.)
 echo ""
-echo "5. Verifying THREAT_MODEL.md has exact table header..."
-
-if ! grep -q "| Threat | STRIDE | Mitigation | Residual Risk |" docs/trust/THREAT_MODEL.md; then
-  echo "ERROR: THREAT_MODEL.md missing exact table header: '| Threat | STRIDE | Mitigation | Residual Risk |'" >&2
-  exit 1
-fi
-
-echo "✓ THREAT_MODEL.md table header correct"
+echo "5. THREAT_MODEL.md is a withdrawal notice: it must not carry a mitigation table"
+if grep -q "| Mitigation |" docs/trust/THREAT_MODEL.md; then echo "ERROR: THREAT_MODEL.md carries a mitigation table again" >&2; exit 1; fi
+echo "OK"
 
 # CUSTOMER_RESPONSIBILITIES.md check
 echo ""
@@ -153,16 +148,16 @@ fi
 
 echo "✓ CUSTOMER_RESPONSIBILITIES.md present"
 
-# INCIDENT_RESPONSE_PLAN.md severity table check
+# INCIDENT_RESPONSE_PLAN.md must not publish a timing (SLA) table (changed 2026-11-30: it used to be required)
 echo ""
-echo "7. Verifying INCIDENT_RESPONSE_PLAN.md has exact severity table..."
+echo "7. Verifying INCIDENT_RESPONSE_PLAN.md publishes no severity/timing table..."
 
-if ! grep -q "| Severity | CVSS | Example | Notify SLA | Ack SLA |" docs/operations/INCIDENT_RESPONSE_PLAN.md; then
-  echo "ERROR: INCIDENT_RESPONSE_PLAN.md missing exact table header: '| Severity | CVSS | Example | Notify SLA | Ack SLA |'" >&2
+if grep -qE "Notify SLA|Ack SLA" docs/operations/INCIDENT_RESPONSE_PLAN.md; then
+  echo "ERROR: INCIDENT_RESPONSE_PLAN.md carries a timing commitment table" >&2
   exit 1
 fi
 
-echo "✓ INCIDENT_RESPONSE_PLAN.md severity table correct"
+echo "✓ INCIDENT_RESPONSE_PLAN.md publishes no timing table"
 
 # SLA.md no uptime percentage check
 echo ""

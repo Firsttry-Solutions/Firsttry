@@ -194,9 +194,9 @@
 - **Function:** `getSecurityAnswers()` returns `QuestionnaireAnswerSet`
 - **14 Questions Answered:**
   1. Outputs cryptographically bound to evidence ✅ YES
-  2. Evidence immutable after storage ✅ YES
+  2. Evidence write-once in app code (app-level check; not protection against storage modification)
   3. Can regenerate outputs ✅ YES
-  4. System detects tampering ✅ YES
+  4. Hash consistency checks (internal consistency only; top-level fields only before hv:2; not independently authenticated)
   5. Can detect mismatches ✅ YES
   6. Retention controlled ✅ YES (90 days)
   7. Deleted evidence recoverable ❌ NO (by design)

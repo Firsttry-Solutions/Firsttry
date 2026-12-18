@@ -655,7 +655,7 @@ export async function invokeResolver(
   resolverName: string,
   input: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
-  const resolver = (resolvers as Record<string, Function>)[resolverName];
+  const resolver = (resolvers as Record<string, (input: Record<string, unknown>) => Promise<Record<string, unknown>> | Record<string, unknown>>)[resolverName];
   if (!resolver) {
     return {
       success: false,

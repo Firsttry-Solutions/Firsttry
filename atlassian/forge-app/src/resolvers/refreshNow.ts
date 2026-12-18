@@ -17,6 +17,7 @@ import {
   ErrorCode,
 } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
+import { errorFields } from '../shared/safeLog';
 
 export interface RefreshNowResult {
   ok: boolean;
@@ -87,7 +88,7 @@ export async function refreshNow_resolver(req: any): Promise<RefreshNowResult> {
       JSON.stringify({
         uiReqId,
         errorCode,
-        errorMessage: errorMsg,
+        errorMessage: errorFields(err).errorClass,
         trace_id_stable: traceIdStable,
         trace_id_instance: traceIdInstance,
         ts: new Date().toISOString()

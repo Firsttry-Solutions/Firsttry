@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "description": "Allowlist of contact addresses that the owner has verified and that may appear in PUBLIC output. An address is added only in the same reviewed change as its evidence. Every entry requires: address, verified_by, verified_at (YYYY-MM-DD), inbound_test, outbound_test, evidence_ref. Entries are added only with evidence; see the entry for the verified scope.",
+  "verified_contacts": [
+    {
+      "address": "contact.us@opsiq.solutions",
+      "verified_by": "owner (decision of 2026-12-15: existing authorised public support contact)",
+      "verified_at": "2026-12-15",
+      "inbound_test": "2026-12-10 to 2026-12-14: mail from Atlassian support (automated acknowledgement and human replies) was delivered to and read at this mailbox",
+      "outbound_test": "2026-12-11 and 2026-12-15: replies sent from this mailbox were accepted by Atlassian support and answered",
+      "evidence_ref": "private correspondence record (Atlassian support threads); not published",
+      "scope_note": "One mailbox is used for support, security reports, privacy requests and disclosure; there is no separate security role mailbox."
+    }
+  ]
+}

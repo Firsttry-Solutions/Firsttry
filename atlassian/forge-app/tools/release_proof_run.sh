@@ -19,7 +19,7 @@
 # =============================================================================
 set -euo pipefail
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 R="/tmp/ft_release_proof_$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$R"

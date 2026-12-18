@@ -23,7 +23,7 @@ mkdir -p "$RUN_DIR"
 echo "RUN_DIR=$RUN_DIR" | tee "$RUN_DIR/00_run_dir.txt" >/dev/null
 
 # Baseline repo state (read-only)
-cd /workspaces/Firsttry || die "STOP_REPO_NOT_FOUND" "$RUN_DIR"
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)" || die "STOP_REPO_NOT_FOUND" "$RUN_DIR"
 git rev-parse HEAD | tee "$RUN_DIR/01_head.txt" >/dev/null
 git status --porcelain=v1 | tee "$RUN_DIR/02_status_before.txt" >/dev/null
 git diff --name-only | tee "$RUN_DIR/03_diff_name_only_before.txt" >/dev/null

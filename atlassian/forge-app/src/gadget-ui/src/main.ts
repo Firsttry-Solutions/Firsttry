@@ -11,6 +11,9 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 // ============================================================================
 // CSP VIOLATION LISTENER (INIT FIRST - must run before any other code)
 // ============================================================================
+import { mountMigrationReadiness } from './migrationReadiness';
+import { bootAuditorEntryIfApplicable } from './governance/auditorEntry';
+import { safeHref, safeAssetName } from './safeHref';
 import { initCSPViolationListener } from "./cspViolationListener";
 initCSPViolationListener();
 
@@ -80,6 +83,7 @@ import { validateNonLegacyFlow, validateResponseNoLegacyMode, validateNoUnknownS
 // LAYER-0 SNAPSHOT MAPPER (NEW: Dumb reader pattern for marketplace)
 // ============================================================================
 import { mapL0SnapshotResponse, renderL0Dashboard, type L0DashboardState } from "./l0_snapshot_mapper";
+import { evaluateServeIdentity } from "./serve_identity";
 
 // ============================================================================
 // ENTERPRISE DASHBOARD UI V1 (Task 2: Read-only snapshot display)
@@ -266,10 +270,10 @@ declare const __FT_BUILD_TIME__: string | undefined;
     marker: 'UI_ENTRY_RUNTIME_PROOF',
     ui_git_sha,
     ui_git_time,
-    ui_entry_bundle_url,
+    ui_entry_bundle_url: ui_entry_bundle_url ? safeAssetName(ui_entry_bundle_url) : null,
     ui_entry_bundle_hash,
-    script_srcs: scripts,
-    href: window.location.href,
+    script_srcs: scripts.map(x => safeAssetName(x)),
+    href: safeHref(),
     iso: new Date().toISOString(),
   };
 
@@ -278,7 +282,8 @@ declare const __FT_BUILD_TIME__: string | undefined;
 })();
 
 // Import invoke from @forge/bridge (now bundled, not injected as global)
-import { invoke } from '@forge/bridge';
+import { invoke, view as forgeView } from '@forge/bridge';
+import { initTheme } from './brand/theme';
 import './styles.css';
 
 // Import build info (injected by Vite)
@@ -289,6 +294,7 @@ import { buildUiIdentity, formatUiIdentity, type UiIdentity } from './ui_identit
 
 // Import UI build markers (auto-generated at build time)
 import { UI_GIT_SHA, UI_BUILD_TIME_UTC, UI_BUILD_MARKER } from './ui_build_meta';
+import { recordUiProofMarker } from './ui_proof_markers';
 
 // TASK 1D: Import build identity from generated file
 import { 
@@ -354,6 +360,38 @@ import './snapshot_ui/snapshot_ui.css';
 // ECL-ENTERPRISE-HARDENING: Hard import — forces module into bundle (FT_ECL_UI_RENDER_GUARD_V1)
 // Prevents tree-shaker from dropping EnterpriseGovernancePanel and all ECL-1..8 engines
 import { renderEnterpriseGovernancePanel as EnterpriseGovernancePanel } from './components/EnterpriseGovernancePanel';
+import { renderCollectionGuidance } from './components/CollectionGuidancePanel';
+import { renderCollectionPreflight, renderPreflightState } from './components/CollectionPreflightPanel';
+import { classifyPreflightAnswer } from './preflightLoad';
+import { renderMonitoringSwitches } from './components/MonitoringSwitchesPanel';
+import { renderReview } from './components/ReviewPanel';
+import { renderUnavailable } from './components/stateExplain';
+import { renderReviewToolbar } from './components/ReviewToolbar';
+import { renderRemediationSection } from './components/RemediationSection';
+import { wirePrivacyErasure } from './privacyErasure';
+import { wirePrivacyFreeText } from './privacyFreeText';
+import { wireIdentityConsent } from './governance/identityConsent';
+import { wireAuditRetention } from './governance/auditRetention';
+import { wireEvidenceRetention } from './governance/evidenceRetention';
+import { wireSigningKeys } from './governance/signingKeys';
+import { wireWriteRestore } from './governance/writeRestore';
+import { wireWriteTask } from './governance/writeTask';
+import { wireOpsJourney } from './governance/opsJourney';
+import { wireOpsBulk } from './governance/opsBulk';
+import { wireOpsInbox } from './governance/opsInbox';
+import { wireOpsRestoreJourneys, wireOpsDeployJourney } from './governance/opsRestoreJourney';
+import { wireOpsBackupJourneys } from './governance/opsBackupJourney';
+import { wireOpsRecert } from './governance/opsRecert';
+import { wirePolicyEnforce } from './governance/policyEnforce';
+import { renderPolicyUpgradePanel } from './components/PolicyUpgradePanel';
+import { mountGovernanceSections } from './governanceSections';
+import { mountAccessIntelligence } from './accessIntelligence';
+import { mountLicenceReview } from './licenceReview';
+import { mountGovernanceWorkflows } from './governance/workflows';
+import { mountGovernanceAdmin } from './governance';
+import { downloadJson, receiptFingerprintText } from './receiptDisplay';
+import { renderFirstRun } from './components/FirstRunPanel';
+import { runExport, webHasher } from './components/ExportAction';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -413,7 +451,7 @@ try {
   console.log(`[UI_IDENTITY_RESOLVED] ${formatUiIdentity(UI_IDENTITY)}`);
   
   // NOTE: Identity anchor is now embedded via block comment appended by postbuild.mjs
-  // This ensures all anchor verification happens via provenance gates (strip_and_hash.js)
+  // This ensures all anchor verification happens via provenance gates (strip_and_hash.mjs)
   // No inline anchor needed
   
 } catch (err) {
@@ -445,27 +483,6 @@ try {
   document.body.innerHTML = '';
   document.body.appendChild(errPanel);
   throw err;
-}
-
-/**
- * Helper: Send marker to backend log relay
- * Fire-and-forget: wraps errors so UI never breaks
- */
-async function relayMarkerToBackend(marker: string, extra?: any): Promise<void> {
-  try {
-    // FLAT PAYLOAD: Invoke expects flat structure, not nested
-    // Proof: Always verify ui_git_sha + ui_req_id are populated
-    console.log("[UI_RELAY_PAYLOAD_PROOF]", JSON.stringify({ ui_git_sha: UI_IDENTITY.ui_git_sha, ui_req_id: FT_UI_REQ_ID }));
-    await invoke('ft_uiLogRelay_v1', {
-      marker,
-      ui_git_sha: UI_IDENTITY.ui_git_sha,
-      ui_req_id: FT_UI_REQ_ID,
-      extra: extra || {},
-    });
-  } catch (e) {
-    // Swallow errors - relay is diagnostics only, never break UI
-    console.warn('[UI_RELAY_INVOKE_ERROR]', String(e));
-  }
 }
 
 // ============================================================================
@@ -1366,6 +1383,7 @@ async function loadStatus() {
             'INITIALIZING': 'initializing',
             'RUNNING': 'running',
             'DEGRADED': 'degraded',
+            'STALLED': 'error',
             'ERROR': 'error'
         }[statusValue] || 'initializing';
         setHTML('kpi-status', `<span class="status-pill ${pillClass}">${statusValue}</span>`);
@@ -1403,7 +1421,7 @@ async function loadStatus() {
         
         // Degraded reason (only show if degraded)
         const degradedReasonEl = document.getElementById('kpi-degraded-reason');
-        if (data.systemStatus === 'DEGRADED' && data.degradedReason) {
+        if ((data.systemStatus === 'DEGRADED' || data.systemStatus === 'INITIALIZING' || data.systemStatus === 'STALLED') && data.degradedReason) {
             setText('kpi-degraded-reason', data.degradedReason);
             if (degradedReasonEl) degradedReasonEl.classList.add('visible');
         } else {
@@ -2301,7 +2319,7 @@ window.copySummary = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -2326,7 +2344,7 @@ window.downloadJSON = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -2373,7 +2391,7 @@ window.downloadCSV = async function() {
     try {
         const payload = buildExportPayload();
         if (!payload) {
-            showExportToast('err', 'Export unavailable: no data loaded yet. Refresh after the next scheduled check.');
+            showExportToast('err', 'Export unavailable: no evidence has been collected yet. Select Refresh now to collect it.');
             return;
         }
 
@@ -2517,7 +2535,7 @@ function initScopeScreenExportProvenance(): void {
     exportBtnWrapper.style.marginTop = '10px';
     const exportBtn = document.createElement('button');
     exportBtn.id = 'scope-screen-export-snapshot-btn';
-    exportBtn.style.cssText = 'padding:6px 14px;font-size:12px;cursor:pointer;border:1px solid #1565c0;border-radius:3px;background:#e3f2fd;color:#1565c0;';
+    exportBtn.style.cssText = 'padding:6px 14px;font-size:12px;cursor:pointer;border:1px solid var(--ft-info);border-radius:3px;background:var(--ft-info-bg);color:var(--ft-info);';
     exportBtn.textContent = 'Export Trust Snapshot';
     const exportStatus = document.createElement('span');
     exportStatus.id = 'export-status';
@@ -2529,16 +2547,16 @@ function initScopeScreenExportProvenance(): void {
 
     // Export Provenance card (same logic as EnterpriseGovernancePanel.ts)
     const provCard = document.createElement('div');
-    provCard.style.cssText = 'margin-top:16px;border:1px solid #c8e6c9;border-radius:6px;padding:12px;background:#f9fffe;font-family:monospace;';
+    provCard.style.cssText = 'margin-top:16px;border:1px solid var(--ft-success-bg);border-radius:6px;padding:12px;background:var(--ft-success-bg);font-family:monospace;';
     const provHeader = document.createElement('div');
-    provHeader.style.cssText = 'font-weight:bold;font-size:13px;color:#1a237e;margin-bottom:8px;';
+    provHeader.style.cssText = 'font-weight:bold;font-size:13px;color:var(--ft-text);margin-bottom:8px;';
     provHeader.textContent = 'Export Provenance (Offline Verifiable)';
     provCard.appendChild(provHeader);
 
     const renderProvCard = () => {
       while (provCard.children.length > 1) provCard.removeChild(provCard.lastChild!);
-      provCard.style.border = '1px solid #c8e6c9';
-      provCard.style.background = '#f9fffe';
+      provCard.style.border = '1px solid var(--ft-success-bg)';
+      provCard.style.background = 'var(--ft-success-bg)';
       try {
         const builderFn = (window as any).__ft_buildCombinedExportForVerifier;
         if (typeof builderFn !== 'function') throw new Error('BUILDER_NOT_AVAILABLE: Click "Export Trust Snapshot" first.');
@@ -2553,18 +2571,18 @@ function initScopeScreenExportProvenance(): void {
         const jsonText = JSON.stringify({ manifest, payload }, null, 2);
 
         const taLabel = document.createElement('div');
-        taLabel.style.cssText = 'font-size:11px;color:#555;margin-bottom:4px;';
+        taLabel.style.cssText = 'font-size:11px;color:var(--ft-text-muted);margin-bottom:4px;';
         taLabel.textContent = 'Combined export JSON (copy for offline verification):';
         provCard.appendChild(taLabel);
 
         const ta = document.createElement('textarea');
         ta.readOnly = true; ta.rows = 6;
-        ta.style.cssText = 'width:100%;font-family:monospace;font-size:10px;resize:vertical;box-sizing:border-box;border:1px solid #ccc;border-radius:3px;padding:6px;background:#fafafa;';
+        ta.style.cssText = 'width:100%;font-family:monospace;font-size:10px;resize:vertical;box-sizing:border-box;border:1px solid var(--ft-border);border-radius:3px;padding:6px;background:var(--ft-surface-subtle);';
         ta.value = jsonText;
         provCard.appendChild(ta);
 
         const copyBtn = document.createElement('button');
-        copyBtn.style.cssText = 'margin-top:6px;padding:4px 12px;font-size:11px;cursor:pointer;border:1px solid #1565c0;border-radius:3px;background:#e3f2fd;color:#1565c0;';
+        copyBtn.style.cssText = 'margin-top:6px;padding:4px 12px;font-size:11px;cursor:pointer;border:1px solid var(--ft-info);border-radius:3px;background:var(--ft-info-bg);color:var(--ft-info);';
         copyBtn.textContent = 'Copy JSON';
         copyBtn.addEventListener('click', () => {
           navigator.clipboard.writeText(jsonText).then(() => {
@@ -2581,8 +2599,8 @@ function initScopeScreenExportProvenance(): void {
         const mkHashRow = (lbl: string, val: string) => {
           const row = document.createElement('div');
           row.style.cssText = 'display:flex;gap:8px;font-size:11px;margin-top:4px;word-break:break-all;';
-          const l = document.createElement('span'); l.style.cssText = 'font-weight:bold;color:#555;min-width:200px;'; l.textContent = lbl;
-          const v = document.createElement('span'); v.style.color = '#1565c0'; v.textContent = val;
+          const l = document.createElement('span'); l.style.cssText = 'font-weight:bold;color:var(--ft-text-muted);min-width:200px;'; l.textContent = lbl;
+          const v = document.createElement('span'); v.style.color = 'var(--ft-info)'; v.textContent = val;
           row.appendChild(l); row.appendChild(v); return row;
         };
         const hashSec = document.createElement('div'); hashSec.style.marginTop = '10px';
@@ -2593,20 +2611,20 @@ function initScopeScreenExportProvenance(): void {
         provCard.appendChild(hashSec);
 
         const rbHdr = document.createElement('div');
-        rbHdr.style.cssText = 'font-weight:bold;font-size:11px;color:#333;margin-top:10px;margin-bottom:4px;';
+        rbHdr.style.cssText = 'font-weight:bold;font-size:11px;color:var(--ft-text);margin-top:10px;margin-bottom:4px;';
         rbHdr.textContent = 'Offline verification runbook:';
         provCard.appendChild(rbHdr);
         const rb = document.createElement('pre');
-        rb.style.cssText = 'font-size:10px;font-family:monospace;background:#f5f5f5;border:1px solid #e0e0e0;border-radius:3px;padding:8px;white-space:pre-wrap;word-break:break-all;';
+        rb.style.cssText = 'font-size:10px;font-family:monospace;background:var(--ft-surface-subtle);border:1px solid var(--ft-border);border-radius:3px;padding:8px;white-space:pre-wrap;word-break:break-all;';
         rb.textContent = '1. Save the JSON above to export.json\n2. node tools/verify_ecl_state.mjs export.json\n3. Expect: VERIFIER_RESULT=FULL_PASS (exit 0)';
         provCard.appendChild(rb);
         console.log('[FT_PROOF] UI_EXPORT_PROVENANCE_RENDERED=1');
       } catch (err: any) {
         provCard.style.border = '1px solid #ef9a9a';
-        provCard.style.background = '#fff8f8';
+        provCard.style.background = 'var(--ft-danger-bg)';
         const errMsg = err instanceof Error ? err.message : String(err);
         const errDiv = document.createElement('div');
-        errDiv.style.cssText = 'color:#c62828;font-size:11px;font-family:monospace;';
+        errDiv.style.cssText = 'color:var(--ft-danger);font-size:11px;font-family:monospace;';
         errDiv.textContent = `Export provenance not available: ${errMsg}`;
         provCard.appendChild(errDiv);
         console.log(`[FT_PROOF] UI_EXPORT_PROVENANCE_FAIL_CLOSED=1 reason=${errMsg.split(':')[0]}`);
@@ -3140,61 +3158,17 @@ function wireExportButtons() {
  * This makes CDN staleness VISIBLE without DevTools.
  */
 (function initializeServeMismatchDetector() {
+  // Console-only. Never rendered into the customer interface: the result is not customer information and the raw script URLs contain
+  // encoded installation context. Nothing is relayed to the backend (LMR-02).
   try {
-    // 1. Get runtime SHA from bundled code
-    const runtimeSha = UI_GIT_SHA || 'UNKNOWN';
-    
-    // 2. Find the loaded app.<SHA>.js script
-    let loadedEntry = null;
-    let filenameShaPart = null;
-    
-    for (const script of document.scripts) {
-      if (script.src && script.src.includes('/app.')) {
-        // Extract the part after /app. and before .js
-        // Examples: /app.f1c06fb.js, http://cdn.../app.f1c06fb.js
-        const match = script.src.match(/\/app\.([0-9a-f]+)\.js/);
-        if (match && match[1]) {
-          loadedEntry = script.src;
-          filenameShaPart = match[1];
-          break;
-        }
-      }
-    }
-    
-    // 3. Compare runtime SHA with filename SHA
-    const isMatch = runtimeSha === filenameShaPart;
-    
-    // 4. Create proof object for console logging
-    const proofObj = {
-      runtime_sha: runtimeSha,
-      loaded_entry: loadedEntry,
-      filename_sha: filenameShaPart,
-      match: isMatch,
-      ui_req_id: FT_UI_REQ_ID
-    };
-    
-    // 5. Render appropriate banner
-    // CSS styles are already loaded from static ft_styles.css file
-    let banner = document.createElement('div');
-    banner.id = 'ft-serve-mismatch-banner';
-    
-    if (isMatch) {
-      // GREEN/BLUE: All good
-      banner.className = 'ft-serve-mismatch-banner ok';
-      banner.textContent = `[UI_SERVE_OK] runtime=${runtimeSha} loaded=${filenameShaPart} url=${loadedEntry} uiReqId=${FT_UI_REQ_ID}`;
-      console.log('[UI_SERVE_OK]', proofObj);
+    const result = evaluateServeIdentity({
+      runtimeSha: UI_GIT_SHA || 'UNKNOWN',
+      scriptSrcs: Array.from(document.scripts).map(sc => sc.src || '').filter(Boolean),
+    });
+    if (result.status === 'MISMATCH') {
+      console.error('[UI_SERVE_MISMATCH]', { status: result.status, filenameCheck: result.filenameCheck, reason: result.reason, ui_req_id: FT_UI_REQ_ID });
     } else {
-      // RED: Mismatch detected (CDN is serving stale code)
-      banner.className = 'ft-serve-mismatch-banner mismatch';
-      banner.textContent = `[UI_SERVE_MISMATCH] runtime=${runtimeSha} loaded=${filenameShaPart} url=${loadedEntry} uiReqId=${FT_UI_REQ_ID}`;
-      console.error('[UI_SERVE_MISMATCH]', proofObj);
-    }
-    
-    // Inject banner at top of document
-    if (document.body) {
-      document.body.insertBefore(banner, document.body.firstChild);
-    } else {
-      document.documentElement.insertBefore(banner, document.documentElement.firstChild);
+      console.log('[UI_SERVE_IDENTITY]', { status: result.status, filenameCheck: result.filenameCheck, ui_req_id: FT_UI_REQ_ID });
     }
   } catch (err) {
     console.error('[SERVE_MISMATCH_DETECTOR]', err);
@@ -3218,11 +3192,11 @@ function logUiBuildIdentityProof() {
     const ui_bundle_hash = proof?.ui_entry_bundle_hash ?? null;
     const repo_git_sha_short = proof?.ui_git_sha ?? null;
     const executing_script_url = proof?.ui_entry_bundle_url ?? null;
-    const windowHref = window.location.href;
+    const windowHref = safeHref();
     
     // Collect all script srcs
     const allScriptSrcs = Array.from(document.querySelectorAll('script[src]'))
-      .map((s: any) => s.src || '')
+      .map((s: any) => (s.src ? safeAssetName(s.src) : ''))
       .filter((s: string) => s.length > 0);
     
     // Verify consistency: if we have both bundle hash and URL, ensure URL contains hash
@@ -3234,7 +3208,7 @@ function logUiBuildIdentityProof() {
     console.log('[UI_BUILD_IDENTITY_PROOF]', {
       repo_git_sha_short,
       ui_bundle_hash,
-      executing_script_url,
+      executing_script_url: executing_script_url ? safeAssetName(executing_script_url) : null,
       windowHref,
       allScriptSrcs: allScriptSrcs.slice(0, 5), // Limit to first 5 for readability
       identity_consistent,
@@ -3282,6 +3256,8 @@ function onDOMReady() {
         document.body.classList.add("ft-bridge-verified");
         console.log("[UI_BRIDGE_RUNTIME_CHECK] Bridge verified. Proceeding with full initialization.");
         
+        // G20 (non-production auditor-global-page variant only): the auditor page has its own startup path and never runs the administrator dashboard boot.
+        if (await bootAuditorEntryIfApplicable(forgeView as any, (k: string, pl: Record<string, unknown>) => safeInvoke(k, pl, FT_UI_REQ_ID))) return;
         proceedWithBoot();
       } catch (err) {
         console.error("[UI_BRIDGE_RUNTIME_CHECK] Error awaiting bridge probe:", err);
@@ -3306,6 +3282,9 @@ async function proceedWithBoot() {
     // ========================================================================
     // NATIVE RESIZE HANDLER (CSP-safe, no iframe-resizer)
     // ========================================================================
+    // Theme (light/dark): view.theme.enable() when hosted, browser colour scheme otherwise. Never throws; no timers.
+    initTheme({ view: forgeView as any }).catch(() => undefined);
+
     initResizeHandler().catch((err) => {
       console.warn("[UI_BOOT] Failed to initialize resize handler:", err);
       // Non-fatal - gadget continues to work
@@ -3316,9 +3295,9 @@ async function proceedWithBoot() {
     // ========================================================================
     logUiBuildIdentityProof();
 
-    // RELAY: Send entry proof to backend for log capture
+    // LMR-02: UI-local marker (no backend relay)
     // ========================================================================
-    relayMarkerToBackend('UI_ENTRY_RUNTIME_PROOF', {
+    recordUiProofMarker('UI_ENTRY_RUNTIME_PROOF', {
       ui_git_sha: UI_IDENTITY.ui_git_sha,
       ui_bundle_hash: UI_IDENTITY.ui_bundle_hash,
       ui_git_time: UI_IDENTITY.ui_git_time_iso,
@@ -3404,6 +3383,31 @@ async function proceedWithBoot() {
         document.body.innerHTML = '';
         document.body.appendChild(dashboard);
 
+        // First evidence collection ("Refresh now") for NO_SNAPSHOT / INVALID_SNAPSHOT: wired immediately after render so the button works as
+        // soon as it is visible. Implementation: collectFirstEvidence() at the end of this module.
+        const firstRunBtn = document.getElementById('ft-first-run-collect-btn') as HTMLButtonElement | null;
+        if (firstRunBtn) firstRunBtn.addEventListener('click', () => { void collectFirstEvidence(firstRunBtn, document.getElementById('ft-first-run-status')); });
+        if (firstRunBtn) void mountFirstRunPreflight(firstRunBtn);
+        wireDeleteStoredEvidence();
+        wirePrivacyErasure((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 B: privacy section next to the deletion UI
+        wirePrivacyFreeText((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 PRIV4: free-text scan and certified redaction
+        wireIdentityConsent((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 IDENT: customer-controlled identity-persistence consent card
+        wireWriteRestore((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 WRITE C2: closed section, requests nothing until opened; off by default, not wired in the shell
+        wireWriteTask((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 WC-C1: closed section, requests nothing until opened; off by default, not wired in the shell
+        wireOpsInbox((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 2: recommendation inbox (closed section; free-floor list works in the shipped build)
+        wireOpsRecert((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 3: access recertification (closed section; observation, decisions, second-person risk approval)
+        wireOpsJourney((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY: closed section, requests nothing until opened; off by default, not wired in the shell
+        wireOpsBulk((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-JOURNEY 2: bulk clean-up screens (closed section; execution adapter not wired in the shell)
+        wireOpsRestoreJourneys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-RESTORE / OPS-ACCESS / OPS-RECERT: three closed sections, request nothing until opened; off by default, not wired in the shell
+        wireOpsBackupJourneys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-BACKUP / OPS-LICENCE: two closed sections, request nothing until opened; off by default, not wired in the shell
+        wirePolicyEnforce((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 item 14: closed section, requests nothing until opened; policies are detect + propose only
+        wireOpsDeployJourney((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77 OPS-DEPLOY: one closed section; request nothing until opened; off by default, not wired in the shell
+        wireSigningKeys((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76H: read-only signing key id / fingerprint / history card (compare with the published list)
+        wireEvidenceRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R77: raw-evidence retention card (computed coverage, truncation, acknowledgements)
+        wireAuditRetention((k, p) => safeInvoke(k, p, FT_UI_REQ_ID));   // R76 AUDIT3: audit-log retention card (computed effective retention, truncation warning, bounded settings)
+        document.querySelectorAll<HTMLButtonElement>('.ft-history-export-btn').forEach(b => b.addEventListener('click', () => { void downloadEvidencePack(b.getAttribute('data-snapshot-id') || '', b, document.getElementById('ft-history-export-status')); }));
+
+
         // ================================================================
         // ECL-ENTERPRISE-HARDENING: Mount panel into dedicated visible placeholder
         // FT_ECL_UI_RENDER_GUARD_V1 — ACTIVE boot path (proceedWithBoot)
@@ -3411,7 +3415,11 @@ async function proceedWithBoot() {
         // ================================================================
         console.log('[FT_PROOF] UI_ECL_PANEL_RENDER_INTENT=1');
         const _ftEclMount = document.getElementById('ft-ecl-enterprise-mount');
-        if (!_ftEclMount) {
+        if (!_ftEclMount && dashState.status !== 'AVAILABLE') {
+            // The governance mount exists only in the AVAILABLE layout. NO_SNAPSHOT / INVALID_SNAPSHOT / HARD_ERROR (including a new
+            // installation's first run) render without it by design, so there is nothing to mount. Not an error.
+            console.info('[FT_PROOF] UI_ECL_MOUNT_NOT_APPLICABLE_FOR_STATUS=' + String(dashState.status));
+        } else if (!_ftEclMount) {
             // Phase4.1.1: screen-aware mount guard — scope screen has no ECL mount
             const isScopeScreen = !!(document.body && document.body.innerText &&
                 document.body.innerText.includes('Scope Boundaries & Explicit Non-Goals'));
@@ -3429,8 +3437,253 @@ async function proceedWithBoot() {
             try {
                 const _eclPanelEl = EnterpriseGovernancePanel();
                 _ftEclMount.appendChild(_eclPanelEl);
+                // R77 B12/B13/B16: limited migration readiness (two inventory files, names only). Render and call only; the server re-authorises every call and the switch is default OFF.
+                try { mountMigrationReadiness(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID)); } catch (mrErr: any) { console.error('[FT_MR] panel failed', mrErr); }
             } catch (eclWireErr: any) {
                 console.error('[FT_ECL] CRITICAL: Enterprise Governance Panel instantiation failed', eclWireErr);
+            }
+            // Collection guidance (UX-001): the server-built guidance of the newest active collection job. Render only; administrators only (a refusal renders nothing).
+            try {
+                const _cgHost = document.createElement('div');
+                _cgHost.id = 'ft-collection-guidance-mount';
+                _ftEclMount.appendChild(_cgHost);
+                let _frStatus: HTMLElement | null = null; let _monMsg = '';
+                let _showAll: (() => void) | null = null; let _takeSnapshot: (() => void) | null = null;
+                const _cgLoad = async (): Promise<void> => {
+                    const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
+                    const jobs = r && r.ok && r.data && Array.isArray(r.data.activeJobs) ? r.data.activeJobs : [];
+                    let node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    if (!node && jobs.length === 0) {
+                        // No active job: show the server-built first-run preflight (UX-002). Render only.
+                        const pf = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);
+                        node = pf && pf.ok ? renderCollectionPreflight(pf.data, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    }
+                    // The guide from install to the first trustworthy result (server-built). It is shown above the collection guidance; its actions call the controls below.
+                    const gr = await safeInvoke('ft_getFirstRunGuide_v1', {}, FT_UI_REQ_ID);
+                    const _exportRunId: string | null = gr && gr.ok && typeof gr.data.exportRunId === 'string' ? gr.data.exportRunId : null;
+                    const guide = gr && gr.ok ? renderFirstRun(gr.data, {
+                        START_COLLECTION: () => { void (async () => {
+                            const id = `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+                            for (let n = 0; n < 40; n++) {
+                                const r = await safeInvoke('ft_startCollectionJob_v1', { clientRequestId: id, collectionKind: 'FULL' }, FT_UI_REQ_ID);
+                                if (!(r && r.ok && r.data)) { if (_frStatus) _frStatus.textContent = String((r && (r.nextStep || r.reason)) || 'The collection could not be started.'); return; }
+                                if (r.data.continuation === 'CALL_AGAIN_WITH_SAME_CLIENT_REQUEST_ID') { if (_frStatus) _frStatus.textContent = 'Collecting... this continues by itself.'; continue; }
+                                break;
+                            }
+                            await _cgLoad();
+                        })().catch(() => { if (_frStatus) _frStatus.textContent = 'The collection could not be started.'; }); },
+                        SHOW_REVIEWS: () => { if (_showAll) _showAll(); }, TAKE_SNAPSHOT: () => { if (_takeSnapshot) _takeSnapshot(); },
+                        EXPORT_EVIDENCE: () => { void (async () => {
+                            const out = await runExport({ invoke: (k, p) => safeInvoke(k, p, FT_UI_REQ_ID), runRef: _exportRunId ?? '', hasher: webHasher(window.crypto.subtle), onProgress: (t) => { if (_frStatus) _frStatus.textContent = t; } });
+                            if (!out.ok) { if (_frStatus) _frStatus.textContent = out.message; return; }
+                            const url = URL.createObjectURL(new Blob([out.bytes as unknown as BlobPart], { type: 'application/zip' }));
+                            const a = document.createElement('a'); a.href = url; a.download = out.filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+                            if (_frStatus) _frStatus.textContent = `Evidence pack downloaded (${out.filename}, ${out.fileCount} files). SHA-256 ${out.sha256.slice(0, 16)}... Verify it offline with the FirstTry verifier.`;
+                        })().catch(() => { if (_frStatus) _frStatus.textContent = 'The export could not be completed. Nothing was downloaded.'; }); },
+                    }) : null;
+                    _frStatus = guide ? guide.status : null;
+                    // Monitoring switches (R76): the server's switch catalogue and the pump's failure status; a change goes to the server, which authorises, audits and applies it.
+                    const _monVersion = r && r.ok && r.data && r.data.flags ? r.data.flags.version : null;
+                    const _mon = r && r.ok && r.data && _monVersion !== null ? renderMonitoringSwitches(r.data.monitoring, { onChange: (patch) => { void (async () => {
+                        const res = await safeInvoke('ft_setCollectionFlags_v1', { expectedVersion: _monVersion, ...patch }, FT_UI_REQ_ID);
+                        _monMsg = res && res.ok ? 'Saved. The change applies from the next scheduled run.' : String((res && (res.nextStep || res.reason || res.message)) || 'The change could not be saved.');
+                        await _cgLoad();
+                    })().catch(() => { _monMsg = 'The change could not be saved.'; void _cgLoad(); }); } }) : null;
+                    if (_mon && _monMsg) { _mon.status.textContent = _monMsg; _monMsg = ''; }
+                    _cgHost.replaceChildren(...(guide ? [guide.root] : []), ...(_mon ? [_mon.root] : []), ...(node ? [node] : []));
+                };
+                void _cgLoad().catch(() => { _cgHost.replaceChildren(); });
+                // Administrator reviews: a view picker, saved views, the inventory file, the before/after report and a file comparison. On request only; every display is server-built.
+                const _rvHost = document.createElement('div');
+                _rvHost.id = 'ft-admin-reviews-mount';
+                const _rvOut = document.createElement('div'); _rvOut.setAttribute('aria-live', 'polite');
+                const _rvStatusRef: { el: HTMLElement | null } = { el: null };
+                const _say = (t: string) => { if (_rvStatusRef.el) _rvStatusRef.el.textContent = t; };
+                const _download = (name: string, text: string, type: string) => { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); };
+                const _showKeys = async (keys: string[]) => {
+                    const nodes: HTMLElement[] = []; let refusal = ''; let refusalNext = ''; let notPermitted = false;
+                    for (const key of keys) {
+                        const r = await safeInvoke(key, {}, FT_UI_REQ_ID);
+                        const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                        if (n) nodes.push(n); else if (r && !r.ok && typeof r.nextStep === 'string' && !refusal) { refusal = String(r.reason); refusalNext = String(r.nextStep); notPermitted = r.debugCode === 'NOT_ADMINISTRATOR'; }
+                    }
+                    if (nodes.length === 0) nodes.push(renderUnavailable('Review', notPermitted ? 'NOT_PERMITTED' : 'UNKNOWN', refusal || 'The review could not be shown.', refusalNext || 'Show the review again. If it stays empty, download the support details from the toolbar and send them to support.'));
+                    _rvOut.replaceChildren(...nodes);
+                    if (nodes[0] instanceof HTMLElement) nodes[0].focus();
+                };
+                const _loadToolbar = async (): Promise<void> => {
+                    const vr = await safeInvoke('ft_getReviewViews_v1', {}, FT_UI_REQ_ID);
+                    const tb = vr && vr.ok ? renderReviewToolbar(vr.data, {
+                        onShow: (v) => { void _showKeys(v.reviews.map((r) => r.key)).catch(() => _rvOut.replaceChildren()); },
+                        onSave: (name, ids, seq) => { void (async () => {
+                            const cur = vr.data.saved.map((v: any) => ({ name: v.name, reviews: v.reviews.map((r: any) => r.id) }));
+                            const r = await safeInvoke('ft_saveReviewViews_v1', { views: [...cur, { name, reviews: ids }], expectedSeq: seq }, FT_UI_REQ_ID);
+                            if (r && r.ok) { _say('View saved.'); await _loadToolbar(); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.reason)) || 'The view could not be saved.'));
+                        })().catch(() => _say('The view could not be saved.')); },
+                        onDownloadSnapshot: () => { void (async () => {
+                            const r = await safeInvoke('ft_exportInventorySnapshot_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'No inventory version to export. Take a snapshot first.')); return; }
+                            _download(String(r.data.filename), JSON.stringify(r.data.document), 'application/json'); _say(`Inventory file downloaded (${String(r.data.filename)}). It is not a backup and cannot be restored by this app.`);
+                        })().catch(() => _say('The file could not be prepared.')); },
+                        onProject: (key, asText) => { void (async () => {
+                            const r = await safeInvoke('ft_getProjectReview_v1', { key }, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The project review could not be shown.')); return; }
+                            if (asText) { _download(`project-review-${key}.txt`, String(r.data.text), 'text/plain'); _say('Project review downloaded as text.'); return; }
+                            const n = renderReview(r.data.display);
+                            if (n) { _rvOut.replaceChildren(n); _say('Project review shown below.'); } else _say('The project review could not be shown.');
+                        })().catch(() => _say('The project review could not be shown.')); },
+                        onReport: (asJson, projectKeys) => { void (async () => {
+                            _say('Preparing the review report. This can take a moment.');
+                            const r = await safeInvoke('ft_getReviewReport_v1', projectKeys.length > 0 ? { projectKeys } : {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The review report could not be prepared.')); return; }
+                            if (asJson) _download(String(r.data.filename).replace(/\.txt$/, '.json'), JSON.stringify(r.data.document), 'application/json'); else _download(String(r.data.filename), String(r.data.text), 'text/plain');
+                            _say('Review report downloaded. It lists what was not read. It is not a certification.');
+                        })().catch(() => _say('The review report could not be prepared.')); },
+                        onExtended: (collect) => { void (async () => {
+                            const r = await safeInvoke(collect ? 'ft_collectExtendedDatasets_v1' : 'ft_getExtendedCoverage_v1', {}, FT_UI_REQ_ID);
+                            const disp = r && r.ok && r.data ? (collect && r.data.status === 'DISABLED' ? null : r.data.display) : null;
+                            if (collect && r && r.ok && r.data && r.data.status === 'DISABLED') { _say('Reading the extended datasets is switched off for this installation. Nothing was read.'); return; }
+                            const n = disp ? renderReview(disp) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Extended dataset coverage shown below. A dataset that is not complete says what is not known.'); } else _say('The extended dataset coverage could not be shown.');
+                        })().catch(() => _say('The extended dataset coverage could not be shown.')); },
+                        onAttribution: (collect) => { void (async () => {
+                            const r = await safeInvoke('ft_getChangeAttribution_v1', collect ? { collect: true } : {}, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Change attribution shown below. Absence of a record is not proof that nothing changed.'); } else _say('The change attribution could not be shown.');
+                        })().catch(() => _say('The change attribution could not be shown.')); },
+                        onSearch: (query) => { void (async () => {
+                            const r = await safeInvoke('ft_searchInventory_v1', { query }, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Search results shown below. A section that is not complete can hide a match.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The search could not be run. Take a snapshot first.'));
+                        })().catch(() => _say('The search could not be run.')); },
+                        onDocumentation: (asJson) => { void (async () => {
+                            const r = await safeInvoke('ft_getConfigDocumentation_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'No inventory version to document. Take a snapshot first.')); return; }
+                            if (asJson) _download(String(r.data.filename).replace(/\.txt$/, '.json'), JSON.stringify(r.data.document), 'application/json'); else _download(String(r.data.filename), String(r.data.text), 'text/plain');
+                            _say('Configuration documentation downloaded. It lists what was not read. It is not a backup or a certification.');
+                        })().catch(() => _say('The documentation could not be prepared.')); },
+                        onSupport: () => { void (async () => {
+                            const r = await safeInvoke('ft_getSupportDetails_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && typeof r.data.text === 'string')) { _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : r.code)) || 'The support details could not be prepared.')); return; }
+                            _download('firsttry-support-details.txt', String(r.data.text), 'text/plain'); _say('Support details downloaded. Attach the file to your support request. It holds no Jira content or personal data.');
+                        })().catch(() => _say('The support details could not be prepared.')); },
+                        onDownloadReport: () => { void (async () => {
+                            const r = await safeInvoke('ft_getBeforeAfter_v1', {}, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data && r.data.status === 'OK')) { _say('Take at least two field inventory snapshots first.'); return; }
+                            _download(String(r.data.filename), String(r.data.reportText), 'text/plain'); _say('Before/after report downloaded.');
+                        })().catch(() => _say('The report could not be prepared.')); },
+                        onPlan: (kind, name, action) => { void (async () => {
+                            const r = await safeInvoke('ft_planChange_v1', { kind, name, action }, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Plan shown below. It is a dry run: nothing was changed.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The plan could not be made. Check the name.'));
+                        })().catch(() => _say('The plan could not be made.')); },
+                        onCompareFile: (text) => { void (async () => {
+                            let doc: unknown; try { doc = JSON.parse(text); } catch (e) { _say('That file is not valid JSON.'); return; }
+                            const r = await safeInvoke('ft_compareInventoryDocument_v1', { document: doc }, FT_UI_REQ_ID);
+                            const n = r && r.ok && r.data ? renderReview(r.data.display) : null;
+                            if (n) { _rvOut.replaceChildren(n); _say('Comparison shown below. Names on both sides are candidates only.'); } else _say(String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The file could not be compared.'));
+                        })().catch(() => _say('The file could not be compared.')); },
+                    }) : null;
+                    _rvStatusRef.el = tb ? tb.status : null;
+                    _rvHost.replaceChildren(...(tb ? [tb.root] : []), _rvOut);
+                };
+                _rvHost.appendChild(_rvOut);
+                _ftEclMount.appendChild(_rvHost);
+                // R76d: exceptions view, management briefing reader and verification policy (render only; every call is re-authorised by the server).
+                // R77: access intelligence (effective access, access on a date, before/after, utilisation, download). Render and call only; the server re-authorises every call.
+                mountAccessIntelligence(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                // R77 FEAT-FIN: licence and seat review with an owner-entered price (potential, unverified figures only; the price is never stored).
+                mountLicenceReview(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                mountGovernanceSections(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                // R76f: executable governance workflows (campaign creation, decisions, approvals, exceptions, independent verification). Render and call only; the server re-authorises every call.
+                mountGovernanceWorkflows(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                // R76 final closure (GOVB): role management, remediation plans, evaluation policy and governance records (render + wiring; the server re-authorises every call).
+                mountGovernanceAdmin(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID));
+                // R76c: evaluation-policy update notice for administrators (render only; the server decides whether a notice exists, what is missing, who may confirm). Hidden when there is nothing to say.
+                try {
+                    const _puText = (r: any, fallback: string): string => String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.message && r.message !== r.code ? r.message : (r.reasons && r.reasons[0]) || r.code))) || fallback);
+                    const _puLoad = async (preview: boolean) => {
+                        const n = await safeInvoke('ft_getPolicyUpgradeNotice_v1', {}, FT_UI_REQ_ID);
+                        if (!(n && n.ok && n.data)) { _pu.showNotice(null); return; }
+                        _pu.showNotice(n.data);
+                        if (preview || (n.data as any).noticeState === 'AVAILABLE') { const p = await safeInvoke('ft_getPolicyUpgradePreview_v1', {}, FT_UI_REQ_ID); _pu.showPreview(p && p.ok ? p.data : null); }
+                    };
+                    const _pu = renderPolicyUpgradePanel({
+                        onPreview: () => { void _puLoad(true).catch(() => { _pu.showOutcome('The policy update could not be read.'); }); },
+                        onAccept: (expectedSelection, offeredPolicyHash) => {
+                            void (async () => {
+                                const r = await safeInvoke('ft_acceptPolicyUpgrade_v1', { expectedSelection, offeredPolicyHash }, FT_UI_REQ_ID);
+                                if (r && r.ok && r.data) {
+                                    const ra = (r.data as any).reassessment; const p = (r.data as any).policy;
+                                    const re = ra && ra.status === 'RECORDED' ? ` The stored collection was re-assessed as a new assessment: ${Number(ra.findings) || 0} finding(s).` : ' The next collection is assessed under the new version.';
+                                    _pu.showOutcome(`Evaluation policy upgraded to version ${p ? Number(p.version) : ''}. Earlier assessments are unchanged.${re}`);
+                                } else _pu.showOutcome(_puText(r, 'The upgrade could not be completed. Nothing was changed.'));
+                                await _puLoad(false);
+                            })().catch(() => { _pu.showOutcome('The upgrade could not be completed. Nothing was changed.'); });
+                        },
+                        onDecline: (expectedSelection, offeredPolicyHash) => {
+                            void (async () => {
+                                const r = await safeInvoke('ft_declinePolicyUpgrade_v1', { expectedSelection, offeredPolicyHash }, FT_UI_REQ_ID);
+                                _pu.showOutcome(r && r.ok ? 'Your selected policy is kept. This update is not announced again until a newer FirstTry policy is available.' : _puText(r, 'The decision could not be recorded.'));
+                                await _puLoad(false);
+                            })().catch(() => { _pu.showOutcome('The decision could not be recorded.'); });
+                        },
+                    });
+                    _ftEclMount.insertBefore(_pu.root, _rvHost);
+                    void _puLoad(false).catch(() => { _pu.showNotice(null); });
+                } catch (puErr: any) {
+                    console.info('[FT_PROOF] UI_POLICY_UPGRADE_NOT_RENDERED=1');
+                }
+                void _loadToolbar().catch(() => { _rvHost.replaceChildren(_rvOut); });
+                // The snapshot control (resumable read): pressing it again continues a paused read.
+                const _snBtn = document.createElement('button');
+                _snBtn.type = 'button'; _snBtn.textContent = 'Take field inventory snapshot';
+                _snBtn.setAttribute('style', 'padding:6px 12px;border:1px solid var(--ft-btn-border);background:var(--ft-surface);color:var(--ft-link);border-radius:3px;cursor:pointer;font-size:13px;min-height:32px;margin:8px 0;');
+                const _snOut = document.createElement('p'); _snOut.setAttribute('role', 'status'); _snOut.setAttribute('aria-live', 'polite');
+                let _snPendingId: string | null = null;   // kept while a read is paused, so pressing the button again CONTINUES it
+                _snBtn.addEventListener('click', () => {
+                    _snBtn.disabled = true;
+                    void (async () => {
+                        const id = _snPendingId ?? `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`; _snPendingId = id;
+                        for (let n = 0; n < 40; n++) {
+                            const r = await safeInvoke('ft_collectInventory_v1', { clientRequestId: id }, FT_UI_REQ_ID);
+                            if (!(r && r.ok && r.data)) { _snPendingId = null; _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; return; }
+                            if (r.data.status === 'IN_PROGRESS') { _snOut.textContent = `Reading: ${String(r.data.progress.fieldsRead)} fields, ${String(r.data.progress.groupsRead)} groups so far.`; continue; }
+                            if (r.data.status === 'WAITING_QUOTA') { _snOut.textContent = `Jira asked to wait. Press the button again in about ${String(r.data.retryAfterSeconds)} seconds to continue; nothing is lost.`; return; }
+                            _snPendingId = null; _snOut.textContent = `Snapshot version ${String(r.data.seq)} saved (fields: ${String(r.data.fieldsState)}).`; await _loadToolbar(); return;
+                        }
+                        _snOut.textContent = 'The read is taking many steps. Press the button again to continue.';
+                    })().catch(() => { _snOut.textContent = 'The snapshot could not be taken. Nothing was saved.'; }).finally(() => { _snBtn.disabled = false; });
+                });
+                // Existing corrective Jira tasks for one finding (read-only; every call is re-authorised and reads Jira as the viewer).
+                {
+                    const _remRun = async (key: string, payload: Record<string, unknown>, id: string): Promise<void> => {
+                        const r = await safeInvoke(key, payload, FT_UI_REQ_ID);
+                        if (r && r.ok && r.data && key !== 'ft_remRejectLink_v1' && key !== 'ft_remConfirmLink_v1') { _rem.show(r.data, id); return; }
+                        if (r && r.ok) { await _remRun('ft_remDiscover_v1', { reviewItemId: id }, id); return; }
+                        _rem.status.textContent = String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The request could not be completed.');
+                    };
+                    const _remList = async (page: string | null): Promise<void> => {
+                        const r = await safeInvoke('ft_remDiscover_v1', page ? { list: true, page } : { list: true }, FT_UI_REQ_ID);
+                        if (r && r.ok && r.data) { _rem.showList(r.data, page !== null); return; }
+                        _rem.status.textContent = String((r && (r.nextStep ? `${r.reason} ${r.nextStep}` : (r.reasons && r.reasons[0]) || r.code)) || 'The findings could not be listed.');
+                    };
+                    const _remKey = (): string => `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+                    const _rem = renderRemediationSection({
+                        onLoad: (page) => { void _remList(page).catch(() => { _rem.status.textContent = 'The findings could not be listed.'; }); },
+                        onFind: (id) => { void _remRun('ft_remDiscover_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The corrective tasks could not be read.'; }); },
+                        onRefresh: (id) => { void _remRun('ft_remRefresh_v1', { reviewItemId: id }, id).catch(() => { _rem.status.textContent = 'The progress check could not be completed.'; }); },
+                        onConfirm: (id, issueId) => { void _remRun('ft_remConfirmLink_v1', { reviewItemId: id, issueId, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The task could not be confirmed.'; }); },
+                        onReject: (id) => { void _remRun('ft_remRejectLink_v1', { reviewItemId: id, idempotencyKey: _remKey() }, id).catch(() => { _rem.status.textContent = 'The link could not be rejected.'; }); },
+                    });
+                    _rvHost.appendChild(_rem.root);
+                    void _remList(null).catch(() => { _rem.status.textContent = 'The findings could not be listed.'; });
+                }
+                _rvHost.prepend(_snBtn, _snOut);
+                _takeSnapshot = () => { _snBtn.click(); };
+                _showAll = () => { void _showKeys(['ft_getHealthQueue_v1', 'ft_getEffectiveAccessReview_v1', 'ft_getDependencyImpact_v1', 'ft_getDriftMonitor_v1', 'ft_getHygieneView_v1', 'ft_getLicenceCandidates_v1', 'ft_getSharingInventory_v1', 'ft_getAppDisclosure_v1', 'ft_getInventorySnapshot_v1', 'ft_getBeforeAfter_v1']).catch(() => _rvOut.replaceChildren()); };
+            } catch (cgErr: any) {
+                console.info('[FT_PROOF] UI_COLLECTION_GUIDANCE_NOT_RENDERED=1');
             }
         }
         // ECL-ENTERPRISE-HARDENING END
@@ -3445,8 +3698,8 @@ async function proceedWithBoot() {
             // [FT_PROOF_UI_SNAPSHOT_SELECTED] — proof marker on every variant change
             const _snapshotKind = normalizeSnapshotKind(newVariant);
             console.log('[FT_PROOF_UI_SNAPSHOT_SELECTED]', JSON.stringify({ raw: newVariant, normalized: _snapshotKind, ts: new Date().toISOString() }));
-            // v7.43.x: Relay snapshot selection to backend logs
-            relayMarkerToBackend('[FT_PROOF_UI_SNAPSHOT_SELECTED]', { raw: newVariant, normalized: _snapshotKind });
+            // v7.43.x: Record snapshot selection locally (no backend relay)
+            recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_SELECTED]', { raw: newVariant, normalized: _snapshotKind });
             try {
               // Ensure correlation ID persists through this invoke
               ensureCorrelationId();
@@ -3495,7 +3748,7 @@ async function proceedWithBoot() {
                     sealed: _varSealedFlag,
                     buildCoherenceOk: true,
                   });
-                  relayMarkerToBackend('[FT_PROOF_UI_ACTION_MODEL]', {
+                  recordUiProofMarker('[FT_PROOF_UI_ACTION_MODEL]', {
                     selected: newVariant,
                     effectiveKind: _varEffectiveKind,
                     backendExportGateReasonCode: _varEligibility.backendReasonCode || null,
@@ -3520,7 +3773,7 @@ async function proceedWithBoot() {
                   reason: 'getSnapshotVariant returned ok:false',
                   ts: new Date().toISOString(),
                 }));
-                relayMarkerToBackend('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
+                recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
                   attempted: newVariant,
                   revertedTo: _lastGoodVariant,
                 });
@@ -3536,7 +3789,7 @@ async function proceedWithBoot() {
                 reason: 'exception',
                 ts: new Date().toISOString(),
               }));
-              relayMarkerToBackend('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
+              recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
                 attempted: newVariant,
                 revertedTo: _lastGoodVariant,
               });
@@ -3694,8 +3947,8 @@ async function proceedWithBoot() {
           // R1 + R7: Emit initial-load marker (fires once on first mount render)
           console.log('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', JSON.stringify(_actionModelPayload));
 
-          // v7.43.x: Relay initial action model to backend logs (fires every page load)
-          relayMarkerToBackend('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', {
+          // v7.43.x: Record initial action model locally (no backend relay) (fires every page load)
+          recordUiProofMarker('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', {
             selected: dashState.selectedVariant || 'latest',
             effectiveKind: _effectiveKind,
             backendExportGateReasonCode: _eligibility.backendReasonCode || null,
@@ -3710,19 +3963,19 @@ async function proceedWithBoot() {
             sealEnabled: _actionModel.sealEnabled,
           });
 
-          // v7.43.x: Relay build identity to backend logs (fires every page load)
-          relayMarkerToBackend('[FT_PROOF_UI_BUILD_IDENTITY]', {
+          // v7.43.x: Record build identity locally (no backend relay) (fires every page load)
+          recordUiProofMarker('[FT_PROOF_UI_BUILD_IDENTITY]', {
             uiShort: UI_GIT_SHA_SHORT,
             uiBuildTimeUtc: UI_BUILD_TIME_UTC,
           });
 
-          // v7.43.x: Relay footer state to backend logs
+          // v7.43.x: Record footer state locally (no backend relay)
           // Check if forbidden footer warning text exists in DOM
           // Split detection string to avoid grep false-positive on forbidden literal
           const _ftForbiddenPrefix = 'Tab navigation temporarily';
           const _ftForbiddenSuffix = ' unavailable';
           const _footerWarningPresent = !!(document.body.textContent && document.body.textContent.includes(_ftForbiddenPrefix + _ftForbiddenSuffix));
-          relayMarkerToBackend('[FT_PROOF_UI_FOOTER_STATE]', {
+          recordUiProofMarker('[FT_PROOF_UI_FOOTER_STATE]', {
             footerWarningPresent: _footerWarningPresent,
           });
 
@@ -3779,7 +4032,7 @@ async function proceedWithBoot() {
                   fullResponse: result,
                 });
                 runAccessButton.textContent = `Scan Failed: CONTRACT_BREACH wrong envelopeKind (traceId=${traceIdForBreach})`;
-                runAccessButton.style.backgroundColor = '#f44336';
+                runAccessButton.style.backgroundColor = 'var(--ft-danger)';
                 runAccessButton.disabled = false;
                 return;
               }
@@ -3799,7 +4052,7 @@ async function proceedWithBoot() {
                     traceId: actionResult.traceId,
                   });
                   runAccessButton.textContent = `Scan Failed: ${failMsg} (traceId=${actionResult.traceId})`;
-                  runAccessButton.style.backgroundColor = '#f44336';
+                  runAccessButton.style.backgroundColor = 'var(--ft-danger)';
                   runAccessButton.disabled = false;
                   throw new Error(failMsg);
                 }
@@ -3813,7 +4066,7 @@ async function proceedWithBoot() {
                     traceId: actionResult.traceId,
                   });
                   runAccessButton.textContent = `Scan Failed: ${failMsg}`;
-                  runAccessButton.style.backgroundColor = '#f44336';
+                  runAccessButton.style.backgroundColor = 'var(--ft-danger)';
                   runAccessButton.disabled = false;
                   throw new Error(failMsg);
                 }
@@ -3863,12 +4116,12 @@ async function proceedWithBoot() {
                   const traceId = actionResult.error.traceId || actionResult.traceId || 'unknown';
                   runAccessButton.textContent = `Scan Failed: ${errorMsg} (traceId=${traceId})`;
                 }
-                runAccessButton.style.backgroundColor = '#f44336';
+                runAccessButton.style.backgroundColor = 'var(--ft-danger)';
               }
             } catch (error: any) {
               console.error('[PHASE1_ACCESS_SCAN_ERROR]', error);
               runAccessButton.textContent = 'Error: ' + error.message;
-              runAccessButton.style.backgroundColor = '#f44336';
+              runAccessButton.style.backgroundColor = 'var(--ft-danger)';
             } finally {
               runAccessButton.disabled = false;
             }
@@ -3885,11 +4138,11 @@ async function proceedWithBoot() {
           function updateSealStatusDisplay(reviewData: any) {
             if (!reviewData) {
               // [FT_PROOF_UI_SEAL_STATE_RESOLVED] — resolve to NOT_SEALED, never hang in loading
-              sealStatusDiv.textContent = "Not sealed (review is mutable)";
-              sealReviewButton.disabled = false;
+              sealStatusDiv.textContent = "Not sealed";
+              sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               sealReviewButton.style.display = "inline-block";
-              sealReviewButton.style.cursor = 'pointer';
-              sealReviewButton.style.opacity = '1';
+              sealReviewButton.style.cursor = 'not-allowed';
+              sealReviewButton.style.opacity = '0.6';
               console.log('[FT_PROOF_UI_SEAL_STATE_RESOLVED]', JSON.stringify({ state: 'NOT_SEALED', reviewData: null, ts: new Date().toISOString() }));
               return;
             }
@@ -3901,26 +4154,26 @@ async function proceedWithBoot() {
               const fullHash = reviewData.sealHash || "No hash available";
               
               sealStatusDiv.innerHTML = `
-                <div style="color: #0052CC; font-weight: 600;">
+                <div style="color: var(--ft-link); font-weight: 600;">
                   🔒 SEALED by ${role}
                 </div>
-                <div style="color: #666; margin-top: 5px; font-size: 12px;">
+                <div style="color: var(--ft-text-muted); margin-top: 5px; font-size: 12px;">
                   Sealed: ${timestamp}<br/>
                   <div style="margin-top: 8px;">
                     <strong>Seal ID (hash):</strong>
-                    <div style="background: #f5f5f5; padding: 6px 8px; margin-top: 4px; font-family: monospace; font-size: 11px; word-break: break-all; border-radius: 3px; max-height: 60px; overflow-y: auto;">
+                    <div style="background: var(--ft-surface-subtle); padding: 6px 8px; margin-top: 4px; font-family: monospace; font-size: 11px; word-break: break-all; border-radius: 3px; max-height: 60px; overflow-y: auto;">
                       ${fullHash}
                     </div>
                   </div>
                 </div>
-                <div style="color: #f44336; margin-top: 5px; font-weight: 600;">
-                  ⛔ IMMUTABLE - No mutations allowed
+                <div style="color: var(--ft-danger); margin-top: 5px; font-weight: 600;">
+                  Sealed record (the seal is an application record, not a guarantee against change)
                 </div>
               `;
               sealReviewButton.style.display = "none";
             } else {
               // Review is not sealed - show button
-              sealStatusDiv.textContent = "Not sealed (review is mutable)";
+              sealStatusDiv.textContent = "Not sealed";
               sealReviewButton.style.display = "inline-block";
             }
           }
@@ -3953,9 +4206,9 @@ async function proceedWithBoot() {
 
               if (!reviewId) {
                 sealStatusDiv.textContent = "❌ Error: No review ID available for sealing.";
-                sealStatusDiv.style.color = "#f44336";
+                sealStatusDiv.style.color = "var(--ft-danger)";
                 sealReviewButton.textContent = originalText;
-                sealReviewButton.disabled = false;
+                sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
                 return;
               }
 
@@ -3982,7 +4235,7 @@ async function proceedWithBoot() {
                 // Show success message
                 const successMsg =  document.createElement('div');
                 successMsg.style.cssText = 'background: #4CAF50; color: white; padding: 12px; margin-top: 12px; border-radius: 4px; font-size: 14px;';
-                successMsg.textContent = '✓ Review sealed successfully. This review is now immutable.';
+                successMsg.textContent = '✓ Seal recorded. The seal is an application record, not a guarantee against change.';
                 sealReviewButton.parentElement?.appendChild(successMsg);
               } else {
                 // Seal failed
@@ -3990,16 +4243,16 @@ async function proceedWithBoot() {
                 console.error('[REVIEW_SEAL_ERROR]', result);
                 
                 sealStatusDiv.textContent = 'Seal unavailable. Review state could not be updated.';
-                sealStatusDiv.style.color = "#f44336";
+                sealStatusDiv.style.color = "var(--ft-danger)";
                 sealReviewButton.textContent = originalText;
-                sealReviewButton.disabled = false;
+                sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               }
             } catch (error: any) {
               console.error('[REVIEW_SEAL_EXCEPTION]', error);
               sealStatusDiv.textContent = 'Seal unavailable. Service error during seal operation.';
-              sealStatusDiv.style.color = "#f44336";
+              sealStatusDiv.style.color = "var(--ft-danger)";
               sealReviewButton.textContent = originalText;
-              sealReviewButton.disabled = false;
+              sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
             }
           });
         }
@@ -4331,7 +4584,7 @@ async function proceedWithBoot() {
                   const url = URL.createObjectURL(blob);
                   const link = document.createElement('a');
                   link.href = url;
-                  link.download = `ft-access-pack-${_exportSnapshotId}.zip`;
+                  link.download = exportData.filename || 'firsttry-evidence-pack.zip';
                   document.body.appendChild(link);
                   link.click();
                   document.body.removeChild(link);
@@ -4413,9 +4666,10 @@ async function proceedWithBoot() {
           }
         }
         
-        // RELAY: Send dashboard rendered marker with status and reason code
+
+        // LMR-02: UI-local dashboard rendered marker
         // ========================================================================
-        relayMarkerToBackend('L0_DASHBOARD_RENDERED', {
+        recordUiProofMarker('L0_DASHBOARD_RENDERED', {
           status: dashState.status,
           reasonCode: dashState.reasonCode,
           snapshotId: dashState.snapshotId,
@@ -4445,36 +4699,13 @@ async function proceedWithBoot() {
       }
     })();
     
-    // ========================================================================
-    // L0.C: RENDER ENTRY RUNTIME PROOF BANNER (top of page)
-    // ========================================================================
+    // L0.C: Entry runtime proof is console-only. It is not rendered into the customer interface: the script URLs it lists contain encoded
+    // installation context and the bundle/identity details are support information, not customer content.
     try {
-        // CSS styles are already loaded from static ft_styles.css file
         const proof = (window as any).__FT_RUNTIME_ENTRY_PROOF__;
-        const entryProofText = formatEntryProofForBanner();
-        const bundleHash = proof?.ui_entry_bundle_hash || 'UNKNOWN';
-        const gitSha = proof?.ui_git_sha || 'UNSET';
-        const scripts = proof?.script_srcs || [];
-        
-        const mainSection = document.querySelector('main') || document.body;
-        const bannerDiv = document.createElement('div');
-        bannerDiv.id = 'ui-entry-proof-banner';
-        bannerDiv.className = 'ft-ui-entry-runtime-proof-banner';
-        
-        const strong = document.createElement('strong');
-        strong.textContent = '[UI_ENTRY_RUNTIME_PROOF]';
-        bannerDiv.appendChild(strong);
-        
-        bannerDiv.appendChild(document.createTextNode(` UI_ENTRY_BUNDLE_HASH=${bundleHash} | UI_GIT_SHA=${gitSha} | ${entryProofText}`));
-        
-        const br = document.createElement('br');
-        bannerDiv.appendChild(br);
-        
-        bannerDiv.appendChild(document.createTextNode(`Scripts: ${scripts.join(' | ') || '(none)'}`));
-        
-        mainSection.insertBefore(bannerDiv, mainSection.firstChild);
+        console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify({ ui_entry_bundle_hash: proof?.ui_entry_bundle_hash || 'UNKNOWN', ui_git_sha: proof?.ui_git_sha || 'UNSET' }));
     } catch (err) {
-        console.error('[UI_ENTRY_PROOF_BANNER_ERROR]', err);
+        console.error('[UI_ENTRY_PROOF_ERROR]', err);
     }
     
     // Add build info footer (UI + Backend version proof)
@@ -4482,24 +4713,10 @@ async function proceedWithBoot() {
     if (buildFooter) {
         const uiBuild = getBuildIdentifier();
         
-        // Collect loaded script URLs for cache-bust verification in footer
-        const scriptUrls: string[] = [];
-        for (const script of document.scripts) {
-            if (script.src) {
-                scriptUrls.push(script.src);
-            }
-        }
-        
-        // BACKBONE LAYER 0: Always show UI_BUILD_MARKER first for cache-busting visibility
-        // Include SHA, time, and loaded script URL(s) for immediate cache-bust verification
+        // Build info footer: short build identifier only. No script URLs (they embed encoded installation context) and no request ids.
         const initialMarker = document.createElement('div');
         initialMarker.className = 'proof-marker';
-        initialMarker.innerHTML = `
-            <strong>UI Build Info:</strong><br/>
-            GIT_SHA: <code>${UI_GIT_SHA}</code> | Time: <code>${UI_BUILD_TIME_UTC}</code><br/>
-            Loaded Scripts: <code>${scriptUrls.join('; ')}</code><br/>
-            UI Request ID: <code>${FT_UI_REQ_ID}</code>
-        `;
+        initialMarker.textContent = `Build ${String(UI_GIT_SHA || '').slice(0, 7)}`;
         buildFooter.appendChild(initialMarker);
         
         // Clear and rebuild footer with fresh marker
@@ -4833,4 +5050,201 @@ if (document.readyState === 'loading') {
 } else {
     // DOM already loaded
     onDOMReady();
+}
+
+
+/**
+ * First evidence collection for a new installation (state NO_SNAPSHOT / INVALID_SNAPSHOT). Runs the same authenticated resolver action as the
+ * access review in the AVAILABLE layout; that action writes the snapshot the dashboard reads. Reloads on success; on failure reports it and re-enables retry.
+ */
+/** R77 D1: the server-built first-run preflight (what is read, saved and never done; what the last collection could read) above the first-collection button. Render only; no extra click is needed to read it. */
+async function mountFirstRunPreflight(anchor: HTMLElement): Promise<void> {
+  const place = anchor.parentElement; if (!place) return;
+  const host = document.createElement('div'); host.id = 'ft-first-run-preflight-mount'; place.insertAdjacentElement('beforebegin', host);
+  const load = async (): Promise<void> => {
+    host.replaceChildren(renderPreflightState('LOADING'));
+    let node: HTMLElement | null = null;
+    try {
+      const r = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);
+      const kind = classifyPreflightAnswer(r);
+      node = kind === 'RESULT' ? renderCollectionPreflight((r as { data: unknown }).data, { onRefresh: () => { void load(); } }) : kind === 'UNAUTHORISED' ? renderPreflightState('UNAUTHORISED') : null;
+    } catch { node = null; }
+    host.replaceChildren(node ?? renderPreflightState('UNAVAILABLE', { onRefresh: () => { void load(); } }));
+  };
+  await load();
+}
+
+async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
+  if (btn.disabled) return;
+  const say = (t: string) => { if (statusEl) statusEl.textContent = t; };
+  btn.disabled = true;
+  btn.textContent = 'Collecting evidence…';
+  say('Collecting read-only access evidence. This can take a minute on a large site.');
+  try {
+    ensureCorrelationId();
+    const result = await safeInvoke('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' }, FT_UI_REQ_ID) as any;
+    if (result && result.envelopeKind === 'FT_ACTION_RESULT_V1' && result.ok === true && result.phase1Proof) {
+      say('Evidence collected. Loading the dashboard…');
+      btn.textContent = 'Done';
+      setTimeout(() => { location.reload(); }, 800);
+      return;
+    }
+    if (result?.error?.code === 'FORBIDDEN') {
+      say('Only Jira administrators can collect evidence. Ask a Jira administrator to select Refresh now.');
+      btn.disabled = false;
+      btn.textContent = 'Refresh now';
+      return;
+    }
+    const ref = String(result?.traceId || result?.error?.traceId || '').slice(0, 40);
+    console.log('[FT_FIRST_RUN_COLLECT_FAILED]', JSON.stringify({ code: result?.error?.code || null, ui_req_id: FT_UI_REQ_ID }));
+    say('Evidence collection did not complete. Select Refresh now to try again.' + (ref ? ` (reference ${ref})` : ''));
+  } catch (e) {
+    console.log('[FT_FIRST_RUN_COLLECT_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    say('Evidence collection did not complete. Select Refresh now to try again.');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Refresh now';
+}
+
+
+/** Download an Evidence Pack for a specific stored snapshot (administrators only; enforced by the backend). */
+async function downloadEvidencePack(snapshotId: string, btn: HTMLButtonElement, statusEl: HTMLElement | null): Promise<void> {
+  if (btn.disabled) return;
+  const say = (t: string) => { if (statusEl) statusEl.textContent = t; };
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Preparing…';
+  say('Preparing the evidence pack…');
+  try {
+    ensureCorrelationId();
+    const result = await safeInvoke('ft_getDashboardState_v1', { action: 'EXPORT_PHASE1_PACK', snapshotId }, FT_UI_REQ_ID) as any;
+    const data = result?.data || result;
+    if (result?.envelopeKind === 'FT_ACTION_RESULT_V1' && result.ok === true && data?.zipBase64) {
+      const bin = atob(data.zipBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = data.filename || 'firsttry-evidence-pack.zip';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      say(`Evidence pack downloaded (${data.filename || 'zip'}). SHA-256 ${String(data.zipSha256 || '').slice(0, 16)}…`);
+    } else if (result?.error?.code === 'FORBIDDEN') {
+      say('Only Jira administrators can download evidence packs.');
+    } else {
+      say(String(result?.reason || 'The evidence pack could not be prepared.').slice(0, 200));
+    }
+  } catch (e) {
+    console.log('[FT_PACK_DOWNLOAD_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    say('The evidence pack could not be prepared.');
+  }
+  btn.disabled = false;
+  btn.textContent = label;
+}
+
+
+/**
+ * Stored-evidence deletion UI. Presentation only: the resolver decides who may delete, validates the confirmation and performs the
+ * deletion in bounded steps. The server keeps an open deletion job until it has verified that nothing is left, so a deletion that was
+ * interrupted (page closed or reloaded, connection lost, a partial failure) can always be finished with "Resume deletion". Resuming runs
+ * the server's existing CONTINUE operation for the job that was already confirmed; it asks for no second confirmation and cannot widen
+ * what was authorised, because the server only continues the open job. Collection stays refused until the job is finished.
+ */
+function wireDeleteStoredEvidence(): void {
+  const previewBtn = document.getElementById('ft-delete-preview-btn') as HTMLButtonElement | null;
+  const input = document.getElementById('ft-delete-confirm-input') as HTMLInputElement | null;
+  const confirmBtn = document.getElementById('ft-delete-confirm-btn') as HTMLButtonElement | null;
+  const resumeBtn = document.getElementById('ft-delete-resume-btn') as HTMLButtonElement | null;
+  const statusEl = document.getElementById('ft-delete-status');
+  if (!previewBtn || !input || !confirmBtn || !resumeBtn || !statusEl) return;
+  let token = '';
+  const say = (t: string) => { statusEl.textContent = t.slice(0, 600); };
+  const resetConfirm = () => { token = ''; input.value = ''; input.hidden = true; confirmBtn.hidden = true; };
+  const REVIEW_AGAIN = ' Select "Review what will be deleted" to start again.';
+
+  /** Keeps asking the server to continue while it reports bounded progress. */
+  const settle = async (first: any): Promise<any> => {
+    let r = first;
+    for (let i = 0; r?.status === 'IN_PROGRESS' && r?.phase !== 'AWAITING_SETTLE' && i < 60; i++) {   // R76: while storage listings settle the server asks the caller to WAIT; looping would only burn the read quota
+      say(`Deleting… ${Number(r.deleted) || 0} removed so far.`);
+      r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any;
+    }
+    return r;
+  };
+  /** Reports the outcome accurately and shows "Resume deletion" whenever a job may still be open. */
+  // R76d: a terminal answer carries the signed receipt (counts only); the app keeps no copy, so it is offered for download here together with the signing key fingerprint to compare out of band.
+  const receiptBtn = document.getElementById('ft-delete-receipt-btn') as HTMLButtonElement | null; const fpEl = document.getElementById('ft-delete-fingerprint');
+  let _delReceipt: unknown = null;
+  receiptBtn?.addEventListener('click', () => { if (_delReceipt !== null) downloadJson(document, 'firsttry-deletion-receipt.json', _delReceipt); });
+  const show = (r: any, startedHere: boolean) => {
+    resumeBtn.hidden = true;
+    if (r && typeof r === 'object' && r.receipt && typeof r.receipt === 'object' && receiptBtn && fpEl) { _delReceipt = r.receipt; receiptBtn.hidden = false; fpEl.textContent = receiptFingerprintText(r.receipt); fpEl.hidden = false; }
+    if (r?.status === 'DELETED') { say(`${String(r.note || 'The registered stored records were deleted and read back as absent. The signed receipt lists what was checked and any record kept by design.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'DELETED_IDENTIFIED') { say(`${String(r.reason || 'The identified records were deleted. Completeness could not be proven, so records the app could not enumerate may remain; see the receipt for the limits.')} Reload this page to refresh the dashboard.`); return; }
+    if (r?.status === 'TRANCHE_DELETED') { say(String(r.reason || 'The oldest part of the stored evidence was deleted. More remains, and the deletion is not complete.') + REVIEW_AGAIN); return; }
+    if (r?.status === 'IN_PROGRESS' && r?.phase === 'AWAITING_SETTLE') { say(String(r.reason || 'Deletion finished; waiting for storage listings to settle before the verification.')); resumeBtn.hidden = false; return; }
+    if (r?.status === 'IN_PROGRESS') { say(`Deletion is still in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to continue.`); resumeBtn.hidden = false; return; }
+    if (r?.reasonCode === 'RECORDS_OUTSIDE_AUTHORISATION') { resumeBtn.hidden = true; say(`${String(r.reason || 'Some stored records were not part of what you authorised and were kept.')}${REVIEW_AGAIN}`); return; }
+    if (r?.status === 'PARTIAL') { say(`${String(r.reason || 'Some stored evidence could not be deleted.')} Select "Resume deletion" to try again.`); resumeBtn.hidden = false; return; }
+    if (r?.reasonCode === 'NO_DELETION_IN_PROGRESS') { say('There is no deletion in progress. If one just finished, reload this page to refresh the dashboard.'); return; }
+    if (r?.status === 'ERROR' && startedHere) { say('The connection was interrupted, so it is not known whether the deletion finished. Select "Resume deletion"; it only continues a deletion that was already confirmed.'); resumeBtn.hidden = false; return; }
+    say(String(r?.reason || 'The request could not be completed.'));
+  };
+
+  previewBtn.addEventListener('click', async () => {
+    if (previewBtn.disabled) return;
+    previewBtn.disabled = true;
+    try {
+      const r = await safeInvoke('ft_deleteSnapshots_v1', { action: 'PREVIEW' }, FT_UI_REQ_ID) as any;
+      if (r?.status === 'IN_PROGRESS') {
+        resetConfirm();
+        say(`A deletion is already in progress (${Number(r.deleted) || 0} removed so far). Select "Resume deletion" to finish it. New evidence cannot be collected until it is finished.`);
+        resumeBtn.hidden = false;
+      } else if (r?.ok && typeof r.confirmationToken === 'string') {
+        resumeBtn.hidden = true;
+        token = r.confirmationToken;
+        const more = r.mode === 'TRANCHE' ? ` This is the oldest part of a large amount of stored evidence; ${Number(r.moreCollections) || 0} more collection(s) will remain and can be deleted by reviewing again.` : '';
+        const legacy = r.mode !== 'TRANCHE' && r.completeness === 'IDENTIFIED_ONLY' ? ' It includes records from an earlier version, so it cannot be proven that nothing older remains afterwards.' : '';
+        say(`${r.snapshotCount} stored snapshot(s) will be deleted.${more}${legacy} Type DELETE and confirm within ${r.expiresInMinutes} minutes.`);
+        input.hidden = false;
+        confirmBtn.hidden = false;
+      } else {
+        resetConfirm();
+        say(String(r?.reason || 'Only Jira administrators can delete stored evidence.'));
+      }
+    } catch { say('The request could not be completed. Try again.'); }
+    finally { previewBtn.disabled = false; }
+  });
+
+  confirmBtn.addEventListener('click', async () => {
+    if (confirmBtn.disabled) return;
+    if (token === '') { say(`There is no active confirmation.${REVIEW_AGAIN}`); return; }   // a spent or refused confirmation is never sent again
+    confirmBtn.disabled = true;
+    try {
+      const sent = token;
+      const first = await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONFIRM', confirmationToken: sent, typedConfirmation: input.value.trim() }, FT_UI_REQ_ID) as any;
+      resetConfirm();     // the token is spent or refused; a new one needs a new review
+      if (first?.reasonCode === 'DELETION_ALREADY_IN_PROGRESS') {
+        // A confirmation never resumes a deletion. The administrator is shown the explicit action instead.
+        say(String(first.reason || 'A deletion is already in progress. Select "Resume deletion" to finish it.'));
+        resumeBtn.hidden = false;
+        return;
+      }
+      // Only a confirmation the server accepted and turned into a deletion job (jobStarted) is followed by CONTINUE calls.
+      const r = first?.jobStarted === true ? await settle(first) : first;
+      if (r?.status === 'FAILED') { resumeBtn.hidden = true; say(`${String(r.reason || 'The request could not be completed.')}${REVIEW_AGAIN}`); }
+      else show(r, true);
+    } catch { say('The request could not be completed. If you confirmed a deletion, select "Resume deletion".'); resumeBtn.hidden = false; }
+    finally { confirmBtn.disabled = false; }
+  });
+
+  resumeBtn.addEventListener('click', async () => {
+    if (resumeBtn.disabled) return;
+    resumeBtn.disabled = true;
+    try {
+      say('Resuming deletion…');
+      const r = await settle(await safeInvoke('ft_deleteSnapshots_v1', { action: 'CONTINUE' }, FT_UI_REQ_ID) as any);
+      show(r, true);
+    } catch { say('The connection was interrupted. Select "Resume deletion" to try again.'); resumeBtn.hidden = false; }
+    finally { resumeBtn.disabled = false; }
+  });
 }

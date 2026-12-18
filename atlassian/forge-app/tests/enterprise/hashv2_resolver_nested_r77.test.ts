@@ -47,7 +47,7 @@ function integrityOf(res: any): { value?: string; hashVersion?: string } | undef
 async function emit(n: number) {
   mockStorage.clear();
   mockStorage.set('ft:snapshot:last:v1', snap(n));
-  return integrityOf(await ft_getDashboardState_v1({ payload: {}, context: { requestId: 'r' } }));
+  return integrityOf(await ft_getDashboardState_v1({ payload: {}, context: { cloudId: 'aaaaaaaa-1111-2222-3333-444444444444', accountId: 'admin-1', requestId: 'r' } }));
 }
 
 describe('CONV-02 resolver integrity value covers nested snapshot data', () => {

@@ -1,3 +1,4 @@
+import { safeHref, safeAssetName } from './safeHref';
 /**
  * L0.C: Runtime Entry Proof Detection
  * 
@@ -104,9 +105,9 @@ export function captureRuntimeEntryProof(
       marker: 'UI_ENTRY_RUNTIME_PROOF' as const,
       ui_build_sha,
       ui_build_time,
-      entry_script_src,
-      script_srcs: scripts,
-      href: window.location.href,
+      entry_script_src: entry_script_src ? safeAssetName(entry_script_src) : entry_script_src,
+      script_srcs: scripts.map(x => safeAssetName(x)),
+      href: safeHref(),
       iso: new Date().toISOString(),
     };
 
@@ -129,7 +130,7 @@ export function formatEntryProofForBanner(): string {
   // Try stored proof first
   if (proof?.entry_script_src) {
     // Extract just the filename from the full URL
-    // e.g., https://...../govGadget2141/app.f1c06fb.js → app.f1c06fb.js
+    // e.g., <origin>/<path>/app.f1c06fb.js → app.f1c06fb.js
     const parts = proof.entry_script_src.split('/');
     const filename = parts[parts.length - 1];
     if (filename) {

@@ -15,11 +15,40 @@ on:
       - '.github/workflows/reviewer_demo_guard.yml'
 
 jobs:
+  # R77 CI cost control: skip an identical-SHA PUSH re-validation (e.g. after a fast-forward of an integration branch). Never skips pull_request, main, develop or candidate branches; fail-open. See .github/scripts/ci_dedupe.sh.
+  dedupe:
+    name: Duplicate push check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.d.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          fetch-depth: 1
+      - id: d
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci_dedupe.sh reviewer_demo_guard.yml
+
   reviewer-demo-guard:
+    needs: dedupe
+    if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          set -euo pipefail
+          # Pinned, SHA-256-verified, fail-closed (see docs/ops/06_ci_and_artifacts.md); no apt dependency.
+          bash scripts/ci/provision_ripgrep.sh
+          # PATH for later steps is exported via GITHUB_PATH by the script (a child process cannot change this shell's PATH); the script already ran the installed rg --version.
 
       - name: Assert canonical scripts exist and are executable
         run: |
@@ -51,16 +80,13 @@ jobs:
             exit "$rc"
           fi
 
-      - name: Shellcheck (if available)
+      - name: Shellcheck (required)
         run: |
           set -euo pipefail
-          if command -v shellcheck >/dev/null 2>&1; then
-            shellcheck \
-              tools/reviewer_demo/run_reviewer_demo.sh \
-              tools/reviewer_demo/verify_demo_results.sh \
-              tools/reviewer_demo/proof_pack/build_reviewer_proof_pack.sh \
-              tools/reviewer_demo/proof_pack/verify_reviewer_proof_pack.sh \
-              tools/reviewer_demo/assert_no_nested_canonical_drift.sh
-          else
-            echo "shellcheck not available; skipping"
-          fi
+          bash tools/ci/require_tools.sh shellcheck
+          shellcheck \
+            tools/reviewer_demo/run_reviewer_demo.sh \
+            tools/reviewer_demo/verify_demo_results.sh \
+            tools/reviewer_demo/proof_pack/build_reviewer_proof_pack.sh \
+            tools/reviewer_demo/proof_pack/verify_reviewer_proof_pack.sh \
+            tools/reviewer_demo/assert_no_nested_canonical_drift.sh

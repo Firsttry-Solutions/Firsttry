@@ -13,13 +13,14 @@
 
 import { storage } from '@forge/api';
 import {
-  detectChanges,
+  detectChangesOutcome,
   appendChanges,
   getSchedulerState,
   updateSchedulerState,
   updateMetricsSnapshot,
 } from '../phase4/timeline';
 import { Phase4SchedulerResult } from '../phase4/types';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * Retrieve current Phase 2 metrics from storage.
@@ -33,7 +34,7 @@ async function getCurrentPhase2Metrics(cloudId: string): Promise<Record<string, 
     return metrics;
   } catch (error) {
     console.error(
-      `[Phase4_Scheduler] Error retrieving Phase 2 metrics: ${error instanceof Error ? error.message : String(error)}`
+      `[Phase4_Scheduler] Error retrieving Phase 2 metrics: ${errorFields(error).errorClass}`
     );
     return null;
   }
@@ -79,42 +80,41 @@ export async function runDaily(request: any, context: any): Promise<void> {
         executedAt,
       };
       await updateSchedulerState(cloudId, result);
-      console.log(`[Phase4_Scheduler] No Phase 2 metrics available for ${cloudId}, skipping detection`);
+      console.log(`[Phase4_Scheduler] No Phase 2 metrics available for ${tenantRef(cloudId)}, skipping detection`);
       return;
     }
 
     // Detect changes from Phase 2 deltas
-    const detectedEvents = await detectChanges(cloudId, currentMetrics);
+    const detection = await detectChangesOutcome(cloudId, currentMetrics);
+    if ('code' in detection) throw new Error(`PHASE4_DETECT_FAILED:${detection.code}`);   // recorded as a failed run, never as "no changes"
+    const detectedEvents = detection.changes;
 
     // Append changes to timeline (if any)
     if (detectedEvents.length > 0) {
       const timeline = await appendChanges(cloudId, detectedEvents);
       console.log(
-        `[Phase4_Scheduler] Appended ${detectedEvents.length} changes to timeline for ${cloudId}, total events now: ${timeline.totalEvents}`
+        `[Phase4_Scheduler] Appended ${detectedEvents.length} changes to timeline for ${tenantRef(cloudId)}, total events now: ${timeline.totalEvents}`
       );
     } else {
-      console.log(`[Phase4_Scheduler] No changes detected for ${cloudId}`);
+      console.log(`[Phase4_Scheduler] No changes detected for ${tenantRef(cloudId)}`);
     }
 
     // Update metrics snapshot for next run's delta detection
-    await updateMetricsSnapshot(cloudId, currentMetrics);
+    const snapshotSaved = await updateMetricsSnapshot(cloudId, currentMetrics);
 
-    // Mark run as successful
-    result = {
-      success: true,
-      changesDetected: detectedEvents.length,
-      events: detectedEvents,
-      executedAt,
-    };
+    // Mark run as successful unless the next delta baseline could not be saved (the next run would re-detect the same changes)
+    result = snapshotSaved.saved
+      ? { success: true, changesDetected: detectedEvents.length, events: detectedEvents, executedAt }
+      : { success: false, changesDetected: detectedEvents.length, events: detectedEvents, errorReason: `PHASE4_METRICS_SNAPSHOT_NOT_SAVED:${snapshotSaved.code}`, executedAt };
 
     await updateSchedulerState(cloudId, result);
 
     console.log(
-      `[Phase4_Scheduler] DAILY run completed for ${cloudId}: detected ${detectedEvents.length} changes`
+      `[Phase4_Scheduler] DAILY run completed for ${tenantRef(cloudId)}: detected ${detectedEvents.length} changes`
     );
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error(`[Phase4_Scheduler] DAILY run failed for ${cloudId}: ${errorMsg}`);
+    console.error(`[Phase4_Scheduler] DAILY run failed for ${tenantRef(cloudId)}: ${errorFields(error).errorClass}`);
 
     result = {
       success: false,

@@ -13,6 +13,7 @@
  */
 
 import { storage } from '@forge/api';
+import { tenantRef } from '../shared/safeLog';
 
 /**
  * Result of backfill attempt
@@ -134,7 +135,7 @@ export async function ensurePhase4EvidenceOrFailClosed(
     // ====================================================================
 
     console.log(
-      `[PHASE4_BACKFILL] cloudId=${cloudId} didBackfill=true reason=missing_phase4_evidence_on_upgrade timestamp=${now}`
+      `[PHASE4_BACKFILL] cloudId=${tenantRef(cloudId)} didBackfill=true reason=missing_phase4_evidence_on_upgrade timestamp=${now}`
     );
 
     return {

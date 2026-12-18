@@ -11,7 +11,8 @@
  * - Emit proof gate marker for deployment verification
  */
 
-import { storage } from '@forge/api';
+import { resolveTenantKeyOrNull } from "../security/resolveTenantKey";
+import { kvs } from '@forge/kvs';
 import { emitResolverErrorLog, classifyError } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { buildInvocationMeta } from "../security/invocationMeta";
@@ -20,6 +21,7 @@ import { checkStorageProof } from "../security/storageProof";
 import { makeErrorEnvelope } from "../security/errorEnvelope";
 import type { ErrorEnvelopeV1 } from "../shared/invocationEnvelope";
 import { failClosed } from '../shared/failClosed';
+import { safeLog, tenantRef } from '../shared/safeLog';
 
 export interface EnsureFirstSnapshotResponse {
   ok: boolean;
@@ -37,19 +39,10 @@ export interface EnsureFirstSnapshotResponse {
 /**
  * Resolve tenant key from request context (copied from getStatusSnapshot)
  */
-async function resolveTenantKey(): Promise<string | null> {
-  try {
-    const context = JSON.parse(process.env.FORGE_INVOCATION_CONTEXT || '{}');
-    if (context?.cloudId) return context.cloudId;
-    
-    // Fallback: try to read from storage (if previously stored)
-    const storedContext = await storage.get('last_known_cloudId');
-    if (storedContext) return storedContext as string;
-    
-    return null;
-  } catch (err) {
-    throw failClosed('FT_ENSURE_SNAPSHOT_TENANT_KEY_FAILED', 'Cannot resolve tenant key from context', err);
-  }
+async function resolveTenantKey(context: any): Promise<string | null> {
+  // Forge-supplied invocation context only; no environment or stored fallback, no fabricated identity.
+  const info = resolveTenantKeyOrNull(context);
+  return info ? info.tenantKey : null;
 }
 
 /**
@@ -63,7 +56,7 @@ async function readSnapshotStatus(tenantKey: string): Promise<{
 }> {
   try {
     // Try to read the latest snapshot metadata
-    const snapshotMeta = await storage.get(`snapshot:meta:${tenantKey}`);
+    const snapshotMeta = await kvs.get(`snapshot:meta:${tenantKey}`);
     
     if (snapshotMeta) {
       const meta = snapshotMeta as any;
@@ -106,19 +99,10 @@ async function writeFirstSnapshot(tenantKey: string): Promise<{
     };
     
     // Write to storage
-    await storage.set(`snapshot:meta:${tenantKey}`, snapshotMeta);
+    await kvs.set(`snapshot:meta:${tenantKey}`, snapshotMeta);
     
     // Emit success marker for proof gates
-    console.log(JSON.stringify({
-      level: "info",
-      component: "resolver",
-      resolver: "ensureFirstSnapshot",
-      marker: "SNAPSHOT_WRITE_PROOF",
-      snapshotId,
-      tenantKeyHash: tenantKey.substring(0, 12),
-      mode: 'onload',
-      timestamp_iso: nowISO
-    }));
+    safeLog('info', 'SNAPSHOT_WRITE_PROOF', { resolver: 'ensureFirstSnapshot', tenantRef: tenantRef(tenantKey), mode: 'onload' });
     
     return {
       snapshotId,
@@ -145,10 +129,10 @@ export async function ensureFirstSnapshot(input?: any): Promise<EnsureFirstSnaps
 
   try {
     // Step 1: Resolve tenant key
-    const tenantKey = await resolveTenantKey();
+    const tenantKey = await resolveTenantKey(input?.context);
     if (!tenantKey) {
       const errorMsg = "Tenant key not available";
-      const errorCode: "TENANT_CONTEXT_MISSING" = "TENANT_CONTEXT_MISSING";
+      const errorCode = "TENANT_CONTEXT_MISSING" as const;
       
       emitResolverErrorLog(
         traceIdStable,
@@ -191,18 +175,7 @@ export async function ensureFirstSnapshot(input?: any): Promise<EnsureFirstSnaps
     
     // Step 3: If snapshot exists, return success
     if (status.exists) {
-      console.log(JSON.stringify({
-        level: "info",
-        component: "resolver",
-        resolver: resolverName,
-        marker: "ENSURE_FIRST_SNAPSHOT_OK",
-        tenantKeyHash: tenantKey.substring(0, 12),
-        did_write: false,
-        snapshot_id: status.snapshotId,
-        lastSnapshotAtISO: status.lastSnapshotAtISO,
-        ui_req_id: uiReqId,
-        backend_build_sha: backendBuildSha
-      }));
+      safeLog('info', 'ENSURE_FIRST_SNAPSHOT_OK', { resolver: resolverName, tenantRef: tenantRef(tenantKey), mode: 'existing', ui_req_id: uiReqId, backend_build_sha: backendBuildSha });
 
       // Create success envelope
       const successTrace = [
@@ -231,18 +204,7 @@ export async function ensureFirstSnapshot(input?: any): Promise<EnsureFirstSnaps
     const writeResult = await writeFirstSnapshot(tenantKey);
     
     // Emit success marker
-    console.log(JSON.stringify({
-      level: "info",
-      component: "resolver",
-      resolver: resolverName,
-      marker: "ENSURE_FIRST_SNAPSHOT_OK",
-      tenantKeyHash: tenantKey.substring(0, 12),
-      did_write: true,
-      snapshot_id: writeResult.snapshotId,
-      lastSnapshotAtISO: writeResult.lastSnapshotAtISO,
-      ui_req_id: uiReqId,
-      backend_build_sha: backendBuildSha
-    }));
+    safeLog('info', 'ENSURE_FIRST_SNAPSHOT_OK', { resolver: resolverName, tenantRef: tenantRef(tenantKey), mode: 'wrote', ui_req_id: uiReqId, backend_build_sha: backendBuildSha });
 
     // Create success envelope
     const successTrace = [

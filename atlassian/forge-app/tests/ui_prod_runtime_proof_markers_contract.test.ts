@@ -3,12 +3,12 @@
  * [FT_TEST_PASS_UI_PROD_RUNTIME_PROOF_MARKERS_CONTRACT]
  *
  * Verifies that the production UI source contains all required proof marker
- * relay calls and string literals, ensuring runtime observability via
- * forge logs (ft_uiLogRelay_v1).
+ * recording calls and string literals. LMR-02: markers are UI-LOCAL (hidden #ft-ui-markers DOM node + console); the server log relay
+ * (ft_uiLogRelay_v1) was REMOVED and the UI must make no backend call for markers.
  *
  * Requirements:
  *   1) main.ts contains marker strings: BUILD_IDENTITY, ACTION_MODEL_INITIAL, FOOTER_STATE
- *   2) main.ts calls invoke("ft_uiLogRelay_v1" ...) at least once
+ *   2) main.ts records markers via recordUiProofMarker (UI-local) and NEVER references the removed relay or any marker-relay invoke
  *   3) No forbidden footer string literal exists in source
  *   4) l0_snapshot_mapper.ts renders UI build identity in DOM
  */
@@ -52,16 +52,33 @@ describe('Production Runtime Proof Markers Contract', () => {
   });
 
   // ========================================================================
-  // 2) main.ts invokes ft_uiLogRelay_v1 at least once
+  // 2) main.ts records markers UI-locally; the server relay is gone
   // ========================================================================
-  it('main.ts calls invoke("ft_uiLogRelay_v1", ...) at least once', () => {
-    expect(mainSource).toContain("ft_uiLogRelay_v1");
+  it('main.ts does NOT reference the removed ft_uiLogRelay_v1 relay or relayMarkerToBackend', () => {
+    expect(mainSource).not.toContain('ft_uiLogRelay_v1');
+    expect(mainSource).not.toContain('relayMarkerToBackend');
+    expect(mainSource).not.toMatch(/invoke\(\s*['"`]ft_ui/);
   });
 
-  it('main.ts uses relayMarkerToBackend helper', () => {
-    const relayCallCount = (mainSource.match(/relayMarkerToBackend\(/g) || []).length;
-    // Must have at least 4 relay calls: BUILD_IDENTITY, ACTION_MODEL_INITIAL, FOOTER_STATE, SNAPSHOT_SELECTED
-    expect(relayCallCount).toBeGreaterThanOrEqual(4);
+  it('main.ts imports and uses recordUiProofMarker (UI-local) for every shipped marker', () => {
+    expect(mainSource).toContain("from './ui_proof_markers'");
+    const calls = (mainSource.match(/recordUiProofMarker\(/g) || []).length;
+    // BUILD_IDENTITY, ACTION_MODEL_INITIAL, FOOTER_STATE, SNAPSHOT_SELECTED, ENTRY, RENDERED (+ action model / reverted)
+    expect(calls).toBeGreaterThanOrEqual(6);
+  });
+
+  it('every marker passed to recordUiProofMarker is in the UI marker allowlist', async () => {
+    const { UI_PROOF_MARKERS } = await import('../src/gadget-ui/src/ui_proof_markers');
+    const used = new Set([...mainSource.matchAll(/recordUiProofMarker\(\s*'([^']+)'/g)].map((m) => m[1]));
+    expect(used.size).toBeGreaterThanOrEqual(6);
+    for (const m of used) expect(UI_PROOF_MARKERS, m).toContain(m);
+  });
+
+  it('the shipped UI source and the backend contain no log-relay resolver', () => {
+    const resolver = fs.readFileSync(path.resolve(__dirname, '..', 'src', 'gadget-resolver.ts'), 'utf-8');
+    expect(resolver).not.toContain('ft_uiLogRelay_v1');
+    const manifest = fs.readFileSync(path.resolve(__dirname, '..', 'manifest.yml'), 'utf-8');
+    expect(manifest).not.toContain('uiLogRelay');
   });
 
   // ========================================================================
@@ -95,22 +112,22 @@ describe('Production Runtime Proof Markers Contract', () => {
   });
 
   // ========================================================================
-  // 5) Relay calls include required data fields
+  // 5) Marker calls include required data fields
   // ========================================================================
-  it('BUILD_IDENTITY relay includes uiShort field', () => {
+  it('BUILD_IDENTITY marker records uiShort field', () => {
     expect(mainSource).toContain("uiShort: UI_GIT_SHA_SHORT");
   });
 
-  it('BUILD_IDENTITY relay includes uiBuildTimeUtc field', () => {
+  it('BUILD_IDENTITY marker records uiBuildTimeUtc field', () => {
     expect(mainSource).toContain("uiBuildTimeUtc: UI_BUILD_TIME_UTC");
   });
 
-  it('FOOTER_STATE relay includes footerWarningPresent field', () => {
+  it('FOOTER_STATE marker records footerWarningPresent field', () => {
     expect(mainSource).toContain("footerWarningPresent:");
   });
 
-  it('ACTION_MODEL_INITIAL relay includes visibility fields', () => {
-    // The relay payload must include all 6 visibility/enabled fields
+  it('ACTION_MODEL_INITIAL marker records visibility fields', () => {
+    // The marker payload must include all 6 visibility/enabled fields
     expect(mainSource).toContain("runVisible: _actionModel.runVisible");
     expect(mainSource).toContain("sealVisible: _actionModel.sealVisible");
     expect(mainSource).toContain("exportVisible: _actionModel.exportVisible");

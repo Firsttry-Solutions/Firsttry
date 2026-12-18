@@ -169,6 +169,10 @@ export interface SnapshotPageResult<T> {
   page: number;
   page_size: number;
   has_more: boolean;
+  /** present only when the listing itself failed (items is then empty and NOT proof of absence) */
+  list_error?: string;
+  /** present only when stored items could not be read or parsed and were left out */
+  unreadable_items?: number;
 }
 
 /**

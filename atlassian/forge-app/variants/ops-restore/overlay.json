@@ -1,0 +1,15 @@
+{
+  "schema": "firsttry.variant_overlay/1",
+  "variant": "ops-restore",
+  "wires": [
+    "deps.opsRestore"
+  ],
+  "shims": [
+    {
+      "from": "variants/ops-restore/overlay/deps.overlay.ts",
+      "to": "src/infra/enterprise/deps.ts",
+      "keepOriginalAs": "src/infra/enterprise/deps.base.ts"
+    }
+  ],
+  "patches": []
+}

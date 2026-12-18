@@ -18,41 +18,22 @@ import {
 } from '../../src/phase6/snapshot_storage';
 import { Snapshot, RetentionPolicy } from '../../src/phase6/snapshot_model';
 import { computeCanonicalHash } from '../../src/phase6/canonicalization';
-import * as forgeApi from '@forge/api';
 
 // Store for storage query mock data - will be set by tests
 let storageGetManyMockResults: Array<{ key: string; value: any }> = [];
 
-// Mock @forge/api storage with cursor pagination support
-vi.mock('@forge/api', () => ({
-  storage: {
-    set: vi.fn(),
-    get: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async function* ({ prefix }) {
-      // Return async iterable of storage items matching prefix
-      for (const item of storageGetManyMockResults) {
-        if (item.key.startsWith(prefix)) {
-          yield item;
-        }
-      }
-    }),
-    query: vi.fn().mockReturnValue({
-      where: vi.fn().mockReturnValue({
-        getMany: vi.fn(async () => ({
-          results: storageGetManyMockResults,
-        })),
-        getKeys: vi.fn(),
-      }),
-    }),
-  },
-  api: {
-    asUser: vi.fn(),
-    asApp: vi.fn(),
-  },
+// The code under test reads, writes, deletes and enumerates through @forge/kvs. These doubles replace the legacy @forge/api storage
+// doubles one-for-one: get/set/delete, and kvs.query() enumerating storageGetManyMockResults by BEGINS_WITH prefix with limit + cursor.
+const mockStorage = vi.hoisted(() => ({
+  set: vi.fn(), get: vi.fn(), delete: vi.fn(), query: vi.fn(),
 }));
-
-const mockStorage = forgeApi.storage;
+vi.mock('@forge/kvs', () => ({
+  kvs: mockStorage, default: mockStorage,
+  MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' },
+  WhereConditions: { beginsWith: (value: string) => ({ condition: 'BEGINS_WITH', values: [value] }) },
+}));
+import { queryBuilderOver } from '../__mocks__/kvs-list-source';
+function installQuery() { mockStorage.query.mockImplementation(() => queryBuilderOver(() => storageGetManyMockResults)); }
 
 describe('Retention Enforcement at Scale', () => {
   let snapshotStorage: SnapshotStorage;
@@ -64,6 +45,7 @@ describe('Retention Enforcement at Scale', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    installQuery();
     storageGetManyMockResults = [];  // Reset kvs mock data for this test
     snapshotStorage = new SnapshotStorage(tenantId, cloudId);
     enforcer = new RetentionEnforcer(tenantId, cloudId);
@@ -98,7 +80,6 @@ describe('Retention Enforcement at Scale', () => {
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-daily-${i}`);
 
       // Mock storage operations for bulk snapshots
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
 
       // Also set kvs mock data
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
@@ -112,7 +93,7 @@ describe('Retention Enforcement at Scale', () => {
 
       // This should complete without hanging
       const startTime = Date.now();
-      const result = await enforcer.enforceRetention('daily', new Date().toISOString());
+      const result = await enforcer.enforceRetention('daily');
       const duration = Date.now() - startTime;
 
       expect(result.deleted_count).toBeGreaterThanOrEqual(0);
@@ -144,7 +125,6 @@ describe('Retention Enforcement at Scale', () => {
       }));
 
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-weekly-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -154,7 +134,7 @@ describe('Retention Enforcement at Scale', () => {
 
       mockStorage.delete.mockResolvedValue(undefined);
 
-      const result = await enforcer.enforceRetention('weekly', new Date().toISOString());
+      const result = await enforcer.enforceRetention('weekly');
       expect(result.deleted_count).toBeGreaterThanOrEqual(0);
     });
 
@@ -183,7 +163,6 @@ describe('Retention Enforcement at Scale', () => {
       }));
 
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -207,7 +186,7 @@ describe('Retention Enforcement at Scale', () => {
       mockStorage.set.mockResolvedValue(undefined);
       mockStorage.get.mockResolvedValueOnce(JSON.stringify(policy));
 
-      const result = await enforcer.enforceRetention('daily', new Date().toISOString());
+      const result = await enforcer.enforceRetention('daily');
 
       // Should delete excess snapshots (120 - 90 = 30)
       const expectedDeletions = snapshotsCount - maxRecords;
@@ -245,17 +224,25 @@ describe('Retention Enforcement at Scale', () => {
       });
 
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
+      // This test exercises age-based deletion at max_days, so the tenant carries an EXPLICIT 90-day policy.
+      // (A tenant with no stored policy and evidence older than the default is reconciled instead of deleted at 90 days:
+      //  see tests/phase6/retention_reconciliation.test.ts.)
+      const explicitPolicy = {
+        tenant_id: tenantId, max_days: maxDays, max_records_daily: 1000, max_records_weekly: 1000,
+        deletion_strategy: 'FIFO', uninstall_behavior: 'retain_for_days', uninstall_retain_days: 90,
+        created_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString(),
+      };
       mockStorage.get.mockImplementation((key) => {
+        if (String(key).includes('phase6_retention_policy')) return Promise.resolve(JSON.stringify(explicitPolicy));
         const index = parseInt(key.split('-').pop() || '0');
         return Promise.resolve(JSON.stringify(snapshots[index]));
       });
 
       mockStorage.delete.mockResolvedValue(undefined);
 
-      const result = await enforcer.enforceRetention('daily', new Date().toISOString());
+      const result = await enforcer.enforceRetention('daily');
 
       // Should delete approximately half (90+ day old snapshots)
       expect(result.deleted_count).toBeGreaterThan(30);
@@ -289,7 +276,6 @@ describe('Retention Enforcement at Scale', () => {
       }));
 
       const keys = largeSnapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -303,7 +289,7 @@ describe('Retention Enforcement at Scale', () => {
       mockStorage.delete.mockResolvedValue(undefined);
 
       // Should complete without memory error
-      const result = await enforcer.enforceRetention('daily', new Date().toISOString());
+      const result = await enforcer.enforceRetention('daily');
       expect(result.deleted_count).toBeGreaterThanOrEqual(0);
     });
   });
@@ -335,7 +321,6 @@ describe('Retention Enforcement at Scale', () => {
       }));
 
       const keys = recentSnapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -374,7 +359,7 @@ describe('Retention Enforcement at Scale', () => {
 
       // Recent snapshots should not be deleted by age
       // but might be by FIFO if count exceeds limit
-      const result = await enforcer.enforceRetention('daily', new Date().toISOString());
+      const result = await enforcer.enforceRetention('daily');
 
       // With 100 snapshots but max 90, FIFO should delete 10
       // But age-based deletion should not apply
@@ -408,7 +393,6 @@ describe('Retention Enforcement at Scale', () => {
       const originalHashes = snapshots.map(s => s.canonical_hash);
 
       const keys = snapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-${i}`);
-      mockStorage.query().where().getKeys.mockResolvedValue(keys);
       storageGetManyMockResults = keys.map(key => ({ key, value: null }));
 
       mockStorage.get.mockImplementation((key) => {
@@ -423,7 +407,7 @@ describe('Retention Enforcement at Scale', () => {
 
       // After retention enforcement, remaining snapshots should have
       // identical hashes (no corruption)
-      const result = await enforcer.enforceRetention('daily', new Date().toISOString());
+      const result = await enforcer.enforceRetention('daily');
 
       // Verify hashes unchanged (they should be identical to originals)
       const remainingCount = snapshots.length - result.deleted_count;
@@ -474,9 +458,10 @@ describe('Retention Enforcement at Scale', () => {
         payload: {},
       }));
 
-      mockStorage.query().where().getKeys
-        .mockResolvedValueOnce(dailySnapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-daily-${i}`))
-        .mockResolvedValueOnce(weeklySnapshots.map((_, i) => `${tenantId}:phase6_snapshot:snap-weekly-${i}`));
+      storageGetManyMockResults = [
+        ...dailySnapshots.map((_, i) => ({ key: `${tenantId}:phase6_snapshot:snap-daily-${i}`, value: null })),
+        ...weeklySnapshots.map((_, i) => ({ key: `${tenantId}:phase6_snapshot:snap-weekly-${i}`, value: null })),
+      ];
 
       mockStorage.get.mockImplementation((key) => {
         if (key.includes('daily')) {
@@ -492,8 +477,8 @@ describe('Retention Enforcement at Scale', () => {
       mockStorage.delete.mockResolvedValue(undefined);
 
       // Run retention for both types
-      const dailyResult = await enforcer.enforceRetention('daily', new Date().toISOString());
-      const weeklyResult = await enforcer.enforceRetention('weekly', new Date().toISOString());
+      const dailyResult = await enforcer.enforceRetention('daily');
+      const weeklyResult = await enforcer.enforceRetention('weekly');
 
       // Both should complete
       expect(dailyResult.deleted_count).toBeGreaterThanOrEqual(0);

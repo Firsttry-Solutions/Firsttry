@@ -9,6 +9,7 @@
  */
 
 import { createHash } from "crypto";
+import { safeToken } from "../shared/safeLog";
 
 /**
  * Error code classifier: maps errors to stable, debuggable codes
@@ -191,8 +192,8 @@ export function emitResolverErrorLog(
     trace_id_stable: traceIdStable,
     trace_id_instance: traceIdInstance || undefined,
     error_code: errorCode,
-    message: errorMsg.substring(0, 200), // limit length
-    ui_req_id: uiReqId || "unknown",
+    // LMR-01: the free-text message is never logged (it can carry tenant keys, e-mail addresses or user input); error_code classifies it.
+    ui_req_id: safeToken(uiReqId, "unknown"),
     backend_build_sha: backendBuildSha, // Never "unknown" due to enforcement above
     timestamp_iso: new Date().toISOString(),
   };

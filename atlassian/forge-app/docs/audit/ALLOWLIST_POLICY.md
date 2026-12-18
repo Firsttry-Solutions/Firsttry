@@ -71,6 +71,7 @@ Every allowlist entry MUST include all fields in the comment:
 **EXPIRY:** Batch number when this entry should be removed or re-reviewed
 - Format: `BATCH<N>` where N is the expected remediation batch
 - Entries with expired batches fail the audit
+- A calendar review deadline (`REVIEW_DEADLINE_UTC` in `tools/audit/v3_1/lib/validate_phase05_allowlist.sh`) additionally fails every entry closed once passed, because batch labels do not advance by themselves
 
 **EVIDENCE:** Code location proving the invariant
 - Format: `file:line` (exact location of key construction)

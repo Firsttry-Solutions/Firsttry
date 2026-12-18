@@ -1,3 +1,16 @@
+<!-- BEGIN SUPERSEDED BANNER (added by owner decision, R77-CONV-11; the original text below is unchanged) -->
+# SUPERSEDED - DO NOT DEPLOY
+
+**This document is superseded by the owner decision recorded in `FROZEN_HISTORICAL_NOTICE.md` (same directory).**
+
+- This directory is **prohibited as a future authorised deployment source**. Do not run `forge deploy`, `forge install --upgrade`, `forge lint` for release, or any CI/CD, freeze-lock, reviewer-demo or marketplace-submission step from it, whatever the text below says.
+- The supported source is `atlassian/forge-app/`. The statement below that this directory is the "single authoritative source" was true only as of its declaration date (2026-03-08) and is **withdrawn**.
+- The text below is preserved verbatim as a historical record. It is not an instruction.
+- Evidence about whether this tree was ever deployed, and what is unknown, is in `FROZEN_HISTORICAL_NOTICE.md` and `SUPERSEDED_DEPLOYMENT_INSTRUCTIONS.md`.
+<!-- END SUPERSEDED BANNER -->
+
+---
+
 # ✅ AUTHORITATIVE MARKETPLACE RELEASE SOURCE
 
 **Status**: ACTIVE — canonical production source  

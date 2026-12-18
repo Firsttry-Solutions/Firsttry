@@ -116,7 +116,7 @@ Sample findings from that test site (vendor-owned data, 25 projects): ANY_LOGGED
 
 ## 8. Delete your evidence
 
-A Jira administrator can delete all stored evidence at any time in the app. The app shows a preview of what will be removed, and the deletion needs a typed DELETE confirmation. Large histories are deleted in stages, oldest first. Stored evidence also expires 90 days after it is written. Packs you already downloaded are yours and are not affected. See [Uninstall and deletion](UNINSTALL_DELETION.md).
+A Jira administrator can start a staged deletion of stored evidence from the gadget. Deletion does not remove every stored record; see Uninstall and Data Handling for the disclosed exceptions. The app shows a preview of what will be removed, and the deletion needs a typed DELETE confirmation. Large histories are deleted in stages, oldest first. Stored evidence also expires 90 days after it is written. Packs you already downloaded are yours and are not affected. See [Uninstall and deletion](UNINSTALL_DELETION.md).
 
 ---
 

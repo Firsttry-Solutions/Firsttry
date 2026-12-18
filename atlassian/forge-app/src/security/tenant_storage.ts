@@ -18,6 +18,7 @@
 
 import { storage } from '@forge/api';
 import { TenantContext, TenantContextError, assertTenantContext } from './tenant_context';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * Prefix separator used to delimit tenant key from logical key.
@@ -189,8 +190,8 @@ export async function tenantStorageQueryPrefix(
     return results;
   } catch (error) {
     console.error(
-      `[TenantStorage] Error querying prefix ${prefixPattern} for tenant ${ctx.tenantKey}:`,
-      error
+      `[TenantStorage] Error querying prefix ${prefixPattern} for tenant ${tenantRef(ctx.tenantKey)}:`,
+      errorFields(error)
     );
     throw new Error(
       `FAIL_CLOSED: Failed to query tenant storage for prefix: ${prefixPattern}`

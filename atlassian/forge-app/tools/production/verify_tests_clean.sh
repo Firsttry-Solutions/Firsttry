@@ -22,7 +22,7 @@ if [[ ! -d "$E" ]] || [[ ! -d "$E/03_tests" ]]; then
   exit 1
 fi
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # ==============================================================================
 # Dirty tree gate (canonical policy)

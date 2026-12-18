@@ -1,5 +1,7 @@
 # Security Policy
 
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact (see `docs/CONTACTS.md`). Any other contact address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 **Effective Date**: January 2026  
 **Version**: 1.0
 
@@ -9,8 +11,8 @@
 
 For reporting security vulnerabilities or concerns:
 
-- **Email**: contact.us@opsiq.solutions
-- **Response time**: Best effort within 48 hours
+- **Email**: *general contact channel being set up*
+- **Response time**: Best effort, no guaranteed response time (see [SUPPORT.md](SUPPORT.md))
 - **Do NOT** post security issues publicly or file GitHub issues for vulnerabilities
 
 ---
@@ -29,14 +31,13 @@ For reporting security vulnerabilities or concerns:
 
 ### Our Response
 
-1. **Acknowledgement**: We will acknowledge receipt within 48 hours
-2. **Investigation**: We will verify and assess the issue (2–5 days)
-3. **Fix**: We will develop and test a patch (3–7 days, depending on severity)
+1. **Acknowledgement**: We aim to acknowledge receipt on a best-effort basis; no acknowledgement time is guaranteed
+2. **Investigation**: We will verify and assess the issue; no investigation time is guaranteed
+3. **Fix**: We will develop and test a patch; no fix time is guaranteed
 4. **Release**: We will release the fix and credit the reporter (if requested)
-5. **Disclosure timeline**: 
-   - Critical: Within 24 hours of patch release
-   - High/Medium: Within 7 days of patch release
-   - Low: Within 30 days of patch release
+5. **Disclosure timeline**: agreed with the reporter case by case; no fixed timeline is guaranteed
+
+Separately, FirstTry has internal calendar-hour obligations toward Atlassian for security incidents (notice within 24 hours, updates every 6 hours); see [SUPPORT.md](SUPPORT.md) Part B. Those are not promises to reporters or customers.
 
 ### Responsible Disclosure
 
@@ -123,10 +124,10 @@ This app complies with:
 ## 8. Questions?
 
 For security questions (non-vulnerability):
-- Email: contact.us@opsiq.solutions
+- Email: *general contact channel being set up*
 - See also: Privacy Policy (docs/PRIVACY_POLICY.md)
 
 ---
 
 **Last Updated**: January 2026  
-**Report vulnerabilities to**: contact.us@opsiq.solutions
+**Report vulnerabilities to**: *general contact channel being set up*

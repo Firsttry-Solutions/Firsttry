@@ -1,5 +1,9 @@
 # PRICING GUARANTEES (Phase P7)
 
+> **Superseded (2026-12-10).** This document describes an earlier or planned design and is not a statement about the released app. Do not use it as evidence for the Marketplace listing, pricing or procurement answers. Its statements about immutable or tamper-evident records, hash chains, independent verification, complete deletion, access governance, compliance programmes or service levels are unsupported. The supported statements are in `atlassian/forge-app/docs/trust/CLAIMS_REGISTER.md` and `docs/MARKETPLACE_LISTING.md`.
+
+> **Status (2026-12-02): design intent, not a commitment.** FirstTry publishes one provisional shared contact, `contact.us@opsiq.solutions` (see `docs/CONTACTS.md`). Any other address in this document is not verified or monitored. No response-time, availability, support-hours, uptime or service-level commitment is made. The app's own code schedules no retention-based deletion; snapshot and run records are written with a 90-day TTL argument that the storage API version in use ignores (per its type signature), so stored records do not currently expire and no automatic expiry is provided. No compliance certification or attestation is claimed. Where this document says otherwise, this note governs.
+
 Enterprise-ready commitment table for procurement and security review.
 
 ---
@@ -153,7 +157,7 @@ correlationId: support-ticket-ref
 
 | Promise | Guarantee |
 |---|---|
-| "Will my evidence be correct?" | ✅ Yes, 100% accurate forever (within 90-day retention) |
+| "Will my evidence be correct?" | Evidence is produced from the stored snapshot; accuracy is not guaranteed and records are retained until deleted or uninstall (no automatic expiry is provided) |
 | "Can I verify regeneration?" | ✅ Yes, always, uses original ruleset (P6 pinning) |
 | "Will data be truncated silently?" | ❌ No, if truncated, explicitly disclosed |
 | "Can I export daily?" | ✅ Yes, up to 10 evidence packs/day |
@@ -178,7 +182,7 @@ correlationId: support-ticket-ref
 
 | Promise | Guarantee |
 |---|---|
-| "Can you keep data for a year?" | ✅ Yes, 365-day retention |
+| "Can you keep data for a year?" | No: retention beyond 90 days is not available (no licensing source exists; no retention limit is enforced or offered) |
 | "Can I export CSV?" | ✅ Yes, JSON + ZIP + CSV |
 | "How many exports can I do?" | ✅ 500 packs, 1000 outputs, 200 bundles/day |
 | "Is evidence still accurate?" | ✅ Yes, same 100% accuracy |

@@ -1,0 +1,38 @@
+{
+ "evidenceClass": "MEASURED_IN_HARNESS",
+ "note": "one GET /user/groups per account; points = 1 + 2 x groups returned; hours at an ASSUMED 3,000 points/h and at the documented 65,000 points/h default pool (tier unverified); no hosted measurement",
+ "classes": {
+  "small": {
+   "users": 50,
+   "calls": 50,
+   "points": 352,
+   "hoursAt3000": 0.1,
+   "hoursAt65000": 0.01,
+   "meanGroupsPerUser": 3
+  },
+  "medium": {
+   "users": 1000,
+   "calls": 1000,
+   "points": 11060,
+   "hoursAt3000": 3.7,
+   "hoursAt65000": 0.17,
+   "meanGroupsPerUser": 5
+  },
+  "large": {
+   "users": 10000,
+   "calls": 10000,
+   "points": 130600,
+   "hoursAt3000": 43.5,
+   "hoursAt65000": 2.01,
+   "meanGroupsPerUser": 6
+  },
+  "xl": {
+   "users": 50000,
+   "calls": 50000,
+   "points": 653000,
+   "hoursAt3000": 217.7,
+   "hoursAt65000": 10.05,
+   "meanGroupsPerUser": 6
+  }
+ }
+}

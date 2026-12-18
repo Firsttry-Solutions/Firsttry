@@ -20,6 +20,7 @@
 import { Phase5Report, DatasetAvailabilityState, DatasetMissingReason } from '../phase5_report_contract';
 import { SchedulerStateSummary } from '../admin/admin_page_loader';
 import { FORBIDDEN_UI_WORDS } from '../admin/language_safety_guard';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Simple PDF generator using text-based format.
@@ -455,7 +456,7 @@ export async function generatePDFExportResponse(
       body: pdfContent,
     };
   } catch (error) {
-    console.error('[ExportPDF] Error generating PDF export:', error);
+    console.error('[ExportPDF] Error generating PDF export:', errorFields(error));
     throw error;
   }
 }

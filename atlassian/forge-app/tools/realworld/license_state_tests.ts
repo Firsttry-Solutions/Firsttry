@@ -13,6 +13,8 @@
  * - explicit export blocking when limits exceeded
  */
 
+// Offline simulation: explicitly opt in to plan assignment (refused in any other runtime).
+process.env.FT_ALLOW_TEST_PLAN_ASSIGNMENT = '1';
 import * as fs from 'fs';
 import * as path from 'path';
 import {

@@ -28,7 +28,7 @@ export const CUSTOMER_COPY = {
   governancePanelTitle: 'Governance Status',
 
   /** Scoreboard table header inside EnterpriseGovernancePanel */
-  governanceScoreboardTitle: 'Governance Controls Scoreboard',
+  governanceScoreboardTitle: 'Governance checks on the saved evidence',
 
   /** Error state title shown in the fail-closed error panel */
   governanceFailedTitle: 'Governance Status: Failed to Load',

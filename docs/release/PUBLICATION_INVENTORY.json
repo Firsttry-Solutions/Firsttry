@@ -1,0 +1,30 @@
+{
+  "purpose": "The authoritative list of what a customer or Marketplace reviewer can actually read. Everything not listed here is internal, historical or draft and is not a release artifact.",
+  "surfaces": {
+    "pages_site": {
+      "description": "GitHub Pages trust portal. Selected and built deterministically; gated by build_pages.sh (claims denylist, email allowlist, publication gates).",
+      "source_of_truth": "atlassian/forge-app/tools/pages_pack_manifest.json (publish_dirs)",
+      "gate": "tools/build_pages.sh --check"
+    },
+    "marketplace_listing": {
+      "description": "Marketplace listing text and pricing metadata submitted to Atlassian.",
+      "files": ["docs/marketplace/submission_packet/LISTING_COPY.md", "docs/marketplace/pricing.json"],
+      "gate": "tests/ci/publication_inventory.test.ts (claims denylist on every file)"
+    },
+    "app_manifest_text": {
+      "description": "Title and description shown in Jira for the dashboard gadget.",
+      "files": ["atlassian/forge-app/manifest.yml"],
+      "gate": "tests/ci/publication_inventory.test.ts and tests/ci/product_contract_scheduling.test.ts"
+    }
+  },
+  "internal_not_published": {
+    "description": "Review preparation and historical material. Preserved for the record; not release artifacts; must not be linked from a published surface.",
+    "paths": [
+      "docs/marketplace/MARKETPLACE_*.md",
+      "docs/marketplace/submission_packet/ (except LISTING_COPY.md)",
+      "docs/**",
+      "FirstTry---Audit-Evidence-for-Jira/**",
+      "atlassian/forge-app/docs/ (except the four publish_dirs)"
+    ]
+  }
+}

@@ -5,6 +5,7 @@
 
 import { invoke } from "@forge/bridge";
 import { invokeBody } from "./invokeBody";
+import { errorFields } from '../shared/safeLog';
 
 type HealthStatusResponse = {
   status: "AVAILABLE" | "UNAVAILABLE";
@@ -81,7 +82,7 @@ export class HealthPanel {
       this.container.innerHTML = html;
       this.applyStyles();
     } catch (err) {
-      console.error("[FT_HEALTH_PANEL_RENDER_FAILED]", err);
+      console.error("[FT_HEALTH_PANEL_RENDER_FAILED]", errorFields(err));
       this.container.innerHTML =
         '<div class="error">Failed to load health panel</div>';
     }

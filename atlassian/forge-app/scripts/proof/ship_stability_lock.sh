@@ -30,7 +30,7 @@ EVID="/tmp/ft_ship_stability_$(date +%s)"
 mkdir -p "$EVID"
 echo "[FT_PROOF] Evidence directory: $EVID"
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 echo "[FT_PROOF] ═══════════════════════════════════════════════════════"
 echo "[FT_PROOF] Ship Stability Lock - Final Gate Orchestration"

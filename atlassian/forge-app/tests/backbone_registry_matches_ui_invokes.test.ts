@@ -12,6 +12,8 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'node:url';
+import { ENTERPRISE_MODULES } from '../src/resolvers/enterprise/modules';
+import { enterpriseClassificationRows } from '../src/resolvers/enterprise/registry';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -89,10 +91,13 @@ describe('BACKBONE_LAYER_0: Resolver Registry Matches UI Invokes', () => {
     // ============================================================================
     console.log('\n[TEST 4] Validating UI ⊆ Backend resolver wiring...');
 
+    const enterpriseKeys = new Set(enterpriseClassificationRows(ENTERPRISE_MODULES).map((r) => r.key));
     const missingResolvers: string[] = [];
     for (const uiResolver of uiInvocations) {
       // ar.* resolvers are registered in access-review/phase3Resolvers.ts, not gadget-resolver.ts
       if (uiResolver.startsWith('ar.')) continue;
+      // R68: enterprise keys are registered through registerEnterpriseModules (classified and guarded), not as literal resolver.define calls; they must still be REGISTERED.
+      if (enterpriseKeys.has(uiResolver)) continue;
       if (!backendResolvers.has(uiResolver)) {
         missingResolvers.push(uiResolver);
       }

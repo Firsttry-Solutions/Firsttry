@@ -119,7 +119,7 @@ rl.on("close", () => {
 
   try {
     fs.chmodSync(OUT_PATH, 0o600);
-  } catch (_) {}
+  } catch (_) { /* best-effort: chmod is unsupported on some filesystems; the state file is already written */ }
 
   // Validate saved file has atlassian.net domain cookie
   const saved = JSON.parse(fs.readFileSync(OUT_PATH, "utf-8"));

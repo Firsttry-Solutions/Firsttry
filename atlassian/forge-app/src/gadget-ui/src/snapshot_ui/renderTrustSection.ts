@@ -117,7 +117,7 @@ export function renderTrustSection(): HTMLElement {
 
     for (const [label, value] of rows) {
       const tr = document.createElement('tr');
-      tr.style.borderBottom = '1px solid #e0e0e0';
+      tr.style.borderBottom = '1px solid var(--ft-border)';
 
       const tdLabel = document.createElement('td');
       tdLabel.style.padding = '8px 12px';
@@ -129,7 +129,7 @@ export function renderTrustSection(): HTMLElement {
       const tdValue = document.createElement('td');
       tdValue.style.padding = '8px 12px';
       tdValue.style.wordBreak = 'break-all';
-      tdValue.style.color = '#333';
+      tdValue.style.color = 'var(--ft-text)';
       tdValue.textContent = value;
       tr.appendChild(tdValue);
 
@@ -160,7 +160,7 @@ export function renderTrustSection(): HTMLElement {
   // ============================================================================
   const governanceDivider = document.createElement('hr');
   governanceDivider.style.border = 'none';
-  governanceDivider.style.borderTop = '1px solid #e0e0e0';
+  governanceDivider.style.borderTop = '1px solid var(--ft-border)';
   governanceDivider.style.margin = '16px 0';
   section.appendChild(governanceDivider);
 
@@ -170,20 +170,20 @@ export function renderTrustSection(): HTMLElement {
   } catch (engineErr: any) {
     // Hard fail-closed: engine instantiation itself failed
     const failDiv = document.createElement('div');
-    failDiv.style.border = '2px solid #d32f2f';
+    failDiv.style.border = '2px solid var(--ft-danger)';
     failDiv.style.padding = '16px';
-    failDiv.style.background = '#fff8f8';
+    failDiv.style.background = 'var(--ft-danger-bg)';
     failDiv.style.fontFamily = 'monospace';
     failDiv.style.borderRadius = '4px';
 
     const errTitle = document.createElement('div');
-    errTitle.style.color = '#d32f2f';
+    errTitle.style.color = 'var(--ft-danger)';
     errTitle.style.fontWeight = 'bold';
     errTitle.textContent = 'ENTERPRISE GOVERNANCE ENGINE ERROR';
     failDiv.appendChild(errTitle);
 
     const errBody = document.createElement('div');
-    errBody.style.color = '#333';
+    errBody.style.color = 'var(--ft-text)';
     errBody.style.fontSize = '12px';
     errBody.textContent = 'System halted (fail-closed)';
     failDiv.appendChild(errBody);
@@ -197,7 +197,7 @@ export function renderTrustSection(): HTMLElement {
   // ============================================================================
   const procurementDivider = document.createElement('hr');
   procurementDivider.style.border = 'none';
-  procurementDivider.style.borderTop = '1px solid #e0e0e0';
+  procurementDivider.style.borderTop = '1px solid var(--ft-border)';
   procurementDivider.style.margin = '16px 0';
   section.appendChild(procurementDivider);
 

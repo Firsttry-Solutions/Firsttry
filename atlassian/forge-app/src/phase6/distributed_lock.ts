@@ -11,8 +11,9 @@
  * - Safe failure (lock release in finally blocks)
  */
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import type { SnapshotType } from './constants';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Distributed lock for snapshot creation
@@ -52,7 +53,7 @@ export class DistributedLock {
   async acquire(): Promise<boolean> {
     try {
       // Check if lock already exists
-      const existingLock = await storage.get(this.lockKey);
+      const existingLock = await kvs.get(this.lockKey);
       
       if (existingLock) {
         // Lock is held by another process
@@ -65,13 +66,13 @@ export class DistributedLock {
       // This check-then-set pattern has a small race window,
       // but works for snapshot jobs (low concurrency per tenant).
       
-      await storage.set(this.lockKey, this.lockValue, {
-        ttl: this.lockTTL,
+      await kvs.set(this.lockKey, this.lockValue, {
+        ttl: { unit: 'SECONDS', value: this.lockTTL },
       });
 
       return true;
     } catch (error) {
-      console.error(`[DistributedLock] Failed to acquire lock: ${error}`);
+      console.error(`[DistributedLock] Failed to acquire lock: ${errorFields(error).errorClass}`);
       return false;
     }
   }
@@ -80,16 +81,19 @@ export class DistributedLock {
    * Release the lock
    * Safe to call even if lock was not held
    */
-  async release(): Promise<void> {
+  async release(): Promise<{ released: boolean; code?: string }> {
     try {
       // Only delete if the lock value matches (to avoid releasing others' locks)
-      const currentLock = await storage.get(this.lockKey);
+      const currentLock = await kvs.get(this.lockKey);
       
       if (currentLock === this.lockValue) {
-        await storage.delete(this.lockKey);
+        await kvs.delete(this.lockKey);
+        return { released: true };
       }
+      return { released: false };   // not held by this instance (expired or taken over): nothing deleted
     } catch (error) {
-      console.error(`[DistributedLock] Failed to release lock: ${error}`);
+      console.error(`[DistributedLock] Failed to release lock: ${errorFields(error).errorClass}`);
+      return { released: false, code: errorFields(error).errorCode || 'LOCK_RELEASE_FAILED' };   // the lock stays until its TTL
     }
   }
 

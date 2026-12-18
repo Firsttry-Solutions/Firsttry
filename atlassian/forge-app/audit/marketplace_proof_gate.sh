@@ -28,7 +28,7 @@ echo "==========================================================================
 # ------------------------------------------------------------------------------
 echo ""
 echo "[1/3] Running reviewer_ready_gate.sh..."
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 bash audit/reviewer_ready_gate.sh 2>&1 | tee "$RUN_DIR/10_reviewer_ready_gate.txt"
 echo "✅ Reviewer ready gate PASS"
 
@@ -37,7 +37,7 @@ echo "✅ Reviewer ready gate PASS"
 # ------------------------------------------------------------------------------
 echo ""
 echo "[2/3] Running prod_dashboard_rulec_proof.spec.ts..."
-cd /workspaces/Firsttry
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 JIRA_DASHBOARD_URL="https://firsttry.atlassian.net/jira/dashboards/10102" \
 npx playwright test e2e/tests/prod_dashboard_rulec_proof.spec.ts --timeout=240000 \
 2>&1 | tee "$RUN_DIR/20_rulec_proof.txt"
@@ -55,7 +55,7 @@ if [ -z "$BUNDLE" ] || [ ! -d "$BUNDLE" ]; then
 fi
 echo "BUNDLE=$BUNDLE" | tee "$RUN_DIR/30_bundle_selected.txt"
 
-cd /workspaces/Firsttry/atlassian/forge-app
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE_OVERRIDE="$BUNDLE" bash audit/ruleC_secret_audit_v3.sh \
 2>&1 | tee "$RUN_DIR/40_rulec_audit.txt"
 echo "✅ Rule-C secret audit PASS"

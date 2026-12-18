@@ -172,7 +172,7 @@ describe('v7.53 regression: dashboard snapshot with totals carried through', () 
       initiator: 'user',
       triggerReason: 'Phase 1 Access Intelligence Scan',
       createdAtUtc: '2026-02-21T10:00:00.000Z',
-      immutabilityStatement: 'Timestamp recorded at snapshot creation (UTC) and cannot be modified.',
+      immutabilityStatement: 'Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).',
       integrity: { algorithm: 'sha256', value: 'a'.repeat(64) },
       scope: { included: [], excluded: [] },
       controls: [],

@@ -18,7 +18,9 @@
  */
 
 import * as crypto from "crypto";
+import { type LegacyPolicy, HASH_VERSION_V2, sha256HexV2, legacySha256HexV1, checkVersionedHash, type VersionedHashCheck } from "../shared/canonicalV2";
 import { ReviewError } from "./types";
+import { legacyAllowed, establishEpoch, type EpochView, type EpochStorePort, type MacOf } from "../shared/hashProvenance";
 
 // ============================================================================
 // Error Handling
@@ -67,9 +69,17 @@ export interface ChainLink {
 // Hash Computation
 // ============================================================================
 
+/**
+ * Version-aware: a state carrying hashVersion "hv:2" is hashed over its WHOLE content (nested decisions, reviewers, progress included); a state without the tag is a legacy record
+ * (hv:1) whose hash covers top-level scalar fields only (see LEGACY_HASH_LABEL). The tag is itself part of the hashed content.
+ */
 export function computeStateHash(state: any): string {
-  const canonical = JSON.stringify(state, Object.keys(state).sort());
-  return crypto.createHash("sha256").update(canonical).digest("hex");
+  return state && state.hashVersion === HASH_VERSION_V2 ? sha256HexV2(state) : legacySha256HexV1(state);
+}
+
+/** Verifies a stored state hash and reports which guarantee applies (hv:2 full content; hv:1-legacy labelled). */
+export function checkStateHash(stateWithoutHash: any, storedHash: unknown, policy: LegacyPolicy = {}): VersionedHashCheck {
+  return checkVersionedHash(stateWithoutHash?.hashVersion, storedHash, () => sha256HexV2(stateWithoutHash), () => legacySha256HexV1(stateWithoutHash), policy);
 }
 
 export function computeChainHash(
@@ -96,6 +106,7 @@ export function createChainedReviewState(
   previousReviewHash: string | null = null,
   sequenceNumber: number = 1
 ): ChainedReviewState {
+  state = { ...state, hashVersion: HASH_VERSION_V2 };   // R77 hv:2: new chained states hash their whole content
   const stateHash = computeStateHash(state);
   const chainHash = computeChainHash(
     stateHash,
@@ -115,20 +126,39 @@ export function createChainedReviewState(
   };
 }
 
+/**
+ * Writer: establishes the installation's v2-writer epoch for this chain (create-only, idempotent, concurrency-safe) BEFORE the first hv:2 state is produced, then creates the state.
+ * `family` identifies the chain (e.g. `access-review-chain`).
+ */
+export async function createChainedReviewStateWithEpoch(
+  port: EpochStorePort, family: string, i: { nowUtc: string; epochId: string; macOf?: MacOf },
+  reviewId: string, quarter: string, state: any, previousReviewHash: string | null = null, sequenceNumber: number = 1
+): Promise<ChainedReviewState> {
+  await establishEpoch(port, family, { nowUtc: i.nowUtc, startSeq: sequenceNumber, epochId: i.epochId, ...(i.macOf ? { macOf: i.macOf } : {}) });
+  return createChainedReviewState(reviewId, quarter, state, previousReviewHash, sequenceNumber);
+}
+
 export function verifyChainIntegrity(
   current: ChainedReviewState,
-  previous: ChainedReviewState | null
+  previous: ChainedReviewState | null,
+  /** trusted v2-writer provenance for this chain (shared/hashProvenance effectiveView); omitted = no provenance known (legacy accepted, labelled) */
+  view?: EpochView
 ): void {
   // Verify current state hash
   const computedStateHash = computeStateHash(current.state);
-  if (computedStateHash !== current.stateHash) {
+  const hashCheck = checkStateHash(current.state, current.stateHash, { ...(view ? { provenance: legacyAllowed(view, { seq: current.sequenceNumber, timeMs: current.timestamp }) } : {}) });
+  if (!hashCheck.ok) {
     throw new ChainValidationError(
-      `State hash mismatch: ${computedStateHash} != ${current.stateHash}`
+      `State hash mismatch (${hashCheck.version}): ${computedStateHash} != ${current.stateHash}`
     );
   }
 
   // Verify chain link if previous exists
   if (previous) {
+    // Version is bound by CHAIN POSITION, not only by the editable tag: once a chain has an hv:2 state, a later untagged (legacy) state is a downgrade.
+    if ((previous.state as any)?.hashVersion === HASH_VERSION_V2 && (current.state as any)?.hashVersion !== HASH_VERSION_V2) {
+      throw new ChainValidationError('Hash version regression: an hv:2 state is followed by a legacy state');
+    }
     if (current.previousReviewHash !== previous.stateHash) {
       throw new ChainValidationError(
         `Previous review hash mismatch: ${current.previousReviewHash} != ${previous.stateHash}`

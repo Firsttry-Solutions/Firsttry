@@ -7,8 +7,9 @@
  * Deterministic. No Date. String-based ISO time parsing.
  */
 
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
+import { errorFields } from '../shared/safeLog';
 
 export type FrequencyBucket = "Hour-level" | "Day-level" | "Week-level" | null;
 
@@ -44,7 +45,7 @@ function parseIsoToMinutes(isoStr: string): number | null {
     // Total minutes = days_in_minutes + hours_in_minutes + minutes
     return daysApprox * 24 * 60 + hours * 60 + minutes;
   } catch (err) {
-    console.error(`[snapshotFrequency] Parse error: ${err}`);
+    console.error(`[snapshotFrequency] Parse error: ${errorFields(err).errorClass}`);
     return null;
   }
 }
@@ -71,7 +72,7 @@ export async function getSnapshotFrequency(tenantKey: string): Promise<SnapshotF
   const headKey = `ft:ledger:v1:${sanitizeKey(tenantKey)}:head`;
 
   try {
-    const headData = await storage.get(headKey);
+    const headData = await kvs.get(headKey);
     if (!headData) {
       return { avgHours: null, bucket: null };
     }
@@ -89,7 +90,7 @@ export async function getSnapshotFrequency(tenantKey: string): Promise<SnapshotF
 
       if (current.previousBlockKey) {
         try {
-          const parentData = await storage.get(current.previousBlockKey);
+          const parentData = await kvs.get(current.previousBlockKey);
           if (parentData) {
             current = typeof parentData === "string" ? JSON.parse(parentData) : parentData;
           } else {
@@ -133,7 +134,7 @@ export async function getSnapshotFrequency(tenantKey: string): Promise<SnapshotF
 
     return { avgHours, bucket };
   } catch (err) {
-    console.error(`[snapshotFrequency] Error: ${err}`);
+    console.error(`[snapshotFrequency] Error: ${errorFields(err).errorClass}`);
     return { avgHours: null, bucket: null };
   }
 }

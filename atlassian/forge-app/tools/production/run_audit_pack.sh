@@ -45,7 +45,7 @@ echo "FAIL" > "$VERDICT_FILE"
 # ==============================================================================
 # Repository Baseline (ensure no mutations)
 # ==============================================================================
-readonly REPO_ROOT="/workspaces/Firsttry/atlassian/forge-app"
+readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 
 # Capture git state before audit

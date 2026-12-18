@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - release/*
+      - prep/candidate*
   pull_request:
     branches:
       - main
@@ -17,13 +18,20 @@ jobs:
   marketplace-readiness:
     name: Marketplace Readiness Audit
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0  # Full history for changelog validation
+
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          set -euo pipefail
+          # Pinned, SHA-256-verified, fail-closed (see docs/ops/06_ci_and_artifacts.md); no apt dependency.
+          bash scripts/ci/provision_ripgrep.sh
+          # PATH for later steps is exported via GITHUB_PATH by the script (a child process cannot change this shell's PATH); the script already ran the installed rg --version.
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -36,22 +44,12 @@ jobs:
         working-directory: atlassian/forge-app
         run: npm ci
 
-      - name: Install ripgrep (required by repository gates)
-        run: |
-          set -euo pipefail
-          # Pinned, SHA-256-verified, fail-closed (see docs/ops/06_ci_and_artifacts.md); no apt dependency.
-          bash scripts/ci/provision_ripgrep.sh
-          # PATH for later steps is exported via GITHUB_PATH by the script (a child process cannot change this shell's PATH); the script already ran the installed rg --version.
-
       - name: Build application
         working-directory: atlassian/forge-app
         run: npm run build
 
-      - name: Run tests
-        working-directory: atlassian/forge-app
-        # Fail-closed: a failing test run must fail the job. (Previously the trailing
-        # `|| echo` turned any double failure into success.) package.json defines `test`.
-        run: npm test
+      # The full test suite is run once, by Phase 10 of the audit below (tools/marketplace/readiness/lib/10_check_build_and_tests.sh).
+      # A separate `npm test` step here ran the same suite a second time and, with the suite's current size, exceeded the job timeout.
 
       - name: Run marketplace readiness audit
         run: |

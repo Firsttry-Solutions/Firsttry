@@ -88,7 +88,7 @@ export async function getBuildInfo_resolver(req: any): Promise<BuildInfo> {
 
     // CRITICAL: Resolve build SHA - MUST NOT return "unknown" or fallback
     let buildSha = FT_BUILD_SHA;
-    let buildTimeUtc = FT_BUILD_TIME_UTC;
+    const buildTimeUtc = FT_BUILD_TIME_UTC;
     
     if (!buildSha || buildSha === "unknown") {
       // Try alternative source

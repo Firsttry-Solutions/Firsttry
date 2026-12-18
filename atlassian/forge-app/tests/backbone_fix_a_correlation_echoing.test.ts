@@ -20,11 +20,17 @@ import { probe } from '../src/resolvers/probe';
 /**
  * BACKBONE FIX A - Test 1: ft_getDashboardState_v1 echoes ui_req_id
  * 
- * DISABLED FOR L0: These tests validate the old envelope format.
- * L0 marketplace uses simple SnapshotMeta format (no envelope).
- * New L0-specific tests will replace this.
+ * R76g: the ft_getDashboardState_v1 cases are re-enabled; the fail-closed HARD_ERROR envelope now carries meta.ui_req_id (sanitized untrusted echo, else UNSET).
  */
-describe.skip('BACKBONE FIX A: Correlation Echoing', () => {
+describe('BACKBONE FIX A: Correlation Echoing', () => {
+  it('fail-closed envelope echoes only sanitized ids, never leaks tenant data, and stays HARD_ERROR', async () => {
+    const r: any = await ft_getDashboardState_v1({ payload: { ui_req_id: 'bad id<script>', correlation_id: 'corr-1', cloudId: 'victim' }, context: {} });
+    expect(r.status).toBe('HARD_ERROR');
+    expect(r.error.code).toBe('TENANT_CONTEXT_MISSING');
+    expect(r.meta).toEqual({ ui_req_id: 'UNSET', correlation_id: 'corr-1' });
+    expect(JSON.stringify(r)).not.toContain('victim');
+  });
+
   it('ft_getDashboardState_v1: Should echo ui_req_id from payload in response.meta.ui_req_id', async () => {
     // Simulate UI invoke request with ui_req_id
     const testUiReqId = 'ui_test_12345_abc';

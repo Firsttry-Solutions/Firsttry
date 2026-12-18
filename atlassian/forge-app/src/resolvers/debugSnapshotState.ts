@@ -12,11 +12,12 @@
  * - No snapshot creation here (uses seed function if inline repair needed)
  */
 
-import { storage } from "@forge/api";
 import { FT_SNAPSHOT_LAST_KEY } from "../backbone/keys";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
 import { isValidSnapshot } from "../lifecycle/seedSnapshot";
+import { readLive } from '../infra/retention';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Debug endpoint: Returns snapshot state for testing/verification
@@ -40,7 +41,7 @@ export async function debugSnapshotState_resolver(): Promise<{
   appVersion: string;
 }> {
   try {
-    const snapshot = await storage.get(FT_SNAPSHOT_LAST_KEY);
+    const snapshot = await readLive(FT_SNAPSHOT_LAST_KEY);
     
     const result = {
       hasLastKey: !!snapshot,
@@ -79,7 +80,7 @@ export async function debugSnapshotState_resolver(): Promise<{
     // AUDIT-ALLOW: Returns structured error response with valid=false
     const errorMsg = err instanceof Error ? err.message : String(err);
     
-    console.error("[FT_DEBUG_SNAPSHOT_STATE] Error:", errorMsg);
+    console.error("[FT_DEBUG_SNAPSHOT_STATE] Error:", errorFields(err).errorClass);
     
     return {
       hasLastKey: false,

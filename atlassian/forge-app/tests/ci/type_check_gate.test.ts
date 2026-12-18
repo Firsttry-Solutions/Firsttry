@@ -16,9 +16,13 @@ const core = fs.readFileSync(path.join(ROOT, '.github/workflows/ci-core.yml'), '
 describe('TypeScript type-check gate', () => {
   it('type-check script runs tsc --noEmit and pretype-check generates the build-identity modules', () => {
     expect(pkg.scripts['type-check']).toBe('tsc --noEmit');
+    // The integration line consolidates the four generators behind tools/gen_build_artifacts.mjs; main invoked them one by one.
+    // Both forms are accepted only if every generator exists and is actually run by the consolidated entry point.
+    const entry = fs.readFileSync(path.join(APP, 'tools', 'gen_build_artifacts.mjs'), 'utf8');
+    expect(pkg.scripts['pretype-check']).toContain('gen_build_artifacts.mjs');
     for (const g of ['build_meta.mjs', 'gen_ui_build_meta.mjs', 'gen_backend_build_identity.mjs', 'gen_ui_build_identity.mjs']) {
-      expect(pkg.scripts['pretype-check']).toContain(g);
-      expect(fs.existsSync(path.join(APP, 'tools', g))).toBe(true);
+      expect(fs.existsSync(path.join(APP, 'tools', g)), g).toBe(true);
+      expect(entry, g).toContain(g);
     }
   });
 
@@ -27,7 +31,7 @@ describe('TypeScript type-check gate', () => {
     const iTests = core.indexOf('Run tests (forge-app)');
     expect(iType).toBeGreaterThan(0);
     expect(iTests).toBeGreaterThan(iType);
-    expect(core).not.toContain('gen_build_artifacts.mjs');
+    for (const m of core.matchAll(/node (tools\/[A-Za-z0-9_./-]+\.mjs)/g)) expect(fs.existsSync(path.join(APP, m[1])), m[1]).toBe(true);
   });
 
   it('tsc --noEmit over the project exits 0 (zero diagnostics)', () => {

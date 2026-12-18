@@ -9,6 +9,7 @@
 
 import api from '@forge/api';
 import { proactiveTokenRefresh } from '../auth/oauth_handler';
+import { tenantRef, errorFields } from '../shared/safeLog';
 
 /**
  * Token refresh scheduler handler
@@ -36,14 +37,14 @@ export async function handle(): Promise<void> {
         
         if (result.success) {
           refreshedCount++;
-          console.log(`[TokenRefreshScheduler] Token refreshed for: ${installationId}`);
+          console.log(`[TokenRefreshScheduler] Token refreshed for: ${tenantRef(installationId)}`);
         } else {
           skippedCount++;
-          console.log(`[TokenRefreshScheduler] Token refresh skipped for: ${installationId} (${result.error})`);
+          console.log(`[TokenRefreshScheduler] Token refresh skipped for: ${tenantRef(installationId)} (${result.error})`);
         }
       } catch (error) {
         failedCount++;
-        console.error(`[TokenRefreshScheduler] Failed to process ${installationId}: ${error}`);
+        console.error(`[TokenRefreshScheduler] Failed to process ${tenantRef(installationId)}: ${errorFields(error).errorClass}`);
       }
     }
 
@@ -60,7 +61,7 @@ export async function handle(): Promise<void> {
   } catch (error) {
     // Log error but don't fail the schedule
     // Snapshot jobs have fallback on-demand refresh
-    console.error('[TokenRefreshScheduler] Fatal error:', error);
+    console.error('[TokenRefreshScheduler] Fatal error:', errorFields(error));
   }
 }
 
@@ -82,7 +83,7 @@ async function getAllInstallations(): Promise<string[]> {
     
     return installationIds;
   } catch (error) {
-    console.error('[TokenRefreshScheduler] Failed to get installations:', error);
+    console.error('[TokenRefreshScheduler] Failed to get installations:', errorFields(error));
     return [];
   }
 }

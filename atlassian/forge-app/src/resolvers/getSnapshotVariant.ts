@@ -18,7 +18,7 @@
  */
 
 import { resolveTenantKeyOrNull } from "../security/resolveTenantKey";
-import { storage } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import {
   classifyError,
   generateTraceIdStable,
@@ -27,6 +27,7 @@ import {
   extractUiReqId,
 } from "./backbone_error_handling";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
+import { errorFields, safeLog, tenantRef } from '../shared/safeLog';
 
 /**
  * SnapshotVariant response - always structured, never throws
@@ -82,14 +83,25 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
     // Safe tenant resolution (non-throwing)
     let tenantPresent = false;
     try {
-      const tenantInfo = resolveTenantKeyOrNull(req.context || req);
+      const tenantInfo = resolveTenantKeyOrNull(req?.context);
       if (tenantInfo) {
         tenantPresent = true;
-        console.log(`[getSnapshotVariant] Tenant resolved: ${tenantInfo.tenantKeyHash}`);
+        safeLog('info', 'SNAPSHOT_VARIANT_TENANT_RESOLVED', { resolver: 'getSnapshotVariant', tenantRef: tenantRef(tenantInfo.tenantKey) });
       }
     } catch (e) {
       // Ignore tenant resolution errors
       console.log(`[getSnapshotVariant] Tenant resolution failed (safe to continue)`);
+    }
+
+    // FAIL CLOSED: without a valid Forge installation context no tenant storage is read.
+    if (!tenantPresent) {
+      return {
+        ok: false,
+        status: "ERROR",
+        variant: variant as "latest" | "seed",
+        error: { code: "TENANT_CONTEXT_MISSING", message: "Installation context is missing" },
+        meta: { ui_req_id: uiReqId || "(none)", backend_build_sha: FT_BUILD_SHA, now_iso },
+      } as any;
     }
 
     // Determine storage key based on variant
@@ -97,10 +109,10 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
 
     let snapshotData: any = null;
     try {
-      snapshotData = await storage.get(storageKey);
+      snapshotData = await kvs.get(storageKey);
     } catch (storageErr) {
       // Storage access failed - return NO_DATA (not an error)
-      console.log(`[getSnapshotVariant] Storage read failed for key '${storageKey}': ${storageErr instanceof Error ? storageErr.message : String(storageErr)}`);
+      console.log(`[getSnapshotVariant] Storage read failed for key '${storageKey}': ${errorFields(storageErr).errorClass}`);
       return {
         ok: true,  // Not an error - just no data available
         status: "NO_DATA",
@@ -143,13 +155,9 @@ export async function getSnapshotVariant_resolver(req: any): Promise<SnapshotVar
 
     // Get build time from snapshot if available
     let buildTimeUtc = null;
-    try {
-      const buildInfoSnap = snapshotData?.data?.buildInfo || snapshotData?.buildInfo;
-      if (buildInfoSnap) {
-        buildTimeUtc = buildInfoSnap.FT_BUILD_TIME_UTC || buildInfoSnap.buildTimeUtc || null;
-      }
-    } catch (e) {
-      // Ignore extraction errors
+    const buildInfoSnap = snapshotData?.data?.buildInfo || snapshotData?.buildInfo;
+    if (buildInfoSnap) {
+      buildTimeUtc = buildInfoSnap.FT_BUILD_TIME_UTC || buildInfoSnap.buildTimeUtc || null;
     }
 
     // Validate minimum required fields for AVAILABLE status

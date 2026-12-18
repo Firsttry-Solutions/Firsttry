@@ -5,14 +5,17 @@
  */
 
 import crypto from "crypto";
+import { HASH_VERSION_V2, canonicalJsonV2 } from "../shared/canonicalV2";
 import { storage } from "@forge/api";
 import { DriftEvent, DriftScanResult, DriftType, MonitoringConfig } from "./types";
 import { acquireLock, releaseLock } from "../storage/lock";
 import { storeDriftBufferEntry, getDriftCountLast30Days } from "../storage/ringBuffer";
+import { errorFields } from '../shared/safeLog';
 
 // Mock snapshot engine interface (assume Phase 1 has this)
 interface Snapshot {
   snapshotHash: string;
+  hashVersion?: string;
   admins: Array<{ accountId: string; email?: string }>;
   projects: Array<{
     key: string;
@@ -43,7 +46,12 @@ function generateEventId(snapshotHash: string, entity: string, type: DriftType):
  * Generate canonical JSON string (stable key ordering)
  */
 function canonicalJson(obj: any): string {
-  return JSON.stringify(obj, Object.keys(obj).sort());
+  return canonicalJsonV2(obj);   // R77 hv:2: recursive (the former top-level-only key allow-list dropped nested admins/projects/permissions)
+}
+
+/** Hash of a project's permission scheme over its WHOLE content (nested permission holders included). */
+export function permissionSchemeHash(scheme: unknown): string {
+  return crypto.createHash("sha256").update(canonicalJson(scheme)).digest("hex");
 }
 
 /**
@@ -82,7 +90,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
           await storage.set(STORAGE_KEY_HEALTH, canonicalJson(healthObj));
         }
       } catch (err) {
-        console.error(`[FT_DRIFT_HEALTH_UPDATE_FAILED]`, err);
+        console.error(`[FT_DRIFT_HEALTH_UPDATE_FAILED]`, errorFields(err));
       }
       return { drifts: [], baselineInitialized: false, scanDurationMs: Date.now() - startTime };
     }
@@ -93,10 +101,15 @@ export async function runDriftScan(): Promise<DriftScanResult> {
       const baselineStr = await storage.get(STORAGE_KEY_BASELINE);
       if (baselineStr) {
         baseline = JSON.parse(baselineStr);
+        if (baseline && baseline.hashVersion !== HASH_VERSION_V2) {
+          // A baseline stored before hv:2 lost its nested content (admins/projects were serialised as empty objects): it cannot be compared; re-baseline rather than report false drift.
+          console.warn(`[FT_DRIFT_BASELINE_LEGACY_REINIT]`);
+          baseline = null;
+        }
         console.log(`[FT_DRIFT_BASELINE_LOADED]`);
       }
     } catch (err) {
-      console.error(`[FT_DRIFT_BASELINE_LOAD_FAILED]`, err);
+      console.error(`[FT_DRIFT_BASELINE_LOAD_FAILED]`, errorFields(err));
       baseline = null;
     }
 
@@ -104,7 +117,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
     if (!baseline) {
       try {
         baseline = await generateSnapshot();
-        const baselineJson = canonicalJson(baseline);
+        const baselineJson = canonicalJson({ ...baseline, hashVersion: HASH_VERSION_V2 });
         await storage.set(STORAGE_KEY_BASELINE, baselineJson);
         console.log(`[FT_DRIFT_BASELINE_INITIALIZED]`);
 
@@ -126,7 +139,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
         await releaseLock();
         return { drifts: [], baselineInitialized: true, scanDurationMs: Date.now() - startTime };
       } catch (err) {
-        console.error(`[FT_DRIFT_BASELINE_INIT_FAILED]`, err);
+        console.error(`[FT_DRIFT_BASELINE_INIT_FAILED]`, errorFields(err));
         await releaseLock();
         throw new Error("FT_DRIFT_SCAN_ABORT_REQUIRED_DATA_MISSING");
       }
@@ -137,7 +150,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
     try {
       current = await generateSnapshot();
     } catch (err) {
-      console.error(`[FT_DRIFT_SNAPSHOT_GENERATION_FAILED]`, err);
+      console.error(`[FT_DRIFT_SNAPSHOT_GENERATION_FAILED]`, errorFields(err));
       await releaseLock();
       throw new Error("FT_DRIFT_SCAN_ABORT_REQUIRED_DATA_MISSING");
     }
@@ -244,14 +257,8 @@ export async function runDriftScan(): Promise<DriftScanResult> {
       }
 
       // e) permission_scheme_modified
-      const baselineSchemeHash = crypto
-        .createHash("sha256")
-        .update(canonicalJson(baselineProj.permissionScheme))
-        .digest("hex");
-      const currentSchemeHash = crypto
-        .createHash("sha256")
-        .update(canonicalJson(currentProj.permissionScheme))
-        .digest("hex");
+      const baselineSchemeHash = permissionSchemeHash(baselineProj.permissionScheme);
+      const currentSchemeHash = permissionSchemeHash(currentProj.permissionScheme);
 
       if (baselineSchemeHash !== currentSchemeHash) {
         drifts.push({
@@ -276,7 +283,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
     });
 
     // Advance baseline only after buffer write succeeds
-    await storage.set(STORAGE_KEY_BASELINE, canonicalJson(current));
+    await storage.set(STORAGE_KEY_BASELINE, canonicalJson({ ...current, hashVersion: HASH_VERSION_V2 }));
     console.log(`[FT_DRIFT_BASELINE_ADVANCED]`);
 
     // Update health

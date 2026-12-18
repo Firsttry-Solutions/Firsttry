@@ -11,7 +11,7 @@
  * - Returns immutable timeline for read-only display
  */
 
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import {
   Phase4ChangeEvent,
   Phase4Timeline,
@@ -19,6 +19,7 @@ import {
   Phase4SchedulerResult,
   Phase4TimelinePayload,
 } from './types';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Get the storage key for Phase 4 timeline (tenant-scoped)
@@ -58,7 +59,7 @@ export async function getTimeline(cloudId: string): Promise<Phase4TimelinePayloa
 
   try {
     const timelineKey = getTimelineKey(cloudId);
-    const timeline = (await storage.get(timelineKey)) as Phase4Timeline | null;
+    const timeline = (await kvs.get(timelineKey)) as Phase4Timeline | null;
 
     if (!timeline) {
       return {
@@ -95,21 +96,30 @@ export async function getTimeline(cloudId: string): Promise<Phase4TimelinePayloa
  * SEALED SPEC: Only detects changes from Phase 2 deltas.
  * Does NOT call Jira API directly.
  */
+export type DetectChangesOutcome = { ok: true; changes: Phase4ChangeEvent[] } | { ok: false; code: string };
 export async function detectChanges(
   cloudId: string,
   currentMetrics: Record<string, any>
 ): Promise<Phase4ChangeEvent[]> {
+  const o = await detectChangesOutcome(cloudId, currentMetrics);
+  return 'changes' in o ? o.changes : [];
+}
+/** Structured form: a metrics read failure is `{ok:false, code}`, never the same answer as "nothing changed". */
+export async function detectChangesOutcome(
+  cloudId: string,
+  currentMetrics: Record<string, any>
+): Promise<DetectChangesOutcome> {
   if (!cloudId || typeof cloudId !== 'string' || cloudId.trim() === '') {
-    return [];
+    return { ok: true, changes: [] };
   }
 
   try {
     const metricsKey = getPhase2MetricsKey(cloudId);
-    const previousMetrics = (await storage.get(metricsKey)) as Record<string, any> | null;
+    const previousMetrics = (await kvs.get(metricsKey)) as Record<string, any> | null;
 
     // No previous snapshot means no deltas to detect
     if (!previousMetrics) {
-      return [];
+      return { ok: true, changes: [] };
     }
 
     const changes: Phase4ChangeEvent[] = [];
@@ -146,11 +156,11 @@ export async function detectChanges(
       }
     }
 
-    return changes;
+    return { ok: true, changes };
   } catch (error) {
-    // Fail silently - do not propagate errors to scheduler
-    console.error(`[Phase4] Error detecting changes: ${error instanceof Error ? error.message : String(error)}`);
-    return [];
+    // Not propagated to the scheduler as a throw, but never reported as "no changes"
+    console.error(`[Phase4] Error detecting changes: ${errorFields(error).errorClass}`);
+    return { ok: false, code: errorFields(error).errorCode || 'DETECT_CHANGES_FAILED' };
   }
 }
 
@@ -170,7 +180,7 @@ export async function appendChanges(
   if (!Array.isArray(newEvents) || newEvents.length === 0) {
     // No changes to append - return current timeline
     const timelineKey = getTimelineKey(cloudId);
-    const existing = (await storage.get(timelineKey)) as Phase4Timeline | null;
+    const existing = (await kvs.get(timelineKey)) as Phase4Timeline | null;
     return existing || {
       cloudId,
       events: [],
@@ -184,7 +194,7 @@ export async function appendChanges(
     const now = new Date().toISOString();
 
     // Fetch current timeline
-    let timeline = (await storage.get(timelineKey)) as Phase4Timeline | null;
+    let timeline = (await kvs.get(timelineKey)) as Phase4Timeline | null;
     if (!timeline) {
       timeline = {
         cloudId,
@@ -200,7 +210,7 @@ export async function appendChanges(
     timeline.totalEvents = timeline.events.length;
 
     // Store updated timeline
-    await storage.set(timelineKey, timeline);
+    await kvs.set(timelineKey, timeline);
 
     return timeline;
   } catch (error) {
@@ -227,7 +237,7 @@ export async function getSchedulerState(cloudId: string): Promise<Phase4Schedule
 
   try {
     const stateKey = getSchedulerStateKey(cloudId);
-    const state = (await storage.get(stateKey)) as Phase4SchedulerState | null;
+    const state = (await kvs.get(stateKey)) as Phase4SchedulerState | null;
 
     if (!state) {
       return {
@@ -260,9 +270,9 @@ export async function getSchedulerState(cloudId: string): Promise<Phase4Schedule
 export async function updateSchedulerState(
   cloudId: string,
   result: Phase4SchedulerResult
-): Promise<void> {
+): Promise<{ saved: boolean; code?: string }> {
   if (!cloudId || typeof cloudId !== 'string' || cloudId.trim() === '') {
-    return;
+    return { saved: false, code: 'CLOUD_ID_INVALID' };
   }
 
   try {
@@ -278,12 +288,14 @@ export async function updateSchedulerState(
       recordedAt: now,
     };
 
-    await storage.set(stateKey, state);
+    await kvs.set(stateKey, state);
+    return { saved: true };
   } catch (error) {
     console.error(
-      `[Phase4] Error updating scheduler state: ${error instanceof Error ? error.message : String(error)}`
+      `[Phase4] Error updating scheduler state: ${errorFields(error).errorClass}`
     );
-    // Fail silently - do not propagate
+    // Not propagated (the scheduler stays operational), but reported to the caller
+    return { saved: false, code: errorFields(error).errorCode || 'SCHEDULER_STATE_NOT_SAVED' };
   }
 }
 
@@ -294,18 +306,19 @@ export async function updateSchedulerState(
 export async function updateMetricsSnapshot(
   cloudId: string,
   metrics: Record<string, any>
-): Promise<void> {
+): Promise<{ saved: boolean; code?: string }> {
   if (!cloudId || typeof cloudId !== 'string' || cloudId.trim() === '') {
-    return;
+    return { saved: false, code: 'CLOUD_ID_INVALID' };
   }
 
   try {
     const metricsKey = getPhase2MetricsKey(cloudId);
-    await storage.set(metricsKey, metrics);
+    await kvs.set(metricsKey, metrics);
+    return { saved: true };
   } catch (error) {
     console.error(
-      `[Phase4] Error updating metrics snapshot: ${error instanceof Error ? error.message : String(error)}`
+      `[Phase4] Error updating metrics snapshot: ${errorFields(error).errorClass}`
     );
-    // Fail silently
+    return { saved: false, code: errorFields(error).errorCode || 'METRICS_SNAPSHOT_NOT_SAVED' };
   }
 }

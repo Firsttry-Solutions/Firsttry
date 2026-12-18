@@ -1,0 +1,6045 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:12a4c8f7-febe-4c3b-89c0-129dd8bb15fc",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "app:@firstry/forge-app@2.14.0",
+      "name": "@firstry/forge-app",
+      "version": "2.14.0"
+    },
+    "properties": [
+      {
+        "name": "ft:lockfileSha256",
+        "value": "12a4c8f7febe9c3bb9c0129dd8bb15fcfc9e3ca4ce9ec083b689bde8bda2fc89"
+      },
+      {
+        "name": "ft:lockfileVersion",
+        "value": "3"
+      },
+      {
+        "name": "ft:scope",
+        "value": "runtime (npm dev !== true)"
+      },
+      {
+        "name": "ft:generator",
+        "value": "tools/procurement/gen_sbom.mjs (offline, lockfile only)"
+      },
+      {
+        "name": "ft:note",
+        "value": "Backend (Forge functions) runtime dependencies."
+      },
+      {
+        "name": "ft:count:runtimeComponents",
+        "value": "164"
+      },
+      {
+        "name": "ft:count:distinctNames",
+        "value": "148"
+      },
+      {
+        "name": "ft:count:distinctNameVersions",
+        "value": "156"
+      },
+      {
+        "name": "ft:count:developmentOnlyExcluded",
+        "value": "281"
+      },
+      {
+        "name": "ft:count:lockfileTotal",
+        "value": "445"
+      },
+      {
+        "name": "ft:count:runtimeWithoutIntegrity",
+        "value": "56"
+      },
+      {
+        "name": "ft:count:runtimeWithoutLicence",
+        "value": "1"
+      },
+      {
+        "name": "ft:count:runtimeEqualsRootClosure",
+        "value": "true"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/adf-schema@56.7.3?path=node_modules%2F%40atlaskit%2Fadf-schema",
+      "name": "@atlaskit/adf-schema",
+      "version": "56.7.3",
+      "purl": "pkg:npm/%40atlaskit/adf-schema@56.7.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d86f361c79d04ffb929e4d5cc9d7c7ad3ffe4ba76cf8ecfba6460a5018dd263761505ccd0de051f4c769c6eb0e4120c8d2faefb6693247621c639c66bfca7974"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/adf-schema"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/adf-schema-generator@4.0.4?path=node_modules%2F%40atlaskit%2Fadf-schema-generator",
+      "name": "@atlaskit/adf-schema-generator",
+      "version": "4.0.4",
+      "purl": "pkg:npm/%40atlaskit/adf-schema-generator@4.0.4",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b8555437cd451ed71197acd951fec585a1614ac02f3e9787a389d09425f39c912ab5337f280609fbd9c7d5e312503a32ffffcbc9005cb7596bc3f232beefd29c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/adf-schema-generator"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/editor-prosemirror@9.0.1?path=node_modules%2F%40atlaskit%2Fadf-schema-generator%2Fnode_modules%2F%40atlaskit%2Feditor-prosemirror",
+      "name": "@atlaskit/editor-prosemirror",
+      "version": "9.0.1",
+      "purl": "pkg:npm/%40atlaskit/editor-prosemirror@9.0.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ba3ceff1d55fa2b33abc2dfa482cf372143807d7ee32dc16e153823bbfbe28f7f9829999cd17d5ff715a8228d66cef9dc3146721b22a8f5a931a144576f13543"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/adf-schema-generator/node_modules/@atlaskit/editor-prosemirror"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+      "name": "@atlaskit/atlassian-context",
+      "version": "2.0.0",
+      "purl": "pkg:npm/%40atlaskit/atlassian-context@2.0.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "45f7689c3f75182a8ca3a6b89d9960dd990aac757839c124c557bfe09d1a3e42e4e11d2b4597dc724bd0c6fd21a2edc9ce23626c8bf8a2ef6768ae9bb7f634f6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/atlassian-context"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "name": "@atlaskit/feature-gate-js-client",
+      "version": "8.0.2",
+      "purl": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "80918f95abbaedfa574635e1eeb25ddf3a84e6fab76724ca563459edb185ad8290876896b4f293e2accb7b75e82d58bf3ea894a0a364310225fe8a064ebfb61e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/feature-gate-js-client"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+      "name": "@atlaskit/platform-feature-flags",
+      "version": "2.2.2",
+      "purl": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "daf56a5e9507daa5b66c001eb624fb78e4f982eddcbf283444d4649d34804a537b8460f7cc973995c736f060bb7fd6b2cb60ddb5e4681bbb5e8922ab8a75358f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/platform-feature-flags"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/atlassian-context@1.2.0?path=node_modules%2F%40atlaskit%2Fatlassian-context",
+      "name": "@atlaskit/atlassian-context",
+      "version": "1.2.0",
+      "purl": "pkg:npm/%40atlaskit/atlassian-context@1.2.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c4cdd5ede7cb1bb2d3786fda717f24ecded0278f76f533178373efe5e040848ac4da8e58ac4ef005f9e408380d4d646ed4a63b2093866f3e31985f80674cfb7f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/atlassian-context"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/browser-apis@1.2.0?path=node_modules%2F%40atlaskit%2Fbrowser-apis",
+      "name": "@atlaskit/browser-apis",
+      "version": "1.2.0",
+      "purl": "pkg:npm/%40atlaskit/browser-apis@1.2.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "48dc1fe8b1aed418c40b3eb6882fe420ec26b62265cf872e7f4e0e9d52e537c6a6125cbee8d1c8cd91be214d816e96b6bc6ee85528f79d2cb480c9bfee4aa2b9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/browser-apis"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/ds-lib@2.7.0?path=node_modules%2F%40atlaskit%2Fds-lib",
+      "name": "@atlaskit/ds-lib",
+      "version": "2.7.0",
+      "purl": "pkg:npm/%40atlaskit/ds-lib@2.7.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/ds-lib"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/editor-prosemirror@8.0.3?path=node_modules%2F%40atlaskit%2Feditor-prosemirror",
+      "name": "@atlaskit/editor-prosemirror",
+      "version": "8.0.3",
+      "purl": "pkg:npm/%40atlaskit/editor-prosemirror@8.0.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "554d8de3f561c215e3e74c26e82b6056b1f23b1e933ed3481d148bf45a6212efd1b784d53a0263af5ba5e9299361c95c726356be2154b1ad8b47b7af29a2d983"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/editor-prosemirror"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/feature-gate-js-client@6.0.2?path=node_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "name": "@atlaskit/feature-gate-js-client",
+      "version": "6.0.2",
+      "purl": "pkg:npm/%40atlaskit/feature-gate-js-client@6.0.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c784ca38084cf448dbe9ed820373ab20cbfe4faf8574f4a010f1fecb307e93f03938e1c16a828bcdc1bd16cd66046a7f7c84a20fdebac6674f7586f545c30f0f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/feature-gate-js-client"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/flag-client@1.2.2?path=node_modules%2F%40atlaskit%2Fflag-client",
+      "name": "@atlaskit/flag-client",
+      "version": "1.2.2",
+      "purl": "pkg:npm/%40atlaskit/flag-client@1.2.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3dcc6e748726255f6aa0fcda568f9ec3c1faef764da004ecee16c653abc6babdd91cc8ae6340f2ea90ebc19662279f4c6422ab6acd80eceba2c15b395d41d47a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/flag-client"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/interaction-context@4.2.0?path=node_modules%2F%40atlaskit%2Finteraction-context",
+      "name": "@atlaskit/interaction-context",
+      "version": "4.2.0",
+      "purl": "pkg:npm/%40atlaskit/interaction-context@4.2.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c579ceb52935af2ffce9f31e1ed882433dc22ceb44a135bd8c9e76f4f6cb35b672c9873dc578bcfe4f284a6b1874024b16bb281b13a87d893eb0f8b41e08cbdd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/interaction-context"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/platform-feature-flags@0.3.0?path=node_modules%2F%40atlaskit%2Fplatform-feature-flags",
+      "name": "@atlaskit/platform-feature-flags",
+      "version": "0.3.0",
+      "purl": "pkg:npm/%40atlaskit/platform-feature-flags@0.3.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/platform-feature-flags"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/react-compiler-gating@0.2.7?path=node_modules%2F%40atlaskit%2Freact-compiler-gating",
+      "name": "@atlaskit/react-compiler-gating",
+      "version": "0.2.7",
+      "purl": "pkg:npm/%40atlaskit/react-compiler-gating@0.2.7",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "68e715c17ee57b6157f7636649fbefc8c1227ab8a0a7d3bfad8372fccfb569b967451ab5a2c3ff76baae1813ee0d11e39ead1d75d356615478571845e780edaa"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/react-compiler-gating"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Freact-compiler-gating%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+      "name": "@atlaskit/atlassian-context",
+      "version": "2.0.0",
+      "purl": "pkg:npm/%40atlaskit/atlassian-context@2.0.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "45f7689c3f75182a8ca3a6b89d9960dd990aac757839c124c557bfe09d1a3e42e4e11d2b4597dc724bd0c6fd21a2edc9ce23626c8bf8a2ef6768ae9bb7f634f6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/react-compiler-gating/node_modules/@atlaskit/atlassian-context"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Freact-compiler-gating%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "name": "@atlaskit/feature-gate-js-client",
+      "version": "8.0.2",
+      "purl": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "80918f95abbaedfa574635e1eeb25ddf3a84e6fab76724ca563459edb185ad8290876896b4f293e2accb7b75e82d58bf3ea894a0a364310225fe8a064ebfb61e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/react-compiler-gating/node_modules/@atlaskit/feature-gate-js-client"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/react-ufo@7.13.0?path=node_modules%2F%40atlaskit%2Freact-ufo",
+      "name": "@atlaskit/react-ufo",
+      "version": "7.13.0",
+      "purl": "pkg:npm/%40atlaskit/react-ufo@7.13.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f2e54cab5456b73c62c0ff2872aec04647648f00c08865f301171c919ea9e6b07fc8a2b2de52aaf7a564170ae06c26a9274bbe66de8caf7193ca213ef5015900"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/react-ufo"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+      "name": "@atlaskit/platform-feature-flags",
+      "version": "2.2.2",
+      "purl": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "daf56a5e9507daa5b66c001eb624fb78e4f982eddcbf283444d4649d34804a537b8460f7cc973995c736f060bb7fd6b2cb60ddb5e4681bbb5e8922ab8a75358f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+      "name": "@atlaskit/atlassian-context",
+      "version": "2.0.0",
+      "purl": "pkg:npm/%40atlaskit/atlassian-context@2.0.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "45f7689c3f75182a8ca3a6b89d9960dd990aac757839c124c557bfe09d1a3e42e4e11d2b4597dc724bd0c6fd21a2edc9ce23626c8bf8a2ef6768ae9bb7f634f6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/atlassian-context"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "name": "@atlaskit/feature-gate-js-client",
+      "version": "8.0.2",
+      "purl": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "80918f95abbaedfa574635e1eeb25ddf3a84e6fab76724ca563459edb185ad8290876896b4f293e2accb7b75e82d58bf3ea894a0a364310225fe8a064ebfb61e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/feature-gate-js-client"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/tmp-editor-statsig@147.1.0?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig",
+      "name": "@atlaskit/tmp-editor-statsig",
+      "version": "147.1.0",
+      "purl": "pkg:npm/%40atlaskit/tmp-editor-statsig@147.1.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8747cc6bf377c90204c1751640df6086c7f9d7a80aaaa7ef0c90d238b63f808d9c6e01aad4a4d62a9f00f1b86bb59638e7e93286b25fb6c9c4c42cfaa132fa04"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/tmp-editor-statsig"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+      "name": "@atlaskit/atlassian-context",
+      "version": "2.0.0",
+      "purl": "pkg:npm/%40atlaskit/atlassian-context@2.0.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "45f7689c3f75182a8ca3a6b89d9960dd990aac757839c124c557bfe09d1a3e42e4e11d2b4597dc724bd0c6fd21a2edc9ce23626c8bf8a2ef6768ae9bb7f634f6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/atlassian-context"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+      "name": "@atlaskit/platform-feature-flags",
+      "version": "2.2.2",
+      "purl": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "daf56a5e9507daa5b66c001eb624fb78e4f982eddcbf283444d4649d34804a537b8460f7cc973995c736f060bb7fd6b2cb60ddb5e4681bbb5e8922ab8a75358f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/platform-feature-flags"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "name": "@atlaskit/feature-gate-js-client",
+      "version": "8.0.2",
+      "purl": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "80918f95abbaedfa574635e1eeb25ddf3a84e6fab76724ca563459edb185ad8290876896b4f293e2accb7b75e82d58bf3ea894a0a364310225fe8a064ebfb61e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/feature-gate-js-client"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40atlaskit/tokens@1.61.0?path=node_modules%2F%40atlaskit%2Ftokens",
+      "name": "@atlaskit/tokens",
+      "version": "1.61.0",
+      "purl": "pkg:npm/%40atlaskit/tokens@1.61.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@atlaskit/tokens"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/code-frame@7.28.6?path=node_modules%2F%40babel%2Fcode-frame",
+      "name": "@babel/code-frame",
+      "version": "7.28.6",
+      "purl": "pkg:npm/%40babel/code-frame@7.28.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/code-frame"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/generator@7.28.6?path=node_modules%2F%40babel%2Fgenerator",
+      "name": "@babel/generator",
+      "version": "7.28.6",
+      "purl": "pkg:npm/%40babel/generator@7.28.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/generator"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/helper-globals@7.28.0?path=node_modules%2F%40babel%2Fhelper-globals",
+      "name": "@babel/helper-globals",
+      "version": "7.28.0",
+      "purl": "pkg:npm/%40babel/helper-globals@7.28.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/helper-globals"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/helper-string-parser@7.27.1?path=node_modules%2F%40babel%2Fhelper-string-parser",
+      "name": "@babel/helper-string-parser",
+      "version": "7.27.1",
+      "purl": "pkg:npm/%40babel/helper-string-parser@7.27.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/helper-string-parser"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/helper-validator-identifier@7.28.5?path=node_modules%2F%40babel%2Fhelper-validator-identifier",
+      "name": "@babel/helper-validator-identifier",
+      "version": "7.28.5",
+      "purl": "pkg:npm/%40babel/helper-validator-identifier@7.28.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/helper-validator-identifier"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/parser@7.28.6?path=node_modules%2F%40babel%2Fparser",
+      "name": "@babel/parser",
+      "version": "7.28.6",
+      "purl": "pkg:npm/%40babel/parser@7.28.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/parser"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+      "name": "@babel/runtime",
+      "version": "7.28.6",
+      "purl": "pkg:npm/%40babel/runtime@7.28.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/runtime"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/template@7.28.6?path=node_modules%2F%40babel%2Ftemplate",
+      "name": "@babel/template",
+      "version": "7.28.6",
+      "purl": "pkg:npm/%40babel/template@7.28.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/template"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/traverse@7.28.6?path=node_modules%2F%40babel%2Ftraverse",
+      "name": "@babel/traverse",
+      "version": "7.28.6",
+      "purl": "pkg:npm/%40babel/traverse@7.28.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/traverse"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40babel/types@7.28.6?path=node_modules%2F%40babel%2Ftypes",
+      "name": "@babel/types",
+      "version": "7.28.6",
+      "purl": "pkg:npm/%40babel/types@7.28.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@babel/types"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/api@8.5.1?path=node_modules%2F%40forge%2Fapi",
+      "name": "@forge/api",
+      "version": "8.5.1",
+      "purl": "pkg:npm/%40forge/api@8.5.1",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0ab542f31b00b872a6189f31399931b7938878666dbbeb2979860f1ba9e781dac768ec9f9ee6c8e0444b91312f027714b9c8d70c9f0a8e471cd120b0b18b11ba"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/api"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/auth@1.0.0?path=node_modules%2F%40forge%2Fauth",
+      "name": "@forge/auth",
+      "version": "1.0.0",
+      "purl": "pkg:npm/%40forge/auth@1.0.0",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "944c1a4c84bd95900c7ae7fd4dfb8ffceca1a09cf5482a08b7965b81b80fb46dd257f298748daa496eb169f9ce372d2201a289a390f75430446e6ecad5dfaaa2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/auth"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/bridge@7.4.0?path=node_modules%2F%40forge%2Fbridge",
+      "name": "@forge/bridge",
+      "version": "7.4.0",
+      "purl": "pkg:npm/%40forge/bridge@7.4.0",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b023cb089d660bd6a5de7a7539466ea29c597a9daf6e3b07a486de8947c97ebe229dcd282aefc2a7cfb7d5bc8b237d0faa1a8d54e82cd0157936f76ea31b47ad"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/bridge"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/egress@3.0.1?path=node_modules%2F%40forge%2Fegress",
+      "name": "@forge/egress",
+      "version": "3.0.1",
+      "purl": "pkg:npm/%40forge/egress@3.0.1",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1b7d83fa3b6bf4feb1e4b82291c7fa3fba01220b85203f3d9d40e8087a53c24edd932484053419e661d49b54e2978fcae8cd0d63583100bd142e6d17ea0a8988"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/egress"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/events@3.0.11?path=node_modules%2F%40forge%2Fevents",
+      "name": "@forge/events",
+      "version": "3.0.11",
+      "purl": "pkg:npm/%40forge/events@3.0.11",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ea10752e468b8d72b6aa77fb89c341aa5b584a9e2c7480e4fbf01684d3c84cb0bf0823207b534a0eff039e32d4226facbaa1fe50e0ce28a0ff01a24b3c8ba3ac"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/events"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/i18n@1.0.2?path=node_modules%2F%40forge%2Fi18n",
+      "name": "@forge/i18n",
+      "version": "1.0.2",
+      "purl": "pkg:npm/%40forge/i18n@1.0.2",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "069edb9f21f6eb2838b89f382a12f01d7a62d0673504ac7b01a24eebb1af55a8651e5f180831ff78f6f4287efb20e6fd2bfc8e9ac8da249daf2b7c18fdcfe9dc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/i18n"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/kvs@2.1.3?path=node_modules%2F%40forge%2Fkvs",
+      "name": "@forge/kvs",
+      "version": "2.1.3",
+      "purl": "pkg:npm/%40forge/kvs@2.1.3",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6b3061e9d691b18b562230c68964cd11832d21b9070a3f9752162ef3abe67443331e51e9e1bd32bab59b4b0f41578b294a9671ad424627ad59faf842a866a228"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/kvs"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/manifest@13.9.1?path=node_modules%2F%40forge%2Fmanifest",
+      "name": "@forge/manifest",
+      "version": "13.9.1",
+      "purl": "pkg:npm/%40forge/manifest@13.9.1",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5b6261d44b6a00ee9d8ca327b5316b840702a576cbe28ed4c320fa23a15fae8e0cde74b1156d2a149a4e99cc3914617ec7b7ca11b707f4e5bb79f3f53e5adaf9"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/manifest"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/resolver@2.0.2?path=node_modules%2F%40forge%2Fresolver",
+      "name": "@forge/resolver",
+      "version": "2.0.2",
+      "purl": "pkg:npm/%40forge/resolver@2.0.2",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2c8016fe54bfd69aca5a13b728f8fdb9a39222f5cbf12bf4bc51ee5bac841ca45c01517cbedeea0c3566910c00b27c7be10b51cb00f337b519bb378d2aa86ad2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/resolver"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40forge/util@4.1.0?path=node_modules%2F%40forge%2Futil",
+      "name": "@forge/util",
+      "version": "4.1.0",
+      "purl": "pkg:npm/%40forge/util@4.1.0",
+      "licenses": [
+        {
+          "expression": "SEE LICENSE IN LICENSE.txt"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8350e32e470cad08f203b7ebd63fe50a3e81a798e7f53f6d77a911ded7705f524db8cf48785ff5ecae4ee8b822b86df3e9dd3b04c6b5223e3642fef4940bf658"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@forge/util"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
+      "name": "@isaacs/nonrecursive-glob-match",
+      "version": "1.1.0",
+      "purl": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0",
+      "licenses": [
+        {
+          "expression": "BlueOak-1.0.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "18f9bf0dbbe4e512e68519f15c86bb9d3a4ad31b65e04d308f432c96cb8d889d45211394fb6fbd960502fdd805ec4cb84025a17c4b20c6294c44c09d1cf7c37f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@isaacs/nonrecursive-glob-match"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40jridgewell/gen-mapping@0.3.13?path=node_modules%2F%40jridgewell%2Fgen-mapping",
+      "name": "@jridgewell/gen-mapping",
+      "version": "0.3.13",
+      "purl": "pkg:npm/%40jridgewell/gen-mapping@0.3.13",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@jridgewell/gen-mapping"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40jridgewell/resolve-uri@3.1.2?path=node_modules%2F%40jridgewell%2Fresolve-uri",
+      "name": "@jridgewell/resolve-uri",
+      "version": "3.1.2",
+      "purl": "pkg:npm/%40jridgewell/resolve-uri@3.1.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@jridgewell/resolve-uri"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40jridgewell/sourcemap-codec@1.5.5?path=node_modules%2F%40jridgewell%2Fsourcemap-codec",
+      "name": "@jridgewell/sourcemap-codec",
+      "version": "1.5.5",
+      "purl": "pkg:npm/%40jridgewell/sourcemap-codec@1.5.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@jridgewell/sourcemap-codec"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40jridgewell/trace-mapping@0.3.31?path=node_modules%2F%40jridgewell%2Ftrace-mapping",
+      "name": "@jridgewell/trace-mapping",
+      "version": "0.3.31",
+      "purl": "pkg:npm/%40jridgewell/trace-mapping@0.3.31",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@jridgewell/trace-mapping"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40opentelemetry/api@1.10.0?path=node_modules%2F%40opentelemetry%2Fapi",
+      "name": "@opentelemetry/api",
+      "version": "1.10.0",
+      "purl": "pkg:npm/%40opentelemetry/api@1.10.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "94c9327acf221eb1be9a4e961fb5fbd0c7422c8d914b41703416353f243c51e99a8a31369b99afe40d0d8b2dc7b5b61316b82450442314c5e64809368500ee3d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@opentelemetry/api"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40sentry-internal/tracing@7.106.0?path=node_modules%2F%40sentry-internal%2Ftracing",
+      "name": "@sentry-internal/tracing",
+      "version": "7.106.0",
+      "purl": "pkg:npm/%40sentry-internal/tracing@7.106.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3bc12ce926bfb4ff349df97ef2ca0d7d6cde44d15c4f8f384af8cb47c052de91ccf4a0c0970357ca842116bd8128d60bd62adbaba505e9e92ee310a750a566a8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@sentry-internal/tracing"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40sentry/core@7.106.0?path=node_modules%2F%40sentry%2Fcore",
+      "name": "@sentry/core",
+      "version": "7.106.0",
+      "purl": "pkg:npm/%40sentry/core@7.106.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0dcd775ed9f215a5eea76138bc26f3b86d10280563ac9064e2a7c6c2f489693ba8a44684581b363292ba851cc586ccfd4b74f42daedcd45ffad8da6dbd3516b1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@sentry/core"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40sentry/node@7.106.0?path=node_modules%2F%40sentry%2Fnode",
+      "name": "@sentry/node",
+      "version": "7.106.0",
+      "purl": "pkg:npm/%40sentry/node@7.106.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e0322a6eee4aefffe52bf9369d5f25a8a78643386ed93d4ea49166894ae337a7d42968af1858d9adc9900d2eedbe1000c897b390bdcb96b354e2d8cf1d41253c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@sentry/node"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40sentry/types@7.106.0?path=node_modules%2F%40sentry%2Ftypes",
+      "name": "@sentry/types",
+      "version": "7.106.0",
+      "purl": "pkg:npm/%40sentry/types@7.106.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a0a4e40da2fa3fdc490b9ff31cb45e9874d66e852a4588e424d69908deb78f8909a86cb9eb079ee2f0ed0deb1efcd5969f85380b5415d61f8c89f9b61e60dc42"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@sentry/types"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40sentry/utils@7.106.0?path=node_modules%2F%40sentry%2Futils",
+      "name": "@sentry/utils",
+      "version": "7.106.0",
+      "purl": "pkg:npm/%40sentry/utils@7.106.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6d5b1e3ec5cba45bbfd6c1f8ae926b3dc9d5c56d9f5d77c67c6c4ab3a066f9d90e31bb954e593f280cc86dd8c20c8a5596b30326630d12fe718131638160e48f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@sentry/utils"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40statsig/client-core@3.30.2?path=node_modules%2F%40statsig%2Fclient-core",
+      "name": "@statsig/client-core",
+      "version": "3.30.2",
+      "purl": "pkg:npm/%40statsig/client-core@3.30.2",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "177bb5f8b0e697a205cffb4c6d2608d2910e311d7738733bd652c9dd1ba85a92b62a90b07ec1e9b7b901994289c545d9d3908ffe35a09a11bf44e8fb7aa0c23d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@statsig/client-core"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40statsig/js-client@3.30.2?path=node_modules%2F%40statsig%2Fjs-client",
+      "name": "@statsig/js-client",
+      "version": "3.30.2",
+      "purl": "pkg:npm/%40statsig/js-client@3.30.2",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0a3b38bb3c80c6dd6cc38e286baa92356b9974ed758e682ba4e5410b635a8eda40e791819807e3677bd07578b351f7d464c4661621291b0c62f739a31441bb4b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@statsig/js-client"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40swc/helpers@0.5.18?path=node_modules%2F%40swc%2Fhelpers",
+      "name": "@swc/helpers",
+      "version": "0.5.18",
+      "purl": "pkg:npm/%40swc/helpers@0.5.18",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@swc/helpers"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/history@4.7.11?path=node_modules%2F%40types%2Fhistory",
+      "name": "@types/history",
+      "version": "4.7.11",
+      "purl": "pkg:npm/%40types/history@4.7.11",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@types/history"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/iframe-resizer@3.5.13?path=node_modules%2F%40types%2Fiframe-resizer",
+      "name": "@types/iframe-resizer",
+      "version": "3.5.13",
+      "purl": "pkg:npm/%40types/iframe-resizer@3.5.13",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@types/iframe-resizer"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/linkify-it@5.0.0?path=node_modules%2F%40types%2Flinkify-it",
+      "name": "@types/linkify-it",
+      "version": "5.0.0",
+      "purl": "pkg:npm/%40types/linkify-it@5.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b150c0e7ccc0c3879601f7ca39a407e7fe63dd779acae9330e4f9ec12b27bf7a78c891191c20b330389933c7b4394ad1be6a4667ce637f8c831e41ec80136bf5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@types/linkify-it"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/markdown-it@14.2.0?path=node_modules%2F%40types%2Fmarkdown-it",
+      "name": "@types/markdown-it",
+      "version": "14.2.0",
+      "purl": "pkg:npm/%40types/markdown-it@14.2.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "368436c8694b5a3e30a7132cf9362644a937b610eb43deda82beec16a7cbb0096fa12f12350b93ae539b845a86f62ba0753b60384f63a49e8534ce191ac6b9c5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@types/markdown-it"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/mdurl@2.0.0?path=node_modules%2F%40types%2Fmdurl",
+      "name": "@types/mdurl",
+      "version": "2.0.0",
+      "purl": "pkg:npm/%40types/mdurl@2.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4467608d05196dae69e90105015c763866fcad00cbfdc3d11bb1a279d47331c275b589d400d0677236d20753511b06ef8dc3de8a4440073da7b21c8f9356e15a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@types/mdurl"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/prop-types@15.7.15?path=node_modules%2F%40types%2Fprop-types",
+      "name": "@types/prop-types",
+      "version": "15.7.15",
+      "purl": "pkg:npm/%40types/prop-types@15.7.15",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@types/prop-types"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/react@18.3.27?path=node_modules%2F%40types%2Freact",
+      "name": "@types/react",
+      "version": "18.3.27",
+      "purl": "pkg:npm/%40types/react@18.3.27",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/@types/react"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/ajv@8.18.0?path=node_modules%2Fajv",
+      "name": "ajv",
+      "version": "8.18.0",
+      "purl": "pkg:npm/ajv@8.18.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3e55cf78458c5cc67bb0f60e1ea983c8227371f36b52bddf18d2ad7b35f5e3291738422fc8af3577eab2771f3d298e4eef514a30f690daf05f04523934747adc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/ajv"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/ajv-formats@2.1.1?path=node_modules%2Fajv-formats",
+      "name": "ajv-formats",
+      "version": "2.1.1",
+      "purl": "pkg:npm/ajv-formats@2.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5b1d0ac79da1c44ec2d7c8643048206251227ea599b58691828b89a2bf9631d3e743210ad77be0116c9536ea7b4a879ea0b32caf891fe61e9d396d75235e4c50"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/ajv-formats"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/argparse@2.0.1?path=node_modules%2Fargparse",
+      "name": "argparse",
+      "version": "2.0.1",
+      "purl": "pkg:npm/argparse@2.0.1",
+      "licenses": [
+        {
+          "expression": "Python-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f3ef56a9e6db173a57f4e47e59ae8edbd6ac22881e44ccdc1ad00835da4c1c7c80835d1fd3969215505b704a867ff3d7c35123019faadbf6c4060dc3beeacadd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/argparse"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/balanced-match@4.0.4?path=node_modules%2Fbalanced-match",
+      "name": "balanced-match",
+      "version": "4.0.4",
+      "purl": "pkg:npm/balanced-match@4.0.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "04bae011c453c17da8ea01b118e08dc8cbc64a9df96287ee633c3d87520c4d198aaadb40659554ebb6dd6fd3ebdaf50703cfa3de2dad25f8cee82ebee26c864c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/balanced-match"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/base64-js@1.5.1?path=node_modules%2Fbase64-js",
+      "name": "base64-js",
+      "version": "1.5.1",
+      "purl": "pkg:npm/base64-js@1.5.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/base64-js"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/bind-event-listener@3.0.0?path=node_modules%2Fbind-event-listener",
+      "name": "bind-event-listener",
+      "version": "3.0.0",
+      "purl": "pkg:npm/bind-event-listener@3.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/bind-event-listener"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase",
+      "name": "boolbase",
+      "version": "1.0.0",
+      "purl": "pkg:npm/boolbase@1.0.0",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "25939203b328f6c34607cf948d283374bb68916024cb5cdbced3375912c26d9ef4ff771300d99098e751ef2da0f89d1ed965f2c32d724b8ebcb58f88aeea84c3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/boolbase"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/bowser-ultralight@1.0.6?path=node_modules%2Fbowser-ultralight",
+      "name": "bowser-ultralight",
+      "version": "1.0.6",
+      "purl": "pkg:npm/bowser-ultralight@1.0.6",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0125a2f27ddce89bec5216e3a6ba079d3e0c761b3843dc0ec6ad684a35243367b94ad104526cb57a3e1434e2d2c9e53800d4054f1fa663e6ecbff687f8021ca6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/bowser-ultralight"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/brace-expansion@5.1.2?path=node_modules%2Fbrace-expansion",
+      "name": "brace-expansion",
+      "version": "5.1.2",
+      "purl": "pkg:npm/brace-expansion@5.1.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "10b858dc911eac805b8605beae1d3ff2096464068caa7d71dc102fa77c9350b4841a8ccc2bfe4f4fa59374182c76f26ac309afecc01034ec9d7d86ef2b55607f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/brace-expansion"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/brotli@1.3.3?path=node_modules%2Fbrotli",
+      "name": "brotli",
+      "version": "1.3.3",
+      "purl": "pkg:npm/brotli@1.3.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/brotli"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/cheerio@1.2.0?path=node_modules%2Fcheerio",
+      "name": "cheerio",
+      "version": "1.2.0",
+      "purl": "pkg:npm/cheerio@1.2.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "583af26dcfe0285a53610bad2882ba52f7dcbb18a32197cc7d76989bc34cb0f431498bdffb5ddf5d4278af3b4619b25c050fc6179e60beb67405cd1b8ff9aabe"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/cheerio"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/cheerio-select@2.1.0?path=node_modules%2Fcheerio-select",
+      "name": "cheerio-select",
+      "version": "2.1.0",
+      "purl": "pkg:npm/cheerio-select@2.1.0",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f6ff641b42efceb95cba782d9c9b6918dc58f9fcc40902a12b8106257daf0727a388c5fce0c14d430e14c4f265ddb15b4ccc3e0dfb37ed7688902c1365f2e1e2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/cheerio-select"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/clone@2.1.2?path=node_modules%2Fclone",
+      "name": "clone",
+      "version": "2.1.2",
+      "purl": "pkg:npm/clone@2.1.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/clone"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/crypto-js@4.2.0?path=node_modules%2Fcrypto-js",
+      "name": "crypto-js",
+      "version": "4.2.0",
+      "purl": "pkg:npm/crypto-js@4.2.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/crypto-js"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/css-color-names@0.0.4?path=node_modules%2Fcss-color-names",
+      "name": "css-color-names",
+      "version": "0.0.4",
+      "purl": "pkg:npm/css-color-names@0.0.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ce3e43ed7d54da1db3b1738033c1325111019e7b6ce87f899be7753360db89041c52d9ea810b0cadda3c256f51f3460552621d05978cbb9c2f60cee172058ffd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/css-color-names"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/css-select@5.2.2?path=node_modules%2Fcss-select",
+      "name": "css-select",
+      "version": "5.2.2",
+      "purl": "pkg:npm/css-select@5.2.2",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4e2cd3cd475d1bfc582c0dcd5e87453347d26cd8b35e338a86a890430be196ca5a759a249f5283cb4359152d30b84b9b218015e7f735fe502bd1369a157117cf"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/css-select"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/css-what@8.1.0?path=node_modules%2Fcss-what",
+      "name": "css-what",
+      "version": "8.1.0",
+      "purl": "pkg:npm/css-what@8.1.0",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3fb54cab6eb937cf9081bf28e9d3e9c8682ae283daf242da2ca39a750bdae5393e2703c02d7461f5322a3775389a8c57248505acc15b82a83d0f9e05b96a4681"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/css-what"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/csstype@3.2.3?path=node_modules%2Fcsstype",
+      "name": "csstype",
+      "version": "3.2.3",
+      "purl": "pkg:npm/csstype@3.2.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/csstype"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/debug@4.4.3?path=node_modules%2Fdebug",
+      "name": "debug",
+      "version": "4.4.3",
+      "purl": "pkg:npm/debug@4.4.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/debug"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/dfa@1.2.0?path=node_modules%2Fdfa",
+      "name": "dfa",
+      "version": "1.2.0",
+      "purl": "pkg:npm/dfa@1.2.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/dfa"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/dom-serializer@2.0.0?path=node_modules%2Fdom-serializer",
+      "name": "dom-serializer",
+      "version": "2.0.0",
+      "purl": "pkg:npm/dom-serializer@2.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c08900af28aab7f9d5e4440aa90a68dd24e848e57d2740e76c9ab02bb5affd3adcf76cc801867816532ef893c55b50df185b7cd594c21a00c469b7df5de2f226"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/dom-serializer"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
+      "name": "domelementtype",
+      "version": "2.3.0",
+      "purl": "pkg:npm/domelementtype@2.3.0",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "38b113063eb0d0eb1a801c1d5e73dd37472731f17da2937af5ca3eed9adb7cf1ab7693d5341523d36b298ba07537bc0284b4223e7e02487ff326f5f0e7a8261f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/domelementtype"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+      "name": "domhandler",
+      "version": "5.0.3",
+      "purl": "pkg:npm/domhandler@5.0.3",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "720c25bffd621508859d4f7a5d78113a1f314de7adb272620ec4dced36022c577dfbf58d908a8f4f188cffca5277c548ae15c64dfd4dcb5ab586ab95a83241e7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/domhandler"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
+      "name": "domutils",
+      "version": "3.2.2",
+      "purl": "pkg:npm/domutils@3.2.2",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ea464ac946a3943baa9472955f5c3b832b258fd30f217cc8162cffac6bb7e6e0b5c0c8be90c850c06865e25b7dba70bd55bf4836763d677fd9037f8584048b6b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/domutils"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/encoding-sniffer@0.2.1?path=node_modules%2Fencoding-sniffer",
+      "name": "encoding-sniffer",
+      "version": "0.2.1",
+      "purl": "pkg:npm/encoding-sniffer@0.2.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e60beadb44fabdfa5e915b6aad842c482159d70120e7ec16d3f41a64c5a416be81a83dcd7cab34acb0b1e2bad59525897996f934126054bb302bfc3631653e1b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/encoding-sniffer"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/entities@4.5.0?path=node_modules%2Fentities",
+      "name": "entities",
+      "version": "4.5.0",
+      "purl": "pkg:npm/entities@4.5.0",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5748631f87463e1f40a39a74328458e8156ab700a3873eaf2392d3f00279e47fb883dff8bdb1f1d48e787d2d17b9c94b8431c0acf40288c8c3c6368bf1f3f187"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/entities"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/eventemitter3@4.0.7?path=node_modules%2Feventemitter3",
+      "name": "eventemitter3",
+      "version": "4.0.7",
+      "purl": "pkg:npm/eventemitter3@4.0.7",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f20b870590b02a716161d1ebdb2b2e45612b4f08683765fc5c42d196b470a667de6368e3b94378b5a40cb142ca515a352b80ef665fb4a607f2a32b07c6f9af13"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/eventemitter3"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/fast-deep-equal@3.1.3?path=node_modules%2Ffast-deep-equal",
+      "name": "fast-deep-equal",
+      "version": "3.1.3",
+      "purl": "pkg:npm/fast-deep-equal@3.1.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/fast-deep-equal"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/fast-uri@3.1.9?path=node_modules%2Ffast-uri",
+      "name": "fast-uri",
+      "version": "3.1.9",
+      "purl": "pkg:npm/fast-uri@3.1.9",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "852ff45addd86b4e37a0a5ecd2c231acca4a4084d784c2c8ad500a2978b8828cc60bdbfb6115959d7219ce334f4ced3633d05dc4b096a8ad7245780dce257225"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/fast-uri"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/fontkit@2.0.4?path=node_modules%2Ffontkit",
+      "name": "fontkit",
+      "version": "2.0.4",
+      "purl": "pkg:npm/fontkit@2.0.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/fontkit"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/glob@14.0.7?path=node_modules%2Fglob",
+      "name": "glob",
+      "version": "14.0.7",
+      "purl": "pkg:npm/glob@14.0.7",
+      "licenses": [
+        {
+          "expression": "BlueOak-1.0.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a1bf0fd156f212370b1b6c9c3589b3621663eb992470de5beedb799a81a14eadeb917b6e53c301fa2d062333ed2e7487545d8390ae0cfa7411a230efb0e19527"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/glob"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/hash-wasm@4.13.0?path=node_modules%2Fhash-wasm",
+      "name": "hash-wasm",
+      "version": "4.13.0",
+      "purl": "pkg:npm/hash-wasm@4.13.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1ab5a5ef0b15e3a7ca21741907979bb242d92c098a2fa77d452d1fb290b10de4328e836ed407d325330b3ce2727f36909b495d162c05376d7fc3eb04fe480415"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/hash-wasm"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/headers-utils@3.0.2?path=node_modules%2Fheaders-utils",
+      "name": "headers-utils",
+      "version": "3.0.2",
+      "purl": "pkg:npm/headers-utils@3.0.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/headers-utils"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/htmlparser2@10.1.0?path=node_modules%2Fhtmlparser2",
+      "name": "htmlparser2",
+      "version": "10.1.0",
+      "purl": "pkg:npm/htmlparser2@10.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "55366433d196440b44a6f7a1ecc485e928e3ae935534d5497c5ba9ef14d8dd4a45b66ebb7e8cbd1c35579de2ed155b78a4ccf9919b6035cbc29e23456f586511"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/htmlparser2"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/entities@7.0.1?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities",
+      "name": "entities",
+      "version": "7.0.1",
+      "purl": "pkg:npm/entities@7.0.1",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4d6ae02ce1544131fdf78614ca5d724f8bb26af6399cd0799ae7dff91b566aa3550802b8d3c6f96679db34050458b4c2a6e9bdc3a6ab4fbd22d57750e1478e3c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/htmlparser2/node_modules/entities"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/iconv-lite@0.6.3?path=node_modules%2Ficonv-lite",
+      "name": "iconv-lite",
+      "version": "0.6.3",
+      "purl": "pkg:npm/iconv-lite@0.6.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/iconv-lite"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/iframe-resizer@4.4.5?path=node_modules%2Fiframe-resizer",
+      "name": "iframe-resizer",
+      "version": "4.4.5",
+      "purl": "pkg:npm/iframe-resizer@4.4.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/iframe-resizer"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/jpeg-exif@1.1.4?path=node_modules%2Fjpeg-exif",
+      "name": "jpeg-exif",
+      "version": "1.1.4",
+      "purl": "pkg:npm/jpeg-exif@1.1.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/jpeg-exif"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/js-tokens@4.0.0?path=node_modules%2Fjs-tokens",
+      "name": "js-tokens",
+      "version": "4.0.0",
+      "purl": "pkg:npm/js-tokens@4.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/js-tokens"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/jsesc@3.1.0?path=node_modules%2Fjsesc",
+      "name": "jsesc",
+      "version": "3.1.0",
+      "purl": "pkg:npm/jsesc@3.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/jsesc"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/json-schema-traverse@1.0.0?path=node_modules%2Fjson-schema-traverse",
+      "name": "json-schema-traverse",
+      "version": "1.0.0",
+      "purl": "pkg:npm/json-schema-traverse@1.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "34cf3f3fd9f75e35e12199f594b86415a0024ce5114178d6855e0103f4673aff31be0aadaa9017f483b89914314b1d51968e2dab37aa6f4b0e96bb9a3b2dddba"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/json-schema-traverse"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/linebreak@1.1.0?path=node_modules%2Flinebreak",
+      "name": "linebreak",
+      "version": "1.1.0",
+      "purl": "pkg:npm/linebreak@1.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/linebreak"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/base64-js@0.0.8?path=node_modules%2Flinebreak%2Fnode_modules%2Fbase64-js",
+      "name": "base64-js",
+      "version": "0.0.8",
+      "purl": "pkg:npm/base64-js@0.0.8",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/linebreak/node_modules/base64-js"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/linkify-it@5.0.2?path=node_modules%2Flinkify-it",
+      "name": "linkify-it",
+      "version": "5.0.2",
+      "purl": "pkg:npm/linkify-it@5.0.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "38d4e6da308c0156638106bf172d6449c5ecb8ea05e4d3d3b28141744d4a548676bc087fafdf81aa8fb48c83420589dabd33d0673dfc43315399eefd10da0ddd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/linkify-it"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/lodash@4.18.1?path=node_modules%2Flodash",
+      "name": "lodash",
+      "version": "4.18.1",
+      "purl": "pkg:npm/lodash@4.18.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "74c22789c4cf544f1dd5ee68b5fc269a3971919a14a6254bc32793754b22fc26a3fe07f3cdb941702139b111d5fc0b23b829b15abb5ed93346498b82782abed1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/lodash"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/loose-envify@1.4.0?path=node_modules%2Floose-envify",
+      "name": "loose-envify",
+      "version": "1.4.0",
+      "purl": "pkg:npm/loose-envify@1.4.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/loose-envify"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/lru-cache@11.5.4?path=node_modules%2Flru-cache",
+      "name": "lru-cache",
+      "version": "11.5.4",
+      "purl": "pkg:npm/lru-cache@11.5.4",
+      "licenses": [
+        {
+          "expression": "BlueOak-1.0.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "07c9c90938bc26e49a0c1834b4176722657a8f93b60976aa29f763db86530856f28af37c299d99f912f76878f02407cbbad0fd70d9ce6c6e122205b880cb9f8b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/lru-cache"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/markdown-it@14.3.3?path=node_modules%2Fmarkdown-it",
+      "name": "markdown-it",
+      "version": "14.3.3",
+      "purl": "pkg:npm/markdown-it@14.3.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2fffed0c09234e324253aa4151205382cdca83822755a66e519a20fdbe95d7650a85c0d0ed2efcf3bee26db09a9d1131c0fb983f50990fb19dd9dc52cb519746"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/markdown-it"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/mdurl@2.1.0?path=node_modules%2Fmdurl",
+      "name": "mdurl",
+      "version": "2.1.0",
+      "purl": "pkg:npm/mdurl@2.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d7e1c168ec74ce2fdd41686df2b36ff4c61ff6aaa9a8bfe4c48d215c8994e98e78ef333a4a78bc05089bb7b89f80c718b50838d5aa3722f77a72748cf3a8a7a6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/mdurl"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/memoize-one@6.0.0?path=node_modules%2Fmemoize-one",
+      "name": "memoize-one",
+      "version": "6.0.0",
+      "purl": "pkg:npm/memoize-one@6.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ae4a5eef55b43747345f3e900f4789113b960091a727d69fb25d6cae6c0fac8fb20429207b91327175db611caf2f6f7365551640263b2273d10afdc60d7b9937"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/memoize-one"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/mime-db@1.52.0?path=node_modules%2Fmime-db",
+      "name": "mime-db",
+      "version": "1.52.0",
+      "purl": "pkg:npm/mime-db@1.52.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b0f538b95edd625bed589c70c311c3d0fba285536213b4f201b439496c43081f66518bce82ba103b061040e28f27c0886c4fb51135653a82b5502da7537818be"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/mime-db"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/mime-types@2.1.35?path=node_modules%2Fmime-types",
+      "name": "mime-types",
+      "version": "2.1.35",
+      "purl": "pkg:npm/mime-types@2.1.35",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "64363e6cf9b9cd34c5f98a42ac053d9cad148080983d3d10b53d4d65616fe2cfbe4cd91c815693d20ebee11dae238323423cf2b07075cf1b962f9d21cda7978b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/mime-types"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/minimatch@11.0.10?path=node_modules%2Fminimatch",
+      "name": "minimatch",
+      "version": "11.0.10",
+      "purl": "pkg:npm/minimatch@11.0.10",
+      "licenses": [
+        {
+          "expression": "BlueOak-1.0.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2f7fdc8e143913a95fb74542a7fda63b721cef8467bad2b2debcfb886c29ffac3584a70edbada0dab6df69c172c3a7818a0e4e748d27bb93e9b80d3f590b3d4f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/minimatch"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/minipass@7.1.3?path=node_modules%2Fminipass",
+      "name": "minipass",
+      "version": "7.1.3",
+      "purl": "pkg:npm/minipass@7.1.3",
+      "licenses": [
+        {
+          "expression": "BlueOak-1.0.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b44047a839c8a0cff5ad7304d738246bd83a43695ca029311cbb9cece0c9e41c5b3f977873667970682d5c092ee7ddb4d02c7b762b874ce61f4810fc9fa9a6f0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/minipass"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/ms@2.1.3?path=node_modules%2Fms",
+      "name": "ms",
+      "version": "2.1.3",
+      "purl": "pkg:npm/ms@2.1.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/ms"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/nth-check@2.1.1?path=node_modules%2Fnth-check",
+      "name": "nth-check",
+      "version": "2.1.1",
+      "purl": "pkg:npm/nth-check@2.1.1",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "96a8eb8e668ea009d67cc9813cbf97367ca7661dbeb30c625f7594134b38c841c8ea6f80c2b2b65193a2988465dd7ff841cb55a92f008998c5ab2386acc5dbff"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/nth-check"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/orderedmap@2.1.1?path=node_modules%2Forderedmap",
+      "name": "orderedmap",
+      "version": "2.1.1",
+      "purl": "pkg:npm/orderedmap@2.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/orderedmap"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/pako@0.2.9?path=node_modules%2Fpako",
+      "name": "pako",
+      "version": "0.2.9",
+      "purl": "pkg:npm/pako@0.2.9",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/pako"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5",
+      "name": "parse5",
+      "version": "7.3.0",
+      "purl": "pkg:npm/parse5@7.3.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2089ef53b7da6e5df8aa68bd818f17395c61632332b87db150da5bdaaf3f63eef9e762a57a3911beabc3d7d9cca145bfb901866ea36903a4ee7eee452f905983"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/parse5"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
+      "name": "parse5-htmlparser2-tree-adapter",
+      "version": "7.1.0",
+      "purl": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "aeec39c722acea5ae9a3dc7dac266a6599c8527b480a34007745ac9a9dfde9497d94dfe1fa27e0555d71d606478bc7ae7a3eb04dfa6a5fc8fe045431174352fe"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/parse5-htmlparser2-tree-adapter"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/parse5-parser-stream@7.1.2?path=node_modules%2Fparse5-parser-stream",
+      "name": "parse5-parser-stream",
+      "version": "7.1.2",
+      "purl": "pkg:npm/parse5-parser-stream@7.1.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "27279073d8b014b9f94dbbefa8008817f5571ba69b383781dc5c26bff4c674b9362df6d691ac92198ef66ade3e4f2ec490f663f39e2ee02ac80aa364daa21ba3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/parse5-parser-stream"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/entities@6.0.1?path=node_modules%2Fparse5%2Fnode_modules%2Fentities",
+      "name": "entities",
+      "version": "6.0.1",
+      "purl": "pkg:npm/entities@6.0.1",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "68df7b357585e805814da85f54e22b07f352864ce2e47ec5f6bd6cf660f77038f82a8e5fdaa86156860c89b5c5ec694bbde6ff0f68a859acbc97123ded57a7de"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/parse5/node_modules/entities"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/path-scurry@3.0.3?path=node_modules%2Fpath-scurry",
+      "name": "path-scurry",
+      "version": "3.0.3",
+      "purl": "pkg:npm/path-scurry@3.0.3",
+      "licenses": [
+        {
+          "expression": "BlueOak-1.0.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "21eddcdc5fbb5893940abd2bf15f2e12e9d8e528f83c6143a0166f170ec998726cffe1f91992be1ac20cf2d1cc719cbb736ed98fe53534e715cea942eed049a6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/path-scurry"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/pdfkit@0.17.2?path=node_modules%2Fpdfkit",
+      "name": "pdfkit",
+      "version": "0.17.2",
+      "purl": "pkg:npm/pdfkit@0.17.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/pdfkit"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/picocolors@1.1.1?path=node_modules%2Fpicocolors",
+      "name": "picocolors",
+      "version": "1.1.1",
+      "purl": "pkg:npm/picocolors@1.1.1",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/picocolors"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/png-js@1.0.0?path=node_modules%2Fpng-js",
+      "name": "png-js",
+      "version": "1.0.0",
+      "purl": "pkg:npm/png-js@1.0.0",
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/png-js"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "not-declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-commands@1.7.1?path=node_modules%2Fprosemirror-commands",
+      "name": "prosemirror-commands",
+      "version": "1.7.1",
+      "purl": "pkg:npm/prosemirror-commands@1.7.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ad3eea66742dc79734ff2fca958686bed1b8d754bded468bea0769e91219db70cb1da9cc60bc9f1815790ed4a765db6142a97b5be94455ba527f0b4ef13f8bdb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-commands"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-dropcursor@1.8.2?path=node_modules%2Fprosemirror-dropcursor",
+      "name": "prosemirror-dropcursor",
+      "version": "1.8.2",
+      "purl": "pkg:npm/prosemirror-dropcursor@1.8.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "08293a1b2c7df93b76b1b624e4d2b49c1d6e9078b6af269181a755fcbbf236e3b77a76b5a5ac8cdb3e82834bced5e6caf1cc5bce8e3592ed831390318f566e8b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-dropcursor"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-history@1.5.0?path=node_modules%2Fprosemirror-history",
+      "name": "prosemirror-history",
+      "version": "1.5.0",
+      "purl": "pkg:npm/prosemirror-history@1.5.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ce5cd3887d3578a039e5401fd4c123b6cb097879c6c4ed23e0ae03a71fa09e65fd9fe4873650ea236a0ed4abf588f379075766e5fb258c27ea285f6714be8746"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-history"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-keymap@1.2.3?path=node_modules%2Fprosemirror-keymap",
+      "name": "prosemirror-keymap",
+      "version": "1.2.3",
+      "purl": "pkg:npm/prosemirror-keymap@1.2.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e07b9c465a622ddd483d041736a7a8f35046b6463c022e6c98784a5bd8e33ca45cdb0408c64b20ec7975b5323621f4f607f2e05fa6df62f5f1129265eda2982b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-keymap"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-markdown@1.13.2?path=node_modules%2Fprosemirror-markdown",
+      "name": "prosemirror-markdown",
+      "version": "1.13.2",
+      "purl": "pkg:npm/prosemirror-markdown@1.13.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "14f0fdac73dd03d7eaccd9882038619d843a5a03684965fd4ad519f0b10a6a969753d8ba5e0ca46872a1a7a5ccc9794e59eb666858060d2fe7bbfc3dfef51ce6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-markdown"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model",
+      "name": "prosemirror-model",
+      "version": "1.25.4",
+      "purl": "pkg:npm/prosemirror-model@1.25.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3c833b138dcf07129c7bc39079ecc0b3d8f84cffb9c83a5955bbaeaddd61e69854c44288bbe1b66be114673202e674b598992d0c95b36ea4b6de7d6db007f940"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-model"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+      "name": "prosemirror-state",
+      "version": "1.4.4",
+      "purl": "pkg:npm/prosemirror-state@1.4.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ea38981c7d822066c27e7c5d1db5d9d7683248563f7f3fee959137df71ba6cfa8867817e4d7a3d89f891f3a9c01e95a77e836339bde8e444a2ec9f14cf58d71f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-state"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform",
+      "name": "prosemirror-transform",
+      "version": "1.10.5",
+      "purl": "pkg:npm/prosemirror-transform@1.10.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "44f0d00b120384805bd68dfac71c2c69e02f8af3bc54b25c801b7398ec10eb86ccb6c545879492b89e9d592c4ed54b074e24d73c28109b73c326dee9e8838b6f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-transform"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-utils@1.2.2?path=node_modules%2Fprosemirror-utils",
+      "name": "prosemirror-utils",
+      "version": "1.2.2",
+      "purl": "pkg:npm/prosemirror-utils@1.2.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "edad8c3dff7da025bcff9f3bad0608d7fb275fbd416a7e34f9aa6bd612e463c4e653d61777b25e47a42c9a4b5c4e2b095113b75918f12226b895332c6206553b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-utils"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-view@1.44.0?path=node_modules%2Fprosemirror-view",
+      "name": "prosemirror-view",
+      "version": "1.44.0",
+      "purl": "pkg:npm/prosemirror-view@1.44.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "19aefcf3d0b40d8235008d33ce05c13551253d12e1e81dbe2bced72e3cdaf74066ff4d97c8419752bd209e56be39e7efee4aefa37548503c0cf981ca53dc46c6"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-view"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/prosemirror-model@1.25.13?path=node_modules%2Fprosemirror-view%2Fnode_modules%2Fprosemirror-model",
+      "name": "prosemirror-model",
+      "version": "1.25.13",
+      "purl": "pkg:npm/prosemirror-model@1.25.13",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3250cc5868d85da60e78288ed7b8dcc9b9ed08eccf9cdfbded4d3cd3d91ed90b203edc56de7e7fb03e992b224e35480cc3588ff77a216538de2a39d127b2fa91"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/prosemirror-view/node_modules/prosemirror-model"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/punycode.js@2.3.1?path=node_modules%2Fpunycode.js",
+      "name": "punycode.js",
+      "version": "2.3.1",
+      "purl": "pkg:npm/punycode.js@2.3.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "bb11481d4d189476210d0b55e11f49e9ae7648bc76f010a34fee227a1ec819b83054958efa49b8df5738c9195111402c026b7fb8c8d05324073443dfd0cdfd08"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/punycode.js"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react@18.3.1?path=node_modules%2Freact",
+      "name": "react",
+      "version": "18.3.1",
+      "purl": "pkg:npm/react@18.3.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/react"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-uid@2.4.0?path=node_modules%2Freact-uid",
+      "name": "react-uid",
+      "version": "2.4.0",
+      "purl": "pkg:npm/react-uid@2.4.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/react-uid"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/require-from-string@2.0.2?path=node_modules%2Frequire-from-string",
+      "name": "require-from-string",
+      "version": "2.0.2",
+      "purl": "pkg:npm/require-from-string@2.0.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5dfd2759ee91b1ece214cbbe029f5b8a251b9a996ae92f7fa7eef0ed85cffc904786b5030d48706bebc0372b9bbaa7d9593bde53ffc36151ac0c6ed128bfef13"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/require-from-string"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/restructure@3.0.2?path=node_modules%2Frestructure",
+      "name": "restructure",
+      "version": "3.0.2",
+      "purl": "pkg:npm/restructure@3.0.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/restructure"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rope-sequence@1.3.4?path=node_modules%2Frope-sequence",
+      "name": "rope-sequence",
+      "version": "1.3.4",
+      "purl": "pkg:npm/rope-sequence@1.3.4",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "513e440ded9cbb613fe8ee22814af93d216cdb79efbee9227161f1e869ce3e51c08a261bccdb824500ae89474725072a29a94b2a5ad82678d8d32486b173505d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/rope-sequence"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/safer-buffer@2.1.2?path=node_modules%2Fsafer-buffer",
+      "name": "safer-buffer",
+      "version": "2.1.2",
+      "purl": "pkg:npm/safer-buffer@2.1.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/safer-buffer"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/scheduler@0.23.2?path=node_modules%2Fscheduler",
+      "name": "scheduler",
+      "version": "0.23.2",
+      "purl": "pkg:npm/scheduler@0.23.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "50e4a1b0fc33ecdacc52a851eadd215a315dbaf3b36edbfbb680c7d7f848adf44d2030679c159dd02c094c6bd3a67815966c0609d3fdfd997fb55ac3a9cb98cd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/scheduler"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/tiny-inflate@1.0.3?path=node_modules%2Ftiny-inflate",
+      "name": "tiny-inflate",
+      "version": "1.0.3",
+      "purl": "pkg:npm/tiny-inflate@1.0.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/tiny-inflate"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/tslib@2.8.1?path=node_modules%2Ftslib",
+      "name": "tslib",
+      "version": "2.8.1",
+      "purl": "pkg:npm/tslib@2.8.1",
+      "licenses": [
+        {
+          "expression": "0BSD"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/tslib"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript",
+      "name": "typescript",
+      "version": "5.9.3",
+      "purl": "pkg:npm/typescript@5.9.3",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/typescript"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/uc.micro@2.1.0?path=node_modules%2Fuc.micro",
+      "name": "uc.micro",
+      "version": "2.1.0",
+      "purl": "pkg:npm/uc.micro@2.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0110c99a986676f524e86970ef2f434366c590a047c101cb8b696c687e8f3e6cff29af6c14e06c065ba8ce10e5b569a7bfdbbf705e91b7cef39d14cf57eca9fc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/uc.micro"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/undici@7.30.2?path=node_modules%2Fundici",
+      "name": "undici",
+      "version": "7.30.2",
+      "purl": "pkg:npm/undici@7.30.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "98bc8f4271f053168cfeb89d7a82bff8a2fc0da0092d197868109f997e38e1a0922e721aa26a8f2ed3517b68dd09872c939c19cd7ac32100bc65e60d44063220"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/undici"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/unicode-properties@1.4.1?path=node_modules%2Funicode-properties",
+      "name": "unicode-properties",
+      "version": "1.4.1",
+      "purl": "pkg:npm/unicode-properties@1.4.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/unicode-properties"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/unicode-trie@2.0.0?path=node_modules%2Funicode-trie",
+      "name": "unicode-trie",
+      "version": "2.0.0",
+      "purl": "pkg:npm/unicode-trie@2.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/unicode-trie"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "absent-in-lockfile"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/uuid@11.1.1?path=node_modules%2Fuuid",
+      "name": "uuid",
+      "version": "11.1.1",
+      "purl": "pkg:npm/uuid@11.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "bc8631ac1082fcdfcaf89b37a9237cf20a3b9087cd3ecb2bfe11c27ac28240d0239a0bd84b6a2aafaf6422e7c41be3b8f8f7decce1f811b21e1c27c5a2ff1981"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/uuid"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/w3c-keyname@2.2.8?path=node_modules%2Fw3c-keyname",
+      "name": "w3c-keyname",
+      "version": "2.2.8",
+      "purl": "pkg:npm/w3c-keyname@2.2.8",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "769a2306136c08d37b4fcd939bb936e80e86f4c2f7364843b27c3d9ff7a8c52465541078084b4843f29308b2361707f76ad6925d1858164422dd29671703ef3d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/w3c-keyname"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/whatwg-encoding@3.1.1?path=node_modules%2Fwhatwg-encoding",
+      "name": "whatwg-encoding",
+      "version": "3.1.1",
+      "purl": "pkg:npm/whatwg-encoding@3.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "eaa37884974cc1f601b44dd80534c78687ae52b0c13d999b41ac5602a4802d5fcc7849d1e73d7177c50ab9dd910241683e4981fa1962d536529f28bce31cf5bd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/whatwg-encoding"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/whatwg-mimetype@4.0.0?path=node_modules%2Fwhatwg-mimetype",
+      "name": "whatwg-mimetype",
+      "version": "4.0.0",
+      "purl": "pkg:npm/whatwg-mimetype@4.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "41a2b187478d222da613da76bc47737da80e28709c8f5a49e7a1041c640e571a7cafdfe2b332d4515eeff3dc7d3b5a7f4fe3654cce56ee35baf9ccf816ad5856"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/whatwg-mimetype"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/yaml@2.9.1?path=node_modules%2Fyaml",
+      "name": "yaml",
+      "version": "2.9.1",
+      "purl": "pkg:npm/yaml@2.9.1",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dcdc4df3eefc39dcdb4fb0bf5a31acc9f3c0b4968ddc5343b16c6fed8ee6703b13fe83a6816f01a72410145067bd91378fd63649dcf550b14b7b32fb11bdb217"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/yaml"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:npm/%40atlaskit/adf-schema-generator@4.0.4?path=node_modules%2F%40atlaskit%2Fadf-schema-generator",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/editor-prosemirror@9.0.1?path=node_modules%2F%40atlaskit%2Fadf-schema-generator%2Fnode_modules%2F%40atlaskit%2Feditor-prosemirror",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/lodash@4.18.1?path=node_modules%2Flodash"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/adf-schema@56.7.3?path=node_modules%2F%40atlaskit%2Fadf-schema",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/adf-schema-generator@4.0.4?path=node_modules%2F%40atlaskit%2Fadf-schema-generator",
+        "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+        "pkg:npm/%40atlaskit/editor-prosemirror@8.0.3?path=node_modules%2F%40atlaskit%2Feditor-prosemirror",
+        "pkg:npm/%40atlaskit/tmp-editor-statsig@147.1.0?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/css-color-names@0.0.4?path=node_modules%2Fcss-color-names",
+        "pkg:npm/linkify-it@5.0.2?path=node_modules%2Flinkify-it",
+        "pkg:npm/memoize-one@6.0.0?path=node_modules%2Fmemoize-one"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/atlassian-context@1.2.0?path=node_modules%2F%40atlaskit%2Fatlassian-context",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Freact-compiler-gating%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/browser-apis@1.2.0?path=node_modules%2F%40atlaskit%2Fbrowser-apis",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/ds-lib@2.7.0?path=node_modules%2F%40atlaskit%2Fds-lib",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/platform-feature-flags@0.3.0?path=node_modules%2F%40atlaskit%2Fplatform-feature-flags",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/bind-event-listener@3.0.0?path=node_modules%2Fbind-event-listener",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact",
+        "pkg:npm/react-uid@2.4.0?path=node_modules%2Freact-uid"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/editor-prosemirror@8.0.3?path=node_modules%2F%40atlaskit%2Feditor-prosemirror",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/prosemirror-commands@1.7.1?path=node_modules%2Fprosemirror-commands",
+        "pkg:npm/prosemirror-dropcursor@1.8.2?path=node_modules%2Fprosemirror-dropcursor",
+        "pkg:npm/prosemirror-history@1.5.0?path=node_modules%2Fprosemirror-history",
+        "pkg:npm/prosemirror-keymap@1.2.3?path=node_modules%2Fprosemirror-keymap",
+        "pkg:npm/prosemirror-markdown@1.13.2?path=node_modules%2Fprosemirror-markdown",
+        "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model",
+        "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+        "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform",
+        "pkg:npm/prosemirror-utils@1.2.2?path=node_modules%2Fprosemirror-utils",
+        "pkg:npm/prosemirror-view@1.44.0?path=node_modules%2Fprosemirror-view"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/editor-prosemirror@9.0.1?path=node_modules%2F%40atlaskit%2Fadf-schema-generator%2Fnode_modules%2F%40atlaskit%2Feditor-prosemirror",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/prosemirror-commands@1.7.1?path=node_modules%2Fprosemirror-commands",
+        "pkg:npm/prosemirror-dropcursor@1.8.2?path=node_modules%2Fprosemirror-dropcursor",
+        "pkg:npm/prosemirror-history@1.5.0?path=node_modules%2Fprosemirror-history",
+        "pkg:npm/prosemirror-keymap@1.2.3?path=node_modules%2Fprosemirror-keymap",
+        "pkg:npm/prosemirror-markdown@1.13.2?path=node_modules%2Fprosemirror-markdown",
+        "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model",
+        "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+        "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform",
+        "pkg:npm/prosemirror-utils@1.2.2?path=node_modules%2Fprosemirror-utils",
+        "pkg:npm/prosemirror-view@1.44.0?path=node_modules%2Fprosemirror-view"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/feature-gate-js-client@6.0.2?path=node_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/atlassian-context@1.2.0?path=node_modules%2F%40atlaskit%2Fatlassian-context",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/%40statsig/client-core@3.30.2?path=node_modules%2F%40statsig%2Fclient-core",
+        "pkg:npm/%40statsig/js-client@3.30.2?path=node_modules%2F%40statsig%2Fjs-client",
+        "pkg:npm/eventemitter3@4.0.7?path=node_modules%2Feventemitter3"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+        "pkg:npm/%40atlaskit/flag-client@1.2.2?path=node_modules%2F%40atlaskit%2Fflag-client",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/%40statsig/client-core@3.30.2?path=node_modules%2F%40statsig%2Fclient-core",
+        "pkg:npm/%40statsig/js-client@3.30.2?path=node_modules%2F%40statsig%2Fjs-client",
+        "pkg:npm/eventemitter3@4.0.7?path=node_modules%2Feventemitter3"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Freact-compiler-gating%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/flag-client@1.2.2?path=node_modules%2F%40atlaskit%2Fflag-client",
+        "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Freact-compiler-gating%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/%40statsig/client-core@3.30.2?path=node_modules%2F%40statsig%2Fclient-core",
+        "pkg:npm/%40statsig/js-client@3.30.2?path=node_modules%2F%40statsig%2Fjs-client",
+        "pkg:npm/eventemitter3@4.0.7?path=node_modules%2Feventemitter3"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/flag-client@1.2.2?path=node_modules%2F%40atlaskit%2Fflag-client",
+        "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/%40statsig/client-core@3.30.2?path=node_modules%2F%40statsig%2Fclient-core",
+        "pkg:npm/%40statsig/js-client@3.30.2?path=node_modules%2F%40statsig%2Fjs-client",
+        "pkg:npm/eventemitter3@4.0.7?path=node_modules%2Feventemitter3"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/flag-client@1.2.2?path=node_modules%2F%40atlaskit%2Fflag-client",
+        "pkg:npm/%40atlaskit/atlassian-context@2.0.0?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fatlassian-context",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/%40statsig/client-core@3.30.2?path=node_modules%2F%40statsig%2Fclient-core",
+        "pkg:npm/%40statsig/js-client@3.30.2?path=node_modules%2F%40statsig%2Fjs-client",
+        "pkg:npm/eventemitter3@4.0.7?path=node_modules%2Feventemitter3"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/flag-client@1.2.2?path=node_modules%2F%40atlaskit%2Fflag-client",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/hash-wasm@4.13.0?path=node_modules%2Fhash-wasm"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/interaction-context@4.2.0?path=node_modules%2F%40atlaskit%2Finteraction-context",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/platform-feature-flags@0.3.0?path=node_modules%2F%40atlaskit%2Fplatform-feature-flags",
+      "dependsOn": [
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Fadf-schema%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/react-compiler-gating@0.2.7?path=node_modules%2F%40atlaskit%2Freact-compiler-gating",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/feature-gate-js-client@8.0.2?path=node_modules%2F%40atlaskit%2Freact-compiler-gating%2Fnode_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/react-ufo@7.13.0?path=node_modules%2F%40atlaskit%2Freact-ufo",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/atlassian-context@1.2.0?path=node_modules%2F%40atlaskit%2Fatlassian-context",
+        "pkg:npm/%40atlaskit/browser-apis@1.2.0?path=node_modules%2F%40atlaskit%2Fbrowser-apis",
+        "pkg:npm/%40atlaskit/feature-gate-js-client@6.0.2?path=node_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+        "pkg:npm/%40atlaskit/interaction-context@4.2.0?path=node_modules%2F%40atlaskit%2Finteraction-context",
+        "pkg:npm/%40atlaskit/react-compiler-gating@0.2.7?path=node_modules%2F%40atlaskit%2Freact-compiler-gating",
+        "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Freact-ufo%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/%40opentelemetry/api@1.10.0?path=node_modules%2F%40opentelemetry%2Fapi",
+        "pkg:npm/bind-event-listener@3.0.0?path=node_modules%2Fbind-event-listener",
+        "pkg:npm/bowser-ultralight@1.0.6?path=node_modules%2Fbowser-ultralight",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact",
+        "pkg:npm/scheduler@0.23.2?path=node_modules%2Fscheduler",
+        "pkg:npm/uuid@11.1.1?path=node_modules%2Fuuid"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/tmp-editor-statsig@147.1.0?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/feature-gate-js-client@6.0.2?path=node_modules%2F%40atlaskit%2Ffeature-gate-js-client",
+        "pkg:npm/%40atlaskit/react-ufo@7.13.0?path=node_modules%2F%40atlaskit%2Freact-ufo",
+        "pkg:npm/%40atlaskit/platform-feature-flags@2.2.2?path=node_modules%2F%40atlaskit%2Ftmp-editor-statsig%2Fnode_modules%2F%40atlaskit%2Fplatform-feature-flags",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40atlaskit/tokens@1.61.0?path=node_modules%2F%40atlaskit%2Ftokens",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/ds-lib@2.7.0?path=node_modules%2F%40atlaskit%2Fds-lib",
+        "pkg:npm/%40atlaskit/platform-feature-flags@0.3.0?path=node_modules%2F%40atlaskit%2Fplatform-feature-flags",
+        "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+        "pkg:npm/%40babel/traverse@7.28.6?path=node_modules%2F%40babel%2Ftraverse",
+        "pkg:npm/%40babel/types@7.28.6?path=node_modules%2F%40babel%2Ftypes",
+        "pkg:npm/bind-event-listener@3.0.0?path=node_modules%2Fbind-event-listener",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40babel/code-frame@7.28.6?path=node_modules%2F%40babel%2Fcode-frame",
+      "dependsOn": [
+        "pkg:npm/%40babel/helper-validator-identifier@7.28.5?path=node_modules%2F%40babel%2Fhelper-validator-identifier",
+        "pkg:npm/js-tokens@4.0.0?path=node_modules%2Fjs-tokens",
+        "pkg:npm/picocolors@1.1.1?path=node_modules%2Fpicocolors"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40babel/generator@7.28.6?path=node_modules%2F%40babel%2Fgenerator",
+      "dependsOn": [
+        "pkg:npm/%40babel/parser@7.28.6?path=node_modules%2F%40babel%2Fparser",
+        "pkg:npm/%40babel/types@7.28.6?path=node_modules%2F%40babel%2Ftypes",
+        "pkg:npm/%40jridgewell/gen-mapping@0.3.13?path=node_modules%2F%40jridgewell%2Fgen-mapping",
+        "pkg:npm/%40jridgewell/trace-mapping@0.3.31?path=node_modules%2F%40jridgewell%2Ftrace-mapping",
+        "pkg:npm/jsesc@3.1.0?path=node_modules%2Fjsesc"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40babel/helper-globals@7.28.0?path=node_modules%2F%40babel%2Fhelper-globals",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40babel/helper-string-parser@7.27.1?path=node_modules%2F%40babel%2Fhelper-string-parser",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40babel/helper-validator-identifier@7.28.5?path=node_modules%2F%40babel%2Fhelper-validator-identifier",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40babel/parser@7.28.6?path=node_modules%2F%40babel%2Fparser",
+      "dependsOn": [
+        "pkg:npm/%40babel/types@7.28.6?path=node_modules%2F%40babel%2Ftypes"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40babel/runtime@7.28.6?path=node_modules%2F%40babel%2Fruntime",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40babel/template@7.28.6?path=node_modules%2F%40babel%2Ftemplate",
+      "dependsOn": [
+        "pkg:npm/%40babel/code-frame@7.28.6?path=node_modules%2F%40babel%2Fcode-frame",
+        "pkg:npm/%40babel/parser@7.28.6?path=node_modules%2F%40babel%2Fparser",
+        "pkg:npm/%40babel/types@7.28.6?path=node_modules%2F%40babel%2Ftypes"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40babel/traverse@7.28.6?path=node_modules%2F%40babel%2Ftraverse",
+      "dependsOn": [
+        "pkg:npm/%40babel/code-frame@7.28.6?path=node_modules%2F%40babel%2Fcode-frame",
+        "pkg:npm/%40babel/generator@7.28.6?path=node_modules%2F%40babel%2Fgenerator",
+        "pkg:npm/%40babel/helper-globals@7.28.0?path=node_modules%2F%40babel%2Fhelper-globals",
+        "pkg:npm/%40babel/parser@7.28.6?path=node_modules%2F%40babel%2Fparser",
+        "pkg:npm/%40babel/template@7.28.6?path=node_modules%2F%40babel%2Ftemplate",
+        "pkg:npm/%40babel/types@7.28.6?path=node_modules%2F%40babel%2Ftypes",
+        "pkg:npm/debug@4.4.3?path=node_modules%2Fdebug"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40babel/types@7.28.6?path=node_modules%2F%40babel%2Ftypes",
+      "dependsOn": [
+        "pkg:npm/%40babel/helper-string-parser@7.27.1?path=node_modules%2F%40babel%2Fhelper-string-parser",
+        "pkg:npm/%40babel/helper-validator-identifier@7.28.5?path=node_modules%2F%40babel%2Fhelper-validator-identifier"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/api@8.5.1?path=node_modules%2F%40forge%2Fapi",
+      "dependsOn": [
+        "pkg:npm/%40forge/auth@1.0.0?path=node_modules%2F%40forge%2Fauth",
+        "pkg:npm/%40forge/egress@3.0.1?path=node_modules%2F%40forge%2Fegress",
+        "pkg:npm/%40forge/i18n@1.0.2?path=node_modules%2F%40forge%2Fi18n",
+        "pkg:npm/%40forge/manifest@13.9.1?path=node_modules%2F%40forge%2Fmanifest",
+        "pkg:npm/%40forge/util@4.1.0?path=node_modules%2F%40forge%2Futil",
+        "pkg:npm/headers-utils@3.0.2?path=node_modules%2Fheaders-utils",
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/auth@1.0.0?path=node_modules%2F%40forge%2Fauth",
+      "dependsOn": [
+        "pkg:npm/tslib@2.8.1?path=node_modules%2Ftslib",
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/bridge@7.4.0?path=node_modules%2F%40forge%2Fbridge",
+      "dependsOn": [
+        "pkg:npm/%40atlaskit/adf-schema@56.7.3?path=node_modules%2F%40atlaskit%2Fadf-schema",
+        "pkg:npm/%40atlaskit/tokens@1.61.0?path=node_modules%2F%40atlaskit%2Ftokens",
+        "pkg:npm/%40forge/egress@3.0.1?path=node_modules%2F%40forge%2Fegress",
+        "pkg:npm/%40forge/i18n@1.0.2?path=node_modules%2F%40forge%2Fi18n",
+        "pkg:npm/%40forge/manifest@13.9.1?path=node_modules%2F%40forge%2Fmanifest",
+        "pkg:npm/%40forge/resolver@2.0.2?path=node_modules%2F%40forge%2Fresolver",
+        "pkg:npm/%40types/history@4.7.11?path=node_modules%2F%40types%2Fhistory",
+        "pkg:npm/%40types/iframe-resizer@3.5.13?path=node_modules%2F%40types%2Fiframe-resizer",
+        "pkg:npm/iframe-resizer@4.4.5?path=node_modules%2Fiframe-resizer",
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/egress@3.0.1?path=node_modules%2F%40forge%2Fegress",
+      "dependsOn": [
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/events@3.0.11?path=node_modules%2F%40forge%2Fevents",
+      "dependsOn": [
+        "pkg:npm/%40forge/api@8.5.1?path=node_modules%2F%40forge%2Fapi",
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/i18n@1.0.2?path=node_modules%2F%40forge%2Fi18n",
+      "dependsOn": [
+        "pkg:npm/lodash@4.18.1?path=node_modules%2Flodash",
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/kvs@2.1.3?path=node_modules%2F%40forge%2Fkvs",
+      "dependsOn": [
+        "pkg:npm/%40forge/api@8.5.1?path=node_modules%2F%40forge%2Fapi",
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/manifest@13.9.1?path=node_modules%2F%40forge%2Fmanifest",
+      "dependsOn": [
+        "pkg:npm/%40forge/i18n@1.0.2?path=node_modules%2F%40forge%2Fi18n",
+        "pkg:npm/%40sentry/node@7.106.0?path=node_modules%2F%40sentry%2Fnode",
+        "pkg:npm/ajv@8.18.0?path=node_modules%2Fajv",
+        "pkg:npm/ajv-formats@2.1.1?path=node_modules%2Fajv-formats",
+        "pkg:npm/cheerio@1.2.0?path=node_modules%2Fcheerio",
+        "pkg:npm/glob@14.0.7?path=node_modules%2Fglob",
+        "pkg:npm/lodash@4.18.1?path=node_modules%2Flodash",
+        "pkg:npm/mime-types@2.1.35?path=node_modules%2Fmime-types",
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript",
+        "pkg:npm/yaml@2.9.1?path=node_modules%2Fyaml"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/resolver@2.0.2?path=node_modules%2F%40forge%2Fresolver",
+      "dependsOn": [
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40forge/util@4.1.0?path=node_modules%2F%40forge%2Futil",
+      "dependsOn": [
+        "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40jridgewell/gen-mapping@0.3.13?path=node_modules%2F%40jridgewell%2Fgen-mapping",
+      "dependsOn": [
+        "pkg:npm/%40jridgewell/sourcemap-codec@1.5.5?path=node_modules%2F%40jridgewell%2Fsourcemap-codec",
+        "pkg:npm/%40jridgewell/trace-mapping@0.3.31?path=node_modules%2F%40jridgewell%2Ftrace-mapping"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40jridgewell/resolve-uri@3.1.2?path=node_modules%2F%40jridgewell%2Fresolve-uri",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40jridgewell/sourcemap-codec@1.5.5?path=node_modules%2F%40jridgewell%2Fsourcemap-codec",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40jridgewell/trace-mapping@0.3.31?path=node_modules%2F%40jridgewell%2Ftrace-mapping",
+      "dependsOn": [
+        "pkg:npm/%40jridgewell/resolve-uri@3.1.2?path=node_modules%2F%40jridgewell%2Fresolve-uri",
+        "pkg:npm/%40jridgewell/sourcemap-codec@1.5.5?path=node_modules%2F%40jridgewell%2Fsourcemap-codec"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40opentelemetry/api@1.10.0?path=node_modules%2F%40opentelemetry%2Fapi",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40sentry-internal/tracing@7.106.0?path=node_modules%2F%40sentry-internal%2Ftracing",
+      "dependsOn": [
+        "pkg:npm/%40sentry/core@7.106.0?path=node_modules%2F%40sentry%2Fcore",
+        "pkg:npm/%40sentry/types@7.106.0?path=node_modules%2F%40sentry%2Ftypes",
+        "pkg:npm/%40sentry/utils@7.106.0?path=node_modules%2F%40sentry%2Futils"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40sentry/core@7.106.0?path=node_modules%2F%40sentry%2Fcore",
+      "dependsOn": [
+        "pkg:npm/%40sentry/types@7.106.0?path=node_modules%2F%40sentry%2Ftypes",
+        "pkg:npm/%40sentry/utils@7.106.0?path=node_modules%2F%40sentry%2Futils"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40sentry/node@7.106.0?path=node_modules%2F%40sentry%2Fnode",
+      "dependsOn": [
+        "pkg:npm/%40sentry-internal/tracing@7.106.0?path=node_modules%2F%40sentry-internal%2Ftracing",
+        "pkg:npm/%40sentry/core@7.106.0?path=node_modules%2F%40sentry%2Fcore",
+        "pkg:npm/%40sentry/types@7.106.0?path=node_modules%2F%40sentry%2Ftypes",
+        "pkg:npm/%40sentry/utils@7.106.0?path=node_modules%2F%40sentry%2Futils"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40sentry/types@7.106.0?path=node_modules%2F%40sentry%2Ftypes",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40sentry/utils@7.106.0?path=node_modules%2F%40sentry%2Futils",
+      "dependsOn": [
+        "pkg:npm/%40sentry/types@7.106.0?path=node_modules%2F%40sentry%2Ftypes"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40statsig/client-core@3.30.2?path=node_modules%2F%40statsig%2Fclient-core",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40statsig/js-client@3.30.2?path=node_modules%2F%40statsig%2Fjs-client",
+      "dependsOn": [
+        "pkg:npm/%40statsig/client-core@3.30.2?path=node_modules%2F%40statsig%2Fclient-core"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40swc/helpers@0.5.18?path=node_modules%2F%40swc%2Fhelpers",
+      "dependsOn": [
+        "pkg:npm/tslib@2.8.1?path=node_modules%2Ftslib"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40types/history@4.7.11?path=node_modules%2F%40types%2Fhistory",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40types/iframe-resizer@3.5.13?path=node_modules%2F%40types%2Fiframe-resizer",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40types/linkify-it@5.0.0?path=node_modules%2F%40types%2Flinkify-it",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40types/markdown-it@14.2.0?path=node_modules%2F%40types%2Fmarkdown-it",
+      "dependsOn": [
+        "pkg:npm/%40types/linkify-it@5.0.0?path=node_modules%2F%40types%2Flinkify-it",
+        "pkg:npm/%40types/mdurl@2.0.0?path=node_modules%2F%40types%2Fmdurl"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40types/mdurl@2.0.0?path=node_modules%2F%40types%2Fmdurl",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40types/prop-types@15.7.15?path=node_modules%2F%40types%2Fprop-types",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40types/react@18.3.27?path=node_modules%2F%40types%2Freact",
+      "dependsOn": [
+        "pkg:npm/%40types/prop-types@15.7.15?path=node_modules%2F%40types%2Fprop-types",
+        "pkg:npm/csstype@3.2.3?path=node_modules%2Fcsstype"
+      ]
+    },
+    {
+      "ref": "pkg:npm/ajv-formats@2.1.1?path=node_modules%2Fajv-formats",
+      "dependsOn": [
+        "pkg:npm/ajv@8.18.0?path=node_modules%2Fajv"
+      ]
+    },
+    {
+      "ref": "pkg:npm/ajv@8.18.0?path=node_modules%2Fajv",
+      "dependsOn": [
+        "pkg:npm/fast-deep-equal@3.1.3?path=node_modules%2Ffast-deep-equal",
+        "pkg:npm/fast-uri@3.1.9?path=node_modules%2Ffast-uri",
+        "pkg:npm/json-schema-traverse@1.0.0?path=node_modules%2Fjson-schema-traverse",
+        "pkg:npm/require-from-string@2.0.2?path=node_modules%2Frequire-from-string"
+      ]
+    },
+    {
+      "ref": "pkg:npm/argparse@2.0.1?path=node_modules%2Fargparse",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/balanced-match@4.0.4?path=node_modules%2Fbalanced-match",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/base64-js@0.0.8?path=node_modules%2Flinebreak%2Fnode_modules%2Fbase64-js",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/base64-js@1.5.1?path=node_modules%2Fbase64-js",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/bind-event-listener@3.0.0?path=node_modules%2Fbind-event-listener",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/bowser-ultralight@1.0.6?path=node_modules%2Fbowser-ultralight",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/brace-expansion@5.1.2?path=node_modules%2Fbrace-expansion",
+      "dependsOn": [
+        "pkg:npm/balanced-match@4.0.4?path=node_modules%2Fbalanced-match"
+      ]
+    },
+    {
+      "ref": "pkg:npm/brotli@1.3.3?path=node_modules%2Fbrotli",
+      "dependsOn": [
+        "pkg:npm/base64-js@1.5.1?path=node_modules%2Fbase64-js"
+      ]
+    },
+    {
+      "ref": "pkg:npm/cheerio-select@2.1.0?path=node_modules%2Fcheerio-select",
+      "dependsOn": [
+        "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase",
+        "pkg:npm/css-select@5.2.2?path=node_modules%2Fcss-select",
+        "pkg:npm/css-what@8.1.0?path=node_modules%2Fcss-what",
+        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
+        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+        "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils"
+      ]
+    },
+    {
+      "ref": "pkg:npm/cheerio@1.2.0?path=node_modules%2Fcheerio",
+      "dependsOn": [
+        "pkg:npm/cheerio-select@2.1.0?path=node_modules%2Fcheerio-select",
+        "pkg:npm/dom-serializer@2.0.0?path=node_modules%2Fdom-serializer",
+        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+        "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
+        "pkg:npm/encoding-sniffer@0.2.1?path=node_modules%2Fencoding-sniffer",
+        "pkg:npm/htmlparser2@10.1.0?path=node_modules%2Fhtmlparser2",
+        "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5",
+        "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
+        "pkg:npm/parse5-parser-stream@7.1.2?path=node_modules%2Fparse5-parser-stream",
+        "pkg:npm/undici@7.30.2?path=node_modules%2Fundici",
+        "pkg:npm/whatwg-mimetype@4.0.0?path=node_modules%2Fwhatwg-mimetype"
+      ]
+    },
+    {
+      "ref": "pkg:npm/clone@2.1.2?path=node_modules%2Fclone",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/crypto-js@4.2.0?path=node_modules%2Fcrypto-js",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/css-color-names@0.0.4?path=node_modules%2Fcss-color-names",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/css-select@5.2.2?path=node_modules%2Fcss-select",
+      "dependsOn": [
+        "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase",
+        "pkg:npm/css-what@8.1.0?path=node_modules%2Fcss-what",
+        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+        "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
+        "pkg:npm/nth-check@2.1.1?path=node_modules%2Fnth-check"
+      ]
+    },
+    {
+      "ref": "pkg:npm/css-what@8.1.0?path=node_modules%2Fcss-what",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/csstype@3.2.3?path=node_modules%2Fcsstype",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/debug@4.4.3?path=node_modules%2Fdebug",
+      "dependsOn": [
+        "pkg:npm/ms@2.1.3?path=node_modules%2Fms"
+      ]
+    },
+    {
+      "ref": "pkg:npm/dfa@1.2.0?path=node_modules%2Fdfa",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/dom-serializer@2.0.0?path=node_modules%2Fdom-serializer",
+      "dependsOn": [
+        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
+        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+        "pkg:npm/entities@4.5.0?path=node_modules%2Fentities"
+      ]
+    },
+    {
+      "ref": "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+      "dependsOn": [
+        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype"
+      ]
+    },
+    {
+      "ref": "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
+      "dependsOn": [
+        "pkg:npm/dom-serializer@2.0.0?path=node_modules%2Fdom-serializer",
+        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
+        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler"
+      ]
+    },
+    {
+      "ref": "pkg:npm/encoding-sniffer@0.2.1?path=node_modules%2Fencoding-sniffer",
+      "dependsOn": [
+        "pkg:npm/iconv-lite@0.6.3?path=node_modules%2Ficonv-lite",
+        "pkg:npm/whatwg-encoding@3.1.1?path=node_modules%2Fwhatwg-encoding"
+      ]
+    },
+    {
+      "ref": "pkg:npm/entities@4.5.0?path=node_modules%2Fentities",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/entities@6.0.1?path=node_modules%2Fparse5%2Fnode_modules%2Fentities",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/entities@7.0.1?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/eventemitter3@4.0.7?path=node_modules%2Feventemitter3",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/fast-deep-equal@3.1.3?path=node_modules%2Ffast-deep-equal",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/fast-uri@3.1.9?path=node_modules%2Ffast-uri",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/fontkit@2.0.4?path=node_modules%2Ffontkit",
+      "dependsOn": [
+        "pkg:npm/%40swc/helpers@0.5.18?path=node_modules%2F%40swc%2Fhelpers",
+        "pkg:npm/brotli@1.3.3?path=node_modules%2Fbrotli",
+        "pkg:npm/clone@2.1.2?path=node_modules%2Fclone",
+        "pkg:npm/dfa@1.2.0?path=node_modules%2Fdfa",
+        "pkg:npm/fast-deep-equal@3.1.3?path=node_modules%2Ffast-deep-equal",
+        "pkg:npm/restructure@3.0.2?path=node_modules%2Frestructure",
+        "pkg:npm/tiny-inflate@1.0.3?path=node_modules%2Ftiny-inflate",
+        "pkg:npm/unicode-properties@1.4.1?path=node_modules%2Funicode-properties",
+        "pkg:npm/unicode-trie@2.0.0?path=node_modules%2Funicode-trie"
+      ]
+    },
+    {
+      "ref": "pkg:npm/glob@14.0.7?path=node_modules%2Fglob",
+      "dependsOn": [
+        "pkg:npm/minimatch@11.0.10?path=node_modules%2Fminimatch",
+        "pkg:npm/minipass@7.1.3?path=node_modules%2Fminipass",
+        "pkg:npm/path-scurry@3.0.3?path=node_modules%2Fpath-scurry"
+      ]
+    },
+    {
+      "ref": "pkg:npm/hash-wasm@4.13.0?path=node_modules%2Fhash-wasm",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/headers-utils@3.0.2?path=node_modules%2Fheaders-utils",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/htmlparser2@10.1.0?path=node_modules%2Fhtmlparser2",
+      "dependsOn": [
+        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
+        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+        "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
+        "pkg:npm/entities@7.0.1?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities"
+      ]
+    },
+    {
+      "ref": "pkg:npm/iconv-lite@0.6.3?path=node_modules%2Ficonv-lite",
+      "dependsOn": [
+        "pkg:npm/safer-buffer@2.1.2?path=node_modules%2Fsafer-buffer"
+      ]
+    },
+    {
+      "ref": "pkg:npm/iframe-resizer@4.4.5?path=node_modules%2Fiframe-resizer",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/jpeg-exif@1.1.4?path=node_modules%2Fjpeg-exif",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/js-tokens@4.0.0?path=node_modules%2Fjs-tokens",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/jsesc@3.1.0?path=node_modules%2Fjsesc",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/json-schema-traverse@1.0.0?path=node_modules%2Fjson-schema-traverse",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/linebreak@1.1.0?path=node_modules%2Flinebreak",
+      "dependsOn": [
+        "pkg:npm/base64-js@0.0.8?path=node_modules%2Flinebreak%2Fnode_modules%2Fbase64-js",
+        "pkg:npm/unicode-trie@2.0.0?path=node_modules%2Funicode-trie"
+      ]
+    },
+    {
+      "ref": "pkg:npm/linkify-it@5.0.2?path=node_modules%2Flinkify-it",
+      "dependsOn": [
+        "pkg:npm/uc.micro@2.1.0?path=node_modules%2Fuc.micro"
+      ]
+    },
+    {
+      "ref": "pkg:npm/lodash@4.18.1?path=node_modules%2Flodash",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/loose-envify@1.4.0?path=node_modules%2Floose-envify",
+      "dependsOn": [
+        "pkg:npm/js-tokens@4.0.0?path=node_modules%2Fjs-tokens"
+      ]
+    },
+    {
+      "ref": "pkg:npm/lru-cache@11.5.4?path=node_modules%2Flru-cache",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/markdown-it@14.3.3?path=node_modules%2Fmarkdown-it",
+      "dependsOn": [
+        "pkg:npm/argparse@2.0.1?path=node_modules%2Fargparse",
+        "pkg:npm/entities@4.5.0?path=node_modules%2Fentities",
+        "pkg:npm/linkify-it@5.0.2?path=node_modules%2Flinkify-it",
+        "pkg:npm/mdurl@2.1.0?path=node_modules%2Fmdurl",
+        "pkg:npm/punycode.js@2.3.1?path=node_modules%2Fpunycode.js",
+        "pkg:npm/uc.micro@2.1.0?path=node_modules%2Fuc.micro"
+      ]
+    },
+    {
+      "ref": "pkg:npm/mdurl@2.1.0?path=node_modules%2Fmdurl",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/memoize-one@6.0.0?path=node_modules%2Fmemoize-one",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/mime-db@1.52.0?path=node_modules%2Fmime-db",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/mime-types@2.1.35?path=node_modules%2Fmime-types",
+      "dependsOn": [
+        "pkg:npm/mime-db@1.52.0?path=node_modules%2Fmime-db"
+      ]
+    },
+    {
+      "ref": "pkg:npm/minimatch@11.0.10?path=node_modules%2Fminimatch",
+      "dependsOn": [
+        "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
+        "pkg:npm/brace-expansion@5.1.2?path=node_modules%2Fbrace-expansion"
+      ]
+    },
+    {
+      "ref": "pkg:npm/minipass@7.1.3?path=node_modules%2Fminipass",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/ms@2.1.3?path=node_modules%2Fms",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/nth-check@2.1.1?path=node_modules%2Fnth-check",
+      "dependsOn": [
+        "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase"
+      ]
+    },
+    {
+      "ref": "pkg:npm/orderedmap@2.1.1?path=node_modules%2Forderedmap",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/pako@0.2.9?path=node_modules%2Fpako",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
+      "dependsOn": [
+        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+        "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5"
+      ]
+    },
+    {
+      "ref": "pkg:npm/parse5-parser-stream@7.1.2?path=node_modules%2Fparse5-parser-stream",
+      "dependsOn": [
+        "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5"
+      ]
+    },
+    {
+      "ref": "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5",
+      "dependsOn": [
+        "pkg:npm/entities@6.0.1?path=node_modules%2Fparse5%2Fnode_modules%2Fentities"
+      ]
+    },
+    {
+      "ref": "pkg:npm/path-scurry@3.0.3?path=node_modules%2Fpath-scurry",
+      "dependsOn": [
+        "pkg:npm/lru-cache@11.5.4?path=node_modules%2Flru-cache",
+        "pkg:npm/minipass@7.1.3?path=node_modules%2Fminipass"
+      ]
+    },
+    {
+      "ref": "pkg:npm/pdfkit@0.17.2?path=node_modules%2Fpdfkit",
+      "dependsOn": [
+        "pkg:npm/crypto-js@4.2.0?path=node_modules%2Fcrypto-js",
+        "pkg:npm/fontkit@2.0.4?path=node_modules%2Ffontkit",
+        "pkg:npm/jpeg-exif@1.1.4?path=node_modules%2Fjpeg-exif",
+        "pkg:npm/linebreak@1.1.0?path=node_modules%2Flinebreak",
+        "pkg:npm/png-js@1.0.0?path=node_modules%2Fpng-js"
+      ]
+    },
+    {
+      "ref": "pkg:npm/picocolors@1.1.1?path=node_modules%2Fpicocolors",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/png-js@1.0.0?path=node_modules%2Fpng-js",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/prosemirror-commands@1.7.1?path=node_modules%2Fprosemirror-commands",
+      "dependsOn": [
+        "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model",
+        "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+        "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-dropcursor@1.8.2?path=node_modules%2Fprosemirror-dropcursor",
+      "dependsOn": [
+        "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+        "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform",
+        "pkg:npm/prosemirror-view@1.44.0?path=node_modules%2Fprosemirror-view"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-history@1.5.0?path=node_modules%2Fprosemirror-history",
+      "dependsOn": [
+        "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+        "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform",
+        "pkg:npm/prosemirror-view@1.44.0?path=node_modules%2Fprosemirror-view",
+        "pkg:npm/rope-sequence@1.3.4?path=node_modules%2Frope-sequence"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-keymap@1.2.3?path=node_modules%2Fprosemirror-keymap",
+      "dependsOn": [
+        "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+        "pkg:npm/w3c-keyname@2.2.8?path=node_modules%2Fw3c-keyname"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-markdown@1.13.2?path=node_modules%2Fprosemirror-markdown",
+      "dependsOn": [
+        "pkg:npm/%40types/markdown-it@14.2.0?path=node_modules%2F%40types%2Fmarkdown-it",
+        "pkg:npm/markdown-it@14.3.3?path=node_modules%2Fmarkdown-it",
+        "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-model@1.25.13?path=node_modules%2Fprosemirror-view%2Fnode_modules%2Fprosemirror-model",
+      "dependsOn": [
+        "pkg:npm/orderedmap@2.1.1?path=node_modules%2Forderedmap"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model",
+      "dependsOn": [
+        "pkg:npm/orderedmap@2.1.1?path=node_modules%2Forderedmap"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+      "dependsOn": [
+        "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model",
+        "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform",
+        "pkg:npm/prosemirror-view@1.44.0?path=node_modules%2Fprosemirror-view"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform",
+      "dependsOn": [
+        "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-utils@1.2.2?path=node_modules%2Fprosemirror-utils",
+      "dependsOn": [
+        "pkg:npm/prosemirror-model@1.25.4?path=node_modules%2Fprosemirror-model",
+        "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state"
+      ]
+    },
+    {
+      "ref": "pkg:npm/prosemirror-view@1.44.0?path=node_modules%2Fprosemirror-view",
+      "dependsOn": [
+        "pkg:npm/prosemirror-state@1.4.4?path=node_modules%2Fprosemirror-state",
+        "pkg:npm/prosemirror-transform@1.10.5?path=node_modules%2Fprosemirror-transform",
+        "pkg:npm/prosemirror-model@1.25.13?path=node_modules%2Fprosemirror-view%2Fnode_modules%2Fprosemirror-model"
+      ]
+    },
+    {
+      "ref": "pkg:npm/punycode.js@2.3.1?path=node_modules%2Fpunycode.js",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/react-uid@2.4.0?path=node_modules%2Freact-uid",
+      "dependsOn": [
+        "pkg:npm/%40types/react@18.3.27?path=node_modules%2F%40types%2Freact",
+        "pkg:npm/react@18.3.1?path=node_modules%2Freact",
+        "pkg:npm/tslib@2.8.1?path=node_modules%2Ftslib"
+      ]
+    },
+    {
+      "ref": "pkg:npm/react@18.3.1?path=node_modules%2Freact",
+      "dependsOn": [
+        "pkg:npm/loose-envify@1.4.0?path=node_modules%2Floose-envify"
+      ]
+    },
+    {
+      "ref": "pkg:npm/require-from-string@2.0.2?path=node_modules%2Frequire-from-string",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/restructure@3.0.2?path=node_modules%2Frestructure",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/rope-sequence@1.3.4?path=node_modules%2Frope-sequence",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/safer-buffer@2.1.2?path=node_modules%2Fsafer-buffer",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/scheduler@0.23.2?path=node_modules%2Fscheduler",
+      "dependsOn": [
+        "pkg:npm/loose-envify@1.4.0?path=node_modules%2Floose-envify"
+      ]
+    },
+    {
+      "ref": "pkg:npm/tiny-inflate@1.0.3?path=node_modules%2Ftiny-inflate",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/tslib@2.8.1?path=node_modules%2Ftslib",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/uc.micro@2.1.0?path=node_modules%2Fuc.micro",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/undici@7.30.2?path=node_modules%2Fundici",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/unicode-properties@1.4.1?path=node_modules%2Funicode-properties",
+      "dependsOn": [
+        "pkg:npm/base64-js@1.5.1?path=node_modules%2Fbase64-js",
+        "pkg:npm/unicode-trie@2.0.0?path=node_modules%2Funicode-trie"
+      ]
+    },
+    {
+      "ref": "pkg:npm/unicode-trie@2.0.0?path=node_modules%2Funicode-trie",
+      "dependsOn": [
+        "pkg:npm/pako@0.2.9?path=node_modules%2Fpako",
+        "pkg:npm/tiny-inflate@1.0.3?path=node_modules%2Ftiny-inflate"
+      ]
+    },
+    {
+      "ref": "pkg:npm/uuid@11.1.1?path=node_modules%2Fuuid",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/w3c-keyname@2.2.8?path=node_modules%2Fw3c-keyname",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/whatwg-encoding@3.1.1?path=node_modules%2Fwhatwg-encoding",
+      "dependsOn": [
+        "pkg:npm/iconv-lite@0.6.3?path=node_modules%2Ficonv-lite"
+      ]
+    },
+    {
+      "ref": "pkg:npm/whatwg-mimetype@4.0.0?path=node_modules%2Fwhatwg-mimetype",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/yaml@2.9.1?path=node_modules%2Fyaml",
+      "dependsOn": []
+    }
+  ]
+}

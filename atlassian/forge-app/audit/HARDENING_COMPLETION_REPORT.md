@@ -339,7 +339,7 @@ The FREEZE_LOCK.json can now be used to:
 ✅ **Non-Gameable**: Every bypass vector requires code changes to the gate itself  
 ✅ **Reproducible**: Same commit always produces same freeze lock hash  
 ✅ **Deterministic**: Locale-stable, no floating-point arithmetic  
-✅ **Tamper-Evident**: Any file change invalidates cryptographic signature  
+✅ **File-hash consistency**: a change to a covered repository file changes the freeze-lock hash (developer-side check; not independently authenticated)  
 ✅ **Auditable**: All hashes, commits, timestamps recorded in JSON  
 ✅ **Verifiable**: Third parties can recompute and verify independently  
 

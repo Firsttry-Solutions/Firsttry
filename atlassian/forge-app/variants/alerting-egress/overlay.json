@@ -1,0 +1,27 @@
+{
+  "schema": "firsttry.variant_overlay/1",
+  "variant": "alerting-egress",
+  "wires": [
+    "deps.alerting.delivery",
+    "pump alerting.delivery"
+  ],
+  "shims": [
+    {
+      "from": "variants/alerting-egress/overlay/deps.overlay.ts",
+      "to": "src/infra/enterprise/deps.ts",
+      "keepOriginalAs": "src/infra/enterprise/deps.base.ts"
+    }
+  ],
+  "patches": [
+    {
+      "file": "src/enterprise/scheduled.ts",
+      "find": "import { forgeAlertSecretPort } from '../infra/enterprise/alertSecrets';",
+      "replace": "import { forgeAlertSecretPort } from '../infra/enterprise/alertSecrets';\nimport { forgeWebhookPort } from '../../variants/alerting-egress/forgeWebhookPort';"
+    },
+    {
+      "file": "src/enterprise/scheduled.ts",
+      "find": "alerting: { secrets: forgeAlertSecretPort(fencedKvs(kvs) as any), env: forgeEnvironment }",
+      "replace": "alerting: { secrets: forgeAlertSecretPort(fencedKvs(kvs) as any), env: forgeEnvironment, delivery: forgeWebhookPort() }"
+    }
+  ]
+}

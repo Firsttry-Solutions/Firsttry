@@ -23,6 +23,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 import { UI_APP_VERSION, UI_GIT_SHA_SHORT } from './build/buildIdentity.gen';
 
 // Import enterprise contract renderers
+import { renderEvidenceSummary } from './evidence_summary';
 import { renderEnterpriseContractSection, renderSnapshotHistoryList, renderDefinitionsGuidance } from './components/EnterpriseContractRenderer';
 
 // Import governance action types for dashboard state
@@ -36,7 +37,7 @@ import { computeExecutiveMetrics } from "../../executive/governanceScore";
 
 // Support link configuration (mailto: for user accessibility)
 // Must match docs/CONTACTS.md canonical value
-const SUPPORT_EMAIL = "contact@firsttry.run";
+const SUPPORT_EMAIL = "contact.us@opsiq.solutions";
 const SUPPORT_URL = `mailto:${SUPPORT_EMAIL}`;
 
 export interface L0SnapshotResponse {
@@ -81,6 +82,11 @@ export interface L0DashboardState {
     compliance?: any;
     disclaimer?: any;
   };
+  /** Result of verifying the stored integrity chain links (null = not verifiable / no chain). */
+  chainVerified?: boolean | null;
+  evidenceSummary?: any;
+  snapshotHistory?: any[];
+  comparison?: any;
   // Enterprise Contract fields for rendering contract items A-M
   enterpriseContract?: {
     readOnlyGuarantee?: string;
@@ -226,6 +232,10 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
       backendBuildTimeUtc: backendTime,
       backendAppVersion: payload.backend_app_version,
       metadata: response.metadata || {},
+      chainVerified: typeof payload.chainVerified === "boolean" ? payload.chainVerified : null,
+      evidenceSummary: payload.evidenceSummary ?? null,
+      snapshotHistory: Array.isArray(payload.snapshotHistory) ? payload.snapshotHistory : [],
+      comparison: payload.comparison ?? null,
       enterpriseContract
     };
   }
@@ -263,6 +273,19 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
   // This is NOT a hard error, just indicates no valid snapshot exists
   if (payload.status === "NOT_AVAILABLE" && payload.error?.code === "FT_SNAPSHOT_INVALID") {
     console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'NO_SNAPSHOT', reason: 'NOT_AVAILABLE with FT_SNAPSHOT_INVALID' });
+    // First run (no snapshot yet): explain it and say what to do; a stalled first run is labelled as such.
+    const firstRun = payload.error?.details?.firstRun;
+    if (firstRun && typeof firstRun.reason === "string") {
+      return {
+        status: "NO_SNAPSHOT",
+        reasonCode: "STATE_NO_SNAPSHOT",
+        snapshotId: null,
+        createdAtUtc: null,
+        schemaVersion: payload.schemaVersion || "L0",
+        error: firstRun.phase === "STALLED" ? "FIRST_RUN_STALLED" : "FIRST_RUN_INITIALIZING",
+        note: firstRun.reason,
+      };
+    }
     return {
       status: "NO_SNAPSHOT",
       reasonCode: "STATE_NO_SNAPSHOT",
@@ -322,14 +345,14 @@ function createSectionHeader(title: string): HTMLElement {
   header.style.marginTop = "20px";
   header.style.marginBottom = "15px";
   header.style.paddingBottom = "10px";
-  header.style.borderBottom = "2px solid #e0e0e0";
+  header.style.borderBottom = "2px solid var(--ft-border)";
 
   const titleEl = document.createElement("h2");
   titleEl.textContent = title;
   titleEl.style.margin = "0";
   titleEl.style.fontSize = "16px";
   titleEl.style.fontWeight = "600";
-  titleEl.style.color = "#333";
+  titleEl.style.color = "var(--ft-text)";
 
   header.appendChild(titleEl);
   return header;
@@ -365,7 +388,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
   const tabList = document.createElement("div");
   tabList.className = "ft-ecl1-tab-list";
   tabList.style.display = "flex";
-  tabList.style.borderBottom = "1px solid #e0e0e0";
+  tabList.style.borderBottom = "1px solid var(--ft-border)";
   tabList.style.flexWrap = "wrap";
   tabList.style.gap = "0px";
 
@@ -385,12 +408,12 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
     Array.from(tabButtons).forEach((btn, idx) => {
       const button = btn as HTMLElement;
       if (idx === index) {
-        button.style.borderBottom = "3px solid #0052CC";
-        button.style.color = "#0052CC";
+        button.style.borderBottom = "3px solid var(--ft-btn-border)";
+        button.style.color = "var(--ft-link)";
         button.style.fontWeight = "600";
       } else {
         button.style.borderBottom = "none";
-        button.style.color = "#626F86";
+        button.style.color = "var(--ft-text-muted)";
         button.style.fontWeight = "400";
       }
     });
@@ -418,8 +441,8 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
     button.style.cursor = "pointer";
     button.style.fontSize = "14px";
     button.style.whiteSpace = "nowrap";
-    button.style.color = "#626F86";
-    button.style.borderBottom = index === 0 ? "3px solid #0052CC" : "none";
+    button.style.color = "var(--ft-text-muted)";
+    button.style.borderBottom = index === 0 ? "3px solid var(--ft-btn-border)" : "none";
     button.style.fontWeight = index === 0 ? "600" : "400";
 
     button.addEventListener("click", () => {
@@ -458,7 +481,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Show customer-safe error message, no partial results
         const failMsg = document.createElement("p");
         failMsg.textContent = "Metrics temporarily unavailable. Please refresh.";
-        failMsg.style.color = "#c62828";
+        failMsg.style.color = "var(--ft-danger)";
         failMsg.style.fontFamily = "monospace";
         failMsg.style.fontSize = "13px";
         failMsg.style.margin = "10px 0 0 0";
@@ -466,7 +489,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         if (metricsError) {
           const errDetail = document.createElement("p");
           errDetail.textContent = metricsError;
-          errDetail.style.color = "#999";
+          errDetail.style.color = "var(--ft-text-muted)";
           errDetail.style.fontFamily = "monospace";
           errDetail.style.fontSize = "11px";
           errDetail.style.marginTop = "6px";
@@ -481,20 +504,30 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         scoreLabelEl.textContent = "Governance Score: ";
         scoreLabelEl.style.fontWeight = "600";
         scoreLabelEl.style.fontSize = "14px";
-        scoreLabelEl.style.color = "#333";
+        scoreLabelEl.style.color = "var(--ft-text)";
         scoreRow.appendChild(scoreLabelEl);
 
         const scoreValEl = document.createElement("span");
-        scoreValEl.textContent = `${metrics.governanceScore}/100`;
+        scoreValEl.textContent = `${metrics.governanceScore}/100 points earned`;
         scoreValEl.style.fontSize = "20px";
         scoreValEl.style.fontWeight = "700";
         scoreValEl.style.fontFamily = "monospace";
-        scoreValEl.style.color = metrics.governanceScore >= 75
-          ? "#2e7d32"
-          : metrics.governanceScore >= 50
-            ? "#f57c00"
-            : "#c62828";
+        scoreValEl.style.color = !metrics.assessmentComplete
+          ? "var(--ft-warning)"
+          : metrics.governanceScore >= 75
+            ? "var(--ft-success)"
+            : metrics.governanceScore >= 50
+              ? "#f57c00"
+              : "var(--ft-danger)";
         scoreRow.appendChild(scoreValEl);
+        // The score is points earned by checks that passed. Checks that could not be evaluated earn nothing and are not failures.
+        const scoreBasis = document.createElement("p");
+        scoreBasis.id = "ft-score-basis";
+        scoreBasis.style.cssText = "margin:4px 0 0 0;font-size:12px;color:var(--ft-text-muted);";
+        scoreBasis.textContent = metrics.assessmentComplete
+          ? "All four checks were evaluated."
+          : `Assessment incomplete: only ${metrics.evaluatedPoints} of 100 points could be evaluated. Checks marked NOT ASSESSED earn no points and are not counted as not met.`;
+        scoreRow.appendChild(scoreBasis);
         execSection.appendChild(scoreRow);
 
         // ── Score Components ─────────────────────────────────────────────
@@ -502,7 +535,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         compTitle.textContent = "Score Components";
         compTitle.style.fontWeight = "600";
         compTitle.style.fontSize = "13px";
-        compTitle.style.color = "#333";
+        compTitle.style.color = "var(--ft-text)";
         compTitle.style.margin = "12px 0 6px 0";
         execSection.appendChild(compTitle);
 
@@ -511,27 +544,33 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         compTable.style.borderCollapse = "collapse";
         compTable.style.fontSize = "12px";
         compTable.style.marginBottom = "16px";
-        const compRows: [string, boolean][] = [
-          ["Snapshot fresh (≤7d)",   metrics.scoreComponents.snapshotFresh],
-          ["No unacknowledged drift", metrics.scoreComponents.driftClear],
-          ["Review cycle completed",  metrics.scoreComponents.reviewsClosed],
-          ["Proof present",           metrics.scoreComponents.proofPresent],
+        const compRows: [string, "PASS" | "FAIL" | "NOT_EVALUATED", string][] = [
+          ["Evidence fresh (≤7d)",        metrics.componentStates.snapshotFresh, metrics.componentNotes.snapshotFresh],
+          ["No unacknowledged drift",     metrics.componentStates.driftClear,    metrics.componentNotes.driftClear],
+          ["Review cycle completed",      metrics.componentStates.reviewsClosed, metrics.componentNotes.reviewsClosed],
+          ["Integrity chain verified",    metrics.componentStates.proofPresent,  metrics.componentNotes.proofPresent],
         ];
-        compRows.forEach(([label, passed], idx) => {
+        compRows.forEach(([label, st, note], idx) => {
           const tr = document.createElement("tr");
-          tr.style.borderBottom = "1px solid #f0f0f0";
-          if (idx % 2 === 0) tr.style.backgroundColor = "#fafafa";
+          tr.style.borderBottom = "1px solid var(--ft-surface-subtle)";
+          if (idx % 2 === 0) tr.style.backgroundColor = "var(--ft-surface-subtle)";
           const tdL = document.createElement("td");
           tdL.textContent = label;
           tdL.style.padding = "6px 12px";
-          tdL.style.color = "#333";
+          tdL.style.color = "var(--ft-text)";
           tr.appendChild(tdL);
           const tdR = document.createElement("td");
-          tdR.textContent = passed ? "\u2713 PASS" : "\u2717 FAIL";
+          tdR.textContent = st === "PASS" ? "\u2713 MET" : st === "FAIL" ? "\u2717 NOT MET" : "\u25CB NOT ASSESSED";
           tdR.style.padding = "6px 12px";
           tdR.style.fontFamily = "monospace";
-          tdR.style.color = passed ? "#2e7d32" : "#c62828";
+          tdR.style.whiteSpace = "nowrap";
+          tdR.style.color = st === "PASS" ? "var(--ft-success)" : st === "FAIL" ? "var(--ft-danger)" : "var(--ft-warning)";
           tr.appendChild(tdR);
+          const tdN = document.createElement("td");
+          tdN.textContent = note;
+          tdN.style.padding = "6px 12px";
+          tdN.style.color = "var(--ft-text-muted)";
+          tr.appendChild(tdN);
           compTable.appendChild(tr);
         });
         execSection.appendChild(compTable);
@@ -543,41 +582,46 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         arLabelEl.textContent = "Audit Ready: ";
         arLabelEl.style.fontWeight = "600";
         arLabelEl.style.fontSize = "13px";
-        arLabelEl.style.color = "#333";
+        arLabelEl.style.color = "var(--ft-text)";
         arRow.appendChild(arLabelEl);
         const arValEl = document.createElement("span");
         arValEl.textContent = metrics.auditReady ? "Yes" : "No";
         arValEl.style.fontFamily = "monospace";
         arValEl.style.fontWeight = "700";
         arValEl.style.fontSize = "13px";
-        arValEl.style.color = metrics.auditReady ? "#2e7d32" : "#c62828";
+        arValEl.style.color = metrics.auditReady ? "var(--ft-success)" : "var(--ft-danger)";
         arRow.appendChild(arValEl);
         execSection.appendChild(arRow);
 
-        // ── Last Export Hash ─────────────────────────────────────────────
-        const hashRow = document.createElement("div");
-        hashRow.style.marginBottom = "16px";
-        const hashLabelEl = document.createElement("span");
-        hashLabelEl.textContent = "Last Export Hash: ";
-        hashLabelEl.style.fontWeight = "600";
-        hashLabelEl.style.fontSize = "13px";
-        hashLabelEl.style.color = "#333";
-        hashRow.appendChild(hashLabelEl);
-        const hashValEl = document.createElement("span");
-        hashValEl.textContent = metrics.lastExportHash ?? "\u2014";
-        hashValEl.style.fontFamily = "monospace";
-        hashValEl.style.fontSize = "12px";
-        hashValEl.style.color = "#555";
-        hashValEl.style.wordBreak = "break-all";
-        hashRow.appendChild(hashValEl);
-        execSection.appendChild(hashRow);
+        // ── Hashes: an export record hash and a snapshot integrity hash are different things and are labelled separately ──
+        const addHashRow = (label: string, value: string | null, emptyText: string) => {
+          const row = document.createElement("div");
+          row.style.marginBottom = "10px";
+          const l = document.createElement("span");
+          l.textContent = label + " ";
+          l.style.fontWeight = "600";
+          l.style.fontSize = "13px";
+          l.style.color = "var(--ft-text)";
+          row.appendChild(l);
+          const v = document.createElement("span");
+          v.textContent = value ?? emptyText;
+          if (value) v.title = value;
+          v.style.fontFamily = "monospace";
+          v.style.fontSize = "12px";
+          v.style.color = "var(--ft-text-muted)";
+          v.style.wordBreak = "break-all";
+          row.appendChild(v);
+          execSection.appendChild(row);
+        };
+        addHashRow("Last export record hash:", metrics.lastExportHash, "No export has been recorded");
+        addHashRow("Snapshot integrity hash:", metrics.snapshotIntegrityHash ? metrics.snapshotIntegrityHash.substring(0, 16) + "…" : null, "\u2014");
 
         // ── Top Risk Events ──────────────────────────────────────────────
         const riskTitle = document.createElement("p");
         riskTitle.textContent = "Top Risk Events";
         riskTitle.style.fontWeight = "600";
         riskTitle.style.fontSize = "13px";
-        riskTitle.style.color = "#333";
+        riskTitle.style.color = "var(--ft-text)";
         riskTitle.style.margin = "8px 0 6px 0";
         execSection.appendChild(riskTitle);
 
@@ -585,7 +629,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const noRisk = document.createElement("p");
           noRisk.textContent = "No risk events identified.";
           noRisk.style.fontSize = "12px";
-          noRisk.style.color = "#626F86";
+          noRisk.style.color = "var(--ft-text-muted)";
           noRisk.style.margin = "4px 0 0 0";
           execSection.appendChild(noRisk);
         } else {
@@ -595,14 +639,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           riskTable.style.fontSize = "12px";
           const rHead = document.createElement("thead");
           const rHr = document.createElement("tr");
-          rHr.style.borderBottom = "2px solid #e0e0e0";
+          rHr.style.borderBottom = "2px solid var(--ft-border)";
           ["Category", "Description"].forEach(col => {
             const th = document.createElement("th");
             th.textContent = col;
             th.style.textAlign = "left";
             th.style.padding = "6px 12px";
             th.style.fontWeight = "600";
-            th.style.color = "#333";
+            th.style.color = "var(--ft-text)";
             th.style.fontFamily = "sans-serif";
             rHr.appendChild(th);
           });
@@ -611,18 +655,18 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const rBody = document.createElement("tbody");
           metrics.topRiskEvents.forEach((evt, idx) => {
             const tr = document.createElement("tr");
-            tr.style.borderBottom = "1px solid #f0f0f0";
-            if (idx % 2 === 0) tr.style.backgroundColor = "#fff8f8";
+            tr.style.borderBottom = "1px solid var(--ft-surface-subtle)";
+            if (idx % 2 === 0) tr.style.backgroundColor = "var(--ft-danger-bg)";
             const tdCat = document.createElement("td");
             tdCat.textContent = evt.category;
             tdCat.style.padding = "6px 12px";
             tdCat.style.fontFamily = "monospace";
-            tdCat.style.color = "#c62828";
+            tdCat.style.color = "var(--ft-danger)";
             tr.appendChild(tdCat);
             const tdDesc = document.createElement("td");
             tdDesc.textContent = evt.description;
             tdDesc.style.padding = "6px 12px";
-            tdDesc.style.color = "#333";
+            tdDesc.style.color = "var(--ft-text)";
             tr.appendChild(tdDesc);
             rBody.appendChild(tr);
           });
@@ -634,7 +678,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         const tsNote = document.createElement("p");
         tsNote.textContent = `Computed: ${metrics.computedAtUtc}`;
         tsNote.style.fontSize = "10px";
-        tsNote.style.color = "#999";
+        tsNote.style.color = "var(--ft-text-muted)";
         tsNote.style.fontFamily = "monospace";
         tsNote.style.marginTop = "12px";
         execSection.appendChild(tsNote);
@@ -650,10 +694,10 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       rolesSection.style.marginBottom = "30px";
 
       const rolesTitle = document.createElement("h3");
-      rolesTitle.textContent = "Roles & Permissions";
+      rolesTitle.textContent = "Who can do what (enforced on the server)";
       rolesTitle.style.fontSize = "14px";
       rolesTitle.style.fontWeight = "600";
-      rolesTitle.style.color = "#333";
+      rolesTitle.style.color = "var(--ft-text)";
       rolesTitle.style.marginBottom = "10px";
       rolesSection.appendChild(rolesTitle);
 
@@ -665,14 +709,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       // Table header
       const thead = document.createElement("thead");
       const headerRow = document.createElement("tr");
-      headerRow.style.borderBottom = "2px solid #e0e0e0";
+      headerRow.style.borderBottom = "2px solid var(--ft-border)";
 
       const roleHeader = document.createElement("th");
       roleHeader.textContent = "Role";
       roleHeader.style.textAlign = "left";
       roleHeader.style.padding = "8px 12px";
       roleHeader.style.fontWeight = "600";
-      roleHeader.style.color = "#333";
+      roleHeader.style.color = "var(--ft-text)";
       headerRow.appendChild(roleHeader);
 
       const actionsHeader = document.createElement("th");
@@ -680,7 +724,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       actionsHeader.style.textAlign = "left";
       actionsHeader.style.padding = "8px 12px";
       actionsHeader.style.fontWeight = "600";
-      actionsHeader.style.color = "#333";
+      actionsHeader.style.color = "var(--ft-text)";
       headerRow.appendChild(actionsHeader);
 
       thead.appendChild(headerRow);
@@ -689,30 +733,27 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       // Table body with hardcoded role data (deterministic, no API calls)
       const tbody = document.createElement("tbody");
       const roles = [
-        { role: "Viewer", actions: ["view_dashboard"] },
-        { role: "Operator", actions: ["view_dashboard", "accept_drift", "close_review"] },
-        { role: "Approver", actions: ["view_dashboard", "accept_drift", "close_review", "approve_exemption"] },
-        { role: "Auditor", actions: ["view_dashboard", "generate_export"] },
-        { role: "Owner", actions: ["view_dashboard", "accept_drift", "close_review", "approve_exemption", "generate_export", "modify_policy"] }
+        { role: "Jira administrator", actions: ["view the dashboard", "collect evidence (Refresh now)", "download evidence packs", "change monitoring settings"] },
+        { role: "Any other user", actions: ["view the dashboard"] }
       ];
 
       roles.forEach((roleData, rowIdx) => {
         const row = document.createElement("tr");
-        row.style.borderBottom = "1px solid #f0f0f0";
+        row.style.borderBottom = "1px solid var(--ft-surface-subtle)";
         if (rowIdx % 2 === 0) {
-          row.style.backgroundColor = "#fafafa";
+          row.style.backgroundColor = "var(--ft-surface-subtle)";
         }
 
         const roleCell = document.createElement("td");
         roleCell.textContent = roleData.role;
         roleCell.style.padding = "8px 12px";
-        roleCell.style.color = "#333";
+        roleCell.style.color = "var(--ft-text)";
         row.appendChild(roleCell);
 
         const actionsCell = document.createElement("td");
         actionsCell.textContent = roleData.actions.join(", ");
         actionsCell.style.padding = "8px 12px";
-        actionsCell.style.color = "#626F86";
+        actionsCell.style.color = "var(--ft-text-muted)";
         actionsCell.style.fontFamily = "monospace";
         actionsCell.style.fontSize = "12px";
         row.appendChild(actionsCell);
@@ -732,7 +773,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       actionsTitle.textContent = "Recent Governance Actions (Last 20)";
       actionsTitle.style.fontSize = "14px";
       actionsTitle.style.fontWeight = "600";
-      actionsTitle.style.color = "#333";
+      actionsTitle.style.color = "var(--ft-text)";
       actionsTitle.style.marginBottom = "10px";
       actionsSection.appendChild(actionsTitle);
 
@@ -743,7 +784,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Fail-closed: actions unavailable
         const failClosedMsg = document.createElement("p");
         failClosedMsg.textContent = "Governance actions temporarily unavailable. Please refresh.";
-        failClosedMsg.style.color = "#d32f2f";
+        failClosedMsg.style.color = "var(--ft-danger)";
         failClosedMsg.style.fontSize = "13px";
         failClosedMsg.style.margin = "10px 0 0 0";
         failClosedMsg.style.fontWeight = "600";
@@ -752,7 +793,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Empty or not array: show "No data available."
         const noActionsMsg = document.createElement("p");
         noActionsMsg.textContent = "No data available.";
-        noActionsMsg.style.color = "#626F86";
+        noActionsMsg.style.color = "var(--ft-text-muted)";
         noActionsMsg.style.fontSize = "13px";
         noActionsMsg.style.margin = "10px 0 0 0";
         actionsSection.appendChild(noActionsMsg);
@@ -766,7 +807,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Table header
         const thead = document.createElement("thead");
         const headerRow = document.createElement("tr");
-        headerRow.style.borderBottom = "2px solid #e0e0e0";
+        headerRow.style.borderBottom = "2px solid var(--ft-border)";
 
         const headers = ["Timestamp", "Action", "Actor Role", "Hash"];
         headers.forEach(headerText => {
@@ -775,7 +816,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           th.style.textAlign = "left";
           th.style.padding = "8px 12px";
           th.style.fontWeight = "600";
-          th.style.color = "#333";
+          th.style.color = "var(--ft-text)";
           headerRow.appendChild(th);
         });
 
@@ -786,16 +827,16 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         const tbody = document.createElement("tbody");
         govActions.forEach((action: any, rowIdx: number) => {
           const row = document.createElement("tr");
-          row.style.borderBottom = "1px solid #f0f0f0";
+          row.style.borderBottom = "1px solid var(--ft-surface-subtle)";
           if (rowIdx % 2 === 0) {
-            row.style.backgroundColor = "#fafafa";
+            row.style.backgroundColor = "var(--ft-surface-subtle)";
           }
 
           // Timestamp
           const tsCell = document.createElement("td");
           tsCell.textContent = action.timestampUtc ? action.timestampUtc.substring(0, 19) : "—";
           tsCell.style.padding = "8px 12px";
-          tsCell.style.color = "#333";
+          tsCell.style.color = "var(--ft-text)";
           tsCell.style.fontSize = "11px";
           row.appendChild(tsCell);
 
@@ -803,14 +844,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const actionCell = document.createElement("td");
           actionCell.textContent = action.actionType || "—";
           actionCell.style.padding = "8px 12px";
-          actionCell.style.color = "#333";
+          actionCell.style.color = "var(--ft-text)";
           row.appendChild(actionCell);
 
           // Actor role
           const roleCell = document.createElement("td");
           roleCell.textContent = action.actorRole || "—";
           roleCell.style.padding = "8px 12px";
-          roleCell.style.color = "#626F86";
+          roleCell.style.color = "var(--ft-text-muted)";
           row.appendChild(roleCell);
 
           // Hash (short)
@@ -818,7 +859,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const hashDisplay = action.recordSha256 ? action.recordSha256.substring(0, 8) : "—";
           hashCell.textContent = hashDisplay;
           hashCell.style.padding = "8px 12px";
-          hashCell.style.color = "#999";
+          hashCell.style.color = "var(--ft-text-muted)";
           hashCell.style.fontFamily = "monospace";
           hashCell.style.fontSize = "11px";
           row.appendChild(hashCell);
@@ -843,7 +884,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       driftTitle.textContent = "Infrastructure Drift & Acknowledgements";
       driftTitle.style.fontSize = "14px";
       driftTitle.style.fontWeight = "600";
-      driftTitle.style.color = "#333";
+      driftTitle.style.color = "var(--ft-text)";
       driftTitle.style.marginBottom = "10px";
       driftSection.appendChild(driftTitle);
 
@@ -854,7 +895,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Fail-closed: drift acks unavailable
         const failClosedMsg = document.createElement("p");
         failClosedMsg.textContent = "Drift acknowledgements temporarily unavailable. Please refresh.";
-        failClosedMsg.style.color = "#d32f2f";
+        failClosedMsg.style.color = "var(--ft-danger)";
         failClosedMsg.style.fontSize = "13px";
         failClosedMsg.style.margin = "10px 0 0 0";
         failClosedMsg.style.fontWeight = "600";
@@ -863,7 +904,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Empty: no drift events detected (ECL-3.1 change: now means no events, not no acks)
         const noDriftMsg = document.createElement("p");
         noDriftMsg.textContent = "No drift events detected.";
-        noDriftMsg.style.color = "#626F86";
+        noDriftMsg.style.color = "var(--ft-text-muted)";
         noDriftMsg.style.fontSize = "13px";
         noDriftMsg.style.margin = "10px 0 0 0";
         driftSection.appendChild(noDriftMsg);
@@ -875,15 +916,15 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const ack = driftAcks[driftId];
           
           const driftItemDiv = document.createElement("div");
-          driftItemDiv.style.border = "1px solid #e0e0e0";
+          driftItemDiv.style.border = "1px solid var(--ft-border)";
           driftItemDiv.style.borderRadius = "4px";
           driftItemDiv.style.padding = "12px";
           driftItemDiv.style.marginbottom = "12px";
-          driftItemDiv.style.backgroundColor = "#fafafa";
+          driftItemDiv.style.backgroundColor = "var(--ft-surface-subtle)";
 
           const driftIdLine = document.createElement("div");
           driftIdLine.style.fontWeight = "600";
-          driftIdLine.style.color = "#333";
+          driftIdLine.style.color = "var(--ft-text)";
           driftIdLine.style.marginBottom = "8px";
           driftIdLine.textContent = `Drift ID: ${driftId}`;
           driftItemDiv.appendChild(driftIdLine);
@@ -891,7 +932,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           if (!ack) {
             // No acknowledgement yet
             const unackMsg = document.createElement("div");
-            unackMsg.style.color = "#d32f2f";
+            unackMsg.style.color = "var(--ft-danger)";
             unackMsg.style.fontSize = "12px";
             unackMsg.textContent = "Status: Not acknowledged";
             driftItemDiv.appendChild(unackMsg);
@@ -899,28 +940,28 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
             // Acknowledgement exists
             const ticketLine = document.createElement("div");
             ticketLine.style.fontSize = "12px";
-            ticketLine.style.color = "#626F86";
+            ticketLine.style.color = "var(--ft-text-muted)";
             ticketLine.style.marginBottom = "4px";
             ticketLine.textContent = `Ticket: ${ack.ticketId || "(none)"}`;
             driftItemDiv.appendChild(ticketLine);
 
             const reasonLine = document.createElement("div");
             reasonLine.style.fontSize = "12px";
-            reasonLine.style.color = "#626F86";
+            reasonLine.style.color = "var(--ft-text-muted)";
             reasonLine.style.marginBottom = "4px";
             reasonLine.textContent = `Reason: ${ack.reasonCode}`;
             driftItemDiv.appendChild(reasonLine);
 
             const roleLine = document.createElement("div");
             roleLine.style.fontSize = "12px";
-            roleLine.style.color = "#626F86";
+            roleLine.style.color = "var(--ft-text-muted)";
             roleLine.style.marginBottom = "4px";
-            roleLine.textContent = `Approved by: ${ack.approverRole}`;
+            roleLine.textContent = `Acknowledged by role: ${ack.approverRole}`;
             driftItemDiv.appendChild(roleLine);
 
             const tsLine = document.createElement("div");
             tsLine.style.fontSize = "12px";
-            tsLine.style.color = "#999";
+            tsLine.style.color = "var(--ft-text-muted)";
             tsLine.style.marginBottom = "4px";
             const ackTs = ack.ackTimestampUtc ? ack.ackTimestampUtc.substring(0, 19) : "—";
             tsLine.textContent = `Acked: ${ackTs}`;
@@ -928,7 +969,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
 
             const hashLine = document.createElement("div");
             hashLine.style.fontSize = "10px";
-            hashLine.style.color = "#999";
+            hashLine.style.color = "var(--ft-text-muted)";
             hashLine.style.fontFamily = "monospace";
             const hashDisplay = ack.ackHash ? ack.ackHash.substring(0, 12) : "—";
             hashLine.textContent = `Hash: ${hashDisplay}`;
@@ -990,7 +1031,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       if (rows.length === 0) {
         const noDataMsg = document.createElement("p");
         noDataMsg.textContent = "No data available.";
-        noDataMsg.style.color = "#626F86";
+        noDataMsg.style.color = "var(--ft-text-muted)";
         noDataMsg.style.fontSize = "13px";
         noDataMsg.style.margin = "10px 0 0 0";
         mappingSection.appendChild(noDataMsg);
@@ -1001,14 +1042,14 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         table.style.fontSize = "12px";
         const thead = document.createElement("thead");
         const headerRow = document.createElement("tr");
-        headerRow.style.borderBottom = "2px solid #e0e0e0";
+        headerRow.style.borderBottom = "2px solid var(--ft-border)";
         ["Finding", "Framework", "Control", "Explanation", "Status"].forEach(colText => {
           const th = document.createElement("th");
           th.textContent = colText;
           th.style.textAlign = "left";
           th.style.padding = "8px 12px";
           th.style.fontWeight = "600";
-          th.style.color = "#333";
+          th.style.color = "var(--ft-text)";
           th.style.fontFamily = "sans-serif";
           headerRow.appendChild(th);
         });
@@ -1017,13 +1058,13 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         const tbody = document.createElement("tbody");
         rows.forEach((row, rowIdx) => {
           const tr = document.createElement("tr");
-          tr.style.borderBottom = "1px solid #f0f0f0";
-          if (rowIdx % 2 === 0) tr.style.backgroundColor = "#fafafa";
+          tr.style.borderBottom = "1px solid var(--ft-surface-subtle)";
+          if (rowIdx % 2 === 0) tr.style.backgroundColor = "var(--ft-surface-subtle)";
           [row.finding, row.framework, row.control, row.explanation, row.status].forEach((cellText, colIdx) => {
             const td = document.createElement("td");
             td.textContent = cellText;
             td.style.padding = "8px 12px";
-            td.style.color = colIdx === 4 ? (row.status === 'Mapped' ? '#2e7d32' : '#c62828') : "#333";
+            td.style.color = colIdx === 4 ? (row.status === 'Mapped' ? 'var(--ft-success)' : 'var(--ft-danger)') : "var(--ft-text)";
             td.style.wordBreak = "break-word";
             td.style.fontFamily = colIdx >= 2 ? "monospace" : "inherit";
             tr.appendChild(td);
@@ -1055,8 +1096,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       notice.style.fontSize = "12px";
       notice.style.color = "#7d5700";
       notice.textContent =
-        "Download unavailable in Forge sandbox. This table is a read-only viewer. " +
-        "Bundle files reside in the server-side /tmp directory and cannot be transferred to your browser.";
+        "Evidence bundles are not stored by this release. Use \"Download Evidence Pack\" to generate a pack from a stored snapshot.";
       vaultSection.appendChild(notice);
 
       // Evidence bundle list (static empty list — fail-closed honest default)
@@ -1071,7 +1111,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
       if (bundles.length === 0) {
         const noDataMsg = document.createElement("p");
         noDataMsg.textContent = "No data available.";
-        noDataMsg.style.color = "#626F86";
+        noDataMsg.style.color = "var(--ft-text-muted)";
         noDataMsg.style.fontSize = "13px";
         noDataMsg.style.margin = "10px 0 0 0";
         vaultSection.appendChild(noDataMsg);
@@ -1086,7 +1126,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         // Table header
         const thead = document.createElement("thead");
         const headerRow = document.createElement("tr");
-        headerRow.style.borderBottom = "2px solid #e0e0e0";
+        headerRow.style.borderBottom = "2px solid var(--ft-border)";
         const colHeaders = ["Bundle ID", "Timestamp", "Size", "Hash", "Download"];
         colHeaders.forEach(colText => {
           const th = document.createElement("th");
@@ -1094,7 +1134,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           th.style.textAlign = "left";
           th.style.padding = "8px 12px";
           th.style.fontWeight = "600";
-          th.style.color = "#333";
+          th.style.color = "var(--ft-text)";
           th.style.fontFamily = "sans-serif";
           headerRow.appendChild(th);
         });
@@ -1105,16 +1145,16 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
         const tbody = document.createElement("tbody");
         bundles.forEach((bundle, rowIdx) => {
           const row = document.createElement("tr");
-          row.style.borderBottom = "1px solid #f0f0f0";
+          row.style.borderBottom = "1px solid var(--ft-surface-subtle)";
           if (rowIdx % 2 === 0) {
-            row.style.backgroundColor = "#fafafa";
+            row.style.backgroundColor = "var(--ft-surface-subtle)";
           }
 
           // Bundle ID
           const idCell = document.createElement("td");
           idCell.textContent = bundle.bundleId;
           idCell.style.padding = "8px 12px";
-          idCell.style.color = "#333";
+          idCell.style.color = "var(--ft-text)";
           idCell.style.wordBreak = "break-all";
           row.appendChild(idCell);
 
@@ -1122,21 +1162,21 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           const tsCell = document.createElement("td");
           tsCell.textContent = bundle.timestampUtc ?? "—";
           tsCell.style.padding = "8px 12px";
-          tsCell.style.color = "#626F86";
+          tsCell.style.color = "var(--ft-text-muted)";
           row.appendChild(tsCell);
 
           // Size (bytes as integer, no units)
           const sizeCell = document.createElement("td");
           sizeCell.textContent = String(bundle.sizeBytes);
           sizeCell.style.padding = "8px 12px";
-          sizeCell.style.color = "#626F86";
+          sizeCell.style.color = "var(--ft-text-muted)";
           row.appendChild(sizeCell);
 
           // Hash (truncated for display)
           const hashCell = document.createElement("td");
           hashCell.textContent = bundle.bundleSha ? bundle.bundleSha.substring(0, 16) : "—";
           hashCell.style.padding = "8px 12px";
-          hashCell.style.color = "#999";
+          hashCell.style.color = "var(--ft-text-muted)";
           hashCell.style.wordBreak = "break-all";
           row.appendChild(hashCell);
 
@@ -1151,9 +1191,9 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           dlBtn.style.fontSize = "11px";
           dlBtn.style.cursor = "not-allowed";
           dlBtn.style.opacity = "0.45";
-          dlBtn.style.border = "1px solid #ccc";
+          dlBtn.style.border = "1px solid var(--ft-border)";
           dlBtn.style.borderRadius = "3px";
-          dlBtn.style.background = "#f5f5f5";
+          dlBtn.style.background = "var(--ft-surface-subtle)";
           dlCell.appendChild(dlBtn);
           row.appendChild(dlCell);
 
@@ -1167,8 +1207,8 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
     } else {
       // Add placeholder text (EXACT) for all other tabs
       const placeholder = document.createElement("p");
-      placeholder.textContent = "No data available.";
-      placeholder.style.color = "#626F86";
+      placeholder.textContent = "This view is not available in this release.";
+      placeholder.style.color = "var(--ft-text-muted)";
       placeholder.style.fontSize = "14px";
       placeholder.style.margin = "10px 0 0 0";
 
@@ -1209,12 +1249,22 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
         const title = document.createElement("h1");
         const titleText = isSeedSnapshot
           ? "✓ Seed Snapshot (Baseline Only)"
-          : "✓ Governance Snapshot Available";
+          : "Access and configuration evidence";
         
         title.textContent = titleText;
         title.className = "l0-dashboard-title-available";
         title.classList.add("ft-snapshot-title");
         content.appendChild(title);
+        if (!isSeedSnapshot) content.appendChild(renderEvidenceSummary(state));
+
+        // Technical details (collapsed): everything below the summary and actions is secondary engineering/verification material.
+        const tech = document.createElement("details");
+        tech.id = "ft-technical-details";
+        tech.style.marginTop = "16px";
+        const techPanelSummary = document.createElement("summary");
+        techPanelSummary.textContent = "Technical details and proofs";
+        techPanelSummary.style.cssText = "cursor:pointer;font-weight:600;font-size:14px;";
+        tech.appendChild(techPanelSummary);
 
         // A5: Snapshot Variant Selector Control
         const variantControls = document.createElement("div");
@@ -1244,7 +1294,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     
     variantLabel.appendChild(variantSelect);
     variantControls.appendChild(variantLabel);
-    content.appendChild(variantControls);
+    tech.appendChild(variantControls);
 
     // === PHASE 1: Action Buttons for Access Review ===
     const phase1Actions = document.createElement("div");
@@ -1257,9 +1307,9 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const runAccessBtn = document.createElement("button");
     runAccessBtn.id = "ft-run-access-review-btn";
     runAccessBtn.setAttribute("data-testid", "ft-btn-run-access-review");
-    runAccessBtn.textContent = "Run Access Review";
+    runAccessBtn.textContent = "Refresh now (collect new evidence)";
     runAccessBtn.style.padding = "10px 15px";
-    runAccessBtn.style.backgroundColor = "#0052CC";
+    runAccessBtn.style.backgroundColor = "var(--ft-link)";
     runAccessBtn.style.color = "white";
     runAccessBtn.style.border = "none";
     runAccessBtn.style.borderRadius = "4px";
@@ -1272,7 +1322,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const exportAccessBtn = document.createElement("button");
     exportAccessBtn.id = "ft-export-access-pack-btn";
     exportAccessBtn.setAttribute("data-testid", "ft-btn-export-evidence");
-    exportAccessBtn.textContent = "Export Evidence Pack";
+    exportAccessBtn.textContent = "Download Evidence Pack";
     exportAccessBtn.style.padding = "10px 15px";
     exportAccessBtn.style.backgroundColor = "#36B37E";
     exportAccessBtn.style.color = "white";
@@ -1285,6 +1335,12 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     phase1Actions.appendChild(exportAccessBtn);
     
     content.appendChild(phase1Actions);
+    const packNote = document.createElement("small");
+    packNote.id = "ft-evidence-pack-note";
+    packNote.style.cssText = "display:block;margin-top:8px;color:var(--ft-text-muted);font-size:12px;";
+    packNote.textContent = "Refresh now (Jira administrators only) collects a new snapshot. The Evidence Pack contains a PDF report, structured evidence and a manifest with per-file hashes; verify it offline with the verifier inside it. Verification shows integrity, not who produced the pack.";
+    content.appendChild(packNote);
+    content.appendChild(tech);
 
     // === ECL-4: REVIEW SEAL STATUS & LOCK DISPLAY ===
     // FT_ECL_PHASE: ECL-4 REVIEW_SEAL_UI_STATUS_DISPLAY
@@ -1294,7 +1350,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     sealSection.className = "ft-review-seal-section";
     sealSection.style.marginTop = "20px";
     sealSection.style.padding = "15px";
-    sealSection.style.borderLeft = "4px solid #0052CC";
+    sealSection.style.borderLeft = "4px solid var(--ft-btn-border)";
     sealSection.style.backgroundColor = "#f0f4f8";
     sealSection.style.borderRadius = "4px";
 
@@ -1311,20 +1367,22 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     sealStatus.style.fontSize = "14px";
     sealStatus.style.cursor = "pointer";
     sealStatus.style.marginBottom = "12px";
-    sealStatus.textContent = "Not sealed (review is mutable)";
+    sealStatus.textContent = "Not sealed. Review sealing is not available in this release.";
     sealSection.appendChild(sealStatus);
 
     // FT_ECL_PHASE: ECL-4 REVIEW_SEAL_UI_BUTTON_ADD
     const sealButton = document.createElement("button");
     sealButton.id = "ft-seal-review-btn";
     sealButton.setAttribute("data-testid", "ft-btn-seal-review");
-    sealButton.textContent = "Seal Review (Immutable)";
+    sealButton.textContent = "Seal Review (not available in this release)";
+    sealButton.disabled = true;
+    sealButton.setAttribute("aria-disabled", "true");
     sealButton.style.padding = "10px 15px";
-    sealButton.style.backgroundColor = "#0052CC";
+    sealButton.style.backgroundColor = "#a5adba";
     sealButton.style.color = "white";
     sealButton.style.border = "none";
     sealButton.style.borderRadius = "4px";
-    sealButton.style.cursor = "pointer";
+    sealButton.style.cursor = "not-allowed";
     sealButton.style.fontSize = "14px";
     sealButton.style.fontWeight = "500";
     sealButton.style.marginRight = "10px";
@@ -1333,12 +1391,12 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const sealHelpText = document.createElement("small");
     sealHelpText.style.display = "block";
     sealHelpText.style.marginTop = "10px";
-    sealHelpText.style.color = "#666";
+    sealHelpText.style.color = "var(--ft-text-muted)";
     sealHelpText.style.fontSize = "12px";
-    sealHelpText.textContent = "Once sealed, review state becomes immutable (locked). This action cannot be undone.";
+    sealHelpText.textContent = "Sealing is not available in this release. No review or evidence is locked or made immutable, and a baseline cannot be set until sealing exists.";
     sealSection.appendChild(sealHelpText);
 
-    content.appendChild(sealSection);
+    tech.appendChild(sealSection);
 
     // ================================================================
     // ECL Enterprise Governance Placeholder — FT_PROOF_DOM_ECL_MOUNT_V1
@@ -1365,7 +1423,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     eclProof.textContent = 'FT_PROOF_DOM_ECL_MOUNT_V1';
     eclSection.appendChild(eclProof);
 
-    content.appendChild(eclSection);
+    tech.appendChild(eclSection);
     console.log('[FT_PROOF] UI_ECL_MOUNT_PRESENT=1');
     console.log('[FT_PROOF] UI_EXPORT_PROVENANCE_MOUNT_READY=1');
 
@@ -1377,11 +1435,11 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
       
       // Enterprise Contract Section (includes Evidence Summary card + all other cards)
       const contractSection = renderEnterpriseContractSection(state.enterpriseContract, currentSnapshot);
-      content.appendChild(contractSection);
+      tech.appendChild(contractSection);
       
       // Snapshot History (rendered separately after the main enterprise section)
       const historySection = renderSnapshotHistoryList(state.enterpriseContract.snapshots);
-      content.appendChild(historySection);
+      tech.appendChild(historySection);
     }
 
     // === DIAGNOSTICS / METADATA (Below enterprise sections) ===
@@ -1389,12 +1447,12 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     const techDetails = document.createElement("details");
     techDetails.className = "l0-technical-details";
     techDetails.style.marginTop = "24px";
-    techDetails.style.borderTop = "1px solid #dfe1e6";
+    techDetails.style.borderTop = "1px solid var(--ft-border)";
     techDetails.style.paddingTop = "12px";
     const techSummary = document.createElement("summary");
     techSummary.style.cursor = "pointer";
     techSummary.style.fontSize = "13px";
-    techSummary.style.color = "#626f86";
+    techSummary.style.color = "var(--ft-text-muted)";
     techSummary.style.fontWeight = "500";
     techSummary.style.userSelect = "none";
     techSummary.textContent = "Technical details";
@@ -1497,32 +1555,32 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     techDetails.appendChild(metadataSection);
 
     // Append the collapsed technical details disclosure
-    content.appendChild(techDetails);
+    tech.appendChild(techDetails);
     
     // === DEFINITIONS & GUIDANCE (Read-only context) ===
     // Fill remaining space with useful audit guidance
     const guidanceSection = renderDefinitionsGuidance();
-    content.appendChild(guidanceSection);
+    tech.appendChild(guidanceSection);
 
     // FT_ECL_WIRE: TAB_NAVIGATION_RENDER_PATH
     // Wire ECL-1..8 tab navigation into the live render path so it is
     // included in the bundle (not tree-shaken) and displayed to the user.
     try {
       const tabNav = createECL1TabNavigation(state);
-      content.appendChild(tabNav);
+      tech.appendChild(tabNav);
     } catch (_tabErr) {
       // [FT_PROOF_UI_SECTION_NOT_AVAILABLE] — fail-closed, buyer-safe
       console.error('[FT_UI_TAB_RENDER_ERROR]', _tabErr);
       const tabErrEl = document.createElement("div");
       tabErrEl.style.padding = "16px";
       tabErrEl.style.marginTop = "12px";
-      tabErrEl.style.backgroundColor = "#f5f6f7";
-      tabErrEl.style.border = "1px solid #dfe1e6";
+      tabErrEl.style.backgroundColor = "var(--ft-surface-subtle)";
+      tabErrEl.style.border = "1px solid var(--ft-border)";
       tabErrEl.style.borderRadius = "4px";
-      tabErrEl.style.color = "#626f86";
+      tabErrEl.style.color = "var(--ft-text-muted)";
       tabErrEl.style.fontSize = "13px";
       tabErrEl.textContent = "Section not available. Governance data is only visible after a completed access review.";
-      content.appendChild(tabErrEl);
+      tech.appendChild(tabErrEl);
     }
   } else if (state.status === "NO_SNAPSHOT" || state.status === "INVALID_SNAPSHOT") {
     // Non-fatal states - show dashboard with no data message
@@ -1547,6 +1605,27 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
     message.appendChild(errCode);
 
     content.appendChild(message);
+
+    // First evidence collection. This is FirstTry's own action (not the Jira gadget refresh icon). The click handler is attached by main.ts;
+    // this module only builds DOM. Without this control a new installation had no way to create its first snapshot.
+    const collect = document.createElement("div");
+    collect.className = "l0-first-collect";
+    collect.style.marginTop = "16px";
+    const collectBtn = document.createElement("button");
+    collectBtn.type = "button";
+    collectBtn.id = "ft-first-run-collect-btn";
+    collectBtn.setAttribute("data-testid", "ft-btn-refresh-now");
+    collectBtn.textContent = "Refresh now";
+    collectBtn.style.cssText = "padding:10px 16px;background:var(--ft-btn-bg);color:var(--ft-btn-text);border:none;border-radius:4px;cursor:pointer;font-size:14px;font-weight:500;min-height:40px;";
+    collect.appendChild(collectBtn);
+    const collectStatus = document.createElement("p");
+    collectStatus.id = "ft-first-run-status";
+    collectStatus.setAttribute("role", "status");
+    collectStatus.setAttribute("aria-live", "polite");
+    collectStatus.style.cssText = "margin:8px 0 0 0;font-size:13px;";
+    collectStatus.textContent = "Collects the first read-only access evidence for this Jira site. This button is FirstTry's; the refresh icon in the gadget header only reloads this view.";
+    collect.appendChild(collectStatus);
+    content.appendChild(collect);
   } else {
     // Hard error state
     const title = document.createElement("h1");
@@ -1571,6 +1650,304 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   }
 
   container.appendChild(content);
+
+  // Stored-evidence deletion (administrators only; the server enforces this). The click handlers are attached by main.ts; this module only builds DOM.
+  const del = document.createElement("details");
+  del.className = "l0-delete-evidence";
+  del.style.cssText = "margin-top:16px;font-size:13px;";
+  const delSummary = document.createElement("summary");
+  delSummary.textContent = "Delete stored evidence";
+  del.appendChild(delSummary);
+  const delText = document.createElement("p");
+  delText.textContent = "How long snapshots are kept, and how far back the history can answer, is shown (computed for this site) under \"Privacy: how long collected evidence is kept\"; other stored records follow the retention shown in the deletion receipt. A Jira administrator can delete the stored records registered for this site now (a very large amount is deleted in several steps). Deleting removes those records from this app: they can no longer be read here. The signed receipt states what was checked and lists any record kept by design; a record the app cannot enumerate (outside its storage registry) is not covered. Atlassian keeps soft-deleted copies and backups of deleted storage records and destroys them on its own retention schedule, which this app cannot shorten. Evidence packs you already downloaded are not affected.";
+  del.appendChild(delText);
+  const delPreview = document.createElement("button");
+  delPreview.type = "button";
+  delPreview.id = "ft-delete-preview-btn";
+  delPreview.textContent = "Review what will be deleted";
+  del.appendChild(delPreview);
+  const delInput = document.createElement("input");
+  delInput.type = "text";
+  delInput.id = "ft-delete-confirm-input";
+  delInput.setAttribute("aria-label", "Type DELETE to confirm");
+  delInput.placeholder = "Type DELETE";
+  delInput.autocomplete = "off";
+  delInput.hidden = true;
+  del.appendChild(delInput);
+  const delConfirm = document.createElement("button");
+  delConfirm.type = "button";
+  delConfirm.id = "ft-delete-confirm-btn";
+  delConfirm.textContent = "Delete stored evidence";
+  delConfirm.hidden = true;
+  del.appendChild(delConfirm);
+  const delResume = document.createElement("button");
+  delResume.type = "button";
+  delResume.id = "ft-delete-resume-btn";
+  delResume.textContent = "Resume deletion";
+  delResume.hidden = true;
+  del.appendChild(delResume);
+  const delReceipt = document.createElement("button");
+  delReceipt.type = "button";
+  delReceipt.id = "ft-delete-receipt-btn";
+  delReceipt.textContent = "Download deletion receipt";
+  delReceipt.hidden = true;
+  del.appendChild(delReceipt);
+  const delFingerprint = document.createElement("p");
+  delFingerprint.id = "ft-delete-fingerprint";
+  delFingerprint.hidden = true;
+  del.appendChild(delFingerprint);
+  const delStatus = document.createElement("p");
+  delStatus.id = "ft-delete-status";
+  delStatus.setAttribute("role", "status");
+  delStatus.setAttribute("aria-live", "polite");
+  del.appendChild(delStatus);
+  container.appendChild(del);
+
+  // Privacy: erase person attribution (administrators only; the server enforces this). Independent of the paid subscription. Handlers are attached by main.ts (privacyErasure.ts); this module only builds DOM.
+  const priv = document.createElement("details");
+  priv.className = "l0-privacy-erasure";
+  priv.style.cssText = "margin-top:16px;font-size:13px;";
+  const privSummary = document.createElement("summary");
+  privSummary.textContent = "Privacy: erase person attribution";
+  priv.appendChild(privSummary);
+  const privText = document.createElement("p");
+  privText.textContent = "FirstTry can record who made a governance decision as an anonymous reference (a pseudonym), never a name or e-mail address. A Jira administrator can erase that attribution for their own references, for one listed actor, or for everyone. Records and their evidence hashes stay valid; they become unattributed. A new scan then checks that nothing remains and you can download a receipt (counts only; the app keeps no copy). This works without a paid subscription.";
+  priv.appendChild(privText);
+  const privTarget = document.createElement("select");
+  privTarget.id = "ft-erase-target";
+  privTarget.setAttribute("aria-label", "Whose attribution to erase");
+  for (const [v, t] of [["SELF", "My own attribution"], ["ALL", "Everyone's attribution"]]) { const o = document.createElement("option"); o.value = v; o.textContent = t; privTarget.appendChild(o); }
+  priv.appendChild(privTarget);
+  const privList = document.createElement("button");
+  privList.type = "button"; privList.id = "ft-erase-list-btn"; privList.textContent = "List actors";
+  priv.appendChild(privList);
+  const privPreview = document.createElement("button");
+  privPreview.type = "button"; privPreview.id = "ft-erase-preview-btn"; privPreview.textContent = "Review what will be erased";
+  priv.appendChild(privPreview);
+  const privInput = document.createElement("input");
+  privInput.type = "text"; privInput.id = "ft-erase-confirm-input"; privInput.setAttribute("aria-label", "Type ERASE to confirm"); privInput.placeholder = "Type ERASE"; privInput.autocomplete = "off"; privInput.hidden = true;
+  priv.appendChild(privInput);
+  const privConfirm = document.createElement("button");
+  privConfirm.type = "button"; privConfirm.id = "ft-erase-confirm-btn"; privConfirm.textContent = "Erase attribution"; privConfirm.hidden = true;
+  priv.appendChild(privConfirm);
+  const privResume = document.createElement("button");
+  privResume.type = "button"; privResume.id = "ft-erase-resume-btn"; privResume.textContent = "Resume erasure"; privResume.hidden = true;
+  priv.appendChild(privResume);
+  const privReceipt = document.createElement("button");
+  privReceipt.type = "button"; privReceipt.id = "ft-erase-receipt-btn"; privReceipt.textContent = "Download receipt"; privReceipt.hidden = true;
+  priv.appendChild(privReceipt);
+  const privFingerprint = document.createElement("p");
+  privFingerprint.id = "ft-erase-fingerprint"; privFingerprint.hidden = true;
+  priv.appendChild(privFingerprint);
+  const privStatus = document.createElement("p");
+  privStatus.id = "ft-erase-status";
+  privStatus.setAttribute("role", "status");
+  privStatus.setAttribute("aria-live", "polite");
+  priv.appendChild(privStatus);
+  container.appendChild(priv);
+
+
+  // Privacy: customer-controlled identity-persistence CONSENT (R76 IDENT). Default OFF; a Jira administrator turns it on after reading the purpose and consequences served by the server (never composed here),
+  // and may turn it off at any time in any licence state. Presentation only: the resolver decides, validates and audits. Handlers are attached by main.ts (governance/identityConsent.ts); this module only builds DOM.
+  const idc = document.createElement("details");
+  idc.className = "l0-identity-consent";
+  idc.style.cssText = "margin-top:16px;font-size:13px;";
+  const idcSummary = document.createElement("summary");
+  idcSummary.textContent = "Privacy: record who performed an action";
+  idc.appendChild(idcSummary);
+  const idcState = document.createElement("p");
+  idcState.id = "ft-idc-state"; idcState.textContent = "Loading the current setting...";
+  idc.appendChild(idcState);
+  const idcPurpose = document.createElement("p");
+  idcPurpose.id = "ft-idc-purpose"; idcPurpose.hidden = true;
+  idc.appendChild(idcPurpose);
+  const idcConsequences = document.createElement("ul");
+  idcConsequences.id = "ft-idc-consequences"; idcConsequences.hidden = true;
+  idc.appendChild(idcConsequences);
+  const idcEnableBox = document.createElement("div");
+  idcEnableBox.id = "ft-idc-enable-box"; idcEnableBox.hidden = true;
+  for (const [id, label] of [["ft-idc-ack-purpose", "I have read the purpose."], ["ft-idc-ack-consequences", "I have read the consequences."]]) {
+    const row = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox"; box.id = id;
+    row.appendChild(box); row.appendChild(document.createTextNode(" " + label));
+    idcEnableBox.appendChild(row);
+  }
+  const idcConfirm = document.createElement("input");
+  idcConfirm.type = "text"; idcConfirm.id = "ft-idc-confirm"; idcConfirm.setAttribute("aria-label", "Type ENABLE to confirm"); idcConfirm.placeholder = "Type ENABLE"; idcConfirm.autocomplete = "off";
+  idcEnableBox.appendChild(idcConfirm);
+  const idcEnable = document.createElement("button");
+  idcEnable.type = "button"; idcEnable.id = "ft-idc-enable-btn"; idcEnable.textContent = "Turn on";
+  idcEnableBox.appendChild(idcEnable);
+  idc.appendChild(idcEnableBox);
+  const idcDisable = document.createElement("button");
+  idcDisable.type = "button"; idcDisable.id = "ft-idc-disable-btn"; idcDisable.textContent = "Turn off"; idcDisable.hidden = true;
+  idc.appendChild(idcDisable);
+  const idcStatus = document.createElement("p");
+  idcStatus.id = "ft-idc-status";
+  idcStatus.setAttribute("role", "status");
+  idcStatus.setAttribute("aria-live", "polite");
+  idc.appendChild(idcStatus);
+  container.appendChild(idc);
+
+  // Privacy: free text typed into hashed governance records (R76 PRIV4). Scan = read; redaction = certified rewrite with the content-hash cascade. Handlers: main.ts (privacyFreeText.ts); this module only builds DOM.
+  const ftx = document.createElement("details");
+  ftx.className = "l0-privacy-freetext";
+  ftx.style.cssText = "margin-top:16px;font-size:13px;";
+  const ftxSummary = document.createElement("summary");
+  ftxSummary.textContent = "Privacy: free text in decisions and exceptions";
+  ftx.appendChild(ftxSummary);
+  const ftxText = document.createElement("p");
+  ftxText.textContent = "Justifications, rejection reasons, owner labels and instruction keys you typed are stored inside signed governance records. A scan can flag text that looks like an e-mail address, account id, @-mention or phone number; it cannot recognise a name. A Jira administrator can replace the flagged text (or, with \"All handled text\", every handled field) by a placeholder. The records are rebuilt, everything that refers to them is rebuilt with them, and a signed certificate is kept. Backups and files you already downloaded are not changed.";
+  ftx.appendChild(ftxText);
+  const ftxScan = document.createElement("button");
+  ftxScan.type = "button"; ftxScan.id = "ft-freetext-scan-btn"; ftxScan.textContent = "Scan for flagged text";
+  ftx.appendChild(ftxScan);
+  const ftxScope = document.createElement("select");
+  ftxScope.id = "ft-freetext-scope"; ftxScope.setAttribute("aria-label", "Which text to redact");
+  for (const [v, t] of [["FLAGGED", "Flagged text only"], ["ALL_TEXT", "All handled text"]]) { const o = document.createElement("option"); o.value = v; o.textContent = t; ftxScope.appendChild(o); }
+  ftx.appendChild(ftxScope);
+  const ftxInput = document.createElement("input");
+  ftxInput.type = "text"; ftxInput.id = "ft-freetext-confirm-input"; ftxInput.setAttribute("aria-label", "Type REDACT to confirm"); ftxInput.placeholder = "Type REDACT"; ftxInput.autocomplete = "off";
+  ftx.appendChild(ftxInput);
+  const ftxRedact = document.createElement("button");
+  ftxRedact.type = "button"; ftxRedact.id = "ft-freetext-redact-btn"; ftxRedact.textContent = "Redact text";
+  ftx.appendChild(ftxRedact);
+  const ftxStatus = document.createElement("p");
+  ftxStatus.id = "ft-freetext-status";
+  ftxStatus.setAttribute("role", "status");
+  ftxStatus.setAttribute("aria-live", "polite");
+  ftx.appendChild(ftxStatus);
+  container.appendChild(ftx);
+
+  // Privacy: audit-trail RETENTION (R76 AUDIT3). The effective retention and any truncation warning are computed and returned by the server; this module only builds DOM (handlers: governance/auditRetention.ts).
+  const art = document.createElement("details");
+  art.className = "l0-audit-retention";
+  art.style.cssText = "margin-top:16px;font-size:13px;";
+  const artSummary = document.createElement("summary");
+  artSummary.textContent = "Privacy: how long the audit log is kept";
+  art.appendChild(artSummary);
+  for (const [id, role] of [["ft-art-state", ""], ["ft-art-warning", "alert"]]) {
+    const p = document.createElement("p");
+    p.id = id; if (role) { p.setAttribute("role", role); p.hidden = true; } else p.textContent = "Loading the current setting...";
+    art.appendChild(p);
+  }
+  for (const [id, label, min, max] of [["ft-art-ttl", "Age limit (days, 30 to 365)", "30", "365"], ["ft-art-cap", "Event cap (1,000 to 20,000)", "1000", "20000"]]) {
+    const row = document.createElement("label");
+    row.appendChild(document.createTextNode(label + " "));
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.id = id; inp.min = min; inp.max = max; inp.step = "1";
+    row.appendChild(inp); art.appendChild(row); art.appendChild(document.createElement("br"));
+  }
+  const artCost = document.createElement("p");
+  artCost.id = "ft-art-cost"; art.appendChild(artCost);
+  const artAckRow = document.createElement("label");
+  artAckRow.id = "ft-art-ack-row"; artAckRow.hidden = true;
+  const artAck = document.createElement("input");
+  artAck.type = "checkbox"; artAck.id = "ft-art-ack";
+  artAckRow.appendChild(artAck); artAckRow.appendChild(document.createTextNode(" I accept the projected storage and write cost of this increase."));
+  art.appendChild(artAckRow);
+  for (const [id, label] of [["ft-art-preview-btn", "Check the change"], ["ft-art-save-btn", "Save"]]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.id = id; b.textContent = label; art.appendChild(b);
+  }
+  const artStatus = document.createElement("p");
+  artStatus.id = "ft-art-status";
+  artStatus.setAttribute("role", "status");
+  artStatus.setAttribute("aria-live", "polite");
+  art.appendChild(artStatus);
+  container.appendChild(art);
+
+  // Privacy: RAW-EVIDENCE retention (R77). Every number and sentence is computed by the server (coverage statements); this module only builds DOM (handlers: governance/evidenceRetention.ts).
+  const evr = document.createElement("details");
+  evr.className = "l0-evidence-retention";
+  evr.style.cssText = "margin-top:16px;font-size:13px;";
+  const evrSummary = document.createElement("summary");
+  evrSummary.textContent = "Privacy: how long collected evidence is kept";
+  evr.appendChild(evrSummary);
+  const evrState = document.createElement("p");
+  evrState.id = "ft-evr-state"; evrState.textContent = "Loading the current setting...";
+  evr.appendChild(evrState);
+  const evrCov = document.createElement("ul");
+  evrCov.id = "ft-evr-coverage"; evrCov.hidden = true;
+  evr.appendChild(evrCov);
+  const evrRow = document.createElement("label");
+  evrRow.appendChild(document.createTextNode("Keep evidence for "));
+  const evrSel = document.createElement("select");
+  evrSel.id = "ft-evr-days"; evrRow.appendChild(evrSel); evr.appendChild(evrRow);
+  const evrAck = document.createElement("div");
+  evrAck.id = "ft-evr-ack-box"; evrAck.hidden = true;
+  for (const [id, label] of [["ft-evr-ack-cost", " I have reviewed the projected storage."], ["ft-evr-ack-privacy", " I have read the privacy consequences."]]) {
+    const row = document.createElement("label"); const box = document.createElement("input"); box.type = "checkbox"; box.id = id;
+    row.appendChild(box); row.appendChild(document.createTextNode(label)); evrAck.appendChild(row); evrAck.appendChild(document.createElement("br"));
+  }
+  evr.appendChild(evrAck);
+  const evrPriv = document.createElement("ul");
+  evrPriv.id = "ft-evr-privacy"; evrPriv.hidden = true;
+  evr.appendChild(evrPriv);
+  for (const [id, label] of [["ft-evr-preview-btn", "Check the change"], ["ft-evr-save-btn", "Save"]]) {
+    const b = document.createElement("button"); b.type = "button"; b.id = id; b.textContent = label; evr.appendChild(b);
+  }
+  const evrStatus = document.createElement("p");
+  evrStatus.id = "ft-evr-status";
+  evrStatus.setAttribute("role", "status");
+  evrStatus.setAttribute("aria-live", "polite");
+  evr.appendChild(evrStatus);
+  container.appendChild(evr);
+
+  // Signing keys (R76H): READ ONLY view of the key that signs exports (public data from ft_getSigningKeys_v1; handlers: governance/signingKeys.ts). Viewing never changes a key; the staging-only rotate / revoke controls call ft_manageSigningKey_v1.
+  const sgk = document.createElement("details");
+  sgk.className = "l0-signing-keys";
+  sgk.style.cssText = "margin-top:16px;font-size:13px;";
+  const sgkSummary = document.createElement("summary");
+  sgkSummary.textContent = "Signing key of exported evidence";
+  sgk.appendChild(sgkSummary);
+  for (const id of ["ft-sgk-state", "ft-sgk-key", "ft-sgk-history", "ft-sgk-note"]) {
+    const p = document.createElement("p");
+    p.id = id; if (id === "ft-sgk-state") p.textContent = "Loading the signing key information...";
+    sgk.appendChild(p);
+  }
+  const sgkBtn = document.createElement("button");
+  sgkBtn.type = "button"; sgkBtn.id = "ft-sgk-refresh-btn"; sgkBtn.textContent = "Refresh";
+  sgk.appendChild(sgkBtn);
+  // R77: public key history in the offline verifiers' --key-history format (read only text; copy and save as key-history.json).
+  const sgkExp = document.createElement("details");
+  sgkExp.id = "ft-sgk-export-wrap";
+  const sgkExpSum = document.createElement("summary"); sgkExpSum.textContent = "Key history for offline verification";
+  sgkExp.appendChild(sgkExpSum);
+  const sgkExpNote = document.createElement("p"); sgkExpNote.textContent = "Public data only. Save as key-history.json and pass it to the offline verifiers with --key-history so packs signed before a rotation or revocation are judged correctly.";
+  sgkExp.appendChild(sgkExpNote);
+  const sgkExpText = document.createElement("textarea"); sgkExpText.id = "ft-sgk-export"; sgkExpText.readOnly = true; sgkExpText.rows = 8; sgkExpText.style.cssText = "width:100%;font-family:monospace;font-size:12px;";
+  sgkExpText.setAttribute("aria-label", "Key history JSON");
+  sgkExp.appendChild(sgkExpText);
+  sgk.appendChild(sgkExp);
+  // R77 B17: staging-key lifecycle controls (shown by governance/signingKeys.ts only for a staging key; typed fingerprint confirmation; handlers there).
+  const sgkManage = document.createElement("div");
+  sgkManage.id = "ft-sgk-manage"; sgkManage.hidden = true; sgkManage.style.cssText = "margin-top:12px;";
+  const sgkManageHead = document.createElement("strong");
+  sgkManageHead.textContent = "Rotate or revoke a staging key";
+  sgkManage.appendChild(sgkManageHead);
+  const sgkManageNote = document.createElement("p");
+  sgkManageNote.id = "ft-sgk-manage-note";
+  sgkManage.appendChild(sgkManageNote);
+  const sgkField = (id: string, label: string, el: HTMLElement) => { const l = document.createElement("label"); l.htmlFor = id; l.textContent = label + " "; el.id = id; const d = document.createElement("div"); d.appendChild(l); d.appendChild(el); sgkManage.appendChild(d); };
+  sgkField("ft-sgk-revoke-key", "Retired key to revoke", document.createElement("select"));
+  const sgkReason = document.createElement("input"); sgkReason.type = "text"; sgkReason.maxLength = 200;
+  sgkField("ft-sgk-revoke-reason", "Reason (kept in the key history)", sgkReason);
+  const sgkStrict = document.createElement("input"); sgkStrict.type = "checkbox";
+  sgkField("ft-sgk-revoke-strict", "Key was compromised: fail every document it ever signed", sgkStrict);
+  const sgkConfirm = document.createElement("input"); sgkConfirm.type = "text"; sgkConfirm.maxLength = 80; sgkConfirm.autocomplete = "off";
+  sgkField("ft-sgk-confirm", "Type the first 16 or more characters of the fingerprint of the key you are changing", sgkConfirm);
+  const sgkRevokeBtn = document.createElement("button"); sgkRevokeBtn.type = "button"; sgkRevokeBtn.id = "ft-sgk-revoke-btn"; sgkRevokeBtn.textContent = "Revoke selected key";
+  const sgkRotateBtn = document.createElement("button"); sgkRotateBtn.type = "button"; sgkRotateBtn.id = "ft-sgk-rotate-btn"; sgkRotateBtn.textContent = "Rotate active key";
+  sgkManage.appendChild(sgkRevokeBtn); sgkManage.appendChild(sgkRotateBtn);
+  sgk.appendChild(sgkManage);
+  const sgkStatus = document.createElement("p");
+  sgkStatus.id = "ft-sgk-status";
+  sgkStatus.setAttribute("role", "status");
+  sgkStatus.setAttribute("aria-live", "polite");
+  sgk.appendChild(sgkStatus);
+  container.appendChild(sgk);
 
   // Support footer - always visible in all states
   const footer = document.createElement("div");

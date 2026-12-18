@@ -1,5 +1,7 @@
 # PHASE 6 v2: QUICK REFERENCE GUIDE
 
+> **Wording notice (2026-12-09).** Terms such as immutable, tamper-proof, tamper-evident or tamper detection in this historical document describe an intended app-level design, not a verified property. App-computed hashes show internal consistency only, not independently authenticated evidence. Several covered top-level fields only (nested fields not covered) until hash version hv:2; legacy records keep that weaker coverage and re-hashing never retroactively authenticates uncovered fields. Storage is not protected against modification by a party with access to it. The signed enterprise pack and its offline verifier use recursive canonicalisation. Deletion statements are bounded by the deletion registry, receipt and disclosed exceptions; delete-all in production 3.0.0 and Candidate 7 left 13 storage families (23 keys) while reporting DELETED (Candidate 8 corrects this; not hosted-verified until proven).
+
 **Status:** ✅ Complete and Production Ready  
 **Last Updated:** 2024
 
@@ -181,7 +183,7 @@ const valid = await checker.verifySnapshot(snapshotId);
 ## ❓ FAQ
 
 **Q: How immutable is the data?**
-A: Fully immutable. No field can change after creation. Hash-verified.
+A: Snapshots are written once by app code; storage itself is not protected against modification by a party with access to it. Hash values are app-computed and cover only the fields each hash version covered (top-level fields only before hv:2); they show internal consistency, not independently authenticated evidence.
 
 **Q: What formats can I export?**
 A: JSON (data), PDF (report), CSV (table).
@@ -330,7 +332,7 @@ Rules for when to delete old snapshots (age-based or FIFO).
 Verifies snapshots haven't been tampered with via hash comparison.
 
 ### Tamper Detection
-System detects if data has changed by comparing stored hash with recomputed hash.
+The system compares a stored hash with a recomputed hash. This shows internal consistency only, for the fields that hash version covers (top-level fields only before hv:2); it is not independently authenticated evidence.
 
 ---
 

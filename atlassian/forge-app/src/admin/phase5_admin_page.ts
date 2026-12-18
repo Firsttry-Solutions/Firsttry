@@ -25,6 +25,7 @@ import { PHASE5_SECTION_HEADINGS } from '../phase5/phase5_headings';
 import { exportPhase5ReportAsJSON, generateJSONExportResponse } from '../exports/phase5_export_json';
 import { generatePDFExportResponse } from '../exports/phase5_export_pdf';
 import { validateReportBeforeExport, generateExportErrorResponse, logExportAction } from '../exports/export_utils';
+import { errorFields } from '../shared/safeLog';
 
 /**
  * Admin page handler.
@@ -74,7 +75,7 @@ export async function run(request: any): Promise<any> {
     // Otherwise, render the admin page with current state
     return await renderAdminPage(state);
   } catch (error) {
-    console.error('[AdminPageHandler] Unexpected error:', error);
+    console.error('[AdminPageHandler] Unexpected error:', errorFields(error));
     return {
       statusCode: 500,
       body: JSON.stringify({
@@ -123,7 +124,7 @@ async function handleJSONExportRequest(cloudId: string): Promise<any> {
     logExportAction(cloudId, 'json', state.latestReport.report_id, true);
     return response;
   } catch (error) {
-    console.error('[AdminPageHandler] Error handling JSON export:', error);
+    console.error('[AdminPageHandler] Error handling JSON export:', errorFields(error));
     return generateExportErrorResponse(
       500,
       'JSON_EXPORT_ERROR',
@@ -170,7 +171,7 @@ async function handlePDFExportRequest(cloudId: string): Promise<any> {
     logExportAction(cloudId, 'pdf', state.latestReport.report_id, true);
     return response;
   } catch (error) {
-    console.error('[AdminPageHandler] Error handling PDF export:', error);
+    console.error('[AdminPageHandler] Error handling PDF export:', errorFields(error));
     return generateExportErrorResponse(
       500,
       'PDF_EXPORT_ERROR',
@@ -198,7 +199,7 @@ async function handleGenerateNowRequest(cloudId: string, currentState: AdminPage
       try {
         await saveLatestReport(cloudId, result.report);
       } catch (error) {
-        console.error('[AdminPageHandler] Error saving generated report:', error);
+        console.error('[AdminPageHandler] Error saving generated report:', errorFields(error));
         // Continue anyway; report is in memory and can be displayed
       }
 
@@ -227,7 +228,7 @@ async function handleGenerateNowRequest(cloudId: string, currentState: AdminPage
       };
     }
   } catch (error) {
-    console.error('[AdminPageHandler] Error during manual generation:', error);
+    console.error('[AdminPageHandler] Error during manual generation:', errorFields(error));
     return {
       statusCode: 500,
       body: JSON.stringify({
@@ -259,7 +260,7 @@ async function renderAdminPage(state: AdminPageState): Promise<any> {
       body: html,
     };
   } catch (error) {
-    console.error('[AdminPageHandler] Error rendering admin page:', error);
+    console.error('[AdminPageHandler] Error rendering admin page:', errorFields(error));
     return {
       statusCode: 500,
       body: JSON.stringify({

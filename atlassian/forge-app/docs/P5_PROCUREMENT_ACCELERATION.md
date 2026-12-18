@@ -37,9 +37,9 @@ Function: `getSecurityAnswers()` returns `QuestionnaireAnswerSet`
 
 Answers 14 critical security questions:
 - ✅ Are outputs cryptographically bound to input evidence?
-- ✅ Is evidence immutable after storage?
+- Is evidence write-once after storage? Stored records are written by the app and are not protected against modification by a party with access to app storage.
 - ✅ Can outputs be regenerated from stored evidence?
-- ✅ Does system detect evidence tampering?
+- Does the system check evidence hash consistency? Hash checks show internal consistency only and cover only the fields each hash version covered (top-level fields only before hv:2).
 - ✅ Can regenerated outputs differ from original?
 - ✅ Retention controlled?
 - ✅ Deleted evidence recoverable?
@@ -159,7 +159,7 @@ Combines all P5 components:
 
 | Guarantee | Evidence |
 |-----------|----------|
-| **Evidence is immutable** | src/evidence/evidence_store.ts::persistEvidence() checks immutability |
+| **Evidence is write-once in app code** | src/evidence/evidence_store.ts::persistEvidence() checks for overwrite; this is an app-level check, not protection against modification of storage. They show internal consistency of what they cover, not independently authenticated evidence. |
 | **Hashing is deterministic** | src/evidence/canonicalize.ts + tests prove identical hash from identical input |
 | **Regeneration is deterministic** | src/evidence/regenerator.ts is pure function, tests prove reproducibility |
 | **Regeneration failures are explicit** | RegenerationInvariantError raised with reason code, no silent failures |

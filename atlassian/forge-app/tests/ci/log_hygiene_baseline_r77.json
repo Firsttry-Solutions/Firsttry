@@ -1,0 +1,1 @@
+{"schema":"ft.log-hygiene-baseline.v1","note":"Counts may only shrink (tests/ci/log_hygiene_ratchet_r77.test.ts). Not an exemption list: fix and lower. No suppression mechanism exists.","files":{}}

@@ -13,7 +13,7 @@ FirstTry is a read-only Jira governance application designed for enterprise comp
 - **Read-Only Scope**: Verified manifest - accesses only read:jira-user, read:jira-work, and app storage
 - **No Network Egress**: Source code scanned - no external network calls
 - **No Jira Mutations**: Source code scanned - database remains read-only
-- **Transparent Architecture**: All proofs provided and independently verifiable
+- **Transparent Architecture**: Evidence packs carry a checksum manifest that can be verified offline (verification proves integrity, not authorship)
 
 ### Key Features
 - Deterministic governance workflows

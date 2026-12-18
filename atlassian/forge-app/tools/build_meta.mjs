@@ -55,7 +55,8 @@ function gitCommitTimeUtc() {
       console.error(`❌ Invalid commit time format: ${commitTime} (expected ISO 8601)`);
       process.exit(1);
     }
-    return commitTime;
+    // %cI renders a UTC committer offset as 'Z' (newer git) or '+00:00' (older git) and keeps non-UTC offsets: normalise to canonical UTC 'Z' so the build identity (and every response embedding it) is byte-identical across git versions and committer time zones.
+    return new Date(commitTime).toISOString().replace(/\.\d{3}Z$/, 'Z');
   } catch (e) {
     console.error('❌ Failed to get git commit time:', e.message);
     process.exit(1);

@@ -1,0 +1,1413 @@
+{
+ "e": "body",
+ "k": [
+  {
+   "e": "header",
+   "c": "ft-header",
+   "k": [
+    {
+     "e": "div",
+     "c": "ft-header__inner",
+     "k": [
+      {
+       "e": "span",
+       "c": "ft-wordmark",
+       "k": [
+        {
+         "t": "FirstTry Evidence"
+        }
+       ]
+      },
+      {
+       "e": "span",
+       "c": "ft-header__context",
+       "k": [
+        {
+         "t": "Audit evidence for Jira"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "e": "main",
+   "c": "container",
+   "k": [
+    {
+     "e": "nav",
+     "k": [
+      {
+       "e": "ul",
+       "c": "ft-nav",
+       "k": [
+        {
+         "e": "li",
+         "k": [
+          {
+           "e": "a",
+           "k": [
+            {
+             "t": "Evidence overview"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "li",
+         "k": [
+          {
+           "e": "a",
+           "k": [
+            {
+             "t": "Access intelligence"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "li",
+         "k": [
+          {
+           "e": "a",
+           "k": [
+            {
+             "t": "Findings"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "li",
+         "k": [
+          {
+           "e": "a",
+           "k": [
+            {
+             "t": "Review campaigns"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "li",
+         "k": [
+          {
+           "e": "a",
+           "k": [
+            {
+             "t": "Backup and recovery"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "h1",
+     "k": [
+      {
+       "t": "Evidence overview"
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Loading"
+        }
+       ]
+      },
+      {
+       "e": "div",
+       "k": [
+        {
+         "e": "p",
+         "r": "status",
+         "s": "LOADING",
+         "k": [
+          {
+           "t": "Loading: Reading the latest stored evidence..."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Empty"
+        }
+       ]
+      },
+      {
+       "e": "section",
+       "c": "ft-empty",
+       "k": [
+        {
+         "e": "h3",
+         "c": "ft-empty__title",
+         "k": [
+          {
+           "t": "Nothing collected yet"
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "c": "ft-empty__detail",
+         "k": [
+          {
+           "t": "No evidence has been collected. A Jira administrator can select Refresh now to collect it."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "e": "div",
+       "k": [
+        {
+         "e": "p",
+         "r": "status",
+         "s": "EMPTY",
+         "k": [
+          {
+           "t": "Nothing here yet: No findings stored for this period."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Partial"
+        }
+       ]
+      },
+      {
+       "e": "section",
+       "c": "ft-panel-unavailable",
+       "k": [
+        {
+         "e": "h3",
+         "k": [
+          {
+           "t": "Effective access"
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "t": "Read with the permissions the app holds."
+          }
+         ]
+        },
+        {
+         "e": "details",
+         "c": "ft-notice",
+         "k": [
+          {
+           "e": "summary",
+           "k": [
+            {
+             "t": "What these states mean"
+            }
+           ]
+          },
+          {
+           "e": "dl",
+           "k": [
+            {
+             "e": "dt",
+             "k": [
+              {
+               "t": "◐ Partial"
+              }
+             ]
+            },
+            {
+             "e": "dd",
+             "k": [
+              {
+               "t": "Only part of the source was read. Items that were not read can hide a match."
+              }
+             ]
+            },
+            {
+             "e": "dt",
+             "k": [
+              {
+               "t": "✓ Available"
+              }
+             ]
+            },
+            {
+             "e": "dd",
+             "k": [
+              {
+               "t": "The app read this from Jira at the time shown. It does not mean the whole site was read."
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "h4",
+         "k": [
+          {
+           "t": "Administrators"
+          }
+         ]
+        },
+        {
+         "e": "ul",
+         "k": [
+          {
+           "e": "li",
+           "s": "PARTIAL",
+           "k": [
+            {
+             "e": "strong",
+             "k": [
+              {
+               "t": "◐ Partial: Group membership"
+              }
+             ]
+            },
+            {
+             "e": "div",
+             "k": [
+              {
+               "t": "Only the first 1000 members were read."
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "e": "li",
+           "s": "OBSERVED",
+           "k": [
+            {
+             "e": "strong",
+             "k": [
+              {
+               "t": "✓ Available: Project roles"
+              }
+             ]
+            },
+            {
+             "e": "div",
+             "k": [
+              {
+               "t": "Read at collection time."
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "e": "div",
+       "k": [
+        {
+         "e": "p",
+         "r": "status",
+         "s": "PARTIAL",
+         "k": [
+          {
+           "t": "Partial: Some sections were not read."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Success"
+        }
+       ]
+      },
+      {
+       "e": "section",
+       "c": "ft-panel-unavailable",
+       "k": [
+        {
+         "e": "h3",
+         "k": [
+          {
+           "t": "Effective access"
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "t": "Read with the permissions the app holds."
+          }
+         ]
+        },
+        {
+         "e": "details",
+         "c": "ft-notice",
+         "k": [
+          {
+           "e": "summary",
+           "k": [
+            {
+             "t": "What these states mean"
+            }
+           ]
+          },
+          {
+           "e": "dl",
+           "k": [
+            {
+             "e": "dt",
+             "k": [
+              {
+               "t": "✓ Available"
+              }
+             ]
+            },
+            {
+             "e": "dd",
+             "k": [
+              {
+               "t": "The app read this from Jira at the time shown. It does not mean the whole site was read."
+              }
+             ]
+            },
+            {
+             "e": "dt",
+             "k": [
+              {
+               "t": "– Not collected"
+              }
+             ]
+            },
+            {
+             "e": "dd",
+             "k": [
+              {
+               "t": "Nothing was read for this item, so nothing can be said about it."
+              }
+             ]
+            },
+            {
+             "e": "dt",
+             "k": [
+              {
+               "t": "? Unverified"
+              }
+             ]
+            },
+            {
+             "e": "dd",
+             "k": [
+              {
+               "t": "The app could not establish this. Unverified is not a pass and not a fail."
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "h4",
+         "k": [
+          {
+           "t": "Administrators"
+          }
+         ]
+        },
+        {
+         "e": "ul",
+         "k": [
+          {
+           "e": "li",
+           "s": "OBSERVED",
+           "k": [
+            {
+             "e": "strong",
+             "k": [
+              {
+               "t": "✓ Available: Jira administrators"
+              }
+             ]
+            },
+            {
+             "e": "div",
+             "k": [
+              {
+               "t": "4 accounts read."
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "e": "li",
+           "s": "NOT_AVAILABLE",
+           "k": [
+            {
+             "e": "strong",
+             "k": [
+              {
+               "t": "– Not collected: Automation rules"
+              }
+             ]
+            },
+            {
+             "e": "div",
+             "k": [
+              {
+               "t": "Not collected in this run."
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "e": "li",
+           "s": "UNKNOWN",
+           "k": [
+            {
+             "e": "strong",
+             "k": [
+              {
+               "t": "? Unverified: Guest access"
+              }
+             ]
+            },
+            {
+             "e": "div",
+             "k": [
+              {
+               "t": "Could not be established."
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Failed"
+        }
+       ]
+      },
+      {
+       "e": "div",
+       "k": [
+        {
+         "e": "p",
+         "r": "alert",
+         "s": "ERROR",
+         "k": [
+          {
+           "t": "Error: The request did not complete."
+          }
+         ]
+        },
+        {
+         "e": "button",
+         "c": "ft-btn",
+         "k": [
+          {
+           "t": "Try again"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Licence expired"
+        }
+       ]
+      },
+      {
+       "e": "span",
+       "c": "ft-state ft-state--info",
+       "s": "CONDITIONAL_LICENCE",
+       "k": [
+        {
+         "e": "span",
+         "c": "ft-state__glyph",
+         "k": [
+          {
+           "t": "◇"
+          }
+         ]
+        },
+        {
+         "e": "span",
+         "c": "ft-state__label",
+         "k": [
+          {
+           "t": "Conditional on licence"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "e": "div",
+       "k": [
+        {
+         "e": "p",
+         "r": "alert",
+         "s": "UNAVAILABLE",
+         "k": [
+          {
+           "t": "Unavailable: This needs an active FirstTry subscription. What is already stored stays readable and exportable."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Permission refused"
+        }
+       ]
+      },
+      {
+       "e": "section",
+       "c": "ft-panel-unavailable",
+       "k": [
+        {
+         "e": "h3",
+         "k": [
+          {
+           "t": "Project permissions"
+          }
+         ]
+        },
+        {
+         "e": "div",
+         "r": "status",
+         "k": [
+          {
+           "e": "p",
+           "k": [
+            {
+             "t": "⊘ Not permitted: The app could not read project permissions."
+            }
+           ]
+          },
+          {
+           "e": "p",
+           "k": [
+            {
+             "t": "The permissions available to the app or to you did not allow reading this. Ask a Jira administrator."
+            }
+           ]
+          },
+          {
+           "e": "p",
+           "k": [
+            {
+             "t": "Next step: Ask a Jira administrator to review app access."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "e": "div",
+       "k": [
+        {
+         "e": "p",
+         "r": "alert",
+         "s": "UNAUTHORISED",
+         "k": [
+          {
+           "t": "Not available to you: You do not hold the role this action requires."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Evidence status vocabulary"
+        }
+       ]
+      },
+      {
+       "e": "div",
+       "k": [
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--ok",
+           "s": "AVAILABLE",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "✓"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Available"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--neutral",
+           "s": "NOT_COLLECTED",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "–"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Not collected"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--warn",
+           "s": "PARTIAL",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "◐"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Partial"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--danger",
+           "s": "NOT_PERMITTED",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "⊘"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Not permitted"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--neutral",
+           "s": "NOT_COMPARABLE",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "≠"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Not comparable"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--warn",
+           "s": "UNVERIFIED",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "?"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Unverified"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--info",
+           "s": "CONDITIONAL_LICENCE",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "◇"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Conditional on licence"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--info",
+           "s": "CONDITIONAL_PERMISSIONS",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "◈"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Conditional on permissions"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--danger",
+           "s": "UNAVAILABLE",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "✕"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Unavailable"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "e": "span",
+           "c": "ft-state ft-state--ok",
+           "s": "VERIFIED",
+           "k": [
+            {
+             "e": "span",
+             "c": "ft-state__glyph",
+             "k": [
+              {
+               "t": "◉"
+              }
+             ]
+            },
+            {
+             "e": "span",
+             "c": "ft-state__label",
+             "k": [
+              {
+               "t": "Verified"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "Controls"
+        }
+       ]
+      },
+      {
+       "e": "div",
+       "k": [
+        {
+         "e": "div",
+         "c": "ft-field",
+         "k": [
+          {
+           "e": "label",
+           "k": [
+            {
+             "t": "Campaign name"
+            }
+           ]
+          },
+          {
+           "e": "input",
+           "c": "ft-input",
+           "k": []
+          }
+         ]
+        },
+        {
+         "e": "button",
+         "c": "ft-btn ft-btn--primary",
+         "k": [
+          {
+           "t": "Create campaign"
+          }
+         ]
+        },
+        {
+         "e": "button",
+         "c": "ft-btn",
+         "k": [
+          {
+           "t": "Cancel"
+          }
+         ]
+        },
+        {
+         "e": "div",
+         "c": "ft-table-wrap",
+         "k": [
+          {
+           "e": "table",
+           "c": "ft-table",
+           "k": [
+            {
+             "e": "thead",
+             "k": [
+              {
+               "e": "tr",
+               "k": [
+                {
+                 "e": "th",
+                 "k": [
+                  {
+                   "t": "Item"
+                  }
+                 ]
+                },
+                {
+                 "e": "th",
+                 "k": [
+                  {
+                   "t": "Status"
+                  }
+                 ]
+                },
+                {
+                 "e": "th",
+                 "k": [
+                  {
+                   "t": "Last read"
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "e": "tbody",
+             "k": [
+              {
+               "e": "tr",
+               "k": [
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "t": "Administrators"
+                  }
+                 ]
+                },
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "e": "span",
+                   "c": "ft-state ft-state--ok",
+                   "s": "AVAILABLE",
+                   "k": [
+                    {
+                     "e": "span",
+                     "c": "ft-state__glyph",
+                     "k": [
+                      {
+                       "t": "✓"
+                      }
+                     ]
+                    },
+                    {
+                     "e": "span",
+                     "c": "ft-state__label",
+                     "k": [
+                      {
+                       "t": "Available"
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "t": "2026-12-01"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "e": "tr",
+               "k": [
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "t": "Guests"
+                  }
+                 ]
+                },
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "e": "span",
+                   "c": "ft-state ft-state--warn",
+                   "s": "UNVERIFIED",
+                   "k": [
+                    {
+                     "e": "span",
+                     "c": "ft-state__glyph",
+                     "k": [
+                      {
+                       "t": "?"
+                      }
+                     ]
+                    },
+                    {
+                     "e": "span",
+                     "c": "ft-state__label",
+                     "k": [
+                      {
+                       "t": "Unverified"
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "t": "2026-12-01"
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "e": "tr",
+               "k": [
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "t": "Automation"
+                  }
+                 ]
+                },
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "e": "span",
+                   "c": "ft-state ft-state--neutral",
+                   "s": "NOT_COLLECTED",
+                   "k": [
+                    {
+                     "e": "span",
+                     "c": "ft-state__glyph",
+                     "k": [
+                      {
+                       "t": "–"
+                      }
+                     ]
+                    },
+                    {
+                     "e": "span",
+                     "c": "ft-state__label",
+                     "k": [
+                      {
+                       "t": "Not collected"
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "e": "td",
+                 "k": [
+                  {
+                   "t": "2026-12-01"
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "e": "section",
+     "c": "ft-card",
+     "k": [
+      {
+       "e": "h2",
+       "k": [
+        {
+         "t": "First run"
+        }
+       ]
+      },
+      {
+       "e": "section",
+       "c": "ft-panel-unavailable",
+       "k": [
+        {
+         "e": "h3",
+         "k": [
+          {
+           "t": "Getting started"
+          }
+         ]
+        },
+        {
+         "e": "ol",
+         "k": [
+          {
+           "e": "li",
+           "s": "DONE",
+           "k": [
+            {
+             "e": "strong",
+             "k": [
+              {
+               "t": "✓ Done: Check access"
+              }
+             ]
+            },
+            {
+             "e": "div",
+             "k": [
+              {
+               "t": "Done."
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "e": "li",
+           "s": "NEXT",
+           "k": [
+            {
+             "e": "strong",
+             "k": [
+              {
+               "t": "▶ Next: Collect evidence"
+              }
+             ]
+            },
+            {
+             "e": "div",
+             "k": [
+              {
+               "t": "Reads Jira with the app permissions."
+              }
+             ]
+            },
+            {
+             "e": "button",
+             "c": "ft-btn",
+             "k": [
+              {
+               "t": "Start full collection"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "e": "li",
+           "s": "LOCKED",
+           "k": [
+            {
+             "e": "strong",
+             "k": [
+              {
+               "t": "– Later: Export"
+              }
+             ]
+            },
+            {
+             "e": "div",
+             "k": [
+              {
+               "t": "After a collection."
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "e": "p",
+         "r": "status",
+         "k": []
+        },
+        {
+         "e": "p",
+         "k": [
+          {
+           "t": "Nothing is collected until an administrator starts it."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

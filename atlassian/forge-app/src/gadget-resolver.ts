@@ -29,9 +29,14 @@
 
 import { computeSnapshotIntegrityHash } from './shared/snapshotIntegrity';
 import { HASH_VERSION_V2 } from './shared/canonicalV2';
+import './infra/storageWriteGuard.install';   // R77: persistent-write guard
+import { resolveTenantIdentity } from './core/tenant_identity';
+import { classifyFirstRun } from './status/firstRunPhase';
+
+const FIRST_RUN_SEEN_KEY = 'ft:firstrun:seen:v1';
 import Resolver from '@forge/resolver';
 import api from '@forge/api';
-import { storage } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { FT_RELEASE_VERSION } from './release/release_version';
 import { getStatusSnapshot_resolver } from './resolvers/getStatusSnapshot';
 import { getBuildInfo_resolver } from './resolvers/getBuildInfo';
@@ -47,7 +52,7 @@ import { probe } from './resolvers/probe'; // FORENSIC_PROBE
 import { getDashboardSnapshotV1_resolver } from './resolvers/getDashboardSnapshotV1';
 import { handler as ft_runAccessIntelligence_v1_handler } from './resolvers/ft_runAccessIntelligence_v1'; // PHASE 1
 import { handler as ft_exportAccessPack_v1_handler } from './resolvers/ft_exportAccessPack_v1'; // PHASE 1
-import { getMonitoringConfig, saveMonitoringConfig } from './resolvers/phase2_config'; // PHASE 2
+import { handler as ft_deleteSnapshots_v1_handler } from './resolvers/ft_deleteSnapshots_v1';
 import { buildEnterpriseSellabilityPanels } from './enterprise/sellabilityPanels'; // PHASE 5.1.8
 import { listGovernanceActions } from './governance/actionLog'; // ECL-2.1: Audit log reader
 import { getDriftAck } from './governance/driftAck'; // ECL-3: Drift acknowledgement reader
@@ -77,6 +82,34 @@ import * as v565Crypto from 'crypto';
 import { SCHEDULE_ENABLED_KEY, SCHEDULE_STATUS_KEY, V565_SCHEMA_VERSION } from './v565/constants';
 import { enqueueSnapshotMaster } from './jobs/v565/snapshotMasterEnqueueAdapter';
 
+import { isJiraAdmin, forbiddenResult, ADMIN_REQUIRED_MESSAGE } from './security/requireJiraAdmin';
+import { registerEnterpriseModules, runWithMandatoryAudit } from './resolvers/enterprise/registry';
+import { normalizeInstallation } from './domain/enterprise/assurance/authorize';
+import { randomUUID } from 'node:crypto';
+import { withEnforcedEvidenceRetention } from './infra/enterprise/evidenceRetentionForge';
+import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
+import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
+import { safeLogError, errorFields, safeToken } from './shared/safeLog';
+import { forgePorts } from './infra/enterprise/forgeRuntime';
+import { createGuardHooks } from './infra/enterprise/guardHooks';
+import { readLive, liveHistory } from './infra/retention';
+
+/** What the evidence actually covers, stated plainly. Single source for every customer-visible scope statement. */
+const EVIDENCE_SCOPE_INCLUDED: string[] = [
+  "Account counts by type (Atlassian, customer, app)",
+  "Members of administrator groups, found by group name (counts only)",
+  "Project inventory (key, name, type, style, team-managed visibility flag)",
+  "Collection details (time, duration, pages read, completeness)"
+];
+const EVIDENCE_SCOPE_EXCLUDED: string[] = [
+  "Issue contents (summaries, descriptions, comments, attachments)",
+  "Account names, e-mail addresses and account identifiers are not stored or exported",
+  "Permission schemes and public (anonymous) project access: not evaluated",
+  "Authentication tokens or credentials",
+  "Real-time activity or audit logs"
+];
+
+
 // Create single canonical resolver instance
 const resolver = new Resolver();
 
@@ -85,15 +118,41 @@ const resolver = new Resolver();
 // no resolver can throw to the UI. Emits [FT_PROOF_BACKEND_RESOLVER_ERR]
 // on any escape and returns a customer-safe error envelope.
 // ============================================================================
+/** R77: runs one legacy resolver invocation inside the raw-evidence retention scope, only when the request carries a valid installation context (no tenant storage is touched without one). The setting never makes the call fail; default 90. */
+const inRetentionScope = (req: any, run: () => Promise<any>): Promise<any> => (normalizeInstallation(req?.context?.cloudId) !== null || normalizeInstallation(req?.context?.installContext) !== null ? withEnforcedEvidenceRetention(run) : run());
+
 function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
   return async (req: any) => {
     try {
-      return await handler(req);
+      return await inRetentionScope(req, () => handler(req));
     } catch (err: any) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      console.log(`[FT_PROOF_BACKEND_RESOLVER_ERR] resolver=${name} error=${errMsg.slice(0, 200)}`);
+      safeLogError('FT_PROOF_BACKEND_RESOLVER_ERR', err, { resolver: name });
       return { ok: false, status: 'ERROR', reason: 'Service temporarily unavailable. Please try again.', debugCode: `${name}_ERR` };
     }
+  };
+}
+
+// Privileged resolvers (collect evidence, export, schedule): the invoking user must hold the Jira ADMINISTER permission. Enforced here, server-side.
+function adminOnly(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
+  return safeResolver(name, async (req: any) => {
+    if (!(await isJiraAdmin())) {
+      console.log(`[FT_AUTHZ_DENIED] resolver=${name}`);
+      return forbiddenResult();
+    }
+    return handler(req);
+  });
+}
+
+/**
+ * R76 AUDIT3: the legacy (non-registry) privileged resolvers go through the SAME audit hook as the registry keys (docs/enterprise/AUDIT_COVERAGE_POLICY_R76.md): MANDATORY or BEST_EFFORT is decided by
+ * auditedKeys.ts. The legacy path has no attributed actor, so the event is unattributed (never a guess). Absent audit wiring or tenant: the handler runs unchanged (the shipped behaviour).
+ */
+function legacyAudited(key: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
+  return async (req: any) => {
+    let deps: ReturnType<typeof createForgeEnterpriseDeps>;
+    try { deps = createForgeEnterpriseDeps(forgePorts()); } catch { return handler(req); }
+    const tenant = normalizeInstallation(req?.context?.cloudId) ?? normalizeInstallation(req?.context?.installContext) ?? null;
+    return runWithMandatoryAudit(deps, key, tenant, randomUUID().replace(/-/g, ''), null, req, () => handler(req));
   };
 }
 
@@ -159,26 +218,27 @@ function dedupeSnapshotsById(arr: any[]): any[] {
 resolver.define('getStatusSnapshot', safeResolver('getStatusSnapshot', getStatusSnapshot_resolver));
 resolver.define('getBuildInfo', safeResolver('getBuildInfo', getBuildInfo_resolver));
 resolver.define('getBackendBuildIdentity', safeResolver('getBackendBuildIdentity', getBackendBuildIdentity_resolver));
-resolver.define('refreshNow', safeResolver('refreshNow', refreshNow_resolver));
-resolver.define('exportTrustSnapshot', safeResolver('exportTrustSnapshot', exportTrustSnapshot));
-resolver.define('debugSnapshotState', safeResolver('debugSnapshotState', debugSnapshotState_resolver));
-resolver.define('getSnapshotDebug', safeResolver('getSnapshotDebug', getSnapshotDebug_resolver));
+resolver.define('refreshNow', adminOnly('refreshNow', legacyAudited('refreshNow', refreshNow_resolver)));
+resolver.define('exportTrustSnapshot', adminOnly('exportTrustSnapshot', legacyAudited('exportTrustSnapshot', exportTrustSnapshot)));
+resolver.define('debugSnapshotState', adminOnly('debugSnapshotState', debugSnapshotState_resolver));
+resolver.define('getSnapshotDebug', adminOnly('getSnapshotDebug', getSnapshotDebug_resolver));
 resolver.define('getSnapshotVariant', safeResolver('getSnapshotVariant', getSnapshotVariant_resolver));
 resolver.define('ping', safeResolver('ping', ping));
-resolver.define('ensureFirstSnapshot', safeResolver('ensureFirstSnapshot', ensureFirstSnapshot));
-resolver.define('probe', safeResolver('probe', probe));
+resolver.define('ensureFirstSnapshot', adminOnly('ensureFirstSnapshot', ensureFirstSnapshot));
+resolver.define('probe', adminOnly('probe', probe));
+resolver.define('ft_deleteSnapshots_v1', adminOnly('ft_deleteSnapshots_v1', ft_deleteSnapshots_v1_handler));
 
 // Enterprise dashboard resolver
 resolver.define('getDashboardSnapshotV1', safeResolver('getDashboardSnapshotV1', getDashboardSnapshotV1_resolver));
 
 // Layer-0 Backbone resolvers
 resolver.define('ft_getDashboardState_v1', safeResolver('ft_getDashboardState_v1', ft_getDashboardState_v1));
-resolver.define('ft_setUiBuildSha_v1', safeResolver('ft_setUiBuildSha_v1', ft_setUiBuildSha_v1));
-resolver.define('ft_contractProof_dashEnvelope_v1', safeResolver('ft_contractProof_dashEnvelope_v1', ft_contractProof_dashEnvelope_v1));
+resolver.define('ft_setUiBuildSha_v1', adminOnly('ft_setUiBuildSha_v1', ft_setUiBuildSha_v1));
+resolver.define('ft_contractProof_dashEnvelope_v1', adminOnly('ft_contractProof_dashEnvelope_v1', ft_contractProof_dashEnvelope_v1));
 
 // Storage read resolvers (production proof)
-resolver.define('ft_getInstallMarker_v1', safeResolver('ft_getInstallMarker_v1', ft_getInstallMarker_v1));
-resolver.define('ft_getSnapshotAnchor_v1', safeResolver('ft_getSnapshotAnchor_v1', ft_getSnapshotAnchor_v1));
+resolver.define('ft_getInstallMarker_v1', adminOnly('ft_getInstallMarker_v1', ft_getInstallMarker_v1));
+resolver.define('ft_getSnapshotAnchor_v1', adminOnly('ft_getSnapshotAnchor_v1', ft_getSnapshotAnchor_v1));
 
 // Runtime proof resolver (admin-only)
 resolver.define('ft_getRuntimeProof_v1', safeResolver('ft_getRuntimeProof_v1', ft_getRuntimeProof_v1));
@@ -186,7 +246,7 @@ resolver.define('ft_getRuntimeProof_v1', safeResolver('ft_getRuntimeProof_v1', f
 // ECL-5: Trust panel proof resolver
 resolver.define('ft_getTrustPanelProof_v1', safeResolver('ft_getTrustPanelProof_v1', async () => {
   try {
-    return await getTrustPanelData();
+    return getTrustPanelData();
   } catch (err: any) {
     const debugCode = 'FT_TRUST_PANEL_PROOF_ERR';
     console.log(`[FT_PROOF] RESOLVER_FAIL_ft_getTrustPanelProof_v1=1 code=${debugCode}`);
@@ -207,12 +267,7 @@ resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterp
     return state;
   } catch (err: any) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    console.error(JSON.stringify({
-      marker: '[FT_ECL_ENTERPRISE_RESOLVER_ERROR]',
-      error: errMsg,
-      ts: new Date().toISOString(),
-    }));
-    console.log('[FT_PROOF] ECL_ENTERPRISE_RESOLVER_FAIL=1 reason=' + errMsg.slice(0, 120));
+    safeLogError('FT_ECL_ENTERPRISE_RESOLVER_ERROR', err, { resolver: 'ft_getEnterpriseGovernanceState_v1' });
     // Return a well-formed NOT_AVAILABLE response instead of throwing to the UI (prevents INVOKE_THROW)
     return {
       marker: 'FT_ECL_ENTERPRISE_STATE_V1',
@@ -227,33 +282,21 @@ resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterp
 }));
 
 // UI log relay resolver (UI → backend log relay for markers)
-resolver.define('ft_uiLogRelay_v1', safeResolver('ft_uiLogRelay_v1', ft_uiLogRelay_v1));
 
-// PHASE 2: Monitoring configuration resolvers
-resolver.define('getMonitoringConfig', safeResolver('getMonitoringConfig', async () => {
-  try {
-    return await getMonitoringConfig();
-  } catch (err: any) {
-    const debugCode = 'FT_MONITORING_CONFIG_READ_ERR';
-    console.log(`[FT_PROOF] RESOLVER_FAIL_getMonitoringConfig=1 code=${debugCode}`);
-    return { ok: false, status: 'ERROR', reason: 'Unable to load monitoring configuration. Please try again.', debugCode };
-  }
-}));
-resolver.define('saveMonitoringConfig', safeResolver('saveMonitoringConfig', async (req: any) => {
-  try {
-    await saveMonitoringConfig(req);
-    return { ok: true };
-  } catch (err: any) {
-    const debugCode = 'FT_MONITORING_CONFIG_WRITE_ERR';
-    console.log(`[FT_PROOF] RESOLVER_FAIL_saveMonitoringConfig=1 code=${debugCode}`);
-    return { ok: false, status: 'ERROR', reason: 'Unable to save monitoring configuration. Please try again.', debugCode };
-  }
-}));
+// LMR-01: the legacy monitoring resolvers (getMonitoringConfig / saveMonitoringConfig) are REMOVED from the shipped runtime. Records written by earlier
+// versions (the plain KVS key family listed in LEGACY_MONITORING_EXACT_KEYS) are inventoried by domain/enterprise/legacyMonitoringInventory.ts and removed only by the
+// administrator-confirmed delete-all engine (ft_deleteSnapshots_v1). See docs/enterprise/LOGGING_MONITORING_REMEDIATION_R77.md.
 
 // PHASE 5.1.8: Enterprise Sellability Panels (FT_PROOF_ENTERPRISE_SELLABILITY_PANELS_WIRED_v1)
 resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnterpriseSellabilityPanels_v1', async (request: any) => {
   try {
-    const tenantKey = request?.tenantKey || request?.context?.tenantKey || 'unknown';
+    // Tenant identity comes ONLY from the Forge invocation context. A client-supplied tenantKey is ignored and no fabricated
+    // identifier is ever used: without a valid installation context this fails closed before any tenant data is read.
+    const identity = resolveTenantIdentity(request?.context);
+    if (!identity) {
+      return { ok: false, status: 'ERROR', reason: 'TENANT_CONTEXT_MISSING', debugCode: 'FT_TENANT_CONTEXT_MISSING' };
+    }
+    const tenantKey = identity.tenantKey;
     const snapshot = request?.snapshot || {};
     
     const panelState = await buildEnterpriseSellabilityPanels(tenantKey, snapshot);
@@ -271,7 +314,7 @@ resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnte
       enterprisePanels: panelState,
     };
   } catch (err) {
-    console.error('[ft_getEnterpriseSellabilityPanels_v1] Error:', err);
+    console.error('[ft_getEnterpriseSellabilityPanels_v1] Error:', errorFields(err));
     return {
       ok: false,
       error: err instanceof Error ? err.message : 'Unknown error',
@@ -281,7 +324,7 @@ resolver.define('ft_getEnterpriseSellabilityPanels_v1', safeResolver('ft_getEnte
 
 // Smoke identity resolver — returns backend build identity for UI coherence checks
 // Emits [FT_PROOF_BACKEND_BUILD] on every call
-resolver.define('ft_smokeIdentity_v1', safeResolver('ft_smokeIdentity_v1', async () => {
+resolver.define('ft_smokeIdentity_v1', adminOnly('ft_smokeIdentity_v1', async () => {
   console.log(`[FT_PROOF_BACKEND_BUILD] backend_git_sha_short=${BACKEND_GIT_SHA_SHORT || 'unknown'} app_version=${BACKEND_APP_VERSION || 'unknown'} build_time=${BACKEND_BUILD_TIME_UTC || 'unknown'}`);
   return {
     ok: true,
@@ -291,30 +334,11 @@ resolver.define('ft_smokeIdentity_v1', safeResolver('ft_smokeIdentity_v1', async
   };
 }));
 
+// R66 enterprise modules: the list is EMPTY, so this registers nothing and the shipped behaviour is unchanged. Builders add a module in src/resolvers/enterprise/modules.ts only.
+registerEnterpriseModules(resolver, ENTERPRISE_MODULES, () => createForgeEnterpriseDeps(forgePorts()), createGuardHooks({ log: (l) => console.log(l), error: (l) => console.error(l) }));
+
 // CRITICAL: Export as 'handler' - this is what Forge expects from manifest
-// v5.6.5: Schedule management resolvers (merged into canonical resolver)
-resolver.define('ft_v565_schedule_get', safeResolver('ft_v565_schedule_get', async () => {
-  const enabled = (await storage.get(SCHEDULE_ENABLED_KEY)) === true;
-  const status = (await storage.get(SCHEDULE_STATUS_KEY)) as any;
-  return { schemaVersion: V565_SCHEMA_VERSION, enabled, status: status || null };
-}));
-
-resolver.define('ft_v565_schedule_set', safeResolver('ft_v565_schedule_set', async (req: any) => {
-  const enabled = !!(req as any)?.payload?.enabled;
-  await storage.set(SCHEDULE_ENABLED_KEY, enabled);
-  console.log("FT_PROOF_SCHEDULE_TOGGLE_v1 enabled=" + String(enabled));
-  return { ok: true };
-}));
-
-resolver.define('ft_v565_schedule_catchup', safeResolver('ft_v565_schedule_catchup', async () => {
-  const jobId = v565Crypto.randomUUID();
-  try {
-    await enqueueSnapshotMaster({ jobId, executionContext: "APP", trigger: "CATCH_UP_APP", dryRun: false });
-    return { ok: true, jobId };
-  } catch (e: any) {
-    return { ok: false, jobId, error: String(e?.message || e).slice(0, 220) };
-  }
-}));
+// Schedule management resolvers (ft_v565_schedule_*) were removed together with the scheduled triggers: nothing in the product used them.
 
 export const handler = resolver.getDefinitions();
 
@@ -539,7 +563,7 @@ function getOrCreateTraceId(request: any): string {
     return existing;
   }
   // Generate new traceId: trace_<timestamp>_<random>
-  const newId = `trace_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+  const newId = `trace_${Date.now()}_${Math.random().toString(36).slice(2, 11).padEnd(9, '0')}`; // fixed width: base36 of a short random fraction otherwise yields < 9 chars (response size must be deterministic)
   return newId;
 }
 
@@ -644,7 +668,7 @@ async function handlePhase1AccessReview(request: any): Promise<FtActionResultV1>
     } catch (handlerErr: any) {
       console.log('[FT_PROOF_PHASE1_HANDLER_THROWN]', JSON.stringify({
         name: handlerErr?.name || 'unknown',
-        message: handlerErr?.message || 'unknown',
+        message: errorFields(handlerErr).errorClass || 'unknown',
       }));
       throw handlerErr;
     }
@@ -752,7 +776,7 @@ async function handlePhase1AccessReview(request: any): Promise<FtActionResultV1>
     console.error(JSON.stringify({
       marker: '[FT_DASH_ACTION_ERROR]',
       action: 'RUN_ACCESS_REVIEW',
-      error: error?.message || String(error),
+      error: errorFields(error).errorClass || errorFields(error).errorClass,
       ts: new Date().toISOString(),
     }));
 
@@ -799,14 +823,16 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     const requestSnapshotId = extraction.snapshotId;
 
     // v7.48: Proof marker BEFORE validation — shows exactly where snapshotId was found
+    const argKeyCount = Object.keys(request || {}).length; // key NAMES are caller-controlled and are never logged
+    const payloadKeyCount = Object.keys((request && request.payload) || {}).length;
     console.log('[FT_PROOF_BACKEND_EXPORT_REQ]', JSON.stringify({
-      action: request?.action || null,
+      action: safeToken(request?.action, 'none'),
       hasSnapshotIdTop: extraction.source === 'top',
       hasSnapshotIdPayload: extraction.source === 'payload',
-      snapshotId: requestSnapshotId || null,
-      source: extraction.source,
-      argKeys: Object.keys(request || {}),
-      payloadKeys: Object.keys((request && request.payload) || {}),
+      snapshotId: safeToken(requestSnapshotId, 'none'),
+      source: safeToken(extraction.source),
+      argKeyCount,
+      payloadKeyCount,
     }));
 
     console.log(JSON.stringify({
@@ -856,8 +882,16 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     let snapshot = null;
     try {
       // Try to load from Phase 1 governance snapshot storage
-      snapshot = await storage.get('ft:snapshot:last:v1');
-      if (snapshot?.canonicalHash === requestSnapshotId) {
+      if (typeof requestSnapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(requestSnapshotId)) {
+        // A specific governance snapshot chosen from the history list (earlier collections stay retrievable).
+        snapshot = await readLive(requestSnapshotId);
+        if (snapshot && typeof snapshot === 'object' && !snapshot.snapshotId) snapshot = { ...snapshot, snapshotId: requestSnapshotId };
+      } else {
+        snapshot = await readLive('ft:snapshot:last:v1');
+      }
+      if (snapshot?.snapshotId === requestSnapshotId && snapshot?.canonicalHash) {
+        // Explicitly requested governance snapshot (or the latest one when its id matches)
+      } else if (snapshot?.canonicalHash === requestSnapshotId) {
         // This is the Phase 1 governance snapshot
       } else if (snapshot?.snapshotId === requestSnapshotId) {
         // This is the "last" snapshot
@@ -866,7 +900,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
         snapshot = null;
       }
     } catch (e) {
-      console.warn('[FT_SNAPSHOT_LOAD_ERROR]', e);
+      console.warn('[FT_SNAPSHOT_LOAD_ERROR]', errorFields(e));
       snapshot = null;
     }
     
@@ -937,7 +971,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     } catch (handlerErr: any) {
       console.log('[FT_PROOF_PHASE1_HANDLER_THROWN]', JSON.stringify({
         name: handlerErr?.name || 'unknown',
-        message: handlerErr?.message || 'unknown',
+        message: errorFields(handlerErr).errorClass || 'unknown',
       }));
       throw handlerErr;
     }
@@ -1065,7 +1099,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     console.error(JSON.stringify({
       marker: '[FT_DASH_ACTION_ERROR]',
       action: 'EXPORT_PHASE1_PACK',
-      error: error?.message || String(error),
+      error: errorFields(error).errorClass || errorFields(error).errorClass,
       ts: new Date().toISOString(),
     }));
 
@@ -1094,6 +1128,15 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
 }
 
 export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvelopeV1> {
+  // FAIL CLOSED: tenant identity comes only from the Forge invocation context. Without it, no tenant storage is read or written.
+  if (!resolveTenantIdentity(request?.context)) {
+    // Request-metadata echo ONLY (never identity): untrusted client-supplied correlation ids, charset/length-bounded, no tenant data.
+    const echo = (v: unknown): string | undefined => (typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(v) ? v : undefined);
+    const uiReqIdEcho = echo(request?.payload?.ui_req_id) ?? echo(request?.ui_req_id) ?? 'UNSET';
+    const correlationEcho = echo(request?.payload?.correlation_id) ?? echo(request?.correlation_id);
+    const failClosed = hardErrorEnvelope('TENANT_CONTEXT_MISSING', 'Installation context is missing; no data was read.', undefined, undefined) as FtDashEnvelopeV1;
+    return { ...failClosed, meta: { ui_req_id: uiReqIdEcho, ...(correlationEcho ? { correlation_id: correlationEcho } : {}) } } as FtDashEnvelopeV1;
+  }
   try {
     // ALWAYS-ON build fingerprint - logs on every resolver call (critical for proof window)
     const action = request?.action || request?.payload?.action;
@@ -1131,6 +1174,20 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         correlationId,
         ts: new Date().toISOString(),
       }));
+
+      if ((action === 'RUN_ACCESS_REVIEW' || action === 'EXPORT_PHASE1_PACK') && !(await isJiraAdmin())) {
+        const traceId = getOrCreateTraceId(request);
+        console.log(JSON.stringify({ marker: '[FT_AUTHZ_DENIED]', action, ts: new Date().toISOString() }));
+        return {
+          envelopeKind: 'FT_ACTION_RESULT_V1',
+          ok: false,
+          action: action as any,
+          traceId,
+          build: buildMeta(),
+          reason: ADMIN_REQUIRED_MESSAGE,
+          error: { code: 'FORBIDDEN', message: ADMIN_REQUIRED_MESSAGE, traceId },
+        } as any;
+      }
 
       if (action === 'RUN_ACCESS_REVIEW') {
         console.log('[FT_PROOF_PHASE1_ACTION_START]', 'RUN_ACCESS_REVIEW action triggered');
@@ -1200,7 +1257,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         const hash = crypto.createHash('sha256').update(cloudId).digest('hex');
         return hash.slice(0, 12);
       } catch (e) {
-        console.error('[FT_TENANT_HASH_FAILED]', e);
+        console.error('[FT_TENANT_HASH_FAILED]', errorFields(e));
         return null;
       }
     })();
@@ -1229,7 +1286,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
     }));
     
     // Log version proof at start of resolver invocation
-    let buildSha = BACKEND_BUILD_SHA || "UNSET";
+    const buildSha = BACKEND_BUILD_SHA || "UNSET";
     console.log(JSON.stringify({
       marker: "[FT_L0_DASHBOARD] VERSION_PROOF",
       release: FT_RELEASE_VERSION,
@@ -1268,14 +1325,12 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       // Read snapshot from storage (single source of truth)
       const snapshot = await (async () => {
         try {
-          // Use correct Forge storage API: storage.get()
-          const storedSnapshot = await storage.get("ft:snapshot:last:v1");
+          // Use correct Forge storage API: kvs.get()
+          const storedSnapshot = await readLive("ft:snapshot:last:v1");
           return storedSnapshot;
         } catch (e) {
           console.error("[FT_STORAGE_FAIL] Storage read failed for ft:snapshot:last:v1", {
-            name: (e as any)?.name,
-            message: (e as any)?.message,
-            code: (e as any)?.code,
+            ...errorFields(e),
           });
           return null;
         }
@@ -1323,7 +1378,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
             
             // If repair succeeded, re-fetch snapshot
             if (repairResult.action === "REPAIRED_INVALID" || repairResult.action === "CREATED") {
-              const repairedSnapshot = await storage.get("ft:snapshot:last:v1");
+              const repairedSnapshot = await readLive("ft:snapshot:last:v1");
               if (repairedSnapshot && 
                   typeof repairedSnapshot.snapshotId === 'string' && 
                   repairedSnapshot.snapshotId.trim() &&
@@ -1372,15 +1427,19 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 }
                 
                 const READ_ONLY_STATEMENT_EXACT = "FirstTry is a read-only system. It does not modify Jira data, settings, or configurations.";
-                const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded at snapshot creation (UTC) and cannot be modified.";
+                const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).";
                 const EXPORT_DECLARATION_EXACT = "This export contains governance evidence collected from a live Jira tenant.";
                 const SEED_VS_GOVERNANCE_TITLE_EXACT = "Seed vs Governance";
                 const SEED_BULLETS_EXACT = [
                   "Seed snapshots initialize baseline context and are not audit evidence.",
-                  "Governance snapshots are immutable evidence captured after initialization.",
+                  "Governance snapshots are evidence captured after initialization and are write-once in the app's storage logic (application rule, not independently authenticated).",
                   "Only governance snapshots can be exported as evidence."
                 ];
                 
+                // Everything below that carries tenant governance detail (account and risk counts, audit-log actions, drift acknowledgements, the stored
+                // snapshot data) is returned only to a Jira administrator. Server side, invoking user's identity, fail closed.
+                const repairViewerIsAdmin = await isJiraAdmin();
+
                 // Build snapshots array with main snapshot + Phase 1 governance snapshots
                 const snapshotsArray = [
                   {
@@ -1394,23 +1453,11 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                     integrity: {
                       algorithm: "sha256",
                       value: integrityHash,
-                      ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
+                ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
                     },
                     scope: {
-                      included: [
-                        "Jira projects configuration metadata",
-                        "Workflow schemes and statuses",
-                        "Permission schemes and roles",
-                        "Automation rules metadata",
-                        "App/plugin installation list"
-                      ],
-                      excluded: [
-                        "Issue contents (summaries, descriptions, comments, attachments)",
-                        "User profile data (names, emails, avatars)",
-                        "Personally Identifiable Information (PII)",
-                        "Authentication tokens or credentials",
-                        "Real-time activity or audit logs"
-                      ],
+                      included: EVIDENCE_SCOPE_INCLUDED,
+                      excluded: EVIDENCE_SCOPE_EXCLUDED,
                     },
                     controls: [
                       "Change management (workflow configuration)",
@@ -1425,8 +1472,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 
                 // PHASE 1: Add governance snapshots scanned by ft_runAccessIntelligence_v1
                 try {
-                  const lastGovernanceSnapshot = await storage.get('ft:snapshot:last:v1');
-                  if (lastGovernanceSnapshot && lastGovernanceSnapshot.canonicalHash && lastGovernanceSnapshot.riskModel) {
+                  const lastGovernanceSnapshot = await readLive('ft:snapshot:last:v1');
+                  if (repairViewerIsAdmin && lastGovernanceSnapshot && lastGovernanceSnapshot.canonicalHash && lastGovernanceSnapshot.riskModel) {
                     // This is a Phase 1 access intelligence snapshot
                     const phase1SnapshotMeta = {
                       snapshotId: lastGovernanceSnapshot.canonicalHash,
@@ -1443,19 +1490,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                         value: lastGovernanceSnapshot.canonicalHash,
                       },
                       scope: {
-                        included: [
-                          "User enumeration (active, external)",
-                          "Project access visibility",
-                          "Global admin detection",
-                          "Toxic rule evaluation",
-                          "Risk model computation"
-                        ],
-                        excluded: [
-                          "Issue contents",
-                          "User profile data (names, emails)",
-                          "Audit logs",
-                          "Authentication tokens"
-                        ],
+                        included: EVIDENCE_SCOPE_INCLUDED,
+                        excluded: EVIDENCE_SCOPE_EXCLUDED,
                       },
                       controls: [
                         "External user proliferation detection",
@@ -1469,7 +1505,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                       counts: {
                         totalUsers: lastGovernanceSnapshot.totals?.totalUsers,
                         externalUsers: lastGovernanceSnapshot.totals?.externalUsers,
-                        globalAdmins: lastGovernanceSnapshot.exposure?.globalAdmins?.length,
+                        globalAdmins: lastGovernanceSnapshot.exposure?.globalAdminCount ?? lastGovernanceSnapshot.exposure?.globalAdmins?.length,
                         publicProjects: lastGovernanceSnapshot.exposure?.publicProjects?.length,
                         toxicFindings: lastGovernanceSnapshot.toxicFindings?.length,
                       },
@@ -1479,7 +1515,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 } catch (e: any) {
                   console.debug('[FT_PHASE1_SNAPSHOT_LOAD]', {
                     status: 'error',
-                    reason: e?.message || String(e),
+                    reason: errorFields(e).errorClass || errorFields(e).errorClass,
                   });
                 }
                 
@@ -1501,10 +1537,10 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                     integrity: { declaration: "NOT_DECLARED_IN_SNAPSHOT" },
                     provenance: { capturedBy: "RESOLVER_REPAIR" },
                   },
-                  data: repairedSnapshot.data,
+                  data: repairViewerIsAdmin ? repairedSnapshot.data : null,
                   dashboardContext,
                   // ECL-2.1: Fetch last 20 governance actions from audit log (fail-closed)
-                  governanceActions: await (async () => {
+                  governanceActions: !repairViewerIsAdmin ? [] : await (async () => {
                     try {
                       return await listGovernanceActions(20);
                     } catch (err) {
@@ -1514,7 +1550,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                   })(),
                   // ECL-3.1: Drift acknowledgements indexed by driftId (deterministic, fail-closed)
                   // FT_ECL_PHASE: ECL-3.1 DRIFT_ENUM_AND_POPULATION
-                  driftAcknowledgements: await (async () => {
+                  driftAcknowledgements: !repairViewerIsAdmin ? {} : await (async () => {
                     try {
                       // Extract drift IDs from dashboard state deterministically
                       const driftIds = extractDriftIdsFromDashboardState(repairedSnapshot.data);
@@ -1547,7 +1583,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           } catch (repairErr) {
             console.log(JSON.stringify({
               marker: "[FT_RESOLVER_REPAIR_FAILED]",
-              error: repairErr instanceof Error ? repairErr.message : String(repairErr),
+              error: errorFields(repairErr).errorClass,
               ts: new Date().toISOString()
             }));
             // If repair fails, fall through to return invalid state
@@ -1564,11 +1600,26 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
           correlationId: requestId,
           snapshotIdCandidate: snapshot?.snapshotId,
         }));
+        // First run: no snapshot pointer at all is NOT an invalid snapshot, it is a new installation with no evidence yet.
+        // Report it truthfully and time-limit it (INITIALIZING for 24h, then STALLED) so it cannot conceal a stalled first run.
+        let firstRun: { phase: string; reason: string } | undefined;
+        if (!snapshot) {
+          try {
+            let seen = await kvs.get(FIRST_RUN_SEEN_KEY);
+            if (typeof seen !== 'string') { seen = new Date().toISOString(); await kvs.set(FIRST_RUN_SEEN_KEY, seen); }
+            const info = classifyFirstRun({}, seen as string, Date.now());
+            if (info) firstRun = { phase: info.phase, reason: info.reason };
+          } catch {
+            const info = classifyFirstRun({}, null, Date.now()); // unreadable first-seen time: reported as STALLED, never as normal
+            if (info) firstRun = { phase: info.phase, reason: info.reason };
+          }
+        }
         return {
           status: "NO_SNAPSHOT",
           error: "FT_SNAPSHOT_INVALID",
           schemaVersion: "L0",
           subcode,
+          firstRun,
         };
       }
       
@@ -1590,7 +1641,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       // PHASE 1: Check for governance snapshots (newer than seed)
       let governanceSnapshot = null;
       try {
-        governanceSnapshot = await storage.get('ft:snapshot:latest:governance');
+        governanceSnapshot = await readLive('ft:snapshot:latest:governance');
       } catch (e) {
         console.warn('[FT_GOVERNANCE_SNAPSHOT_NOT_FOUND]', 'No Phase 1 governance snapshot yet');
       }
@@ -1627,16 +1678,62 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       
       // ENTERPRISE CONTRACT CONSTANTS (exact strings)
       const READ_ONLY_STATEMENT_EXACT = "FirstTry is a read-only system. It does not modify Jira data, settings, or configurations.";
-      const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded at snapshot creation (UTC) and cannot be modified.";
+      const IMMUTABILITY_STATEMENT_EXACT = "Timestamp recorded by the app at snapshot creation (UTC); the app does not modify it (application rule, not independently authenticated).";
       const EXPORT_DECLARATION_EXACT = "This export contains governance evidence collected from a live Jira tenant.";
       const SEED_VS_GOVERNANCE_TITLE_EXACT = "Seed vs Governance";
       const SEED_BULLETS_EXACT = [
         "Seed snapshots initialize baseline context and are not audit evidence.",
-        "Governance snapshots are immutable evidence captured after initialization.",
+        "Governance snapshots are evidence captured after initialization and are write-once in the app's storage logic (application rule, not independently authenticated).",
         "Only governance snapshots can be exported as evidence."
       ];
       
       // ENTERPRISE CONTRACT: Structure response
+      // Integrity-chain link verification (links only; payloads are not re-hashed). null when there is no chain or it cannot be read.
+      let chainVerified: boolean | null = null;
+      try {
+        const { readChain, verifyChainLinks } = await import('./governance/hashChain') as any;
+        chainVerified = verifyChainLinks(await readChain()).verified;
+      } catch { chainVerified = null; }
+
+      // Customer-facing evidence summary (aggregates only), history of previous snapshots and a simple comparison with the previous one.
+      let evidenceSummary: any = null;
+      let snapshotHistory: any[] = [];
+      let comparison: any = null;
+      // The summary, history and comparison carry permission-scheme derived detail (group-to-project access, administrator group names,
+      // findings with project keys). Jira shows that only to administrators, so only an administrator receives it. Fail closed: any error denies.
+      const summaryAllowed = await isJiraAdmin();
+      if (!summaryAllowed) {
+        evidenceSummary = { restricted: true, reason: ADMIN_REQUIRED_MESSAGE };
+        console.log(JSON.stringify({ marker: '[FT_SUMMARY_WITHHELD]', reason: 'NOT_JIRA_ADMINISTRATOR', ts: new Date().toISOString() }));
+      }
+      if (summaryAllowed) try {
+        const lastMeta: any = await readLive('ft:snapshot:last:v1');
+        const key = typeof lastMeta?.snapshotId === 'string' && /^ft:snapshot:governance:\d+$/.test(lastMeta.snapshotId) ? lastMeta.snapshotId : null;
+        const payload: any = key ? await readLive(key) : null;
+        if (payload) {
+          try {
+            const { buildEvidenceDocument } = await import('./export/evidencePack') as any;
+            const ev = buildEvidenceDocument({ ...payload, snapshotId: key }, { generatedAtUtc: new Date().toISOString(), appVersion: BACKEND_APP_VERSION, buildSha: BACKEND_GIT_SHA_SHORT });
+            evidenceSummary = { collectedAtUtc: ev.collection.collectedAtUtc, snapshotId: key, accounts: ev.accounts, projects: { total: ev.projects.total }, administrators: ev.administrators, evaluation: ev.evaluation, observations: ev.observations, accessGrants: { status: ev.accessGrants.status, reason: ev.accessGrants.reason, projectsEvaluated: ev.accessGrants.projectsEvaluated, projectsFailed: ev.accessGrants.projectsFailed, findings: ev.accessGrants.findings, groupProjectAccess: ev.accessGrants.groupProjectAccess.slice(0, 25), groupProjectAccessTotal: ev.accessGrants.groupProjectAccess.length }, limitations: ev.limitations, coverage: ev.collection.coverage };
+          } catch (e: any) { evidenceSummary = { outdated: true, reason: String(e?.message || e).slice(0, 80) }; }
+        }
+        const idx: any = await readLive('ft:snapshot:index:v1');
+        snapshotHistory = liveHistory(idx?.entries).slice(0, 20);
+        if (snapshotHistory.length >= 2) {
+          const [n, o] = snapshotHistory;
+          const d = (k: string) => (typeof n[k] === 'number' && typeof o[k] === 'number') ? n[k] - o[k] : null;
+          comparison = { newer: n.createdAtUtc, older: o.createdAtUtc, deltas: { totalUsers: d('totalUsers'), customerAccounts: d('customerAccounts'), appAccounts: d('appAccounts'), projects: d('projects'), globalAdminCount: d('globalAdminCount') } };
+          // The project set can change while the count does not: a hash of the sorted project IDs (stored per snapshot) makes that visible. null = not recorded (earlier version).
+          comparison.projectSetChanged = typeof n.projectSetHash === 'string' && typeof o.projectSetHash === 'string' ? n.projectSetHash !== o.projectSetHash : null;
+          comparison.coverage = { newer: typeof n.coverage === 'string' ? n.coverage : 'LEGACY', older: typeof o.coverage === 'string' ? o.coverage : 'LEGACY' };
+          // Recheck after remediation (finding id + project key). A finding is "resolved" only when the newer assessment read that project and the risk is gone;
+          // projects that are no longer visible, or could not be read, are reported separately and never as resolved (see resolvers/findingLifecycle.ts).
+          const { compareFindings } = await import('./resolvers/findingLifecycle') as any;
+          const found = compareFindings(o, n, key && n.snapshotId === key ? { ...payload, snapshotId: key } : null);
+          if (found) comparison.findings = found;
+        }
+      } catch { /* summary is optional: the dashboard still renders without it */ }
+
       const enterpriseContractData = {
         // Global dashboard fields
         readOnlyGuarantee: READ_ONLY_STATEMENT_EXACT,
@@ -1662,20 +1759,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 ...(integrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
               },
               scope: {
-                included: [
-                  "Jira projects configuration metadata",
-                  "Workflow schemes and statuses",
-                  "Permission schemes and roles",
-                  "Automation rules metadata",
-                  "App/plugin installation list"
-                ],
-                excluded: [
-                  "Issue contents (summaries, descriptions, comments, attachments)",
-                  "User profile data (names, emails, avatars)",
-                  "Personally Identifiable Information (PII)",
-                  "Authentication tokens or credentials",
-                  "Real-time activity or audit logs"
-                ],
+                included: EVIDENCE_SCOPE_INCLUDED,
+                excluded: EVIDENCE_SCOPE_EXCLUDED,
               },
               controls: [
                 "Change management (workflow configuration)",
@@ -1708,20 +1793,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
                 ...(govIntegrityHash ? { hashVersion: HASH_VERSION_V2 } : {}),
               },
               scope: {
-                included: [
-                  "Global admin assignments",
-                  "Project admin assignments",
-                  "External user detection",
-                  "Public project visibility",
-                  "Permission scheme analysis"
-                ],
-                excluded: [
-                  "Issue contents",
-                  "User profile data",
-                  "Personally Identifiable Information (PII)",
-                  "Authentication tokens",
-                  "Real-time activity"
-                ],
+                included: EVIDENCE_SCOPE_INCLUDED,
+                excluded: EVIDENCE_SCOPE_EXCLUDED,
               },
               controls: [
                 "Admin assignment governance",
@@ -1807,6 +1880,8 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       const selectedSnapshot = enterpriseContractData.snapshots?.[0];
       const dashboardGateResult: ExportEligibilityResult = computeExportEligibilityGate(selectedSnapshot);
       const exportGateReasonCode: string = dashboardGateResult.reasonCode;
+      // Account counts are tenant-wide governance data: the gate above was evaluated on the full snapshot, a non-administrator receives no counts.
+      if (!summaryAllowed) { for (const s of enterpriseContractData.snapshots as any[]) s.totals = null; }
 
       // v7.53: Proof marker — dashboard gate evaluation (extended with totals trace)
       console.log('[FT_PROOF_BACKEND_EXPORT_GATE]', JSON.stringify({
@@ -1855,6 +1930,10 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       return {
         status: "AVAILABLE",
         ...enterpriseContractData,
+        chainVerified,
+        evidenceSummary,
+        snapshotHistory,
+        comparison,
         // NORMALIZED EXPORT ELIGIBILITY: Single source of truth for UI (v7.50: shared gate)
         snapshotIdNormalized: selectedSnapshot?.snapshotId || null,
         snapshotKindNormalized: selectedSnapshot?.snapshotKind || 'UNKNOWN',
@@ -1893,7 +1972,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       result = notAvailableEnvelope(
         raw.error ?? "NO_SNAPSHOT_POINTER",
         raw.error ? `Dashboard state: ${raw.error}` : "Snapshot is not available",
-        undefined,
+        raw.firstRun ? { subcode: raw.subcode, firstRun: raw.firstRun } : undefined,
         dashboardContext
       );
     } else if (raw.status === "INVALID_SNAPSHOT") {
@@ -1959,7 +2038,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       json: wireJson,
       jsonHasStatus,
       jsonHasData,
-      jsonHasError,
+      jsonHasError: errorFields(jsonHasError),
       violatesExclusivity,
       buildSha: BACKEND_BUILD_SHA || "UNSET",
       ts: new Date().toISOString(),
@@ -1968,7 +2047,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
     return safe;
   } catch (e) {
     const errorMsg = e instanceof Error ? e.message : String(e);
-    console.error("[FT_L0_DASHBOARD] Resolver error:", errorMsg);
+    console.error("[FT_L0_DASHBOARD] Resolver error:", errorFields(e).errorClass);
     
     // BACKBONE FIX: Use hardErrorEnvelope which produces CORRECT envelope format
     // Note: dashboardContext may not be available if error occurred before extraction
@@ -2053,8 +2132,8 @@ export async function ft_contractProof_dashEnvelope_v1(request: any): Promise<Da
     console.log(JSON.stringify({
       marker: '[FT_RESOLVER_OK]',
       resolver: 'ft_getDashboardState_v1',
-      correlationId: request?.correlation_id || request?.correlationId || 'unknown',
-      uiReqId: request?.ui_req_id || request?.uiReqId || 'unknown',
+      correlationId: safeToken(request?.correlation_id || request?.correlationId, 'unknown'),
+      uiReqId: safeToken(request?.ui_req_id || request?.uiReqId, 'unknown'),
       okType: (envelope as any).okType || 'unknown',
       ts: new Date().toISOString(),
     }));
@@ -2068,9 +2147,9 @@ export async function ft_contractProof_dashEnvelope_v1(request: any): Promise<Da
     console.log(JSON.stringify({
       marker: '[FT_RESOLVER_ERR]',
       resolver: 'ft_getDashboardState_v1',
-      correlationId: request?.correlation_id || request?.correlationId || 'unknown',
-      uiReqId: request?.ui_req_id || request?.uiReqId || 'unknown',
-      error: errorMessage.slice(0, 100),
+      correlationId: safeToken(request?.correlation_id || request?.correlationId, 'unknown'),
+      uiReqId: safeToken(request?.ui_req_id || request?.uiReqId, 'unknown'),
+      ...errorFields(e),
       ts: new Date().toISOString(),
     }));
 
@@ -2097,7 +2176,7 @@ export async function ft_contractProof_dashEnvelope_v1(request: any): Promise<Da
  */
 export async function ft_getInstallMarker_v1(request: any): Promise<{ key: string; value: any; ok?: boolean; status?: string; reason?: string; debugCode?: string }> {
   try {
-    const value = await storage.get("ft:install:marker:v1");
+    const value = await kvs.get("ft:install:marker:v1");
     return { key: "ft:install:marker:v1", value };
   } catch (e) {
     const debugCode = 'FT_INSTALL_MARKER_READ_ERR';
@@ -2113,7 +2192,7 @@ export async function ft_getInstallMarker_v1(request: any): Promise<{ key: strin
  */
 export async function ft_getSnapshotAnchor_v1(request: any): Promise<{ key: string; value: any; ok?: boolean; status?: string; reason?: string; debugCode?: string }> {
   try {
-    const value = await storage.get("ft:snapshot:last:v1");
+    const value = await readLive("ft:snapshot:last:v1");
     return { key: "ft:snapshot:last:v1", value };
   } catch (e) {
     const debugCode = 'FT_SNAPSHOT_ANCHOR_READ_ERR';
@@ -2133,17 +2212,7 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
   try {
     // Fail-closed: check admin permission
     // Use Jira REST API to verify global ADMINISTER permission
-    let isAdmin = false;
-    try {
-      const resp = await api.asUser().requestJira(async (client: any) => {
-        return await client.get('/rest/api/3/mypermissions?permissions=ADMINISTER');
-      });
-      const permissions = (resp as any)?.permissions || [];
-      isAdmin = permissions.some((p: any) => p.key === 'ADMINISTER' && p.havePermission === true);
-    } catch (e) {
-      // If permission check fails, fail closed: deny access
-      isAdmin = false;
-    }
+    const isAdmin = await isJiraAdmin();
     
     if (!isAdmin) {
       return {
@@ -2154,7 +2223,7 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
     }
     
     // Build @forge/api introspection
-    let apiShape = {
+    const apiShape = {
       type: typeof api,
       hasAsApp: typeof api?.asApp === "function",
       keys: [] as string[],
@@ -2180,88 +2249,12 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
     console.log("[FT_RUNTIME_PROOF_UI] UI_RENDERED", { ok: proof.ok, release: proof.release, buildSha: proof.buildSha });
     return proof;
   } catch (e) {
-    console.error("[FT_RUNTIME_PROOF_UI] ERROR", { error: (e as any)?.message });
+    console.error("[FT_RUNTIME_PROOF_UI] ERROR", errorFields(e));
     return {
       ok: false,
       marker: "FT_RUNTIME_PROOF_UI",
       error: "internal_error",
     };
-  }
-}
-
-/**
- * UI Log Relay Resolver - ft_uiLogRelay_v1
- * 
- * Accepts markers from UI and logs them in backend logs for forensic analysis.
- * This allows UI-side events to be captured in Forge logs for deterministic proof.
- * 
- * Payload shape:
- * {
- *   marker: string,          // e.g., "UI_ENTRY_RUNTIME_PROOF", "L0_DASHBOARD_RENDERED"
- *   ui_git_sha?: string,     // UI build git SHA
- *   ui_req_id?: string,      // Request ID for correlation
- *   extra?: any              // Additional context (status, reasonCode, etc)
- * }
- * 
- * Returns: { ok: true } always (fire-and-forget)
- */
-export async function ft_uiLogRelay_v1(request: any): Promise<{ ok: boolean }> {
-  try {
-    // DEFENSIVE UNWRAP: Accept both old nested { payload: { marker, ... } } and correct flat { marker, ... }
-    let payload = request?.payload || {};
-    if (
-      payload &&
-      typeof payload === "object" &&
-      (payload as any).payload &&
-      typeof (payload as any).payload === "object"
-    ) {
-      // Old nested format - unwrap it
-      payload = (payload as any).payload;
-    }
-    const marker = payload.marker || "UNKNOWN_MARKER";
-    const ui_git_sha = payload.ui_git_sha || "MISSING";
-    const ui_req_id = payload.ui_req_id || "MISSING";
-    let extra = payload.extra;
-
-    // Validate required fields are present
-    const presentKeys = Object.keys(payload);
-    let finalMarker = marker;
-    if (!payload.marker || !payload.ui_git_sha || !payload.ui_req_id) {
-      finalMarker = "MALFORMED_RELAY";
-    }
-
-    // Truncate extra if too large (max 500 chars when stringified)
-    let extraStr: string | any;
-    if (extra !== undefined) {
-      if (typeof extra === "string") {
-        extraStr = extra.length > 500 ? extra.substring(0, 500) : extra;
-      } else {
-        const extraJson = JSON.stringify(extra);
-        extraStr = extraJson.length > 500 ? extraJson.substring(0, 500) : extra;
-      }
-    }
-
-    // LINE 1: Strict JSON log for parsing
-    const jsonLog = {
-      marker: finalMarker,
-      ui_git_sha,
-      ui_req_id,
-      extra: extraStr || null,
-      presentKeys,
-      ts: new Date().toISOString(),
-    };
-    console.log(`[UI_RELAY_JSON] ${JSON.stringify(jsonLog)}`);
-
-    // LINE 2: Key=value log for grep binding
-    console.log(
-      `[UI_RELAY_BIND] marker=${finalMarker} ui_git_sha=${ui_git_sha} ui_req_id=${ui_req_id}`
-    );
-
-    return { ok: true };
-  } catch (e) {
-    // Swallow errors (fire-and-forget relay)
-    console.error("[UI_RELAY_ERROR]", { error: (e as any)?.message });
-    return { ok: true };  // Still return ok so UI doesn't break
   }
 }
 

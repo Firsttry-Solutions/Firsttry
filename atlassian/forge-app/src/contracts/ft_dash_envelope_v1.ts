@@ -41,6 +41,8 @@ export interface FtDashEnvelopeV1<T = unknown> {
   data?: T;
   error?: FtDashErrorV1;
   dashboardContext?: FtDashboardContext;  // Enterprise: dashboard-scoped evidence
+  /** Untrusted request-metadata echo of client-supplied correlation ids (never identity). */
+  meta?: { ui_req_id: string; correlation_id?: string };
 }
 
 /**

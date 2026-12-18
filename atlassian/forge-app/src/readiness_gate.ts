@@ -21,6 +21,7 @@
  */
 
 import { REPORT_FIRST_DELAY_HOURS, MIN_EVENTS_FOR_FIRST_REPORT } from './config/constants';
+import { errorFields } from './shared/safeLog';
 
 let api: any;
 let storage: any;
@@ -107,7 +108,7 @@ export async function evaluate_readiness(
       reason: `Waiting for data window: ${Math.round(elapsedHours)} hours elapsed (need ${REPORT_FIRST_DELAY_HOURS}), events=${eventCount} (need ${MIN_EVENTS_FOR_FIRST_REPORT})`,
     };
   } catch (error) {
-    console.error(`[ReadinessGate] Error evaluating readiness for ${org}:`, error);
+    console.error(`[ReadinessGate] Error evaluating readiness for ${org}:`, errorFields(error));
     return {
       status: ReadinessStatus.BLOCKED_MISSING_INSTALL_AT,
       reason: `Error evaluating readiness: ${error instanceof Error ? error.message : String(error)}`,
@@ -129,7 +130,7 @@ export async function write_readiness_status(
     await storage.set(`report/${org}/first_ready_reason`, reason);
     await storage.set(`report/${org}/first_ready_checked_at`, nowISO);
   } catch (error) {
-    console.error(`[ReadinessGate] Failed to write readiness status for ${org}:`, error);
+    console.error(`[ReadinessGate] Failed to write readiness status for ${org}:`, errorFields(error));
     throw error;
   }
 }

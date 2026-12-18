@@ -22,7 +22,7 @@ require_forge_auth "$EVID_GUARD"
 # - Proof harness output is deterministic
 #==============================================================================
 
-REPO_ROOT="/workspaces/Firsttry/atlassian/forge-app"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # Support FT_ONLY_CHECK for isolated testing (e.g., selftest)
 FT_ONLY_CHECK="${FT_ONLY_CHECK:-}"

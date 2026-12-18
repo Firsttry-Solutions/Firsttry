@@ -7,7 +7,6 @@
  * Response shape is sealed and exact.
  */
 
-import { storage } from '@forge/api';
 import { generateTrustSnapshot } from '../core/audit_snapshot/generateTrustSnapshot';
 import { toCanonicalJson } from '../core/audit_snapshot/canonicalJson';
 import { sha256Hex } from '../core/audit_snapshot/hash';
@@ -50,7 +49,7 @@ export async function exportTrustSnapshot(
 
   try {
     // Guard: verify tenant identity (same as governance_status resolver)
-    const tenantIdentity = await resolveTenantIdentity(context);
+    const tenantIdentity = resolveTenantIdentity(context);
     if (!tenantIdentity || !tenantIdentity.cloudId) {
       const err = new Error('Tenant identity unavailable');
       const errorCode: ErrorCode = "TENANT_CONTEXT_MISSING";

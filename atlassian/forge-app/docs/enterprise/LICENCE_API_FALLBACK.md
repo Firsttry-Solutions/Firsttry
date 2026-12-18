@@ -1,0 +1,70 @@
+# Licence API fallback assessment (R74; research only, nothing activated)
+
+Retrieved 2026-12-08 from developer.atlassian.com. Tags: `[V url]` stated by page; `UNVERIFIED` not documented. Extends LICENCE_CONTRACT.md. No manifest, scope or egress change is made by this document.
+URLs: L=https://developer.atlassian.com/platform/forge/apis-reference/license-api/ , B=.../runtime-reference/app-context-api/ , R=.../runtime-reference/forge-resolver/ , S=.../manifest-reference/modules/scheduled-trigger/ , D=https://developer.atlassian.com/platform/marketplace/listing-forge-apps/ , A=.../marketplace/app-editions-forge-apps/ (all under developer.atlassian.com/platform/).
+
+## Facts
+- Official **License API** exists: `GET /forge/app/v1/license` (remote: `https://api.atlassian.com/forge/app/v1/license`). [V L]
+- Auth: "No OAuth 2.0 scopes are required"; Forge examples call it with `requestAtlassian` from `@forge/api` as `asApp()`. [V L] So no new `permissions.scopes` entry is documented as needed.
+- Self-query (no `appId`) requires `licensing.enabled: true` in the manifest. [V L] This app's manifest does not enable licensing (see LICENCE_CONTRACT.md); enabling it is a manifest change = owner approval. Whether `licensing.enabled` alone (without `editionsEnabled`) suffices: UNVERIFIED beyond L's statement.
+- `appId` (repeatable, up to 10) queries need all apps in the caller's developer space and same environmentType/environmentKey. [V L] Not needed for self-query.
+- Response 200: `results[]` of `{appId, data}` or `{appId, error:{type,message}}`; no licence => `data` is `{}`; example error type `NOT_FOUND`. Errors 400, 403 (undescribed), 429, 500; bodies `{code,message}`. [V L]
+- `data` fields: `active` boolean non-null; `isEvaluation` boolean non-null; `type` string nullable ("commercial" or null); `trialEndDate` date-time nullable; `supportEntitlementNumber` nullable; `subscriptionEndDate`, `billingPeriod` (e.g. MONTHLY, ANNUAL), `ccpEntitlementId`, `ccpEntitlementSlug`, `capabilitySet` strings, nullability not stated. [V L] Example shows `capabilitySet: "capabilityAdvanced"` (camelCase). [V L]
+- **Rate limits**: 1 request per 5 minutes per caller `installationId`; 10 per minute per tenant shared across all apps; honour `Retry-After` on 429; recommended cache, about hourly per installation, exponential back-off with jitter. [V L]
+- Egress: the page does not state whether `requestAtlassian` to this path counts as external egress. UNVERIFIED. Its host is the Atlassian platform API; a remote-backend call to api.atlassian.com would be external egress and is NOT proposed.
+- Scheduled trigger handlers: receive `{ context }`; page lists no `license` field in it and says `principal` is not a user. [V S] Whether `context.license` is populated in scheduled triggers or queue consumers: UNVERIFIED (R and B do not mention either; queue module page 404 at the URL tried). `filter.appIsLicensed: true` skips unlicensed invocations declaratively. [V D, S]
+- `context.license` "only present for paid apps in the production environment"; undefined for free, unlisted, development and staging. [V B, R, D] The editions page A example shows a populated licence in development (conflict, as already recorded).
+- Non-production: L states nothing about dev/staging behaviour beyond same-environment for explicit `appId`. UNVERIFIED whether the API returns `{}`, an error, or simulated data for installs made with `forge install --license`.
+- **capabilitySet representation differences** (all `[V]`): B: type `CapabilitySet` undefined. A: `'capabilitystandard ' | 'capabilityadvanced' | null` (stray space), prose uses `capabilitySetAdvanced/Standard`, absent for customers without an edition or on the original billing experience. L: string, example `"capabilityAdvanced"`. Net: lower-case, camelCase, trailing space, null and absent all occur in official text.
+- `LicenseDetails` field list on A includes `active`, `billingPeriod`, `capabilitySet`, `ccpEntitlementId`, `ccpEntitlementSlug`, `isEvaluation`, `subscriptionEndDate`, `supportEntitlementNumber`, `trialEndDate`, `type`. [V A]
+
+## Parser finding (not fixed here; entitlement.ts is out of scope)
+`readLicenseSnapshot` compares `capabilitySet.trim()` case-sensitively against lower-case literals, so the License API's documented `"capabilityAdvanced"` becomes UNKNOWN (fail-closed, but a paying customer would be denied paid features). Fix: compare `caps.trim().toLowerCase()`. Regression test `tests/domain/enterprise/licenceFixtures.test.ts` marks it with `it.fails` (turns red when fixed; then convert to `it`). Also: `{}` (documented "no licence") parses to UNKNOWN/ACTIVE_FLAG_MISSING; the adapter must map `data == {}` to absent (UNLICENSED), not pass it to the parser as-is.
+
+## Recommended design (not implemented)
+- Port `LicenceFallbackPort { fetchLicense(installation): Promise<LicenseFallbackResult> }` where the result is `{ source: 'FALLBACK_API', raw: unknown | undefined, outcome: 'OK'|'NOT_FOUND'|'RATE_LIMITED'|'ERROR'|'UNAVAILABLE' }` and success is normalised through the existing `readLicenseSnapshot` so the output is the same `LicenseSnapshot` shape. Only `data == {}` or per-app `NOT_FOUND` map to `undefined` (absent).
+- Fail closed: 400/403/429/500, timeout, thrown error, unparsable body, per-app error other than NOT_FOUND, `results` missing or not exactly one entry for self, `appId` mismatch => UNKNOWN. UNKNOWN never grants paid features (existing `paidFeaturesAllowed`).
+- Use only when `context.license` is absent in a scheduled trigger/consumer AND the install is known to be paid; never override a present context licence; never let the fallback upgrade UNLICENSED from context. Cache result per installation (at most one call per hour, bounded by 1 per 5 minutes) in existing licence/state storage; stale cache expires to UNKNOWN. Tenant limit of 10/min shared means no fan-out loops.
+- Record `source` for audit; log key names only.
+
+## Owner must approve before any implementation
+1. Manifest `licensing.enabled: true` (and the effect on installs/listing), via the manifest gate and `forge lint`.
+2. Confirmation (staging, exact SHA) that `requestAtlassian` GET /forge/app/v1/license adds no egress entry and needs no scope; if either is required, a separate approval.
+3. Staging validation outcome for UNVERIFIED items (scheduled/consumer `context.license`, API behaviour in dev/staging).
+4. Parser casing fix to `entitlement.ts`.
+
+## Hostile test list (for the future port)
+403/429 with and without Retry-After; 500; timeout; network throw; non-JSON; `results` empty, 2 entries, wrong appId; `data: {}`; `error.type` NOT_FOUND vs other; `active` string/null/number; `capabilitySet` camelCase, lower-case, trailing space, null, absent, unknown, array, object; `__proto__` key; context licence present and API contradicting (context wins, API ignored); UNLICENSED context never upgraded by API; cache stale, cache poisoned type, rate-limit window (second call within 5 min uses cache and makes no request); tenant-fan-out cap; API result never persisted as authority beyond TTL; unlicensed install still leaves the daily ledger entry; no call on resolver paths that already have `context.license`.
+
+## R75 addendum (non-production implementation; retrieved 2026-12-08)
+- Re-verified [V L]: 1 request / 5 min / installationId; 10 / min / tenant; honour Retry-After on 429; cache about hourly; exponential back-off with jitter; no OAuth scope; self-query needs `licensing.enabled: true` (also listed in the manifest reference `app.licensing`).
+- Installed SDK on this lineage: @forge/api 8.5.1 (`asApp().requestAtlassian` typed as `RequestProductMethod`; `License` type with `CapabilitySet = 'capabilityStandard' | 'capabilityAdvanced'`, camelCase, which the parser's toLowerCase already accepts), @forge/kvs 2.1.3, @forge/bridge 7.4.0, @forge/resolver 2.0.2. NO typed License API wrapper exists in these packages (searched for the path): the adapter takes an injected `requestAtlassian`. Not installed: @forge/events.
+- Implemented: `src/domain/enterprise/licenceFallback.ts` (port, reconcile rules, `resolveScheduledLicence`), `src/infra/enterprise/licenseApiAdapter.ts` (disabled unless `enabled === true`; TTL capped at 1 h; stale-while-error at most 30 min after TTL and only for a prior OK; cooldown marker honours Retry-After capped at 1 h and a 5 min minimum interval; backwards clock never fresh; cache failures are misses). Context licence wins; contradiction when both are present -> UNKNOWN + `LICENCE_SOURCE_CONFLICT`. Not wired into any shipped handler. Manifest variant: `manifest.nonprod-licence.yml`.
+- Still UNVERIFIED: `context.license` in scheduled/consumer contexts; License API behaviour for `--license` installs in dev/staging; whether `requestAtlassian` to this path is counted as egress by Marketplace/Forge (static egress tests pass: the adapter imports no network API); `licensing.enabled` without `editionsEnabled` for `standard|advanced`; whether a persisted cache is allowed to outlive an invocation under the project's retention rules (cache holds licence metadata only: no identifiers).
+
+## R76 addendum: freshness and grace policy, reservation, controlled integration (non-production only; retrieved 2026-12-08)
+Owner R76: controlled integration of the official adapter approved; NO production licence override, NO production billing activation, NO production deployment, manifest.yml unchanged.
+
+### Freshness and grace policy (`src/domain/enterprise/licenceFreshness.ts`, enforced in classifyEntitlement / scheduledRunGate / chunkBoundaryGate / the pump)
+| Evidence age | Freshness | Reported as | New paid work (new run, new automatic verification/briefing) | Continue/complete authorised work, integrity-critical transactions | Access, verification, deletion of existing evidence | Export of existing evidence |
+|---|---|---|---|---|---|---|
+| <= 1 h (TTL) | FRESH | LICENSED / TRIAL / lapse as answered | allowed if entitled | allowed | allowed | allowed if entitled |
+| 1 h .. 1 h 30 min | STALE | state UNKNOWN, reason LICENCE_STALE, anomaly LICENCE_STALE (never active) | NOT allowed | allowed | allowed | allowed |
+| > 1 h 30 min, none, error, cooldown without cache | (none) | UNKNOWN + LICENCE_FALLBACK_* anomaly | NOT allowed | not allowed (existing chunk gate aborts) | allowed (free floor / integrity / privacy never blocked) | not allowed (paid) |
+Stale evidence of a lapse stays a lapse. `capabilityTiers.ts` stays the authority on which operations are paid; the policy only adds the staleness rule.
+
+### Reservation and shared cooldown
+The adapter makes no request without a reservation from a `RefreshCoordinator` (production: an expiring lease record `licrefresh` in the existing `ftlock` entity, same conditional-transaction protocol as the scan lease in infra/kvlock.ts, now parametrised by record id and length). The reservation lasts one 5-minute interval and is not released (it is the cooldown); a 429 extends it to Retry-After (capped 1 h). Of N parallel invocations exactly one calls the API; the rest serve the stale cache or UNKNOWN. An interrupted holder's reservation expires after the interval. Unreachable coordination store => no request (fail closed). Proof: tests/runtime/licenceCoordinationR76.test.ts (25 parallel => 1 call).
+
+### Minimal cache and registration
+Cached/returned fields: active, isEvaluation, trialEndDate, subscriptionEndDate (+ fetch time and outcome). No ccpEntitlementId/slug, supportEntitlementNumber, capabilitySet, billingPeriod or type. Family LICENCE_CACHE (`ft:gov:v1:lic:`), TTL class SHORT_1D (1 day storage TTL; 90-minute logical expiry), retention class LICENCE_CACHE, RunKeys INSTALLATION_SCOPE, DELETION_COVERAGE row, privacy DE-16.
+
+### Controlled integration
+`src/enterprise/scheduled.ts` composes `withLicenceFallback(ports, context, LICENCE_FALLBACK_BUILD, ...)`. `LICENCE_FALLBACK_BUILD.enabled` is `false` (frozen constant, no env/flag/context input): production composition builds no adapter, makes no request, writes no cache (tests/runtime/acceptance/29_licence_fallback_wiring_r76.test.ts). Turning it on is a dedicated non-production candidate commit with owner approval, together with `manifest.nonprod-licence.yml` selected through the release guard (`--manifest`). Only the scheduled pump path is wired (the queue consumer and resolvers read no fallback). No override exists (tests scan the modules and src).
+
+### SDK and official-page facts (tagged)
+- [V sdk, installed @forge/api 8.5.1] `asApp().requestAtlassian` is `RequestProductMethod = (url: Route, init?) => Promise<Response>`; its implementation `wrapRequestProduct` calls `requireSafeUrl(path)` which THROWS for a plain string ("You must create your route using the 'route' export"). The binding (infra/enterprise/licenceForge.ts) therefore uses `route` and the single fixed path, GET only.
+- [V page https://developer.atlassian.com/platform/forge/apis-reference/license-api/ , 2026-12-08] The page's own Node example passes a bare template string to `asApp().requestAtlassian(...)`: this CONFLICTS with the installed SDK typing/runtime above. Which form the hosted runtime accepts for this path is UNVERIFIED (the `route` form is the one that type-checks and matches the SDK; hosted validation needed).
+- [V same page] 1 request / 5 min / installationId; 10 / min / tenant; wait Retry-After on 429; cache (suggested once per hour per installationId); exponential back-off with jitter; no OAuth scopes; self-query needs `licensing.enabled: true` in the manifest.
+- [V https://developer.atlassian.com/platform/forge/manifest-reference/ , 2026-12-08] `app.licensing.enabled: true` is the documented manifest key.
+- UNVERIFIED (unchanged): License API behaviour for `--license` installs in development/staging; whether `requestAtlassian` to this path counts as egress; `licensing.enabled` without `editionsEnabled`; `context.license` in scheduled/consumer contexts; hosted behaviour of the ftlock reservation (conditional transactions are the documented mechanism, tested only against the offline fake).

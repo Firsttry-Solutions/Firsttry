@@ -20,6 +20,7 @@ import { markLastIngest } from './storage_debug';
 import { update_ingest_timeline } from './ingest_timeline';
 import { index_raw_shard } from './storage_index';
 import { add_org_to_index } from './run_ledgers';
+import { errorFields } from './shared/safeLog';
 
 /**
  * Webtrigger handler for /webhook/ingest
@@ -73,7 +74,7 @@ export async function ingestEventHandler(request: any) {
     try {
       eventData = JSON.parse(request.body);
     } catch (e) {
-      console.error('[Ingest] Invalid JSON:', e);
+      console.error('[Ingest] Invalid JSON:', errorFields(e));
       return {
         statusCode: 400,
         body: JSON.stringify({
@@ -143,7 +144,7 @@ export async function ingestEventHandler(request: any) {
       // Index the raw shard for safe enumeration and deletion
       await index_raw_shard(orgKey, dateStr, storageKey);
     } catch (phase2Error) {
-      console.warn('[Ingest] Phase 2 wiring error (non-fatal):', phase2Error);
+      console.warn('[Ingest] Phase 2 wiring error (non-fatal):', errorFields(phase2Error));
       // Don't fail ingest if Phase 2 fails; these are best-effort enhancements
     }
 
@@ -151,7 +152,7 @@ export async function ingestEventHandler(request: any) {
     try {
       await add_org_to_index(orgKey);
     } catch (phase3Error) {
-      console.warn('[Ingest] Phase 3 wiring error (non-fatal):', phase3Error);
+      console.warn('[Ingest] Phase 3 wiring error (non-fatal):', errorFields(phase3Error));
       // Don't fail ingest if Phase 3 fails; best-effort
     }
 
@@ -169,7 +170,7 @@ export async function ingestEventHandler(request: any) {
       headers: { 'Content-Type': 'application/json' },
     };
   } catch (error) {
-    console.error('[Ingest] Unhandled error:', error);
+    console.error('[Ingest] Unhandled error:', errorFields(error));
     return {
       statusCode: 500,
       body: JSON.stringify({
