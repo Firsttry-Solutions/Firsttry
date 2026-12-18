@@ -3452,7 +3452,18 @@ async function proceedWithBoot() {
                 const _cgLoad = async (): Promise<void> => {
                     const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
                     const jobs = r && r.ok && r.data && Array.isArray(r.data.activeJobs) ? r.data.activeJobs : [];
-                    let node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    let node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, {
+                        onRefresh: () => { void _cgLoad(); },
+                        // CORRECTIVE: durable continuation. The server finds the installation's active job; no client request id is needed, so reload, tab close and device change are safe.
+                        onContinue: jobs[0].contextKind !== 'ADMIN_INITIATED' ? undefined : () => { void (async () => {
+                            for (let n = 0; n < 40; n++) {
+                                const rr = await safeInvoke('ft_resumeCollectionJob_v1', {}, FT_UI_REQ_ID);
+                                if (!(rr && rr.ok && rr.data) || rr.data.continuation !== 'CALL_RESUME_AGAIN') break;
+                            }
+                            await _cgLoad();
+                        })().catch(() => { void _cgLoad(); }); },
+                        onStop: jobs[0].contextKind !== 'ADMIN_INITIATED' ? undefined : () => { void (async () => { await safeInvoke('ft_abandonCollectionJob_v1', { jobId: jobs[0].jobId, confirm: true }, FT_UI_REQ_ID); await _cgLoad(); })().catch(() => { void _cgLoad(); }); },
+                    }) : null;
                     if (!node && jobs.length === 0) {
                         // No active job: show the server-built first-run preflight (UX-002). Render only.
                         const pf = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);

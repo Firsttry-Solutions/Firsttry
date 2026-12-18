@@ -28,7 +28,7 @@ import { toJobStatus, collectionStatusView } from '../../../domain/enterprise/co
 import { analyzeRunLedger, assignSlot, DEFAULT_SCHEDULE_CONFIG, latestSlotStart } from '../../../domain/enterprise/collection/scheduling';
 import { defaultStalenessRules } from '../../../domain/enterprise/collection/planner';
 import { DAY_MS } from '../../../domain/enterprise/collection/policy';
-import { isTerminalState } from '../../../domain/enterprise/collection/jobModel';
+import { isTerminalState, type JobRecord } from '../../../domain/enterprise/collection/jobModel';
 import { wakeFor } from '../../../domain/enterprise/collection/queueAdapter';
 import type { QueueAdapter } from '../../../domain/enterprise/collection/queueAdapter';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
@@ -206,11 +206,63 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     return good(call, { flags: r.flags, audit: r.audit });
   };
 
+  /**
+   * CORRECTIVE (stranded administrator job). Durable continuation that does not depend on the browser holding the original clientRequestId: the installation's ACTIVE administrator job is found
+   * in the stored control record and driven exactly like a duplicate ft_startCollectionJob_v1 (same runner, same lease, same quota governor, same checkpoints). The central guard has already
+   * authorised COLLECT for THIS caller; a caller who lost the privilege never reaches this handler. A wait that has not elapsed is reported, not driven (no repeated invocations).
+   */
+  const resumeJob: EnterpriseHandler = async (request, call) => {
+    if (Object.keys(input(request)).length > 0) return bad(call, 'INVALID_INPUT', 'No input is accepted.');
+    const ports = provider(request, call);
+    const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
+    const id = (await rt.store.getControl()).active.ADMIN_INITIATED;
+    if (id === null) return good(call, { status: 'NO_ACTIVE_JOB', job: null, continuation: null });
+    const insp = await rt.store.inspectJob(id);
+    if (insp.status === 'MISSING') return good(call, { status: 'NO_ACTIVE_JOB', job: null, continuation: null });
+    if (insp.status === 'CORRUPT') return bad(call, 'JOB_RECORD_CORRUPT', 'The stored job record failed validation.');
+    let job = insp.job as JobRecord;
+    if (job.tenantSlot !== ports.tenantSlot) return bad(call, 'NOT_FOUND', 'No such job.');
+    if (isTerminalState(job.state)) return good(call, { status: 'NO_ACTIVE_JOB', job: toJobStatus(job, call.deps.clock.nowMs()), continuation: null });
+    const now = call.deps.clock.nowMs();
+    if (now >= job.deadlineAtMs) {
+      const ex = await rt.runner.expireIfDue(job.jobId);
+      if (ex.expired && ports.emitAudit) for (const a of ex.audit) await ports.emitAudit(a);
+      job = (await rt.store.getJob(job.jobId)) ?? job;
+      if (isTerminalState(job.state)) return good(call, { status: 'EXPIRED', job: toJobStatus(job, now), continuation: null });
+    }
+    if ((job.state === 'WAITING_QUOTA' || job.state === 'RETRYING' || job.state === 'QUEUED') && job.resumeAfterMs !== null && now < job.resumeAfterMs) {
+      return good(call, { status: 'WAITING', resumeAfterMs: job.resumeAfterMs, driven: null, continuation: null, job: toJobStatus(job, now) });
+    }
+    const rep = await rt.runner.handleWake(wakeFor(job));
+    job = (await rt.store.getJob(job.jobId)) ?? job;
+    return good(call, { status: 'RESUMED', driven: rep.outcome, continuation: isTerminalState(job.state) ? null : 'CALL_RESUME_AGAIN', job: toJobStatus(job, call.deps.clock.nowMs()) });
+  };
+
+  /** CORRECTIVE: the administrator's controlled terminal path. Only the installation's own ACTIVE administrator job can be named; committed evidence is untouched; a live lease refuses. */
+  const abandonJob: EnterpriseHandler = async (request, call) => {
+    const body = input(request);
+    if (Object.keys(body).some((k) => k !== 'jobId' && k !== 'confirm')) return bad(call, 'INVALID_INPUT', 'Unknown field.');
+    if (typeof body.jobId !== 'string' || !/^[A-Za-z0-9._-]{8,64}$/.test(body.jobId)) return bad(call, 'INVALID_INPUT', 'jobId is invalid.');
+    if (body.confirm !== true) return bad(call, 'INVALID_INPUT', 'confirm must be true.');
+    const ports = provider(request, call);
+    const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
+    const active = (await rt.store.getControl()).active.ADMIN_INITIATED;
+    if (active !== body.jobId) return bad(call, 'NOT_FOUND', 'No such active collection.');
+    const insp = await rt.store.inspectJob(body.jobId);
+    if (insp.status === 'OK' && (insp.job as JobRecord).tenantSlot !== ports.tenantSlot) return bad(call, 'NOT_FOUND', 'No such active collection.');
+    const res = await rt.runner.abandonByAdministrator(body.jobId, { allow: true, capability: 'COLLECT' });
+    if (ports.emitAudit) for (const a of res.audit) await ports.emitAudit(a);
+    const job = await rt.store.getJob(body.jobId).catch(() => null);
+    return good(call, { status: res.outcome, ...(res.code ? { code: res.code } : {}), job: job ? toJobStatus(job, call.deps.clock.nowMs()) : null });
+  };
+
   return {
     name: 'collection',
-    resolvers: { ft_startCollectionJob_v1: startJob, ft_getCollectionJobStatus_v1: jobStatus, ft_getCollectionStatus_v1: status, ft_getCollectionPreflight_v1: preflight, ft_getFirstRunGuide_v1: firstRun, ft_getFirstResultChecklist_v1: firstResultChecklist, ft_getSupportDetails_v1: support, ft_setCollectionFlags_v1: setFlags },
+    resolvers: { ft_startCollectionJob_v1: startJob, ft_resumeCollectionJob_v1: resumeJob, ft_abandonCollectionJob_v1: abandonJob, ft_getCollectionJobStatus_v1: jobStatus, ft_getCollectionStatus_v1: status, ft_getCollectionPreflight_v1: preflight, ft_getFirstRunGuide_v1: firstRun, ft_getFirstResultChecklist_v1: firstResultChecklist, ft_getSupportDetails_v1: support, ft_setCollectionFlags_v1: setFlags },
     classification: {
       ft_startCollectionJob_v1: { class: 'ADMIN', capability: 'COLLECT' },
+      ft_resumeCollectionJob_v1: { class: 'ADMIN', capability: 'COLLECT' },
+      ft_abandonCollectionJob_v1: { class: 'ADMIN', capability: 'COLLECT' },
       ft_getCollectionJobStatus_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getCollectionStatus_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },
       ft_getCollectionPreflight_v1: { class: 'ADMIN', capability: 'VIEW_EVIDENCE' },

@@ -24,6 +24,7 @@ import { checkpointFinished, closeUnfinished, type Checkpoint } from './checkpoi
 import { releaseActiveSlot, type ControlFlags } from './admission';
 import { acquireExec, quotaAt, releaseExec, releaseStale, setQuota, type InstallationControl } from './installationControl';
 import { isTerminalState, sealedCount, type JobRecord } from './jobModel';
+import type { AuthDecision } from '../sharedContracts';
 import { deriveRunCompleteness, transitionJob, type HolderRef, type JobCommand, type TransitionResult } from './jobStateMachine';
 import type { JobStore } from './jobStore';
 import { COLLECTION_POLICY, SIZE_CLASS_POLICY, msOf, type CollectionPlatformLimits, type SizeClassName } from './policy';
@@ -106,6 +107,36 @@ export class CollectionRunner {
 
   private outcomeOf(job: JobRecord): RunOutcome {
     return job.state === 'COMMITTED' ? 'COMMITTED' : job.state === 'PARTIAL' ? 'PARTIAL' : job.state === 'FAILED' ? 'FAILED' : 'ABANDONED';
+  }
+
+  /**
+   * CORRECTIVE (stranded administrator job). The administrator's controlled terminal path: ABANDON(ADMINISTRATOR) through the job state machine (it requires an allow decision for COLLECT, which the
+   * central guard has already made for this call). Refused while another execution holds a LIVE lease; committed evidence is never touched (an abandoned job commits nothing); the active slot is released
+   * so a later collection is admitted. Idempotent: a terminal job is reported, not changed.
+   */
+  async abandonByAdministrator(jobId: string, auth: AuthDecision): Promise<{ outcome: 'ABANDONED' | 'ALREADY_TERMINAL' | 'LEASE_LIVE' | 'NOT_FOUND' | 'CORRUPT' | 'LOST_RACE' | 'REFUSED'; jobId: string; code?: string; audit: AuditEvent[] }> {
+    const audit: AuditEvent[] = [];
+    const insp = /^[A-Za-z0-9._-]{8,64}$/.test(jobId) ? await this.d.store.inspectJob(jobId) : { status: 'MISSING' as const };
+    if (insp.status === 'MISSING') return { outcome: 'NOT_FOUND', jobId, audit };
+    if (insp.status === 'CORRUPT') return { outcome: 'CORRUPT', jobId, audit };
+    const job = insp.job as JobRecord; const now = msOf(this.d.clock);
+    if (isTerminalState(job.state)) { await releaseActiveSlot(this.d.store, job); return { outcome: 'ALREADY_TERMINAL', jobId, audit }; }
+    if (job.state === 'RUNNING' && job.lease && now <= job.lease.expiresAtMs) return { outcome: 'LEASE_LIVE', jobId, audit };
+    const a = await this.applyTransition(job, { type: 'ABANDON', reason: 'ADMINISTRATOR', auth, nowMs: now, expectedSeq: job.seq }, audit);
+    if (!a.applied) return a.stale ? { outcome: 'LOST_RACE', jobId, audit } : { outcome: 'REFUSED', jobId, code: a.result.status === 'REFUSED' ? a.result.code : a.result.status, audit };
+    await this.finishTerminal(a.job, null);
+    return { outcome: 'ABANDONED', jobId, audit };
+  }
+
+  /** CORRECTIVE: closes a job whose deadline has passed (EXPIRE: refused while a live lease exists) and releases its slot, so an unfinished job cannot block future collections forever. */
+  async expireIfDue(jobId: string): Promise<{ expired: boolean; audit: AuditEvent[] }> {
+    const audit: AuditEvent[] = [];
+    const job = await this.d.store.getJob(jobId);
+    if (job === null || isTerminalState(job.state)) return { expired: false, audit };
+    const a = await this.applyTransition(job, { type: 'EXPIRE', nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
+    if (!a.applied) return { expired: false, audit };
+    await this.finishTerminal(a.job, null);
+    return { expired: true, audit };
   }
 
   private async push(event: WakeEvent, delaySeconds: number): Promise<void> {

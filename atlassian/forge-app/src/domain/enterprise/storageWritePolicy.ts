@@ -4,7 +4,7 @@
  * infra/storageWriteGuard.ts, so a key that a developer forgot to register is caught even though no inventory scan, source scan or test ever listed it.
  */
 import { registryRowsOfKey, registryRowsOfSecretKey } from './deletionCoverage';
-import { GOVERNANCE_ENTITY_PREFIXES } from './storageKeys';
+import { GOVERNANCE_ENTITY_PREFIXES, isLogicalJobEntityKey } from './storageKeys';
 
 /** The Custom Entities of manifest.yml (app.storage.entities; pinned by a test). */
 export const DECLARED_ENTITY_NAMES: readonly string[] = Object.freeze(['ftgov', 'ftjob', 'ftlock']);
@@ -24,7 +24,7 @@ export function isDeclaredWrite(w: WriteDescriptor): boolean {
   const name = w.entityName;
   if (typeof name !== 'string' || !DECLARED_ENTITY_NAMES.includes(name)) return false;
   if (name === 'ftlock') return FTLOCK_RECORD_IDS.includes(key);
-  if (name === 'ftjob') return key.startsWith('job:') && key.length > 4 || FTJOB_CONTROL_IDS.includes(key);
+  if (name === 'ftjob') return key.startsWith('job:') && key.length > 4 || FTJOB_CONTROL_IDS.includes(key) || isLogicalJobEntityKey(key);
   return GOVERNANCE_ENTITY_PREFIXES.some((p) => key.startsWith(p) && key.length > p.length);
 }
 

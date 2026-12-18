@@ -45,7 +45,7 @@ export function toJobStatus(job: JobRecord, nowMs: number): JobStatusDto {
   const cp = job.checkpoint;
   return Object.freeze({
     jobId: job.jobId, contextKind: job.contextKind, collectionKind: job.collectionKind, state: job.state, terminal: isTerminalState(job.state), terminalReason: job.terminalReason,
-    guidance: buildJobGuidance({ state: job.state, terminal: isTerminalState(job.state), terminalReason: job.terminalReason, resumeAfterMs: job.resumeAfterMs, deadlineAtMs: job.deadlineAtMs }, nowMs),
+    guidance: buildJobGuidance({ state: job.state, terminal: isTerminalState(job.state), terminalReason: job.terminalReason, resumeAfterMs: job.resumeAfterMs, deadlineAtMs: job.deadlineAtMs, lastErrorCode: job.lastErrorCode }, nowMs),
     progress: Object.keys(cp.datasets).sort().filter(k => cp.datasets[k].status !== 'NOT_ATTEMPTED').map(k => { const p = cp.datasets[k]; return { dataset: k, status: p.status, recordsCollected: p.recordsCollected, chunksWritten: p.chunksWritten, coverageState: p.coverageState, coverageReason: p.coverageReason, anomaly: p.anomaly, failureCode: p.failureCode }; }),
     notAttempted: job.plan.notAttempted.map(n => ({ kind: n.kind, reason: n.reason })),
     resumeAfterMs: job.resumeAfterMs, pointsThisHour: job.pointsByWindow[utcHourKey(nowMs)] ?? 0, pointsByWindow: { ...job.pointsByWindow },

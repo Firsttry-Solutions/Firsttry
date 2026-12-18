@@ -21,10 +21,12 @@ const NOT_AUDITED_BASIS: Readonly<Record<string, string>> = Object.freeze({
   ft_exportPage_v1: 'PAGE_OF_AUDITED_SESSION: a page of an export whose open (ft_exportOpen_v1) is MANDATORY-audited', ft_auditorExportPage_v1: 'PAGE_OF_AUDITED_SESSION: a page of an export whose open (ft_auditorExportOpen_v1) is MANDATORY-audited; every page is re-authorised',
   ft_auditorAudit_v1: 'READS_AUDIT_TRAIL_NO_RECURSION: reading the audit trail emits no audit event (C1.5)', ft_listGovernanceAudit_v1: 'READS_AUDIT_TRAIL_NO_RECURSION: reading the audit trail emits no audit event (C1.5)',
   ft_auditorMyAccess_v1: 'SELF_INTROSPECTION: the caller reads its own grant; no evidence leaves', ft_auditorGrantList_v1: 'LEDGER_READ: administrator read of the grant ledger (the grants themselves are MANDATORY-audited when changed)',
+  ft_resumeCollectionJob_v1: 'STEP_OF_AUDITED_OPERATION: drives the already-admitted administrator collection job one more step (same state machine and checkpoints as ft_startCollectionJob_v1, which is BEST_EFFORT-audited); no new governance state',
+  ft_abandonCollectionJob_v1: 'JOB_RECORD_IS_THE_TRACE: ends the administrator\'s own collection job; the job record keeps the terminal state and reason ADMINISTRATOR (state-machine transition audit emitted by the runner); committed evidence is untouched',
   ft_planChange_v1: 'PLANNING_ONLY: computes a change plan; applies nothing',
 });
 const ROUTINE_READ_KEYS: readonly string[] = Object.freeze(Array.from(new Set<string>([   // R77: a Set, because merged lines list some read keys more than once (each key must have exactly one policy row)
-  'ft_alertInbox_v1', 'ft_auditorAudit_v1', 'ft_auditorExportPage_v1', 'ft_auditorGrantList_v1', 'ft_auditorMyAccess_v1',
+  'ft_alertInbox_v1', 'ft_resumeCollectionJob_v1', 'ft_abandonCollectionJob_v1', 'ft_auditorAudit_v1', 'ft_auditorExportPage_v1', 'ft_auditorGrantList_v1', 'ft_auditorMyAccess_v1',
   'ft_campCompletion_v1', 'ft_campGet_v1', 'ft_campListItems_v1', 'ft_campListTemplates_v1',
   'ft_campList_v1', 'ft_campProgress_v1', 'ft_campVerifyIntegrity_v1', 'ft_compareInventoryDocument_v1',
   'ft_compareAccessConfig_v1', 'ft_diffInventory_v1', 'ft_exportPage_v1', 'ft_getAppDisclosure_v1', 'ft_getBeforeAfter_v1',

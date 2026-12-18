@@ -314,7 +314,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
 
     const combined = builderFn() as { manifest: unknown; payload: unknown } | null;
     if (!combined) {
-      throw new Error('NOT_READY: No export available. Click "Export Trust Snapshot" to generate one.');
+      throw new Error('NOT_READY: No export is ready yet. Use "Download pack" on the evidence pack panel to generate one.');
     }
 
     const { manifest, payload } = combined;

@@ -166,7 +166,17 @@ export const CONTROL_RECORD_NAMES = ['installation', 'flags', 'roles', 'identity
 export type ControlRecordName = typeof CONTROL_RECORD_NAMES[number];
 /** Logical key of an installation control record in the ftjob entity. */
 export const controlRecordKey = (name: ControlRecordName): string => { if (!(CONTROL_RECORD_NAMES as readonly string[]).includes(name)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.CONTROL_RECORD.prefix}${name}`); };
-/** R72 governance-by-exception ledger keys (family EXCEPTION_LEDGER). Immutable keys carry the version or the run key, so a writer never overwrites another writer's data. */
+
+/** The control records the Lane 2 EntityJobStore writes under their LOGICAL key in the ftjob entity (jobEntityStore.ts casControlRow). The other control records use the EntityStore layout (entityKeyOf). */
+export const LOGICAL_ENTITY_CONTROL_NAMES = ['installation', 'flags'] as const;
+/** True only for a key the canonical constructors can produce: `jobEntityKey(id)` for a valid id, or exactly one of the two logical control keys. Round-trips through the constructors; no blanket prefix. */
+export const isLogicalJobEntityKey = (key: unknown): boolean => {
+  if (typeof key !== 'string') return false;
+  if ((LOGICAL_ENTITY_CONTROL_NAMES as readonly string[]).some((n) => controlRecordKey(n as ControlRecordName) === key)) return true;
+  const p = KEY_FAMILIES.JOB_ENTITY.prefix;
+  if (!key.startsWith(p)) return false;
+  try { return jobEntityKey(key.slice(p.length)) === key; } catch { return false; }
+};/** R72 governance-by-exception ledger keys (family EXCEPTION_LEDGER). Immutable keys carry the version or the run key, so a writer never overwrites another writer's data. */
 const exl = (...parts: string[]): string => finish(`${KEY_FAMILIES.EXCEPTION_LEDGER.prefix}${parts.join(':')}`);
 export const exlHeadKey = (): string => exl('head');
 export const exlProgressKey = (): string => exl('prog');
