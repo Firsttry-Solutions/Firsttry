@@ -365,7 +365,7 @@ function collectionTile(d: CollectionHealthDto, asOf: number): TileViewModel {
 }
 
 function auditTile(d: AuditAvailabilityDto): TileViewModel {
-  const lim = ['Chain verification checks the links between recorded entries; it does not show who performed an action or that nothing is missing.', 'Audit events are shown as recorded; actors appear only as pack-local labels in exports.'];
+  const lim = ['This tile counts governance decision records (decisions, approvals, exceptions, remediation and verification entries); it is not the operational audit trail and not the snapshot evidence chain, and each has its own retention period.', 'Chain verification checks the links between recorded entries; it does not show who performed an action or that nothing is missing.', 'Audit events are shown as recorded; actors appear only as pack-local labels in exports.'];
   if (d.available !== true) return tile('AUDIT_EVIDENCE', 'EMPTY', { summary: 'No audit history is available.', limitations: lim });
   const valid = parseUtcIso(d.oldestEventAtUtc) !== null && parseUtcIso(d.newestEventAtUtc) !== null && isCount(d.totalEvents) && isCount(d.retentionDays);
   const un = 'Audit events are a record of their own, not derived from a snapshot.';
