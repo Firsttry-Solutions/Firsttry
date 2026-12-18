@@ -76,10 +76,21 @@ export type ReportingPortsProvider = (deps: EnterpriseDeps) => ReportingModulePo
 
 export const NO_EVIDENCE_DOCUMENTS: EvidenceDocumentPort = Object.freeze({ evidenceDocument: async () => null });
 
+/** Diagnostic only: the dashboard turns a reader exception into READER_FAILED with no trace (hosted D10 could not be explained). Logs the reader name and an internal CODE (never a message body, key or identity), then rethrows unchanged. */
+function loggedCollectionReader<T extends { health(): Promise<unknown> }>(inner: T): T {
+  return { ...inner, health: async () => {
+    try { return await inner.health(); } catch (e) {
+      const m = e instanceof Error ? e.message : '';
+      const code = /^[A-Z][A-Z0-9_]{2,60}(?::[A-Za-z0-9_.-]{1,40})?$/.test(m) ? m : 'UNCLASSIFIED';
+      console.warn(`[FT_READER_FAILED] ${JSON.stringify({ reader: 'collection.health', code, kind: e instanceof Error ? e.name.slice(0, 40) : 'non-error' })}`);
+      throw e;
+    }
+  } };
+}
 /** Default ports: real evidence and collection readers over the injected KvStore; governance readers are Integration C/D's and are unavailable until wired. */
 export const defaultReportingPorts: ReportingPortsProvider = (deps) => ({
   evidence: createEvidenceReader({ kv: deps.kv, clock: deps.clock }),
-  collection: createCollectionStatusReader({ kv: deps.kv, clock: deps.clock }),
+  collection: loggedCollectionReader(createCollectionStatusReader({ kv: deps.kv, clock: deps.clock })),
   campaigns: createCampaignReader({ governance: deps.governance, campaigns: deps.campaigns }),
   decisions: createDecisionReader({ governance: deps.governance, campaigns: deps.campaigns }, () => deps.clock.nowMs()),
   governanceExport: createGovernanceExportReader({ governance: deps.governance, campaigns: deps.campaigns }),

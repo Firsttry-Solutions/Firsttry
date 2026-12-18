@@ -252,8 +252,9 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     if (insp.status === 'OK' && (insp.job as JobRecord).tenantSlot !== ports.tenantSlot) return bad(call, 'NOT_FOUND', 'No such active collection.');
     const res = await rt.runner.abandonByAdministrator(body.jobId, { allow: true, capability: 'COLLECT' });
     if (ports.emitAudit) for (const a of res.audit) await ports.emitAudit(a);
-    const job = await rt.store.getJob(body.jobId).catch(() => null);
-    return good(call, { status: res.outcome, ...(res.code ? { code: res.code } : {}), job: job ? toJobStatus(job, call.deps.clock.nowMs()) : null });
+    let job: JobRecord | null = null; let jobReadFailed = false;
+    try { job = await rt.store.getJob(body.jobId); } catch { jobReadFailed = true; }   // the abandonment itself is already decided and audited; the read-back is reported as failed, not hidden
+    return good(call, { status: res.outcome, ...(res.code ? { code: res.code } : {}), ...(jobReadFailed ? { jobReadFailed: true } : {}), job: job ? toJobStatus(job, call.deps.clock.nowMs()) : null });
   };
 
   return {

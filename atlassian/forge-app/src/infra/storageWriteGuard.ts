@@ -35,12 +35,11 @@ export function setGuardLogSink(f: ((line: string) => void) | null): void { sink
 
 /** Pure policy: the platform's own environment identity (getAppContext().environmentType) decides the default. Only the exact value PRODUCTION keeps the owner-authorised DETECT rollout stage; DEVELOPMENT and STAGING are STRICT; a missing, unreadable or unrecognised identity is STRICT (never silently weaker). */
 export function guardModeForEnvironmentType(t: unknown): GuardMode { return t === 'PRODUCTION' ? 'DETECT' : 'STRICT'; }
+import { forgeAppContextView } from './enterprise/licenceForge';
 export type EnvironmentTypeReader = () => unknown;
-/** Default reader: the Forge runtime's getAppContext() (server-side, not an editable variable). A throw (no runtime bound) is reported as an unreadable identity. */
-const forgeEnvironmentTypeReader: EnvironmentTypeReader = () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  try { const api = require('@forge/api') as { getAppContext?: () => { environmentType?: unknown } }; return api.getAppContext?.().environmentType; } catch { return undefined; }
-};
+/** Default reader: the existing getAppContext() binding (infra/enterprise/licenceForge.ts, the single shipped reference), server-side, not an editable variable. A throw (no runtime bound) propagates to defaultGuardMode, which treats it as an unreadable identity (STRICT) and logs it once. */
+const forgeEnvironmentTypeReader: EnvironmentTypeReader = () => forgeAppContextView().environmentType;
+let identityUnreadableLogged = false;
 let environmentTypeReader: EnvironmentTypeReader = forgeEnvironmentTypeReader;
 /** TEST/WIRING seam: replace the identity reader (null restores the Forge runtime reader). */
 export function setEnvironmentTypeReader(r: EnvironmentTypeReader | null): void { environmentTypeReader = r ?? forgeEnvironmentTypeReader; }
@@ -53,7 +52,11 @@ export function defaultGuardMode(env: Record<string, string | undefined> = typeo
   if (v === 'strict') return 'STRICT'; if (v === 'detect') return 'DETECT'; if (v === 'off') return 'OFF';
   if (env.VITEST !== undefined || env.NODE_ENV === 'test') return 'STRICT';
   // Not the FORGE_ENVIRONMENT variable (unverified, absent on the hosted staging run that logged DETECT): the platform identity.
-  const t = environmentTypeReader();
+  let t: unknown;
+  try { t = environmentTypeReader(); } catch (e) {
+    t = undefined;
+    if (!identityUnreadableLogged) { identityUnreadableLogged = true; sink(`[FT_STORAGE_GUARD] ${JSON.stringify({ code: 'ENVIRONMENT_IDENTITY_UNREADABLE', mode: 'STRICT', kind: e instanceof Error ? e.name.slice(0, 40) : 'non-error' })}`); }
+  }
   const mode = guardModeForEnvironmentType(t);
   identityCache = { t, mode };
   return mode;

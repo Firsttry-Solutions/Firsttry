@@ -6,15 +6,15 @@
       "size": "small",
       "collect": {
         "invocations": 1,
-        "kvsReads": 96,
+        "kvsReads": 97,
         "kvsWrites": 39,
-        "bytesRead": 102287,
-        "bytesWritten": 50726,
+        "bytesRead": 102131,
+        "bytesWritten": 50687,
         "jiraCalls": 25,
         "jiraPoints": 196,
         "queuePushes": 0,
         "opsByKind": {
-          "entityGet": 38,
+          "entityGet": 39,
           "entitySet": 2,
           "transact": 21,
           "set": 15,
@@ -22,7 +22,7 @@
           "delete": 1,
           "query": 1
         },
-        "largestValueBytes": 3899
+        "largestValueBytes": 3860
       },
       "readPreflight": {
         "kvsReads": 19,
@@ -37,12 +37,12 @@
           "query": 2,
           "get": 15
         },
-        "largestValueBytes": 3899
+        "largestValueBytes": 3860
       },
       "export": {
         "kvsReads": 73,
         "kvsWrites": 0,
-        "bytesRead": 80990,
+        "bytesRead": 80717,
         "bytesWritten": 0,
         "jiraCalls": 0,
         "jiraPoints": 0,
@@ -51,8 +51,8 @@
           "query": 20,
           "get": 53
         },
-        "largestValueBytes": 3899,
-        "packBytes": 217963
+        "largestValueBytes": 3860,
+        "packBytes": 218144
       },
       "verifyOffline": {
         "kvsReads": 0,
@@ -63,7 +63,7 @@
         "jiraPoints": 0,
         "queuePushes": 0,
         "opsByKind": {},
-        "largestValueBytes": 3899
+        "largestValueBytes": 3860
       }
     }
   ]

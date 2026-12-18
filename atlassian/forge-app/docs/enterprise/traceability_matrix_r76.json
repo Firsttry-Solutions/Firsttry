@@ -348,7 +348,7 @@
       },
       {
         "name": "collection",
-        "keyCount": 8
+        "keyCount": 10
       },
       {
         "name": "campaigns",
@@ -507,7 +507,7 @@
         "keyCount": 1
       }
     ],
-    "enterpriseKeyCount": 247,
+    "enterpriseKeyCount": 249,
     "shippedResolverKeys": [
       "debugSnapshotState",
       "ensureFirstSnapshot",
@@ -588,6 +588,7 @@
       }
     },
     "gadgetInvokedEnterpriseKeys": [
+      "ft_abandonCollectionJob_v1",
       "ft_acceptPolicyUpgrade_v1",
       "ft_acknowledgeChanges_v1",
       "ft_alertConfigClear_v1",
@@ -801,6 +802,7 @@
       "ft_remRejectLink_v1",
       "ft_renewException_v1",
       "ft_reportSettings_v1",
+      "ft_resumeCollectionJob_v1",
       "ft_revokeException_v1",
       "ft_revokeRole_v1",
       "ft_saveRemediation_v1",
@@ -859,10 +861,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 306,
+      "srcDomainFiles": 307,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 627,
+    "bundleSize": 628,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
