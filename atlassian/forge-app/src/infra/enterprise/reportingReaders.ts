@@ -279,18 +279,21 @@ export function createEvidenceReader(deps: ReaderDeps): EvidenceReader {
 
 // ---- collection status ------------------------------------------------------------------------------------------------------------------------------
 
+/** The production KvStore adapter returns an `ftjob` entity ROW (index projection + `record`), the EntityJobStore layout; a plain KVS/test value is the record itself. Hosted defect D10: the reader validated the ROW as if it were the record. */
+const recordOfRow = (raw: unknown): unknown => (isObj(raw) && 'record' in raw && 'seq' in raw && typeof (raw as { role?: unknown }).role === 'string' ? (raw as { record: unknown }).record : raw);
+
 export function createCollectionStatusReader(deps: Pick<ReaderDeps, 'kv' | 'clock'>): CollectionStatusReader {
   if (!deps || !deps.kv || !deps.clock) throw new Error('READER_DEPS_INVALID');
   return {
     async health(): Promise<CollectionHealthDto | null> {
-      const flagsRaw = await deps.kv.get(controlRecordKey('flags'));
+      const flagsRaw = recordOfRow(await deps.kv.get(controlRecordKey('flags')));
       if (flagsRaw !== undefined && (!isObj(flagsRaw) || typeof flagsRaw.scheduleEnabled !== 'boolean')) throw new Error('COLLECTION_FLAGS_MALFORMED');
       const scheduleEnabled = flagsRaw === undefined ? DEFAULT_FLAGS.scheduleEnabled : (flagsRaw as { scheduleEnabled: boolean }).scheduleEnabled;
       const { keys, truncated } = await listBounded(deps.kv, KEY_FAMILIES.JOB_ENTITY.prefix, MAX_JOB_KEYS);
       if (truncated) throw new Error('COLLECTION_JOB_LIST_TRUNCATED');   // the newest job could be among the unread: no partial status is presented as the status
       const jobs: JobRecord[] = [];
       for (const k of keys) {
-        const raw = await deps.kv.get(k);
+        const raw = recordOfRow(await deps.kv.get(k));
         if (raw === undefined) continue;
         const v = validateJobRecord(raw);
         if (!v.ok) throw new Error('COLLECTION_JOB_RECORD_CORRUPT');
