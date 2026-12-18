@@ -56,7 +56,7 @@ describe('the panel renders all six facts, each separately, as text', () => {
   it('six labelled items with the server values; hostile values are inert text', () => {
     const r = renderMonitoringSwitches(view(buildMonitoringHealth({ ...base, licence: 'STALE', evidenceStale: true })), { onChange: () => undefined })!;
     const items = [...r.root.querySelectorAll('[data-ft-mon-dim]')]; expect(items.map((e) => e.getAttribute('data-ft-mon-dim'))).toEqual(['licenceAvailability', 'entitlement', 'configuration', 'schedulerExecution', 'collectionCompletion', 'evidenceFreshness']);
-    expect(items[0].textContent).toBe('Licence information: stale'); expect(items[1].textContent).toBe('Entitlement: unknown'); expect(items[5].textContent).toBe('Evidence freshness: stale');
+    expect(items[0].textContent).toBe('Licence information: stale'); expect(items[1].textContent).toBe('Paid licence (needed only for scheduled monitoring; manual collection and export do not need it): unknown'); expect(items[5].textContent).toBe('Evidence freshness: stale');
     const evil = renderMonitoringSwitches(view({ ...buildMonitoringHealth(base), dimensions: { licenceAvailability: '<img src=x onerror=alert(1)>', entitlement: 'VALID', configuration: 'ENABLED', schedulerExecution: 'X', collectionCompletion: 'X', evidenceFreshness: 'X' } }), { onChange: () => undefined })!;
     expect(evil.root.querySelector('img')).toBeNull(); expect(evil.root.querySelector('[data-ft-mon-dim=licenceAvailability]')!.textContent).toBe('Licence information: unknown');
   });

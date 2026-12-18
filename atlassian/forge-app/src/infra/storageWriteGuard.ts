@@ -38,6 +38,7 @@ export function guardModeForEnvironmentType(t: unknown): GuardMode { return t ==
 export type EnvironmentTypeReader = () => unknown;
 /** Default reader: the Forge runtime's getAppContext() (server-side, not an editable variable). A throw (no runtime bound) is reported as an unreadable identity. */
 const forgeEnvironmentTypeReader: EnvironmentTypeReader = () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   try { const api = require('@forge/api') as { getAppContext?: () => { environmentType?: unknown } }; return api.getAppContext?.().environmentType; } catch { return undefined; }
 };
 let environmentTypeReader: EnvironmentTypeReader = forgeEnvironmentTypeReader;

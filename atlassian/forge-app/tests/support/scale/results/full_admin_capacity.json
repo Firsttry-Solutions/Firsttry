@@ -10,7 +10,7 @@
    "jiraCalls": 1511,
    "jiraPoints": 11522,
    "projectSearchCalls": 13,
-   "uiInvocationMaxMs": 16056,
+   "uiInvocationMaxMs": 16076,
    "sealed": [
     "accounts",
     "permissionSchemes",
@@ -51,7 +51,7 @@
    "jiraCalls": 18103,
    "jiraPoints": 136204,
    "projectSearchCalls": 120,
-   "uiInvocationMaxMs": 15908,
+   "uiInvocationMaxMs": 15928,
    "sealed": [
     "accounts",
     "permissionSchemes",

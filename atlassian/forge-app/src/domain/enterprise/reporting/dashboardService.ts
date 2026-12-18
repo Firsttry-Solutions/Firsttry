@@ -32,6 +32,12 @@ export type SectionGate = (decision: AuthDecision) => GateResult | null;
 export interface DashboardAuth { readonly campaigns: AuthDecision; readonly audit: AuthDecision }
 
 const READER_FAILED = 'READER_FAILED';
+/** Diagnostic only: a reader failure was previously swallowed with no trace (hosted "Scheduled collection could not be loaded (READER_FAILED)" could not be explained). Logs the reader name and an internal CODE (never a message body, key or identity). */
+function logReaderFailure(reader: string, e: unknown): void {
+  const m = e instanceof Error ? e.message : '';
+  const code = /^[A-Z][A-Z0-9_]{2,60}(?::[A-Za-z0-9_.-]{1,40})?$/.test(m) ? m : 'UNCLASSIFIED';
+  console.warn(`[FT_READER_FAILED] ${JSON.stringify({ reader, code, kind: e instanceof Error ? e.name.slice(0, 40) : 'non-error' })}`);
+}
 const EXPORT_AVAILABILITY_UNKNOWN_TEXT = 'Export availability could not be determined (the evidence reader failed); try again.';
 const notAvailable = <T>(): Section<T> => ({ status: 'NOT_AVAILABLE', text: NOT_AVAILABLE_TEXT });
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -138,7 +144,7 @@ export async function buildGovernanceDashboard(ports: ReportingPorts, auth: Dash
   try {
     const h = await ports.collection.health();
     collection = { status: 'OK', data: h ?? { scheduleEnabled: false, expectedIntervalMs: null, lastSuccessAtUtc: null, lastFailureAtUtc: null, lastFailureCode: null, consecutiveFailures: 0, recentRuns: [], evidence: null } };
-  } catch (e) { collection = { status: 'ERROR', code: READER_FAILED }; }
+  } catch (e) { collection = { status: 'ERROR', code: READER_FAILED }; logReaderFailure('collection.health', e); }
 
   const input: DashboardInput = { asOfUtc, access: { allow: true }, datasets, risks, campaigns, exceptions: exceptionsSec as DashboardInput['exceptions'], remediation, collection, audit };
   const viewModel = buildDashboardViewModel(input);
