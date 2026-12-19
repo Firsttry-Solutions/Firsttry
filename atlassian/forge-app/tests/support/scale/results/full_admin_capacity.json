@@ -92,7 +92,7 @@
    "jiraCalls": 62046,
    "jiraPoints": 497251,
    "projectSearchCalls": 399,
-   "uiInvocationMaxMs": 16384,
+   "uiInvocationMaxMs": 16404,
    "sealed": [
     "accounts",
     "permissionSchemes",
