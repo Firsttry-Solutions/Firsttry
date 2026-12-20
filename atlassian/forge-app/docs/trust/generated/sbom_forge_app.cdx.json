@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:12a4c8f7-febe-4c3b-89c0-129dd8bb15fc",
+  "serialNumber": "urn:uuid:e698bd8e-61ec-489f-8feb-a996d7f5ec21",
   "version": 1,
   "metadata": {
     "component": {
@@ -13,7 +13,7 @@
     "properties": [
       {
         "name": "ft:lockfileSha256",
-        "value": "12a4c8f7febe9c3bb9c0129dd8bb15fcfc9e3ca4ce9ec083b689bde8bda2fc89"
+        "value": "e698bd8e61ec589f2feba996d7f5ec21131fe43e938611a13b799ffa4f0eca97"
       },
       {
         "name": "ft:lockfileVersion",
@@ -45,11 +45,11 @@
       },
       {
         "name": "ft:count:developmentOnlyExcluded",
-        "value": "281"
+        "value": "308"
       },
       {
         "name": "ft:count:lockfileTotal",
-        "value": "445"
+        "value": "472"
       },
       {
         "name": "ft:count:runtimeWithoutIntegrity",

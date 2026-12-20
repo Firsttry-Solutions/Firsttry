@@ -5,7 +5,7 @@
   "locks": [
     {
       "lock": "package-lock.json",
-      "lockfileSha256": "12a4c8f7febe9c3bb9c0129dd8bb15fcfc9e3ca4ce9ec083b689bde8bda2fc89",
+      "lockfileSha256": "e698bd8e61ec589f2feba996d7f5ec21131fe43e938611a13b799ffa4f0eca97",
       "counts": {
         "runtime": {
           "total": 164,
@@ -17,8 +17,8 @@
           "DENIED": 0
         },
         "development": {
-          "total": 281,
-          "ALLOWED": 268,
+          "total": 308,
+          "ALLOWED": 295,
           "ALLOWED_WITH_NOTE": 12,
           "REVIEWED_EXCEPTION": 0,
           "UNKNOWN": 1,
@@ -47,7 +47,7 @@
           "BSD-3-Clause": 4,
           "CC0-1.0": 1,
           "ISC": 8,
-          "MIT": 226,
+          "MIT": 253,
           "MIT-0": 2,
           "MPL-2.0": 12
         }
