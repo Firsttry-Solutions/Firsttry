@@ -1,6 +1,6 @@
 {
   "schema": "firsttry.traceability_matrix_r76/1",
-  "asOfSha": "5af7e0a72509ef8eb263682d32f88853d598a374",
+  "asOfSha": "2aff25088d2e36b1a4fd60c3d82177f9e9b9b182",
   "generatedBy": "tools/gen_traceability_matrix.mjs",
   "note": "Facts are derived from source at the SHA in the header; the overlay carries only curated judgement (epics, entry declarations, competitor mapping).",
   "ci": {
@@ -864,7 +864,7 @@
       "srcDomainFiles": 307,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 628,
+    "bundleSize": 629,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -13626,7 +13626,7 @@
       "implementation": [
         "src/infra/enterprise/keyedRefProvider.ts"
       ],
-      "implInShippedBundle": "NONE",
+      "implInShippedBundle": "ALL",
       "docs": [
         "docs/enterprise/KEYED_REFERENCES.md"
       ],
