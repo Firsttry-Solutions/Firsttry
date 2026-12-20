@@ -177,6 +177,14 @@
       "overlay": "variants/ops-licence/overlay.json",
       "changes": "NO manifest change (identical to the shipped manifest: existing read scopes only); wires deps.opsLicence only while ENTERPRISE_OPS_LICENCE is exactly true (default OFF); review-only, no savings claim, seat figures stay UNKNOWN",
       "doc": "docs/enterprise/OPEXEC_R77.md"
+    },
+    "s0-scope-probe": {
+      "manifest": "variants/s0-scope-probe/manifest.s0-scope-probe.variant.yml",
+      "adapters": [
+        "variants/s0-scope-probe/s0ProbePlan.ts"
+      ],
+      "changes": "permissions.scopes (read-only granular scopes for S0 probing; INERT: no overlay, not reachable)",
+      "doc": "docs/enterprise/S0_SCOPE_PROBE_PLAN.md"
     }
   },
   "allowedOverlayTargets": [
