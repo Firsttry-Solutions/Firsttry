@@ -103,6 +103,11 @@ modules:
       resource: govGadget2141
       resolver:
         function: get-status-snapshot-fn
+    - key: firsttry-s0-probe-console
+      title: "FirstTry S0 probe console (non-production)"
+      resource: s0Console
+      resolver:
+        function: get-status-snapshot-fn
 
   # Collection plane (R66 integration B). The earlier scheduled triggers were removed because they delivered no customer outcome; THIS trigger is different: it is a wake-up
   # and safety net for the durable job plane and it is a NO-OP unless an administrator opted in (stored flag `scheduleEnabled`, default OFF) and the installation is licensed,
@@ -154,3 +159,5 @@ permissions:
 resources:
   - key: govGadget2141
     path: src/gadget-ui/dist
+  - key: s0Console
+    path: variants/s0-scope-probe/console-dist

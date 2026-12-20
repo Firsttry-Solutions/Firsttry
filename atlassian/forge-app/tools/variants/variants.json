@@ -181,15 +181,56 @@
     "s0-scope-probe": {
       "manifest": "variants/s0-scope-probe/manifest.s0-scope-probe.variant.yml",
       "adapters": [
-        "variants/s0-scope-probe/s0ProbePlan.ts"
+        "variants/s0-scope-probe/s0ProbePlan.ts",
+        "variants/s0-scope-probe/s0Engine.ts",
+        "variants/s0-scope-probe/s0Context.ts",
+        "variants/s0-scope-probe/s0Module.ts",
+        "variants/s0-scope-probe/s0Build.gen.ts",
+        "variants/s0-scope-probe/console/main.js",
+        "variants/s0-scope-probe/console/index.html"
       ],
-      "changes": "permissions.scopes (read-only granular scopes for S0 probing; INERT: no overlay, not reachable)",
-      "doc": "docs/enterprise/S0_SCOPE_PROBE_PLAN.md"
+      "changes": "permissions.scopes (read-only granular scopes for S0 probing) + one administrator page (static console) + one administrator-only probe key ft_s0Probe_v1 registered by a patch of modules.ts. Default OFF and bound to the trusted runtime context.",
+      "doc": "docs/enterprise/S0_SCOPE_PROBE_PLAN.md",
+      "overlay": "variants/s0-scope-probe/overlay.json",
+      "generated": {
+        "file": "variants/s0-scope-probe/s0Build.gen.ts",
+        "label": "expanded"
+      },
+      "console": {
+        "entry": "variants/s0-scope-probe/console/main.js",
+        "html": "variants/s0-scope-probe/console/index.html",
+        "outDir": "variants/s0-scope-probe/console-dist"
+      }
+    },
+    "s0-scope-probe-baseline": {
+      "manifest": "variants/s0-scope-probe-baseline/manifest.s0-scope-probe-baseline.variant.yml",
+      "adapters": [
+        "variants/s0-scope-probe/s0ProbePlan.ts",
+        "variants/s0-scope-probe/s0Engine.ts",
+        "variants/s0-scope-probe/s0Context.ts",
+        "variants/s0-scope-probe/s0Module.ts",
+        "variants/s0-scope-probe/s0Build.gen.ts",
+        "variants/s0-scope-probe/console/main.js",
+        "variants/s0-scope-probe/console/index.html"
+      ],
+      "changes": "NO scope change (the shipped scopes): the BASELINE build of the S0 comparison, the same probe code and console as s0-scope-probe, so only the scopes differ between the two builds",
+      "doc": "docs/enterprise/S0_SCOPE_PROBE_PLAN.md",
+      "overlay": "variants/s0-scope-probe-baseline/overlay.json",
+      "generated": {
+        "file": "variants/s0-scope-probe/s0Build.gen.ts",
+        "label": "baseline"
+      },
+      "console": {
+        "entry": "variants/s0-scope-probe/console/main.js",
+        "html": "variants/s0-scope-probe/console/index.html",
+        "outDir": "variants/s0-scope-probe/console-dist"
+      }
     }
   },
   "allowedOverlayTargets": [
     "src/infra/enterprise/deps.ts",
     "src/infra/enterprise/forgeRuntime.ts",
-    "src/enterprise/scheduled.ts"
+    "src/enterprise/scheduled.ts",
+    "src/resolvers/enterprise/modules.ts"
   ]
 }

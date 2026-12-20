@@ -1,0 +1,7 @@
+<!doctype html><html><head><meta charset="utf-8"><title>S0 probe console</title></head><body style="font-family:sans-serif;max-width:60rem;margin:1rem auto">
+<h2>FirstTry S0 probe console (non-production)</h2>
+<p>Synthetic test site only. Results are sanitised counts, status classes, hashes and verdicts. Fixture subjects are aliases (admin2, ordinary, contractor, u1..u6, executing).</p>
+<p><label>Probe id <input id="probeId" size="30"></label> <label>Principal <select id="principal"><option>app</option><option>user</option></select></label> <label>Page size <input id="pageSize" size="3"></label></p>
+<p><label>Params (JSON) <br><textarea id="params" rows="3" cols="80"></textarea></label></p>
+<p><label>Expected (JSON) <br><textarea id="expected" rows="4" cols="80"></textarea></label></p>
+<p><button id="run">Run one probe</button></p><pre id="out"></pre><script src="app.js"></script></body></html>
