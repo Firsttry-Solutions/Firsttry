@@ -50,6 +50,9 @@ export interface Checkpoint {
 
 const CURSOR = { anyOf: [{ type: 'null' }, { type: 'object', additionalProperties: false, required: ['kind', 'startAt'], properties: { kind: { const: 'OFFSET' }, startAt: { type: 'integer', minimum: 0, maximum: 1_000_000_000 } } }, { type: 'object', additionalProperties: false, required: ['kind', 'after'], properties: { kind: { const: 'AFTER_ID' }, after: { type: 'string', minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' } } }] };
 const CODE = { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^[A-Z0-9_:]{1,100}$' }] };
+/** G1: `lastChunkSha256` of the accounts dataset holds either a LEGACY unkeyed 64-hex digest (written before G1; never written by new code) or a KEYED page fingerprint `fp1.<keyGeneration>.<keyCheck16>.<hmac64>`. */
+export const KEYED_FP = /^fp1\.([0-9]{1,2})\.([0-9a-f]{16})\.([0-9a-f]{64})$/;
+const FP_OR_NULL = { anyOf: [{ type: 'null' }, { type: 'string', pattern: `${HEX64.source}|${KEYED_FP.source}` }] };
 const HASH_OR_NULL = { anyOf: [{ type: 'null' }, { type: 'string', pattern: HEX64.source }] };
 const progressSchema = {
   type: 'object', additionalProperties: false,
@@ -57,7 +60,7 @@ const progressSchema = {
   properties: {
     status: { enum: [...DATASET_STATUSES] }, cursor: CURSOR,
     chunksWritten: { type: 'integer', minimum: 0, maximum: 1_000_000 }, recordsCollected: { type: 'integer', minimum: 0, maximum: 1_000_000_000 },
-    lastChunkSha256: HASH_OR_NULL, anomaly: CODE, failureCode: CODE, sealedManifestHash: HASH_OR_NULL,
+    lastChunkSha256: FP_OR_NULL, anomaly: CODE, failureCode: CODE, sealedManifestHash: HASH_OR_NULL,
     coverageState: { anyOf: [{ type: 'null' }, { enum: ['COMPLETE', 'PARTIAL', 'UNKNOWN', 'FAILED'] }] }, coverageReason: CODE,
   },
 };

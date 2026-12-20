@@ -1,6 +1,7 @@
 /** CORRECTIVE D12: a direct USER grant in a permission scheme carries an account identifier in holder.parameter/value. The collection must count it by type and never store it (the evidence scope and the grant finding both state that account identifiers are not stored). */
 import { describe, it, expect } from 'vitest';
 import { JiraQuotaPool, customSpec } from '../support/scale/index.mts';
+import { createHash } from 'node:crypto';
 import { makeRuntime } from '../domain/enterprise/runtime/support/runtimeRig.mts';
 
 describe('no account identifier is persisted by a FULL collection', () => {
@@ -17,5 +18,10 @@ describe('no account identifier is persisted by a FULL collection', () => {
     const blobs = [...kvs.rawKeys('').map((k: string) => JSON.stringify(kvs.rawGet(k))), ...kvs.entityRawKeys('ftjob').map((k: string) => JSON.stringify(kvs.entityRaw('ftjob', k)))].join('\n');
     expect(blobs.length).toBeGreaterThan(1000);
     expect(ids.filter((id) => blobs.includes(id))).toEqual([]);
+    // G1: not even an UNKEYED digest of an account id is persisted, and no persisted page fingerprint is a bare sha256 (only the keyed `fp1.` form, or null)
+    const sha = (x: string) => createHash('sha256').update(x, 'utf8').digest('hex');
+    expect(ids.filter((id) => blobs.includes(sha(id)))).toEqual([]);
+    const fps = [...blobs.matchAll(/"lastChunkSha256":"([^"]*)"/g)].map((m) => m[1]);
+    expect(fps.length).toBeGreaterThan(0); expect(fps.every((f) => /^fp1\.[0-9]{1,2}\.[0-9a-f]{16}\.[0-9a-f]{64}$/.test(f))).toBe(true);
   }, 240000);
 });

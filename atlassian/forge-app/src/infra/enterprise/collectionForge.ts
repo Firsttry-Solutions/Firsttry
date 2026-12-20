@@ -20,6 +20,10 @@ import { tenantSlotOf, type CollectionPorts } from './collectionRuntime';
 import type { AdminGrantsPort, JiraAppPort } from './collectionExecutor';
 import { APP_DEEP_READABILITY } from '../../domain/enterprise/collection/policy';
 import { DELETE_JOB_KEY } from '../kvlock';
+import { createKeyedRefProvider } from './keyedRefProvider';
+import { forgeSecretPort } from './installSecret';
+import { normalizeInstallation } from '../../domain/enterprise/assurance/authorize';
+import { randomBytes } from 'node:crypto';
 
 // route() is exported from @forge/api but TS definitions may lag (same pattern as security/requireJiraAdmin.ts)
 const { route } = require('@forge/api') as { route: any };
@@ -55,6 +59,8 @@ export function forgeCollectionPorts(context: unknown): CollectionPorts {
     sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)), random: randomFloat,
     deletionInProgress: async () => (await kvs.get(DELETE_JOB_KEY)) !== undefined,
     licenseRaw: c.license,
+    // G1: keyed repeated-page fingerprint over the existing keyed-reference mechanism (installation secret in secret storage). No installation id: no provider, so the accounts dataset fails closed.
+    ...(normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext) ? { refKeys: createKeyedRefProvider(forgeSecretPort(fencedKvs(kvs) as any), { bytes: (n: number) => Uint8Array.from(randomBytes(n)) }, (normalizeInstallation(c.cloudId) ?? normalizeInstallation(c.installContext)) as string) } : {}),
     firstSlice: forgeEnvironment().ENTERPRISE_FIRST_SLICE === 'ON',   // R77 TTV: deployment flag, default OFF
   };
 }

@@ -27,7 +27,7 @@ import { READ_CONCURRENCY } from '../../domain/enterprise/shardedEvidence';
 import { publishDatasets } from '../../domain/enterprise/publication';
 import type { ChainPort, KvStore } from '../../domain/enterprise/kvPort';
 import { chunkKey, manifestKey, ttlFor } from '../../domain/enterprise/storageKeys';
-import { buildCheckpoint, nextPendingKey, COLLECTION_ORDER, type Checkpoint, type DatasetProgress, type ProgressKey } from '../../domain/enterprise/collection/checkpoint';
+import { KEYED_FP, buildCheckpoint, nextPendingKey, COLLECTION_ORDER, type Checkpoint, type DatasetProgress, type ProgressKey } from '../../domain/enterprise/collection/checkpoint';
 import { planCollection, finalizeDatasetCoverage, type AppReadability, type AppReadableKey, type DatasetFacts, type DatasetPlanItem } from '../../domain/enterprise/collection/planner';
 import type { BatchContext, BatchExecutor, BatchOutcome } from '../../domain/enterprise/collection/runner';
 import type { CollectionKind, JobRecord } from '../../domain/enterprise/collection/jobModel';
@@ -36,6 +36,15 @@ import type { DatasetPlanLite } from '../../domain/enterprise/collection/admissi
 import type { JobStore } from '../../domain/enterprise/collection/jobStore';
 import { isAlreadyExists } from '../kvlock';
 import { TRACKED } from '../../domain/enterprise/grantAnalysis';
+import type { KeyedRefProvider } from './keyedRefProvider';
+
+/**
+ * G1 OWNER-DECISION DEPENDENCY, isolated here. A checkpoint written BEFORE G1 holds an UNKEYED received-order digest of the page's account ids in `lastChunkSha256`.
+ *   REFUSE        (default, fail closed) a job whose accounts checkpoint carries a legacy digest is not continued (dataset FAILED, LEGACY_FINGERPRINT_UNSUPPORTED). No unkeyed digest is computed by new code.
+ *   COMPARE_ONCE  the legacy digest is compared once, transiently, with the first page read after the resume (the page's received-order digest is held in memory only), then replaced by a keyed value.
+ * Neither migrates, rewrites or resets a stored checkpoint. Changing the default needs the owner's decision; it is not taken here.
+ */
+export const LEGACY_FINGERPRINT_POLICY_DEFAULT: 'REFUSE' | 'COMPARE_ONCE' = 'REFUSE';
 
 /** Reads as the APP. The only Jira surface a scheduled or queue invocation receives. */
 export interface JiraAppPort {
@@ -72,6 +81,9 @@ export interface ExecutorDeps {
   readonly pagesPerBatch?: number;
   /** R77 TTV (default OFF, flag ENTERPRISE_FIRST_SLICE): administrator jobs collect the cheap, decision-bearing datasets first and publish what is already sealed before a quota wait. */
   readonly firstSlice?: boolean;
+  /** G1: the keyed-reference provider (purpose `collection-page-fp`). Absent: the accounts dataset is not collected (FINGERPRINT_KEY_UNAVAILABLE), never collected with a weaker or unkeyed fingerprint. */
+  readonly refKeys?: KeyedRefProvider;
+  readonly legacyFingerprintPolicy?: 'REFUSE' | 'COMPARE_ONCE';
 }
 
 /** R77 TTV order for an administrator FULL job under the flag: schemes (one call), projects, scheme mapping, roles (all per project), and the expensive account listing LAST (2 points per account). Same datasets, same coverage rules; only the order differs. */
@@ -208,6 +220,19 @@ export class CollectionExecutor implements BatchExecutor {
 
     const items: unknown[] = []; let anomaly: string | null = p.anomaly; let ended = false; let lastFp = p.lastChunkSha256; let collected = p.recordsCollected; let reportedProjectEnd = false;
     const seenInBatch = new Set<string>();
+    // G1: the repeated-page fingerprint is a KEYED, job-scoped value; no unkeyed account-id or page digest is persisted by new code.
+    let fpHmac: ((m: string) => string) | null = null; let fpGen = 0; let fpCheck = ''; let legacyPending: string | null = null;
+    if (key === 'accounts') {
+      const stored = p.lastChunkSha256; const m = stored === null ? null : KEYED_FP.exec(stored);
+      if (stored !== null && m === null) { if ((this.d.legacyFingerprintPolicy ?? LEGACY_FINGERPRINT_POLICY_DEFAULT) !== 'COMPARE_ONCE') return fail('LEGACY_FINGERPRINT_UNSUPPORTED'); legacyPending = stored; }
+      const rk = this.d.refKeys; if (!rk) return fail('FINGERPRINT_KEY_UNAVAILABLE');
+      // a stored KEYED value needs its existing key; no stored fingerprint (first page) or a legacy one has no key to lose
+      try { if (m === null) await rk.prepare(); else if (!(await rk.prepareExisting())) return fail('FINGERPRINT_KEY_UNAVAILABLE'); } catch { return fail('FINGERPRINT_KEY_UNAVAILABLE'); }
+      const h = rk.keyed('collection-page-fp').hmacSha256Hex; const g = rk.generation();
+      if (g === null || g > 99) return fail('FINGERPRINT_KEY_UNAVAILABLE');
+      fpHmac = h; fpGen = g; fpCheck = h(`ft-fpkc:v1:${job.jobId}`).slice(0, 16);
+      if (m !== null && (Number(m[1]) !== fpGen || m[2] !== fpCheck)) return fail('FINGERPRINT_KEY_MISMATCH');   // key rotated, erased or replaced since the stored fingerprint: unsupported continuation is refused, never silently weakened
+    }
     for (let n = 0; n < this.pages && !ended && anomaly === null; n++) {
       if (n > 0 && ctx.budget.softExceeded()) break;
       if (key === 'accounts') {
@@ -225,8 +250,12 @@ export class CollectionExecutor implements BatchExecutor {
           ids.push(id); seenInBatch.add(id);
           items.push({ accountType: typeof (u as any).accountType === 'string' ? (u as any).accountType : 'unknown', active: (u as any).active === true });
         }
-        const fp = sha256Hex(canonicalJson(ids));   // page identity only: hashed, never stored
-        if (missing) anomaly = 'MISSING_IDENTITY'; else if (dup) anomaly = 'DUPLICATE_RECORDS'; else if (fp === lastFp) anomaly = 'REPEATED_PAGE';
+        // Page identity: HMAC over the job id and the SORTED id list (order-insensitive, as PERSONAL_DATA_INVENTORY_R76 row 12 documents: a re-ordered repeat of a page is still a repeated page). Only the keyed value is stored.
+        const fp = `fp1.${fpGen}.${fpCheck}.${(fpHmac as (m: string) => string)(`ft-pagefp:v1:${job.jobId}:${canonicalJson([...ids].sort())}`)}`;
+        let repeated = fp === lastFp;
+        if (!repeated && legacyPending !== null) repeated = sha256Hex(canonicalJson(ids)) === legacyPending;   // COMPARE_ONCE: transient, in memory only
+        legacyPending = null;
+        if (missing) anomaly = 'MISSING_IDENTITY'; else if (dup) anomaly = 'DUPLICATE_RECORDS'; else if (repeated) anomaly = 'REPEATED_PAGE';
         lastFp = fp; startAt += data.length; collected += data.length;
       } else {
         const out = await gov.execute({ endpoint: 'project/search', call: () => this.d.jira.projectSearch(startAt, this.page) });

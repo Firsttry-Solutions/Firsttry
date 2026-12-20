@@ -25,7 +25,7 @@ import type { SecretPort } from './installSecret';
 import type { RandomPort } from './sealer';
 
 export const REF_SECRET_KEY_PREFIX = 'ft:gov:v1:refsec:';
-export const REF_PURPOSES = Object.freeze(['issue-ref', 'source-head-ref'] as const);
+export const REF_PURPOSES = Object.freeze(['issue-ref', 'source-head-ref', 'collection-page-fp'] as const);   // G1: `collection-page-fp` = the repeated-page fingerprint of the accounts listing (collectionExecutor); never exported
 export type RefPurpose = typeof REF_PURPOSES[number];
 export const REF_MAX_GENERATIONS = 64;
 const HEX = /^[0-9a-f]{64}$/;
@@ -35,7 +35,9 @@ const keyOf = (gen: number) => `${REF_SECRET_KEY_PREFIX}${gen}`;
 export interface KeyedRefProvider {
   /** Loads (or creates, create-only) the current generation for THIS invocation. Throws REF_KEY_UNAVAILABLE. */
   prepare(): Promise<void>;
-  /** A KeyedHash for one purpose. Only after a successful prepare(). */
+  /** G1: loads an EXISTING key only (never creates one). false = there is none. A malformed/unreadable secret throws REF_KEY_UNAVAILABLE. Used to CONTINUE a job whose stored fingerprint was made under a key: a fresh key must never be created silently. */
+  prepareExisting(): Promise<boolean>;
+  /** A KeyedHash for one purpose. Only after a successful prepare()/prepareExisting(). */
   keyed(purpose: RefPurpose): KeyedHash;
   /** Current generation (after prepare), else null. */
   generation(): number | null;
@@ -69,6 +71,13 @@ export function createKeyedRefProvider(port: SecretPort, random: RandomPort, ins
         if (!hit) throw new Error('REF_KEY_UNAVAILABLE');
         master = accept(hit.value); gen = hit.gen;
       } catch { master = null; gen = null; throw new Error('REF_KEY_UNAVAILABLE'); }   // never the underlying error (it could carry key material or storage detail)
+    },
+    async prepareExisting() {
+      master = null; gen = null;
+      try {
+        const hit = await locate(); if (!hit) return false;
+        master = accept(hit.value); gen = hit.gen; return true;
+      } catch { master = null; gen = null; throw new Error('REF_KEY_UNAVAILABLE'); }
     },
     keyed(purpose) {
       const m = master; if (m === null) throw new Error('REF_KEY_UNAVAILABLE');
