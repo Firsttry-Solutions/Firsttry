@@ -12,7 +12,7 @@ const APP = resolve(new URL('../..', import.meta.url).pathname);
 export const HANDLER_ENTRIES = ['src/gadget-resolver.ts', 'src/enterprise/scheduled.ts', 'src/enterprise/consumer.ts'];
 
 export function loadEsbuild(appDir = APP) {
-  try { return createRequire(join(appDir, 'src/gadget-ui/package.json'))('esbuild'); } catch { try { return createRequire(join(appDir, 'package.json'))('esbuild'); } catch { return null; } }
+  try { return createRequire(join(appDir, 'package.json'))('esbuild'); } catch { return null; }
 }
 
 export async function probe({ stageApp, appDir = APP, typecheck = true, markers = [] }) {

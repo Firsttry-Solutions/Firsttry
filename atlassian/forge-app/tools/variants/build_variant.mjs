@@ -58,7 +58,7 @@ export function build({ variant, env, appId, out, processEnv = process.env, appD
   }
   // Optional administrator console (a static Custom UI resource bundled from plain JS with the Forge bridge); staged beside the app, never into src/.
   if (v.console) {
-    let esbuild; for (const base of ['src/gadget-ui/package.json', 'package.json']) { try { esbuild = createRequire(join(appDir, base))('esbuild'); break; } catch { /* try the next resolution root */ } } if (!esbuild) return { ok: false, refused: ['CONSOLE_BUNDLER_UNAVAILABLE'] };
+    let esbuild; for (const base of ['package.json']) { try { esbuild = createRequire(join(appDir, base))('esbuild'); break; } catch { /* try the next resolution root */ } } if (!esbuild) return { ok: false, refused: ['CONSOLE_BUNDLER_UNAVAILABLE'] };
     const outDir = join(stage, v.console.outDir); mkdirSync(outDir, { recursive: true });
     try { esbuild.buildSync({ entryPoints: [join(appDir, v.console.entry)], bundle: true, format: 'iife', platform: 'browser', outfile: join(outDir, 'app.js'), nodePaths: [join(appDir, 'src/gadget-ui/node_modules'), join(appDir, 'node_modules')], logLevel: 'silent' }); } catch { return { ok: false, refused: ['CONSOLE_BUNDLE_FAILED'] }; }
     copyFileSync(join(appDir, v.console.html), join(outDir, 'index.html')); files.push(posix(join(v.console.outDir, 'app.js')), posix(join(v.console.outDir, 'index.html')));
