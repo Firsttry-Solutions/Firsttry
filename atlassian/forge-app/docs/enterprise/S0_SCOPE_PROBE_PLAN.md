@@ -1,6 +1,6 @@
 # S0 scope probe plan (local preparation only; nothing deployed, installed or executed)
 
-Status: PREPARED_LOCAL. Variant `s0-scope-probe` (tools/variants/variants.json) is INERT: manifest delta = read-only granular scopes only; no overlay, so no resolver reaches the probe. `variants/s0-scope-probe/s0ProbePlan.ts` holds the probe table and the response sanitiser.
+Status: EXECUTABLE_LOCAL (not deployed, not hosted-verified). Two NON-PRODUCTION variants share one probe implementation: `s0-scope-probe-baseline` (shipped scopes) and `s0-scope-probe` (additive read-only scopes). Each is wired only by a patch of `modules.ts` in the STAGED tree and reachable only through its own administrator console page; see `S0_EXECUTION_READINESS.md` for isolation, provenance, the invocation procedure and the fixture plan. `variants/s0-scope-probe/s0ProbePlan.ts` holds the probe table and the sanitiser.
 
 ## Environment decision (owner-only inputs)
 No separate, registered, non-production app id, development/staging environment or entitled test site is known to this repository (the registry refuses the three shipped/production ids). Therefore S0 splits:
