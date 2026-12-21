@@ -245,6 +245,13 @@ describe('isolation of the variant from the production tree', () => {
     const ov = (n: string) => JSON.parse(readFileSync(`variants/${n}/overlay.json`, 'utf8')); expect({ ...ov('s0-scope-probe-baseline'), variant: 's0-scope-probe' }).toEqual(ov('s0-scope-probe'));
     const r = registry.variants; expect(r['s0-scope-probe-baseline'].adapters).toEqual(r['s0-scope-probe'].adapters); expect(r['s0-scope-probe'].generated.label).toBe('expanded'); expect(r['s0-scope-probe-baseline'].generated.label).toBe('baseline'); expect(r['s0-scope-probe'].console).toEqual(r['s0-scope-probe-baseline'].console);
   });
+  it('jira:adminPage validity (Forge allows one ordinary entry and one Configure/Get-started entry): the console is the Configure page, identically in both variants, and absent from the shipped manifest', () => {
+    const entries = (m: string) => { const b = /^ {2}jira:adminPage:\n((?: {4,}.*\n|\s*\n)+)/m.exec(m)?.[1] ?? ''; return b.split(/^ {4}- key: /m).slice(1).map((e) => 'key: ' + e); };
+    const special = (e: string) => /useAsConfig:\s*true|useAsGetStarted:\s*true/.test(e);
+    const ship = entries(shipped); expect(ship.length).toBe(1); expect(ship.filter((e) => !special(e)).length).toBe(1); expect(shipped).not.toMatch(/s0Console|useAsConfig/);
+    for (const m of [variant, baselineM]) { const es = entries(m); expect(es.filter((e) => !special(e)).length).toBe(1); expect(es.filter(special).length).toBe(1); const c = es.find(special)!; expect(c).toMatch(/key: firsttry-s0-probe-console/); expect(c).toMatch(/useAsConfig:\s*true/); expect(c).not.toMatch(/useAsGetStarted|pages:|sections:/); expect(es.find((e) => !special(e))!.trim()).toBe(ship[0].trim()); }
+    expect(entries(variant).map((e) => e.trim())).toEqual(entries(baselineM).map((e) => e.trim()));
+  });
   it('no production source imports the variant and no shipped module registers the probe key', () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? (n === 'node_modules' || n === 'dist' ? [] : walk(p)) : /\.(ts|tsx|mts|js|mjs)$/.test(n) ? [p] : []; });
     expect(walk('src').filter((f) => /s0-scope-probe|s0ProbePlan|s0Module|s0Engine|s0Context|s0Build|ft_s0Probe|FT_S0_/.test(readFileSync(f, 'utf8')))).toEqual([]);
