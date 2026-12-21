@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { refusals, manifestDelta, overlayRefusals } from '../../tools/variants/variant_guard.mjs';
 // @ts-expect-error plain ESM tool
 import { build } from '../../tools/variants/build_variant.mjs';
-import { S0_PROBES, S0_PERMISSION_KEYS, sanitiseWalk, semanticVerdict, compareBuilds, comparePrincipals, outcomeOf, probeById, completeAccess, type S0Probe, type S0Page, type S0Extras } from '../../variants/s0-scope-probe/s0ProbePlan';
-import { plan, runProbe, LIMITS, type S0Ports, type S0Request, type S0Response } from '../../variants/s0-scope-probe/s0Engine';
-import { createS0Module } from '../../variants/s0-scope-probe/s0Module';
+import { S0_PROBES, S0_PERMISSION_KEYS, sanitiseWalk, semanticVerdict, compareBuilds, comparePrincipals, outcomeOf, probeById, completeAccess, expectDigestOf, parsePermissionGrants, type S0Probe, type S0Page, type S0Extras } from '../../variants/s0-scope-probe/s0ProbePlan';
+import { plan, runPlanned, runProbe, LIMITS, type S0Ports, type S0Request, type S0Response } from '../../variants/s0-scope-probe/s0Engine';
+import { createS0Module, forgeClassify } from '../../variants/s0-scope-probe/s0Module';
 import { bindS0, parseSubjects, type S0BuildConfig } from '../../variants/s0-scope-probe/s0Context';
 
 const P = (id: string): S0Probe => probeById(id)!;
@@ -71,8 +71,8 @@ describe('A-F classification and pagination', () => {
     expect(await cls({ status: 429 })).toMatchObject({ outcome: 'HTTP_429', accessible: null }); expect(await cls({ status: 503 })).toMatchObject({ outcome: 'SERVER_ERROR', accessible: null }); expect(await cls({ status: null })).toMatchObject({ outcome: 'NETWORK', accessible: null });
     expect(await cls({ status: 200, malformed: true })).toMatchObject({ outcome: 'MALFORMED_BODY', accessible: true, shape: 'NOT_EVALUABLE' }); expect(await cls({ status: 200, json: { unexpected: true } })).toMatchObject({ outcome: 'SHAPE_MISMATCH', shape: 'INVALID' }); expect(outcomeOf(418)).toBe('OTHER_4XX');
   });
-  it('a transport that throws is an observed NETWORK outcome', async () => {
-    const r = await runProbe({ probeId: 'jsm-servicedesk-list', principal: 'app', build: 'b' }, { transport: async () => { throw new Error('boom acct-SECRET'); }, sleep: async () => {} }); expect('result' in r && r.result.outcome).toBe('NETWORK'); expect(JSON.stringify(r)).not.toContain('SECRET');
+  it('a transport that throws an UNCLASSIFIABLE value is an EXCEPTION_UNCLASSIFIED outcome with no status and no error text', async () => {
+    const r = await runProbe({ probeId: 'jsm-servicedesk-list', principal: 'app', build: 'b' }, { transport: async () => { throw new Error('boom acct-SECRET'); }, sleep: async () => {} }); expect('result' in r && r.result.outcome).toBe('EXCEPTION_UNCLASSIFIED'); expect('result' in r && r.result.accessible).toBe(null); expect('result' in r && r.result.statusClass).toBe('none'); expect(JSON.stringify(r)).not.toContain('SECRET');
   });
   it('walks to a PROVEN last page and counts all pages', async () => {
     const t = ports((_r, n) => page(n < 2 ? [{ id: n * 2 }, { id: n * 2 + 1 }] : [{ id: 4 }], { isLastPage: n === 2 }));
@@ -276,5 +276,99 @@ describe('isolation of the variant from the production tree', () => {
     expect(a.cfg).toMatchObject({ label: 'baseline', environment: 'staging', appId: APP, variant: 's0-scope-probe-baseline' }); expect(b.cfg).toMatchObject({ label: 'expanded', appId: APP, variant: 's0-scope-probe' });
     expect(a.cfg.implSha256).toBe(b.cfg.implSha256); expect(a.cfg.scopesSha256).not.toBe(b.cfg.scopesSha256); expect(a.consoleOk && b.consoleOk).toBe(true); expect(b.console).toContain('ft_s0Probe_v1'); expect(readFileSync('variants/s0-scope-probe/console/main.js', 'utf8').replace(/^\s*\/\/.*$/gm, '')).not.toMatch(/fetch\(|XMLHttpRequest|WebSocket|window\.open|location/); expect(readFileSync('variants/s0-scope-probe/console/main.js', 'utf8').match(/invoke\(/g)).toHaveLength(1);
     expect(gen('s0-scope-probe', 'production').r.ok).toBe(false);
+  });
+});
+
+// ---- corrective regression: principal comparison, exception classes, strict permission parsing, positive control ----
+// REAL @forge/api error classes (installed 8.x contract); a look-alike class with the same name must NOT classify
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const FA = require('@forge/api') as Record<string, new (...a: unknown[]) => Error>;
+class FakeNeedsAuth extends Error {} Object.defineProperty(FakeNeedsAuth, 'name', { value: 'NeedsAuthenticationError' });
+const SITE = 'site-digest-1'; const IMPL = 'a'.repeat(16);
+const opts = (extra: object = {}) => ({ implSha256: IMPL, siteDigest: SITE, ...extra });
+const exec = async (probeId: string, principal: 'app' | 'user', transport: S0Ports['transport'], o: object = {}, input: Record<string, unknown> = {}, classify: S0Ports['classify'] = forgeClassify) => {
+  const pl = plan({ probeId, principal, build: 'baseline', ...input }); if ('refused' in pl) throw new Error(pl.refused);
+  return runPlanned(pl, { transport, classify, sleep: async () => {} }, opts(o));
+};
+const roles = { status: 200, json: [{ key: 'jira-software', name: 'x' }] };
+describe('principal comparison is by request, not by principal', () => {
+  it('the same request as app and as user yields comparable results (fixtureDigest has no principal)', async () => {
+    const a = await exec('application-role', 'app', async () => roles); const u = await exec('application-role', 'user', async () => roles);
+    expect(a.result.fixtureDigest).toBe(u.result.fixtureDigest); expect(a.result.principal).toBe('app'); expect(u.result.principal).toBe('user');
+    expect(comparePrincipals(a.result, u.result)).not.toBe('INDETERMINATE_NOT_COMPARABLE');
+  });
+  it('a different fixture request, site or implementation is NOT comparable', async () => {
+    const t = async (): Promise<S0Response> => ({ status: 200, json: { values: [{ accountId: 'x' }], isLast: true, total: 1, startAt: 0, maxResults: 2 } });
+    const g = (id: string) => ({ groupId: id });
+    const a = await exec('group-member', 'app', t, {}, { params: g(UUID) }); const u = await exec('group-member', 'user', t, {}, { params: g('99999999-2222-3333-4444-555555555555') });
+    expect(comparePrincipals(a.result, u.result)).toBe('INDETERMINATE_NOT_COMPARABLE');
+    const u2 = await exec('group-member', 'user', t, { siteDigest: 'other' }, { params: g(UUID) }); expect(comparePrincipals(a.result, u2.result)).toBe('INDETERMINATE_NOT_COMPARABLE');
+    const u3 = await exec('group-member', 'user', t, { implSha256: 'b'.repeat(16) }, { params: g(UUID) }); expect(comparePrincipals(a.result, u3.result)).toBe('INDETERMINATE_NOT_COMPARABLE');
+    const u4 = await exec('group-member', 'user', t, {}, { params: g(UUID), pageSize: 5 }); expect(comparePrincipals(a.result, u4.result)).toBe('INDETERMINATE_NOT_COMPARABLE');
+  });
+  it('a missing implementation digest is NOT comparable, and the independently frozen expectation must be identical', async () => {
+    const a = await exec('application-role', 'app', async () => roles); const noImpl = { ...(await exec('application-role', 'user', async () => roles)).result } as Record<string, unknown>; delete noImpl.implSha256;
+    expect(comparePrincipals(a.result, noImpl as never)).toBe('INDETERMINATE_NOT_COMPARABLE');
+    const e1 = expectDigestOf({ granted: { BROWSE_PROJECTS: true } }); const e2 = expectDigestOf({ granted: { BROWSE_PROJECTS: false } });
+    const ae = await exec('application-role', 'app', async () => roles, { expectDigest: e1 }); const ue = await exec('application-role', 'user', async () => roles, { expectDigest: e2 }); const ue1 = await exec('application-role', 'user', async () => roles, { expectDigest: e1 });
+    expect(comparePrincipals(ae.result, ue.result)).toBe('INDETERMINATE_NOT_COMPARABLE'); expect(comparePrincipals(ae.result, ue1.result)).not.toBe('INDETERMINATE_NOT_COMPARABLE');
+    expect(expectDigestOf({ count: 3, accessible: true })).toBeUndefined(); expect(expectDigestOf({ members: ['b', 'a'] })).toBe(expectDigestOf({ members: ['a', 'b'] }));
+  });
+  it('same-principal baseline-to-expanded comparison still works and checks the frozen expectation', async () => {
+    const e = expectDigestOf({ members: ['u1'] });
+    const b = await exec('application-role', 'user', async () => ({ status: 401 }), { expectDigest: e }); const x = await exec('application-role', 'user', async () => roles, { expectDigest: e }); const xd = await exec('application-role', 'user', async () => roles, { expectDigest: expectDigestOf({ members: ['u2'] }) });
+    expect(compareBuilds({ ...b.result, build: 'baseline' }, { ...x.result, build: 'expanded' })).not.toBe('INDETERMINATE_NOT_COMPARABLE');
+    expect(compareBuilds({ ...b.result, build: 'baseline' }, { ...xd.result, build: 'expanded' })).toBe('INDETERMINATE_NOT_COMPARABLE');
+  });
+  it('no raw account id enters the digest, the result or the expectation digest', async () => {
+    const pl = plan({ probeId: 'permissions-check', principal: 'user', build: 'baseline', params: { subject: 'u1', globalPermissions: ['ADMINISTER'] }, subjects: { u1: 'ACCT-SECRET-123' } }); if ('refused' in pl) throw new Error(pl.refused);
+    const o = await runPlanned(pl, { transport: async () => ({ status: 200, json: { globalPermissions: [] } }), sleep: async () => {} }, opts({ expectDigest: expectDigestOf({ members: ['u1'], granted: { ADMINISTER: false } }) }));
+    expect(JSON.stringify(o)).not.toContain('ACCT-SECRET-123'); expect(pl.fixtureDigest).not.toContain('ACCT'); expect(pl.body).toMatchObject({ accountId: 'ACCT-SECRET-123' });
+  });
+});
+describe('exceptions are classified, never given a fabricated status', () => {
+  it.each([
+    [() => new FA.NeedsAuthenticationError('acct-SECRET', 'jira'), 'AUTH_REQUIRED', 'EXCEPTION_AUTH_REQUIRED'], [() => new FA.ProxyRequestError(502, 'X'), 'PLATFORM_REJECTED', 'EXCEPTION_PLATFORM_REJECTED'],
+    [() => new FA.ProductEndpointNotAllowedError('/x'), 'NOT_ALLOWED', 'EXCEPTION_NOT_ALLOWED'], [() => new FA.FetchError('x'), 'FETCH_FAILED', 'NETWORK'],
+    [() => new Error('plain 401 acct-SECRET'), 'UNCLASSIFIED', 'EXCEPTION_UNCLASSIFIED'], [() => 'str', 'UNCLASSIFIED', 'EXCEPTION_UNCLASSIFIED'], [() => new FakeNeedsAuth('NEEDS_AUTHENTICATION_ERR acct-SECRET'), 'UNCLASSIFIED', 'EXCEPTION_UNCLASSIFIED'],
+  ])('real-class classification %#', async (mk, cls, outcome) => {
+    expect(forgeClassify(mk())).toBe(cls);
+    const o = await exec('application-role', 'user', async () => { throw mk(); });
+    expect(o.result.outcome).toBe(outcome); expect(o.result.accessible).toBe(null); expect(o.result.statusClass).toBe('none'); expect(JSON.stringify(o)).not.toContain('SECRET');
+  });
+  it('no classifier, a throwing classifier or an out-of-contract class all give EXCEPTION_UNCLASSIFIED', async () => {
+    for (const c of [null, () => { throw new Error('x'); }, () => 'AUTH_REQUIRED_TYPO' as never]) {
+      const o = await exec('application-role', 'user', async () => { throw new FA.NeedsAuthenticationError('m', 'jira'); }, {}, {}, c as never); expect(o.result.outcome).toBe('EXCEPTION_UNCLASSIFIED');
+    }
+  });
+  it('an exception result is never comparable and never an assertion about access', async () => {
+    const a = await exec('application-role', 'app', async () => roles); const u = await exec('application-role', 'user', async () => { throw new FA.NeedsAuthenticationError('x', 'jira'); });
+    expect(comparePrincipals(a.result, u.result)).toBe('INDETERMINATE_NOT_COMPARABLE'); expect(u.result.causeCandidates).toContain('USER_TOKEN_LACKS_SCOPE_FOR_ENDPOINT');
+  });
+});
+describe('permission response is parsed against the documented contract', () => {
+  const ask = { globalPermissions: ['ADMINISTER'], projectPermissions: [{ permissions: ['BROWSE_PROJECTS'], projects: [10201, 10202] }] };
+  it('absent permission rows are a valid denial; present rows are grants', () => {
+    expect(parsePermissionGrants({ globalPermissions: [], projectPermissions: [] }, ask)).toEqual({ ok: true, granted: { ADMINISTER: false }, projectGranted: { BROWSE_PROJECTS: [false, false] } });
+    expect(parsePermissionGrants({ globalPermissions: ['ADMINISTER'], projectPermissions: [{ permission: 'BROWSE_PROJECTS', projects: [10202], issues: [] }] }, ask)).toEqual({ ok: true, granted: { ADMINISTER: true }, projectGranted: { BROWSE_PROJECTS: [false, true] } });
+  });
+  it.each([[null], [[]], [{}], [{ globalPermissions: 'ADMINISTER', projectPermissions: [] }], [{ globalPermissions: [], projectPermissions: {} }], [{ globalPermissions: [1], projectPermissions: [] }], [{ globalPermissions: [] , projectPermissions: [null] }], [{ globalPermissions: [], projectPermissions: [{ projects: [1] }] }], [{ globalPermissions: [], projectPermissions: [{ permission: 'BROWSE_PROJECTS', projects: 'x' }] }], [{ globalPermissions: [], projectPermissions: [{ permission: 'BROWSE_PROJECTS', projects: ['10201'] }] }], [{ globalPermissions: [], projectPermissions: [{ permission: 'BROWSE_PROJECTS', projects: [1] }, { permission: 'BROWSE_PROJECTS', projects: [2] }] }]])('malformed %# is NOT a denial', (body) => {
+    expect(parsePermissionGrants(body, ask)).toEqual({ ok: false });
+  });
+  it('engine: a 200 with a missing/malformed array is SHAPE_MISMATCH with no granted map, never a MATCH on an all-false expectation', async () => {
+    for (const body of [{}, { globalPermissions: 'x' }, { projectPermissions: [] }]) {
+      const o = await exec('permissions-check', 'user', async () => ({ status: 200, json: body }), {}, { params: { globalPermissions: ['ADMINISTER'] } });
+      expect(o.result.outcome).toBe('SHAPE_MISMATCH'); expect(o.granted).toBeUndefined(); expect(o.projectGranted).toBeUndefined();
+      const v = semanticVerdict(o.result, { granted: { ADMINISTER: false } }, {}); expect(v).not.toBe('MATCH'); expect(completeAccess(o.result, v, { granted: { ADMINISTER: false } })).toBe('NOT_ESTABLISHED');
+    }
+    const ok = await exec('permissions-check', 'user', async () => ({ status: 200, json: { globalPermissions: [], projectPermissions: [] } }), {}, { params: { globalPermissions: ['ADMINISTER'] } });
+    expect(ok.result.outcome).toBe('OK'); expect(ok.granted).toEqual({ ADMINISTER: false });
+  });
+});
+describe('positive control', () => {
+  it('jira-myself is a single bounded GET with the baseline classic scope, no params, never paged and not in the S0 table', async () => {
+    const pr = P('jira-myself'); expect(pr).toMatchObject({ method: 'GET', path: '/rest/api/3/myself', scopes: ['read:jira-user'], paging: 'none', params: [] }); expect(S0_PROBES.some((p) => p.id === 'jira-myself')).toBe(false);
+    const seen: S0Request[] = []; const o = await exec('jira-myself', 'user', async (_p, r) => { seen.push(r); return { status: 200, json: { accountId: 'ACCT-SECRET', displayName: 'N' } }; });
+    expect(seen).toHaveLength(1); expect(seen[0]!.path).toBe('/rest/api/3/myself'); expect(JSON.stringify(o)).not.toContain('ACCT-SECRET'); expect(o.result.outcome).toBe('OK');
   });
 });

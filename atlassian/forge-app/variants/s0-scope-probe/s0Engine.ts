@@ -5,11 +5,12 @@
  * Bounds: at most MAX_PAGES pages, MAX_REQUESTS requests and MAX_RETRIES retries (429 only) per invocation; a bound that stops a walk makes it INCOMPLETE, never complete.
  */
 import { createHash } from 'node:crypto';
-import { keysOfPage, probeById, sanitiseWalk, S0_SUBJECT_ALIAS, type S0IntegrityFault, type S0Membership, type S0Page, type S0Param, type S0Probe, type S0Result } from './s0ProbePlan';
+import { CAUSE_CANDIDATES, keysOfPage, parsePermissionGrants, probeById, sanitiseWalk, S0_SUBJECT_ALIAS, type S0ExceptionClass, type S0IntegrityFault, type S0Membership, type S0Page, type S0Param, type S0Probe, type S0Result } from './s0ProbePlan';
 export const LIMITS = Object.freeze({ MAX_PAGES: 5, MAX_REQUESTS: 8, MAX_RETRIES: 1, MAX_PAGE_SIZE: 50, DEFAULT_PAGE_SIZE: 2, RETRY_DELAY_MS: 1000, MAX_LIST: 10 });
 export interface S0Request { readonly method: 'GET' | 'POST'; readonly path: string; readonly body?: string }
-export interface S0Response { readonly status: number | null; readonly json?: unknown; readonly malformed?: boolean }
-export interface S0Ports { readonly transport: (principal: 'app' | 'user', req: S0Request) => Promise<S0Response>; readonly sleep: (ms: number) => Promise<void> }
+export interface S0Response { readonly status: number | null; readonly json?: unknown; readonly malformed?: boolean; readonly exception?: S0ExceptionClass }
+/** `classify` is supplied by the Forge wiring and decides by real `instanceof` checks against the installed @forge/api error classes. Without it (or if it throws or returns anything unexpected) an exception is UNCLASSIFIED: no class is ever inferred from a name or a message. */
+export interface S0Ports { readonly classify?: (err: unknown) => S0ExceptionClass; readonly transport: (principal: 'app' | 'user', req: S0Request) => Promise<S0Response>; readonly sleep: (ms: number) => Promise<void> }
 export interface S0Input { readonly probeId: unknown; readonly principal: unknown; readonly build: unknown; readonly params?: unknown; readonly pageSize?: unknown; readonly subjects?: Readonly<Record<string, string>> }
 export type S0Refusal = 'PROBE_UNKNOWN' | 'PRINCIPAL_INVALID' | 'BUILD_LABEL_INVALID' | 'PARAM_UNKNOWN' | 'PARAM_MISSING' | 'PARAM_INVALID' | 'PAGE_SIZE_INVALID' | 'SUBJECT_UNKNOWN' | 'SUBJECT_NOT_CONFIGURED';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; const INT = /^\d{1,12}$/;
@@ -23,6 +24,8 @@ const valueOf = (k: S0Param, v: unknown): string[] | null => {
   if (k.kind === 'intList') return out.every((s) => INT.test(s as string)) ? out as string[] : null;
   return out.every((s) => (k.values ?? []).includes(s as string)) ? out as string[] : null;   // enumList: allow-listed names only
 };
+const EXC: readonly string[] = ['AUTH_REQUIRED', 'PLATFORM_REJECTED', 'NOT_ALLOWED', 'FETCH_FAILED', 'UNCLASSIFIED'];
+const safeClassify = (ports: S0Ports, e: unknown): S0ExceptionClass => { try { const c = ports.classify ? ports.classify(e) : 'UNCLASSIFIED'; return EXC.includes(c) ? c : 'UNCLASSIFIED'; } catch { return 'UNCLASSIFIED'; } };
 export interface Planned { readonly probe: S0Probe; readonly principal: 'app' | 'user'; readonly build: string; readonly pageSize: number; readonly pathPart: string; readonly query: readonly (readonly [string, string])[]; readonly body: Readonly<Record<string, unknown>> | null; readonly fixtureDigest: string }
 export function plan(input: S0Input): Planned | { readonly refused: S0Refusal } {
   const probe = probeById(input.probeId); if (!probe) return { refused: 'PROBE_UNKNOWN' };
@@ -47,8 +50,8 @@ export function plan(input: S0Input): Planned | { readonly refused: S0Refusal } 
     if (subject && subject !== 'executing' && !input.subjects) return { refused: 'SUBJECT_NOT_CONFIGURED' };
     body = { ...(subject && subject !== 'executing' ? { accountId: input.subjects![subject] } : {}), ...(gp ? { globalPermissions: gp } : {}), ...(pp && pr ? { projectPermissions: [{ permissions: pp, projects: pr.map(Number) }] } : {}) };
   }
-  // digest of the fixture REQUEST (probe, validated values, aliases, page size) - no account id enters it
-  const fixtureDigest = createHash('sha256').update(JSON.stringify({ p: probe.id, v: vals, ps: probe.paging === 'none' ? 0 : ps, pr: input.principal })).digest('hex').slice(0, 16);
+  // digest of the fixture REQUEST (probe, validated values, aliases, page size) - no account id and NO PRINCIPAL enter it, so the same request issued as app and as user is comparable; the principal is a separate result field
+  const fixtureDigest = createHash('sha256').update(JSON.stringify({ p: probe.id, v: vals, ps: probe.paging === 'none' ? 0 : ps })).digest('hex').slice(0, 16);
   return { probe, principal: input.principal, build: input.build, pageSize: ps, pathPart, query, body, fixtureDigest };
 }
 const urlOf = (pl: Planned, startAt: number): string => {
@@ -59,7 +62,7 @@ const urlOf = (pl: Planned, startAt: number): string => {
 const claimsLast = (p: S0Probe, body: unknown): boolean => { const o = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null; return !!o && (p.paging === 'start/limit' ? o.isLastPage === true : o.isLast === true); };
 const totalOf = (p: S0Probe, body: unknown): number | null => { const o = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null; return p.paging === 'startAt/maxResults' && o && typeof o.total === 'number' && Number.isFinite(o.total) ? o.total : null; };
 const lenOf = (body: unknown): number => { const o = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null; return o && Array.isArray(o.values) ? o.values.length : o && Array.isArray(o.records) ? o.records.length : o && Array.isArray(o.results) ? o.results.length : 0; };
-export interface S0RunOptions { /** Expected identity keys (a:<accountId>, i:<id>, k:<key>), resolved from aliases by the caller of the engine; compared in memory only. */ readonly expectedKeys?: ReadonlySet<string>; readonly implSha256?: string; readonly siteDigest?: string | null }
+export interface S0RunOptions { readonly expectDigest?: string; /** Expected identity keys (a:<accountId>, i:<id>, k:<key>), resolved from aliases by the caller of the engine; compared in memory only. */ readonly expectedKeys?: ReadonlySet<string>; readonly implSha256?: string; readonly siteDigest?: string | null }
 export interface S0Outcome { readonly result: S0Result; readonly granted?: Readonly<Record<string, boolean>>; readonly projectGranted?: Readonly<Record<string, readonly boolean[]>> }
 /** Runs one planned probe. Never throws: a transport failure is an observed NETWORK outcome. */
 export async function runPlanned(pl: Planned, ports: S0Ports, opt: S0RunOptions = {}): Promise<S0Outcome> {
@@ -68,9 +71,9 @@ export async function runPlanned(pl: Planned, ports: S0Ports, opt: S0RunOptions 
   const faults = new Set<S0IntegrityFault>(); const seen = new Set<string>(); let prevKeys: string[] | null = null; let walked = 0;
   while (pages.length < LIMITS.MAX_PAGES && requests < LIMITS.MAX_REQUESTS) {
     let res: S0Response; requests++;
-    try { res = await ports.transport(pl.principal, { method: pl.probe.method, path: urlOf(pl, startAt), ...(pl.body ? { body: JSON.stringify(pl.body) } : {}) }); } catch { res = { status: null }; }
+    try { res = await ports.transport(pl.principal, { method: pl.probe.method, path: urlOf(pl, startAt), ...(pl.body ? { body: JSON.stringify(pl.body) } : {}) }); } catch (e) { res = { status: null, exception: safeClassify(ports, e) }; }
     if (res.status === 429 && retries < LIMITS.MAX_RETRIES && requests < LIMITS.MAX_REQUESTS) { retries++; try { await ports.sleep(LIMITS.RETRY_DELAY_MS); } catch { /* proceed to the retry; the request bound still applies */ } continue; }
-    pages.push({ status: res.status, body: res.json, ...(res.malformed ? { malformed: true } : {}) });
+    pages.push({ status: res.status, body: res.json, ...(res.malformed ? { malformed: true } : {}), ...(res.status === null && res.exception ? { exception: res.exception } : {}) });
     if (res.status === null || res.status < 200 || res.status >= 300 || res.malformed) break;
     if (!paged) { for (const k of keysOfPage(pl.probe, res.json).keys) seen.add(k); break; }
     const { keys, unkeyed } = keysOfPage(pl.probe, res.json); const len = lenOf(res.json);
@@ -87,14 +90,13 @@ export async function runPlanned(pl: Planned, ports: S0Ports, opt: S0RunOptions 
   }
   let membership: S0Membership | undefined;
   if (opt.expectedKeys) { const exp = opt.expectedKeys; let missing = 0; for (const k of exp) if (!seen.has(k)) missing++; let unexpected = 0; for (const k of seen) if (!exp.has(k)) unexpected++; membership = { expected: exp.size, observed: seen.size, missing, unexpected }; }
-  const result = sanitiseWalk(pl.probe, pl.principal, pl.build, pages, retries, ended, { integrity: [...faults].sort(), ...(membership ? { membership } : {}), ...(opt.implSha256 ? { implSha256: opt.implSha256 } : {}), fixtureDigest: pl.fixtureDigest, ...(opt.siteDigest !== undefined ? { siteDigest: opt.siteDigest } : {}) });
+  const result = sanitiseWalk(pl.probe, pl.principal, pl.build, pages, retries, ended, { integrity: [...faults].sort(), ...(membership ? { membership } : {}), ...(opt.implSha256 ? { implSha256: opt.implSha256 } : {}), fixtureDigest: pl.fixtureDigest, ...(opt.expectDigest ? { expectDigest: opt.expectDigest } : {}), ...(opt.siteDigest !== undefined ? { siteDigest: opt.siteDigest } : {}) });
   if (pl.probe.id === 'permissions-check' && result.outcome === 'OK') {
-    const o = pages[0]!.body as { globalPermissions?: unknown; projectPermissions?: unknown }; const b = pl.body as { globalPermissions?: string[]; projectPermissions?: { permissions: string[]; projects: number[] }[] };
-    const got = Array.isArray(o.globalPermissions) ? new Set(o.globalPermissions.filter((x): x is string => typeof x === 'string')) : new Set<string>();
-    const granted = Object.fromEntries((b.globalPermissions ?? []).map((k) => [k, got.has(k)]));
-    const rows = Array.isArray(o.projectPermissions) ? o.projectPermissions as { permission?: unknown; projects?: unknown }[] : [];
-    const projectGranted: Record<string, boolean[]> = {};
-    for (const q of b.projectPermissions ?? []) for (const perm of q.permissions) { const row = rows.find((r) => r && r.permission === perm); const ids = row && Array.isArray(row.projects) ? row.projects.map(Number) : []; projectGranted[perm] = q.projects.map((pid) => ids.includes(pid)); }
+    const b = pl.body as { globalPermissions?: string[]; projectPermissions?: { permissions: string[]; projects: number[] }[] };
+    const parsed = parsePermissionGrants(pages[0]!.body, { ...(b.globalPermissions ? { globalPermissions: b.globalPermissions } : {}), ...(b.projectPermissions ? { projectPermissions: b.projectPermissions } : {}) });
+    // a body that does not honour the documented contract is SHAPE_MISMATCH evidence: never a denial and never a grant
+    if (!parsed.ok) return { result: { ...result, outcome: 'SHAPE_MISMATCH', shape: 'INVALID', causeCandidates: CAUSE_CANDIDATES.SHAPE_MISMATCH!, completeness: 'NOT_EVALUABLE' } };
+    const granted = parsed.granted; const projectGranted = parsed.projectGranted;
     return { result, ...(Object.keys(granted).length ? { granted } : {}), ...(Object.keys(projectGranted).length ? { projectGranted } : {}) };
   }
   return { result };

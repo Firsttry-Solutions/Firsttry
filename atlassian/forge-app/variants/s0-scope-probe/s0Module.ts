@@ -9,7 +9,7 @@
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../../src/resolvers/enterprise/registry';
 import { plan, runPlanned, type S0Ports, type S0Request, type S0Response } from './s0Engine';
-import { completeAccess, semanticVerdict, S0_SUBJECT_ALIAS, type S0Expectation } from './s0ProbePlan';
+import { completeAccess, expectDigestOf, semanticVerdict, S0_SUBJECT_ALIAS, type S0Expectation, type S0ExceptionClass } from './s0ProbePlan';
 import { bindS0, forgeS0Context, parseSubjects, type S0BuildConfig, type S0RuntimeContext } from './s0Context';
 import { S0_BUILD } from './s0Build.gen';
 export { S0_FLAGS, s0Enabled } from './s0Context';
@@ -28,15 +28,27 @@ const expectationOf = (v: unknown): RawExpectation | undefined | 'INVALID' => {
   if (e.ids !== undefined && !(Array.isArray(e.ids) && e.ids.length <= 200 && e.ids.every((i) => (typeof i === 'number' && Number.isSafeInteger(i)) || (typeof i === 'string' && /^[0-9A-Za-z:_-]{1,64}$/.test(i))))) return 'INVALID';
   return e as RawExpectation;
 };
+/** Classifies a thrown value ONLY by `instanceof` against the real @forge/api 8.x error classes (never by name, message or any property). */
+export function forgeClassify(err: unknown): S0ExceptionClass {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const f = require('@forge/api') as Record<string, unknown>; const is = (n: string): boolean => typeof f[n] === 'function' && err instanceof (f[n] as new (...a: never[]) => unknown);
+  if (is('NeedsAuthenticationError')) return 'AUTH_REQUIRED';
+  if (is('ProxyRequestError')) return 'PLATFORM_REJECTED';
+  if (is('NotAllowedError')) return 'NOT_ALLOWED';
+  if (is('FetchError')) return 'FETCH_FAILED';
+  return 'UNCLASSIFIED';
+}
 /** Forge transport: product API only, via @forge/api. Built lazily so importing the module has no side effect. */
 export function forgeS0Ports(): S0Ports {
   return {
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    classify: forgeClassify,
     transport: async (principal: 'app' | 'user', req: S0Request): Promise<S0Response> => {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const forge = require('@forge/api') as { default?: unknown; assumeTrustedRoute: (r: string) => unknown };
       const api = (forge.default ?? forge) as { asApp: () => { requestJira: (r: unknown, o?: unknown) => Promise<{ status: number; text: () => Promise<string> }> }; asUser: () => { requestJira: (r: unknown, o?: unknown) => Promise<{ status: number; text: () => Promise<string> }> } };
       const client = principal === 'app' ? api.asApp() : api.asUser();
+      // a thrown platform error propagates to the engine, which classifies it by class name only (classifyException); nothing is caught or rewritten here
       const res = await client.requestJira(forge.assumeTrustedRoute(req.path), { method: req.method, headers: { Accept: 'application/json', ...(req.body ? { 'Content-Type': 'application/json' } : {}) }, ...(req.body ? { body: req.body } : {}) });
       let json: unknown; let malformed = false;
       if (res.status >= 200 && res.status < 300) { try { json = JSON.parse(await res.text()); } catch { malformed = true; } }
@@ -60,9 +72,10 @@ export function createS0Module(w: S0ModuleWiring): EnterpriseResolverModule {
       for (const m of expected.members ?? []) { const id = subjects[m]; if (!id) return bad(call, 'SUBJECT_NOT_CONFIGURED'); expectedKeys.add(`a:${id}`); }
       for (const i of expected.ids ?? []) expectedKeys.add(`i:${i}`);
     }
-    const o = await runPlanned(pl, w.ports(), { ...(expectedKeys ? { expectedKeys } : {}), implSha256: bound.binding.implSha256, siteDigest: bound.binding.siteDigest });
-    expectedKeys = undefined;   // the identity set does not outlive the walk
     const exp: S0Expectation | undefined = expected ? { ...(expected.accessible !== undefined ? { accessible: expected.accessible } : {}), ...(expected.count !== undefined ? { count: expected.count } : {}), ...(expected.granted ? { granted: expected.granted } : {}), ...(expected.projectGranted ? { projectGranted: expected.projectGranted } : {}), ...(expected.members ? { members: expected.members } : {}), ...(expected.ids ? { ids: expected.ids } : {}) } : undefined;
+    const expectDigest = expectDigestOf(exp);
+    const o = await runPlanned(pl, w.ports(), { ...(expectedKeys ? { expectedKeys } : {}), ...(expectDigest ? { expectDigest } : {}), implSha256: bound.binding.implSha256, siteDigest: bound.binding.siteDigest });
+    expectedKeys = undefined;   // the identity set does not outlive the walk
     const verdict = semanticVerdict(o.result, exp, { ...(o.granted ? { granted: o.granted } : {}), ...(o.projectGranted ? { projectGranted: o.projectGranted } : {}) });
     return out(call, { ok: true, binding: { label: bound.binding.label, environmentType: bound.binding.environmentType, appVersion: bound.binding.appVersion, implSha256: bound.binding.implSha256.slice(0, 16), scopesSha256: bound.binding.scopesSha256.slice(0, 16), siteDigest: bound.binding.siteDigest }, result: o.result, ...(o.granted ? { granted: o.granted } : {}), ...(o.projectGranted ? { projectGranted: o.projectGranted } : {}), verdict, completeAccess: completeAccess(o.result, verdict, exp), statement: 'Sanitised S0 observation only: counts, status classes, hashes and booleans. No body, identifier or error text is returned or stored. An HTTP success is never a complete-access verdict.' });
   };
