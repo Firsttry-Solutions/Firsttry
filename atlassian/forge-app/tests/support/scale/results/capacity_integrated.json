@@ -13,7 +13,7 @@
     "jira429": 0,
     "kvsWrites": 28,
     "kvsReads": 84,
-    "largestValueBytes": 3455,
+    "largestValueBytes": 3478,
     "kvsRejected": 0,
     "queuePushes": 1,
     "chunks": 2,

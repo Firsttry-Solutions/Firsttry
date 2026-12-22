@@ -861,10 +861,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 307,
+      "srcDomainFiles": 308,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 628,
+    "bundleSize": 630,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
@@ -13626,7 +13626,7 @@
       "implementation": [
         "src/infra/enterprise/keyedRefProvider.ts"
       ],
-      "implInShippedBundle": "NONE",
+      "implInShippedBundle": "ALL",
       "docs": [
         "docs/enterprise/KEYED_REFERENCES.md"
       ],

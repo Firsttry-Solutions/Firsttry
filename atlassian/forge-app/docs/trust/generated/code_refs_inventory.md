@@ -646,6 +646,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/admission.ts`
 
+### src/domain/enterprise/collection/authority.ts {#authority-ts}
+
+**Path**: `src/domain/enterprise/collection/authority.ts`
+
 ### src/domain/enterprise/collection/checkpoint.ts {#checkpoint-ts}
 
 **Path**: `src/domain/enterprise/collection/checkpoint.ts`
@@ -805,10 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/decisions/payloads.ts {#payloads-ts}
 
 **Path**: `src/domain/enterprise/decisions/payloads.ts`
-
-### src/domain/enterprise/decisions/ports.ts {#ports-ts}
-
-**Path**: `src/domain/enterprise/decisions/ports.ts`
 
 
 ## Test Files
