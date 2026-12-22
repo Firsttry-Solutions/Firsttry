@@ -198,7 +198,9 @@ export class CollectionExecutor implements BatchExecutor {
     let startAt = p.cursor && p.cursor.kind === 'OFFSET' ? p.cursor.startAt : 0;
 
     if (key === 'permissionSchemes') {
-      const call = job.contextKind === 'ADMIN_INITIATED' && this.d.adminGrants ? () => (this.d.adminGrants as AdminGrantsPort).permissionSchemes() : () => this.d.jira.permissionSchemes();
+      // S1: an administrator-initiated run reads the scheme list as the invoking administrator ONLY. A missing administrator port never degrades silently to the app principal (the planner declares this dataset asUser).
+      if (job.contextKind === 'ADMIN_INITIATED' && !this.d.adminGrants) return fail('GRANTS_PORT_ABSENT');
+      const call = job.contextKind === 'ADMIN_INITIATED' ? () => (this.d.adminGrants as AdminGrantsPort).permissionSchemes() : () => this.d.jira.permissionSchemes();
       const out = await gov.execute({ endpoint: 'permissionscheme', call });
       const parked = this.park(out, cp); if (parked) return parked;
       if (out.kind === 'HTTP_FAILURE') return fail(`HTTP_${out.status}`.slice(0, 100));

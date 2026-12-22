@@ -6,10 +6,14 @@ import {
   isKnownAuthority, isPrivilegedAuthority,
 } from '../../../../src/domain/enterprise/collection/authority';
 import { planCollection } from '../../../../src/domain/enterprise/collection/planner';
+import { collectionStatusView } from '../../../../src/domain/enterprise/collection/status';
+import { defaultStalenessRules } from '../../../../src/domain/enterprise/collection/planner';
 import { coverageRecordsOfRun } from '../../../../src/infra/enterprise/collectionEvaluation';
 import { buildChunks, buildManifest, deriveDatasetId } from '../../../../src/domain/enterprise/shardedEvidence';
 import { buildRunManifest, runManifestKey } from '../../../../src/domain/enterprise/runManifest';
 import { manifestKey } from '../../../../src/domain/enterprise/storageKeys';
+import { customSpec } from '../../../support/scale/index.mts';
+import { makeRuntime } from '../runtime/support/runtimeRig.mts';
 
 describe('S1 authority derivation (trusted context only)', () => {
   it('labels app, administrator-initiated user and scheduled collection', () => {
@@ -110,18 +114,44 @@ describe('S1 integration: sealed runs are labelled from stored context, not hard
     const rm = buildRunManifest({ runId: snap, snapshotId: snap, createdAtUtc: '2026-12-22T00:00:00.000Z', manifests }); if (!rm.ok) throw new Error(rm.errors.join());
     kv.set(runManifestKey(snap), rm.value); return { kv: { get: async (k: string) => kv.get(k) } as any, runId: snap };
   };
-  it('administrator-initiated deep datasets are asUser/ADMIN_INITIATED_USER, shallow ones asApp/APP_IN_ADMIN_RUN', async () => {
+  it('administrator-initiated deep datasets are planned asUser but a stored context never attests the executing principal: INVOKING_USER_UNVERIFIED (no retrospective elevation); shallow ones asApp/APP_IN_ADMIN_RUN', async () => {
     const { kv, runId } = await mk('ADMIN_INITIATED', ['accounts', 'permissionSchemes']);
     const r = await coverageRecordsOfRun(kv, runId); const by = Object.fromEntries(r.map((x) => [x.kind, x]));
     expect(by.accounts).toMatchObject({ identity: 'asApp', authority: 'APP_IN_ADMIN_RUN' });
-    expect(by.permissionSchemes).toMatchObject({ identity: 'asUser', authority: 'ADMIN_INITIATED_USER' });
+    expect(by.permissionSchemes).toMatchObject({ identity: 'asUser', authority: 'INVOKING_USER_UNVERIFIED' });
   });
   it('scheduled datasets are asApp/APP_SCHEDULED and never carry a user label', async () => {
     const { kv, runId } = await mk('SCHEDULED_APP', ['accounts', 'projects']);
     for (const x of await coverageRecordsOfRun(kv, runId)) expect(x).toMatchObject({ identity: 'asApp', authority: 'APP_SCHEDULED' });
   });
+  it('the status view does NOT surface identity or authority (no additional information reaches the administrator UI in S1)', async () => {
+    const { kv, runId } = await mk('ADMIN_INITIATED', ['accounts', 'projects']);
+    const records = await coverageRecordsOfRun(kv, runId); expect(records.every((r) => r.authority !== undefined)).toBe(true);
+    const view = collectionStatusView({ records, rules: defaultStalenessRules(86_400_000, 7 * 86_400_000), nowMs: Date.parse('2026-12-22T01:00:00.000Z'), scheduler: null, control: null });
+    expect(JSON.stringify(view)).not.toMatch(/authority|APP_IN_ADMIN_RUN|INVOKING_USER|"identity"/);
+  });
   it('an unreadable or invalid run yields no records (no fabricated authority)', async () => {
     expect(await coverageRecordsOfRun({ get: async () => ({ junk: true }) } as any, 'nope_run_01')).toEqual([]);
+  });
+});
+
+describe('S1 execution-contract integrity: the declared identity is the enforced principal', () => {
+  const spec = customSpec('small', { name: 'rt-s1', users: 40, projects: 6, hiddenFromApp: 0, schemes: 2, shortPageRate: 0 });
+  const start = async (rt: ReturnType<typeof makeRuntime>) => rt.call('ft_startCollectionJob_v1', { clientRequestId: 'req-s1-0001', collectionKind: 'FULL' });
+  it('positive control: an administrator FULL run reads permission schemes through the administrator port, never the app port', async () => {
+    const rt = makeRuntime({ tenant: spec }); let appCalls = 0, adminCalls = 0;
+    const app = rt.ports.jira.permissionSchemes, adm = (rt.ports.adminGrants as any).permissionSchemes;
+    rt.ports.jira.permissionSchemes = (...a: any[]) => { appCalls++; return (app as any)(...a); };
+    (rt.ports.adminGrants as any).permissionSchemes = (...a: any[]) => { adminCalls++; return adm(...a); };
+    await start(rt);
+    expect(adminCalls).toBeGreaterThan(0); expect(appCalls).toBe(0);
+  });
+  it('negative control: a missing administrator port never degrades silently to the app principal (the dataset FAILS, no app call is made)', async () => {
+    const rt = makeRuntime({ tenant: spec }); let appCalls = 0;
+    const app = rt.ports.jira.permissionSchemes; rt.ports.jira.permissionSchemes = (...a: any[]) => { appCalls++; return (app as any)(...a); };
+    delete (rt.ports as any).adminGrants;
+    await start(rt);
+    expect(appCalls).toBe(0);
   });
 });
 

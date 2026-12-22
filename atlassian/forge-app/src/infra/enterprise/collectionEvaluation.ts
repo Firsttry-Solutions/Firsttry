@@ -128,7 +128,7 @@ export async function coverageRecordsOfRun(kv: KvStore, runId: string): Promise<
   for (const d of rm.value.datasets) {
     const m = validateChunkManifest(await kv.get(`ft:gov:v1:manifest:${d.datasetId}`));
     if (!m.ok) continue;
-    out.push({ kind: d.datasetKind, state: m.value.coverage.state, freshness: 'FRESH', readAtMs: Date.parse(m.value.createdAtUtc), identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), authority: deriveAuthority({ contextKind: rm.value.collectionContext, identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), adminGateVerified: rm.value.collectionContext === 'ADMIN_INITIATED' }), basis: m.value.coverage.basis, reason: m.value.coverage.reason, contextKind: rm.value.collectionContext, carriedFromRunId: null, derivedFrom: null });
+    out.push({ kind: d.datasetKind, state: m.value.coverage.state, freshness: 'FRESH', readAtMs: Date.parse(m.value.createdAtUtc), identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), authority: deriveAuthority({ contextKind: rm.value.collectionContext, identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), adminGateVerified: false })   /* a stored context is not an attestation of the executing principal: deep datasets stay INVOKING_USER_UNVERIFIED until a later slice records one */, basis: m.value.coverage.basis, reason: m.value.coverage.reason, contextKind: rm.value.collectionContext, carriedFromRunId: null, derivedFrom: null });
   }
   return out;
 }
