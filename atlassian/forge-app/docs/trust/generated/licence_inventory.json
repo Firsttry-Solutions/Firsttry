@@ -5,11 +5,11 @@
   "locks": [
     {
       "lock": "package-lock.json",
-      "lockfileSha256": "12a4c8f7febe9c3bb9c0129dd8bb15fcfc9e3ca4ce9ec083b689bde8bda2fc89",
+      "lockfileSha256": "2dbb09785ddf41734fc771c553d7f7ff168107f1a0e87e87fe595e484683698a",
       "counts": {
         "runtime": {
-          "total": 164,
-          "ALLOWED": 153,
+          "total": 166,
+          "ALLOWED": 155,
           "ALLOWED_WITH_NOTE": 0,
           "REVIEWED_EXCEPTION": 10,
           "UNKNOWN": 1,
@@ -17,8 +17,8 @@
           "DENIED": 0
         },
         "development": {
-          "total": 281,
-          "ALLOWED": 268,
+          "total": 279,
+          "ALLOWED": 266,
           "ALLOWED_WITH_NOTE": 12,
           "REVIEWED_EXCEPTION": 0,
           "UNKNOWN": 1,
@@ -31,7 +31,7 @@
           "0BSD": 1,
           "<not declared>": 1,
           "Apache-2.0": 30,
-          "BSD-2-Clause": 10,
+          "BSD-2-Clause": 12,
           "BSD-3-Clause": 1,
           "BlueOak-1.0.0": 6,
           "ISC": 5,
@@ -43,11 +43,11 @@
           "(WTFPL OR MIT)": 1,
           "<not declared>": 1,
           "Apache-2.0": 18,
-          "BSD-2-Clause": 8,
+          "BSD-2-Clause": 7,
           "BSD-3-Clause": 4,
           "CC0-1.0": 1,
           "ISC": 8,
-          "MIT": 226,
+          "MIT": 225,
           "MIT-0": 2,
           "MPL-2.0": 12
         }
@@ -1181,7 +1181,7 @@
         {
           "path": "node_modules/parse5",
           "name": "parse5",
-          "version": "7.3.0",
+          "version": "8.1.1",
           "scope": "runtime",
           "license": "MIT",
           "verdict": "ALLOWED",
@@ -1190,16 +1190,34 @@
         {
           "path": "node_modules/parse5-htmlparser2-tree-adapter",
           "name": "parse5-htmlparser2-tree-adapter",
-          "version": "7.1.0",
+          "version": "8.0.2",
           "scope": "runtime",
           "license": "MIT",
           "verdict": "ALLOWED",
           "reason": null
         },
         {
+          "path": "node_modules/parse5-htmlparser2-tree-adapter/node_modules/domelementtype",
+          "name": "domelementtype",
+          "version": "3.0.0",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
+          "path": "node_modules/parse5-htmlparser2-tree-adapter/node_modules/domhandler",
+          "name": "domhandler",
+          "version": "6.0.1",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
           "path": "node_modules/parse5-parser-stream",
           "name": "parse5-parser-stream",
-          "version": "7.1.2",
+          "version": "8.1.1",
           "scope": "runtime",
           "license": "MIT",
           "verdict": "ALLOWED",
@@ -1208,7 +1226,7 @@
         {
           "path": "node_modules/parse5/node_modules/entities",
           "name": "entities",
-          "version": "6.0.1",
+          "version": "9.0.0",
           "scope": "runtime",
           "license": "BSD-2-Clause",
           "verdict": "ALLOWED",

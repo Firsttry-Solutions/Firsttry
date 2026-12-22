@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:12a4c8f7-febe-4c3b-89c0-129dd8bb15fc",
+  "serialNumber": "urn:uuid:2dbb0978-5ddf-4173-8fc7-71c553d7f7ff",
   "version": 1,
   "metadata": {
     "component": {
@@ -13,7 +13,7 @@
     "properties": [
       {
         "name": "ft:lockfileSha256",
-        "value": "12a4c8f7febe9c3bb9c0129dd8bb15fcfc9e3ca4ce9ec083b689bde8bda2fc89"
+        "value": "2dbb09785ddf41734fc771c553d7f7ff168107f1a0e87e87fe595e484683698a"
       },
       {
         "name": "ft:lockfileVersion",
@@ -33,7 +33,7 @@
       },
       {
         "name": "ft:count:runtimeComponents",
-        "value": "164"
+        "value": "166"
       },
       {
         "name": "ft:count:distinctNames",
@@ -41,11 +41,11 @@
       },
       {
         "name": "ft:count:distinctNameVersions",
-        "value": "156"
+        "value": "158"
       },
       {
         "name": "ft:count:developmentOnlyExcluded",
-        "value": "281"
+        "value": "279"
       },
       {
         "name": "ft:count:lockfileTotal",
@@ -3804,10 +3804,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5",
+      "bom-ref": "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5",
       "name": "parse5",
-      "version": "7.3.0",
-      "purl": "pkg:npm/parse5@7.3.0",
+      "version": "8.1.1",
+      "purl": "pkg:npm/parse5@8.1.1",
       "licenses": [
         {
           "expression": "MIT"
@@ -3816,7 +3816,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "2089ef53b7da6e5df8aa68bd818f17395c61632332b87db150da5bdaaf3f63eef9e762a57a3911beabc3d7d9cca145bfb901866ea36903a4ee7eee452f905983"
+          "content": "11c47fe960dc53b6f6377bd04b12802c293d9571ad50c4315e2a34d3c38430113491abeeffb24b7c111e14fce2e379cca950d26c49f74022be04c09cf733bfff"
         }
       ],
       "properties": [
@@ -3836,10 +3836,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
+      "bom-ref": "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
       "name": "parse5-htmlparser2-tree-adapter",
-      "version": "7.1.0",
-      "purl": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0",
+      "version": "8.0.2",
+      "purl": "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2",
       "licenses": [
         {
           "expression": "MIT"
@@ -3848,7 +3848,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "aeec39c722acea5ae9a3dc7dac266a6599c8527b480a34007745ac9a9dfde9497d94dfe1fa27e0555d71d606478bc7ae7a3eb04dfa6a5fc8fe045431174352fe"
+          "content": "c88ef5c9414b6a3182d1f7e31942ae880411d25a86e2b1a1235854c1d50e023d52743511e347b4d2d949543f6484b3329ee851ebc2cf188536690b3bb13214e4"
         }
       ],
       "properties": [
@@ -3868,10 +3868,74 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/parse5-parser-stream@7.1.2?path=node_modules%2Fparse5-parser-stream",
+      "bom-ref": "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomelementtype",
+      "name": "domelementtype",
+      "version": "3.0.0",
+      "purl": "pkg:npm/domelementtype@3.0.0",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ba609089dde329b0e6563c7c8c6696eee532926e031147b2576d613f134ca369d5f79e438544e1c2ac8e203b6b79ea4fdf5865f385fb1b953d65fb16bc80773e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/parse5-htmlparser2-tree-adapter/node_modules/domelementtype"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/domhandler@6.0.1?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomhandler",
+      "name": "domhandler",
+      "version": "6.0.1",
+      "purl": "pkg:npm/domhandler@6.0.1",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "818cefb4cef666dc503b44f4e3c91de875926db18234e5307277d0d3572a209e17d8860a1451d9e662afad01137055f1b1139b66e94368a9b2fff47b4cfb6c06"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/parse5-htmlparser2-tree-adapter/node_modules/domhandler"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/parse5-parser-stream@8.1.1?path=node_modules%2Fparse5-parser-stream",
       "name": "parse5-parser-stream",
-      "version": "7.1.2",
-      "purl": "pkg:npm/parse5-parser-stream@7.1.2",
+      "version": "8.1.1",
+      "purl": "pkg:npm/parse5-parser-stream@8.1.1",
       "licenses": [
         {
           "expression": "MIT"
@@ -3880,7 +3944,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "27279073d8b014b9f94dbbefa8008817f5571ba69b383781dc5c26bff4c674b9362df6d691ac92198ef66ade3e4f2ec490f663f39e2ee02ac80aa364daa21ba3"
+          "content": "84c7156db50971098ff2b511594758ad3d5f951881881563abf4581a0b89a435202174aa7582a51340b1b6199d316a1294102e2f96d405aef7834a6db52cbb1f"
         }
       ],
       "properties": [
@@ -3900,10 +3964,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/entities@6.0.1?path=node_modules%2Fparse5%2Fnode_modules%2Fentities",
+      "bom-ref": "pkg:npm/entities@9.0.0?path=node_modules%2Fparse5%2Fnode_modules%2Fentities",
       "name": "entities",
-      "version": "6.0.1",
-      "purl": "pkg:npm/entities@6.0.1",
+      "version": "9.0.0",
+      "purl": "pkg:npm/entities@9.0.0",
       "licenses": [
         {
           "expression": "BSD-2-Clause"
@@ -3912,7 +3976,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "68df7b357585e805814da85f54e22b07f352864ce2e47ec5f6bd6cf660f77038f82a8e5fdaa86156860c89b5c5ec694bbde6ff0f68a859acbc97123ded57a7de"
+          "content": "a0914d0c98379133f0003d5c367dbe5a652ae30168a34f67a5cdd875fd43ec40f8b264625abb0a9da2f1ca4ad35a0c8611cbac73cecfe5dc650257a897d92992"
         }
       ],
       "properties": [
@@ -5566,9 +5630,9 @@
         "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
         "pkg:npm/encoding-sniffer@0.2.1?path=node_modules%2Fencoding-sniffer",
         "pkg:npm/htmlparser2@10.1.0?path=node_modules%2Fhtmlparser2",
-        "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5",
-        "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
-        "pkg:npm/parse5-parser-stream@7.1.2?path=node_modules%2Fparse5-parser-stream",
+        "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5",
+        "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
+        "pkg:npm/parse5-parser-stream@8.1.1?path=node_modules%2Fparse5-parser-stream",
         "pkg:npm/undici@7.30.2?path=node_modules%2Fundici",
         "pkg:npm/whatwg-mimetype@4.0.0?path=node_modules%2Fwhatwg-mimetype"
       ]
@@ -5626,9 +5690,19 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomelementtype",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
       "dependsOn": [
         "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype"
+      ]
+    },
+    {
+      "ref": "pkg:npm/domhandler@6.0.1?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomhandler",
+      "dependsOn": [
+        "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomelementtype"
       ]
     },
     {
@@ -5651,11 +5725,11 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/entities@6.0.1?path=node_modules%2Fparse5%2Fnode_modules%2Fentities",
+      "ref": "pkg:npm/entities@7.0.1?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/entities@7.0.1?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities",
+      "ref": "pkg:npm/entities@9.0.0?path=node_modules%2Fparse5%2Fnode_modules%2Fentities",
       "dependsOn": []
     },
     {
@@ -5821,22 +5895,22 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/parse5-htmlparser2-tree-adapter@7.1.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
+      "ref": "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
       "dependsOn": [
-        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
-        "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5"
+        "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5",
+        "pkg:npm/domhandler@6.0.1?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomhandler"
       ]
     },
     {
-      "ref": "pkg:npm/parse5-parser-stream@7.1.2?path=node_modules%2Fparse5-parser-stream",
+      "ref": "pkg:npm/parse5-parser-stream@8.1.1?path=node_modules%2Fparse5-parser-stream",
       "dependsOn": [
-        "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5"
+        "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5"
       ]
     },
     {
-      "ref": "pkg:npm/parse5@7.3.0?path=node_modules%2Fparse5",
+      "ref": "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5",
       "dependsOn": [
-        "pkg:npm/entities@6.0.1?path=node_modules%2Fparse5%2Fnode_modules%2Fentities"
+        "pkg:npm/entities@9.0.0?path=node_modules%2Fparse5%2Fnode_modules%2Fentities"
       ]
     },
     {
