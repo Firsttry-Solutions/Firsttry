@@ -125,6 +125,8 @@ export interface DatasetCoverageRecord {
   readonly freshness: Freshness;
   readonly readAtMs: number | null;
   readonly identity: DatasetIdentityKind | null;
+  /** S1: derived (never stored, never caller-supplied) collection authority of the sealed dataset; absent for carried or unavailable records. Evidence metadata, not a grant. */
+  readonly authority?: import('./authority').CollectionAuthority;
   readonly basis: string;
   readonly reason: string | null;
   readonly contextKind: CollectionContext;

@@ -9,6 +9,7 @@
  *     dataset: the record says so and carries NO drift claim.
  * A dataset the run did not collect is UNKNOWN/UNAVAILABLE in the descriptor. Personal data: counts and project IDs/key labels only.
  */
+import { deriveAuthority, identityOfSealedDataset } from '../../domain/enterprise/collection/authority';
 import { type JsonValue } from '../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
 import { createGovernanceRecord, deriveIdempotencyKey, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
@@ -127,7 +128,7 @@ export async function coverageRecordsOfRun(kv: KvStore, runId: string): Promise<
   for (const d of rm.value.datasets) {
     const m = validateChunkManifest(await kv.get(`ft:gov:v1:manifest:${d.datasetId}`));
     if (!m.ok) continue;
-    out.push({ kind: d.datasetKind, state: m.value.coverage.state, freshness: 'FRESH', readAtMs: Date.parse(m.value.createdAtUtc), identity: 'asApp', basis: m.value.coverage.basis, reason: m.value.coverage.reason, contextKind: rm.value.collectionContext, carriedFromRunId: null, derivedFrom: null });
+    out.push({ kind: d.datasetKind, state: m.value.coverage.state, freshness: 'FRESH', readAtMs: Date.parse(m.value.createdAtUtc), identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), authority: deriveAuthority({ contextKind: rm.value.collectionContext, identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), adminGateVerified: rm.value.collectionContext === 'ADMIN_INITIATED' }), basis: m.value.coverage.basis, reason: m.value.coverage.reason, contextKind: rm.value.collectionContext, carriedFromRunId: null, derivedFrom: null });
   }
   return out;
 }
