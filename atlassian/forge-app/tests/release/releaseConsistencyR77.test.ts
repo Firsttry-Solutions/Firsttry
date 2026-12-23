@@ -134,6 +134,7 @@ describe('exact-SHA CI for release candidates', () => {
     expect(w.on.push.branches).toEqual(expect.arrayContaining(['release/candidate-*', 'prep/candidate*']));
     expect(w.on.push.paths).toBeUndefined(); expect(w.on.push['paths-ignore']).toBeUndefined();
     expect(w.jobs.core.uses).toBe('./.github/workflows/ci-core.yml');
+    expect(w.jobs.core.permissions).toEqual({ contents: 'read', actions: 'read' }); // the called dedupe job asks for actions: read; a reusable workflow cannot exceed the caller grant (startup_failure otherwise); read only, no write
     expect(JSON.stringify(w)).not.toMatch(/continue-on-error|if:/); // nothing skippable or soft-failing in the wrapper
   });
   it('ci-core.yml stays reusable (workflow_call) and keeps its own filters and every gate (no bypass)', () => {

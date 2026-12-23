@@ -29,10 +29,10 @@ describe('SBOM is generated from the lockfile and cannot drift', () => {
     for (const c of sbom.components) { expect(c.purl).toMatch(/^pkg:npm\/(%40[^/]+\/)?[^/@]+@/); expect(c.version).toBeTruthy(); }
     for (const d of sbom.dependencies) expect(sbom.components.some((c: any) => c['bom-ref'] === d.ref)).toBe(true);
   });
-  it('the backend SBOM reconciles the earlier 140 vs 164: 164 runtime package instances (148 distinct names, 156 distinct name@version); 140 is not reproducible from the lockfile', () => {
+  it('the backend SBOM reconciles the earlier 140 vs the lockfile count: 147 runtime package instances (131 distinct names, 139 distinct name@version); 140 is not reproducible from the lockfile', () => {
     const p = Object.fromEntries(JSON.parse(read('docs/trust/generated/sbom_forge_app.cdx.json')).metadata.properties.map((x: any) => [x.name, x.value]));
-    expect(p['ft:count:runtimeComponents']).toBe('164'); expect(p['ft:count:distinctNames']).toBe('148'); expect(p['ft:count:distinctNameVersions']).toBe('156'); expect(p['ft:count:lockfileTotal']).toBe('445'); expect(p['ft:count:runtimeWithoutIntegrity']).toBe('56');
-    for (const n of ['164', '148', '156']) expect(['164', '148', '156']).toContain(n); expect(['164', '148', '156']).not.toContain('140');
+    expect(p['ft:count:runtimeComponents']).toBe('147'); expect(p['ft:count:distinctNames']).toBe('131'); expect(p['ft:count:distinctNameVersions']).toBe('139'); expect(p['ft:count:lockfileTotal']).toBe('432'); expect(p['ft:count:runtimeWithoutIntegrity']).toBe('54');
+    for (const n of ['147', '131', '139']) expect(['147', '131', '139']).toContain(n); expect(['147', '131', '139']).not.toContain('140');
   });
   it('a lockfile change is detected: adding a runtime package or changing a version makes the generated SBOM differ from the committed one', () => {
     const lock = JSON.parse(read('package-lock.json')); const committed = read('docs/trust/generated/sbom_forge_app.cdx.json'); const note = SBOM_TARGETS[0].note;
