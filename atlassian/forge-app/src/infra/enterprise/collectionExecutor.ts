@@ -37,6 +37,10 @@ import type { JobStore } from '../../domain/enterprise/collection/jobStore';
 import { isAlreadyExists } from '../kvlock';
 import { TRACKED } from '../../domain/enterprise/grantAnalysis';
 import type { KeyedRefProvider } from './keyedRefProvider';
+import type { TransportRecorder } from './transportPrincipalRecorder';
+import { buildAttestedManifestV2 } from '../../domain/enterprise/collection/attestationWriterV2';
+import { identityOfSealedDataset } from '../../domain/enterprise/collection/authority';
+import type { AttestationKeyProvider } from '../../domain/enterprise/collection/attestationV2';
 
 /**
  * G1 OWNER-DECISION DEPENDENCY, isolated here. A checkpoint written BEFORE G1 holds an UNKEYED received-order digest of the page's account ids in `lastChunkSha256`.
@@ -84,6 +88,12 @@ export interface ExecutorDeps {
   /** G1: the keyed-reference provider (purpose `collection-page-fp`). Absent: the accounts dataset is not collected (FINGERPRINT_KEY_UNAVAILABLE), never collected with a weaker or unkeyed fingerprint. */
   readonly refKeys?: KeyedRefProvider;
   readonly legacyFingerprintPolicy?: 'REFUSE' | 'COMPARE_ONCE';
+  /**
+   * S1b attestation boundary (DEFAULT ABSENT; production never supplies it, so every manifest stays version 1 and no authority is established). When present AND enabled with a key
+   * provider that has an installation binding, a dataset whose read was fully observed by the transport recorder is sealed as a version 2 manifest. `gate` comes from the trusted admission
+   * context (the central administrator decision), never from this executor. Anything missing (no span, mixed principals, no gate, no provider) writes the ordinary version 1 manifest.
+   */
+  readonly attest?: { readonly enabled: boolean; readonly recorder: TransportRecorder; readonly provider: AttestationKeyProvider | null; readonly gate: (job: JobRecord) => { verified: boolean; invocationDigest: string } | null };
 }
 
 /** R77 TTV order for an administrator FULL job under the flag: schemes (one call), projects, scheme mapping, roles (all per project), and the expensive account listing LAST (2 points per account). Same datasets, same coverage rules; only the order differs. */
@@ -167,7 +177,8 @@ export class CollectionExecutor implements BatchExecutor {
     const datasetId = deriveDatasetId(job.jobId, key);
     const texts = await this.readChunkTexts(datasetId, chunksWritten);
     const refs: ChunkRef[] = texts.map((t, i) => ({ index: i, byteLength: Buffer.byteLength(t, 'utf8'), sha256: sha256Hex(t), count: (JSON.parse(t).items as unknown[]).length }));
-    const m = buildManifest({ dataset: { datasetId, datasetKind: key, schemaVersion: SCHEMA }, jobId: job.jobId, collectionContext: job.contextKind, coverage: { state: rec.state, reason: rec.reason, basis: rec.basis.slice(0, 300) }, createdAtUtc: iso(now), chunkRefs: refs });
+    const mInput = { dataset: { datasetId, datasetKind: key, schemaVersion: SCHEMA }, jobId: job.jobId, collectionContext: job.contextKind, coverage: { state: rec.state, reason: rec.reason, basis: rec.basis.slice(0, 300) }, createdAtUtc: iso(now), chunkRefs: refs };
+    const m = this.attested(job, key, rec.state, mInput, now) ?? buildManifest(mInput);
     if (!m.ok) throw new Error(`MANIFEST_BUILD_FAILED:${(m.errors ?? []).join(',')}`);
     const existing = await this.d.kv.get(manifestKey(datasetId));
     if (existing === undefined) {
@@ -178,6 +189,19 @@ export class CollectionExecutor implements BatchExecutor {
     const sm = stored ? validateChunkManifest(stored) : null;
     if (!sm || !sm.ok) throw new EvidenceIntegrityError('stored manifest invalid');
     return { status: 'SEALED', sealedManifestHash: sm.value.manifestHash, coverageState: sm.value.coverage.state as CoverageState, coverageReason: sm.value.coverage.reason };
+  }
+
+  /** The version 2 manifest for a fully observed dataset, or null (then the caller writes version 1). The principal is the one the transport recorder OBSERVED executing; a disagreement with the planned identity is a fallback. */
+  private attested(job: JobRecord, key: DatasetKind, state: string, input: Parameters<typeof buildManifest>[0], nowMs: number) {
+    const a = this.d.attest; if (!a || a.enabled !== true) return null;
+    const span = a.recorder.finish(job.jobId, key); if (span === null || span.principals.length !== 1) return null;
+    const gate = a.gate(job); if (!gate) return null;
+    const planned = identityOfSealedDataset(job.contextKind, key); if (!planned) return null;
+    const observed = span.principals[0] as 'USER' | 'APP';
+    const intended = planned === 'asUser' ? 'USER' : 'APP';
+    const read = { outcome: (state === 'COMPLETE' ? 'COMPLETE' : state === 'PARTIAL' ? 'PARTIAL' : 'FAILED') as 'COMPLETE' | 'PARTIAL' | 'FAILED', pagesRead: span.okCalls, totalKnown: state === 'COMPLETE' };
+    const r = buildAttestedManifestV2(input, { principal: observed, fallback: observed !== intended, read, gate: { verified: gate.verified === true, invocationDigest: gate.invocationDigest }, sealedAtUtc: iso(nowMs) }, { enabled: true, provider: a.provider });
+    return r.ok ? r : null;
   }
 
   private park(out: Outcome, cp: Checkpoint): BatchOutcome | null {
@@ -192,6 +216,7 @@ export class CollectionExecutor implements BatchExecutor {
     if (key === null) throw new Error('runBatch called on a finished checkpoint');
     if (!(IMPLEMENTED[job.contextKind] as readonly string[]).includes(key) || !isCoverage(key)) return { kind: 'FAIL', code: 'DATASET_NOT_IMPLEMENTED' };
     const p = cp.datasets[key];
+    if (this.d.attest && p.chunksWritten === 0 && p.recordsCollected === 0 && (p.cursor === null || p.cursor === undefined || (p.cursor as { startAt?: number }).startAt === 0 || (p.cursor as { kind?: string }).kind !== 'OFFSET')) this.d.attest.recorder.begin(job.jobId, key);
     const datasetId = deriveDatasetId(job.jobId, key);
     const before = { calls: gov.stats.requests, points: gov.stats.pointsCharged, r429: gov.stats.burst429 + gov.stats.quota429, retries: gov.stats.retries };
     const fail = (code: string): BatchOutcome => ({ kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, { status: 'FAILED', failureCode: code }, ctx, before) });

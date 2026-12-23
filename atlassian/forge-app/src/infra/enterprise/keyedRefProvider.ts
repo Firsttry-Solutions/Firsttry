@@ -25,7 +25,7 @@ import type { SecretPort } from './installSecret';
 import type { RandomPort } from './sealer';
 
 export const REF_SECRET_KEY_PREFIX = 'ft:gov:v1:refsec:';
-export const REF_PURPOSES = Object.freeze(['issue-ref', 'source-head-ref', 'collection-page-fp'] as const);   // G1: `collection-page-fp` = the repeated-page fingerprint of the accounts listing (collectionExecutor); never exported
+export const REF_PURPOSES = Object.freeze(['issue-ref', 'source-head-ref', 'collection-page-fp', 'attestation-seal', 'attestation-binding'] as const);   // S1b: `attestation-seal` / `attestation-binding` serve the DISABLED version 2 dataset attestation (attestationKeyProvider.ts); no production code constructs that adapter   // G1: `collection-page-fp` = the repeated-page fingerprint of the accounts listing (collectionExecutor); never exported
 export type RefPurpose = typeof REF_PURPOSES[number];
 export const REF_MAX_GENERATIONS = 64;
 const HEX = /^[0-9a-f]{64}$/;
