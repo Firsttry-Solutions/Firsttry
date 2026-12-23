@@ -1,7 +1,7 @@
 /** Monitoring configuration pins: lockfile coverage is complete and deliberate, escalation is least-privilege, serialised (no duplicate issues under concurrent failures) and minimal for a PUBLIC repository. */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 
 const ROOT = join(__dirname, '../../../..');
@@ -30,5 +30,19 @@ describe('failure escalation (public repository)', () => {
     expect(w).toMatch(/select\(\.title == \$t\)/);   // exact-title dedupe
     const body = /body="([^"]*)"/.exec(w)?.[1] ?? ''; expect(body).toMatch(/^Scheduled run failed at \$\{RUN_AT\} on \$\{HEAD_SHA:0:12\}: \$\{RUN_URL\}$/);
     expect(w).not.toMatch(/gh run view|--log/);   // never copies log text into a public issue
+  });
+});
+
+describe('exact-title deduplication (the workflow jq filter run on fixtures)', () => {
+  const w = read('.github/workflows/security-failure-escalation.yml');
+  const filter = /jq -r --arg t "\$title" '([^']+)'/.exec(w)?.[1] ?? '';
+  const pick = (title: string, issues: Array<{ number: number; title: string }>) => execFileSync('jq', ['-r', '--arg', 't', title, filter], { input: JSON.stringify(issues), encoding: 'utf8' }).trim();
+  const T = 'Scheduled security workflow failing: Dependency Advisory Watch';
+  it('finds the open issue with the identical title, ignores near-miss titles, and returns nothing when none exists (so exactly one issue is created per workflow)', () => {
+    expect(filter.length).toBeGreaterThan(10);
+    expect(pick(T, [{ number: 7, title: T + ' (copy)' }, { number: 9, title: T }, { number: 11, title: 'x' + T }])).toBe('9');
+    expect(pick(T, [{ number: 7, title: 'Scheduled security workflow failing: Security Lite' }])).toBe('');
+    expect(pick(T, [])).toBe('');
+    expect(pick(T, [{ number: 3, title: T }, { number: 4, title: T }])).toBe('3');   // a pre-existing duplicate resolves to the first, never creates a third
   });
 });
