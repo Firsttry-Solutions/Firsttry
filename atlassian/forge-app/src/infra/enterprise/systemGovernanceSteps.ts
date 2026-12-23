@@ -19,6 +19,7 @@
  *  - BOUNDED, IDEMPOTENT, RESUMABLE. One evaluateAndPersist call per pump (its own per-invocation bucket bound; KVS rate: pumps are >= 1 minute apart), the same observation is rebuilt
  *    deterministically on the next pump until COMMITTED; the ledger status check makes an already-applied run a 2-read no-op. The step runs under the shared ftlock lease fence.
  */
+import { authorityOfRef } from '../../domain/enterprise/collection/authority';
 import { requireSeverity } from '../../domain/enterprise/severity';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { Clock, EntitlementState, SystemCapability } from '../../domain/enterprise/sharedContracts';
@@ -105,7 +106,7 @@ export async function buildObservation(i: { kv: KvStore; clock: Clock; run: { ru
   let comparison: Observation['comparison'] = 'NOT_COMPARABLE'; let widened: string[] = [];
   if (!stale && i.previousRunId !== null && i.previousRunId !== i.run.runId) {
     const prev = await i.describe(i.kv, i.previousRunId, nowIso);
-    if (prev && prev.ref.collectionContext === cur.ref.collectionContext) { const d = computeDrift(prev, cur); comparison = comparisonOf(d); widened = widenedProjectIds(d); }
+    if (prev && prev.ref.collectionContext === cur.ref.collectionContext && authorityOfRef(prev.ref) === authorityOfRef(cur.ref)) { const d = computeDrift(prev, cur); comparison = comparisonOf(d); widened = widenedProjectIds(d); }
   }
   const evaluatedRules = risk.evaluation.results.filter((r) => r.outcome !== 'NOT_EVALUATED').map((r) => r.ruleId).filter((r) => (RISK_RULE_IDS as readonly string[]).includes(r));
   let scopes = evaluatedRules.flatMap((rule) => risk.evaluatedProjectIds.map((pid) => findingIdentityOf(rule, pid))).sort(sortStr);

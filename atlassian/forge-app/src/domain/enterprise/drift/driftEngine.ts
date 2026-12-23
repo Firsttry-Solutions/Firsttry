@@ -15,6 +15,7 @@
  *     truncated; the summary counts are computed before truncation.
  * Pure: no clock, no storage. The inputs are descriptors of COMMITTED runs only.
  */
+import { authorityOfRef } from '../collection/authority';
 import { contentHashOf, sha256Hex, type JsonValue } from '../canonical';
 import { isEvidencePairComparable, isEvidenceSufficient } from '../evidenceRef';
 import { COVERAGE_DATASETS } from '../../../resolvers/coverage';
@@ -209,7 +210,7 @@ export function computeDrift(olderIn: unknown, newerIn: unknown): DriftResult {
   if (!gateOpen) {
     // Visibility analysis for same-context runs: which project IDs stopped being listed. It is a signal about coverage, never a removal.
     let visibility: DriftResult['visibility'] = null;
-    if (older.ref.collectionContext === newer.ref.collectionContext && older.datasets.projects.freshness === 'FRESH' && newer.datasets.projects.freshness === 'FRESH' && newer.datasets.projects.state !== 'FAILED' && older.datasets.projects.state !== 'FAILED') {
+    if (older.ref.collectionContext === newer.ref.collectionContext && authorityOfRef(older.ref) === authorityOfRef(newer.ref) && older.datasets.projects.freshness === 'FRESH' && newer.datasets.projects.freshness === 'FRESH' && newer.datasets.projects.state !== 'FAILED' && older.datasets.projects.state !== 'FAILED') {
       const v = visibilityOf(older, newer);
       visibility = v.view;
       for (const id of v.lost) notices.push({ category: 'LOST_VISIBILITY', code: 'PROJECT_NO_LONGER_LISTED', projectId: id, dataset: 'projects' });

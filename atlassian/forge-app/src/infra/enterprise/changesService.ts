@@ -3,6 +3,7 @@
  * Comparison = the existing drift engine (`computeDrift` over `deepDescriptor`); this file only picks the pair (designated baseline vs newest deep run, or the two newest deep runs of one context).
  * Storage: the existing POLICY_VERSION family under the ids `_review-baseline` and `_drift-ack` (create-only keys, same mechanism as the saved review views); no new family.
  */
+import { authorityOfRunManifests } from '../../domain/enterprise/collection/authority';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../domain/enterprise/storageKeys';
 import { newestCommittedRuns } from './reportingReaders';
@@ -61,7 +62,7 @@ export async function changesSinceReview(kv: KvStore, nowIso: string, page: { of
     if (b.entry.runId === newer.rec.runId) return none({ status: 'BASELINE_IS_NEWEST', baseline: { seq: b.entry.seq, runId: b.entry.runId, collectedAtUtc: b.entry.collectedAtUtc, designatedAtUtc: b.entry.designatedAtUtc }, statement: 'The newest collection is the designated baseline; there is no later collection to compare yet. This is not an all-clear: it says nothing about changes after the newest collection.', candidates }, { baseline: b.entry });
   } else {
     basis = 'PREVIOUS_RUN';
-    const prev = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext);
+    const prev = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext && authorityOfRunManifests(p.manifests) === authorityOfRunManifests(newer.manifests));   // S1b: same context AND same authority
     if (!prev) return none({ status: 'NOT_AVAILABLE', reason: deep.length === 1 ? 'ONLY_ONE_RUN_WITH_DEEP_DATASETS' : 'NO_COMPARABLE_CONTEXT', baselineSeq: null, candidates });
     older = { runId: prev.rec.runId, collectedAtUtc: prev.run.createdAtUtc };
   }

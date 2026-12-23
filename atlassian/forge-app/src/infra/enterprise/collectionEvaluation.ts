@@ -9,7 +9,7 @@
  *     dataset: the record says so and carries NO drift claim.
  * A dataset the run did not collect is UNKNOWN/UNAVAILABLE in the descriptor. Personal data: counts and project IDs/key labels only.
  */
-import { deriveAuthority, identityOfSealedDataset } from '../../domain/enterprise/collection/authority';
+import { authorityOfRef, deriveAuthority, identityOfSealedDataset } from '../../domain/enterprise/collection/authority';
 import { type JsonValue } from '../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
 import { createGovernanceRecord, deriveIdempotencyKey, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
@@ -109,7 +109,7 @@ export async function evaluateCommittedRun(i: { kv: KvStore; clock: Clock; runId
   let drift: EvaluationResult['drift'] = 'NO_PREVIOUS_RUN'; let driftRecord: EvaluationResult['driftRecord'] = null;
   if (i.previousRunId !== null && i.previousRunId !== i.runId) {
     const prev = await descriptorOfRun(i.kv, i.previousRunId, nowIso);
-    if (prev && prev.ref.collectionContext === cur.ref.collectionContext) {
+    if (prev && prev.ref.collectionContext === cur.ref.collectionContext && authorityOfRef(prev.ref) === authorityOfRef(cur.ref)) {
       const d = computeDrift(prev, cur);
       drift = d.status;
       const rec = createGovernanceRecord({ kind: 'POLICY_EVAL', idempotencyKey: deriveIdempotencyKey('POLICY_EVAL', ['drift', i.runId]), createdAtUtc: nowIso, actor: NO_ACTOR, payload: { event: 'DRIFT', runId: i.runId, previousRunId: i.previousRunId, context: cur.ref.collectionContext, ...boundedDrift(d) } as never });

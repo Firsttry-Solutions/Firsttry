@@ -5,6 +5,7 @@
  *  - hygieneView: accounts by type and active state (observed) and groups OBSERVED in permission-scheme grants; membership, last activity and use outside grants are UNKNOWN.
  *  - collectFields / buildSnapshot: bounded paged reads of fields and trashed fields; a read that stops early is PARTIAL with its reason.
  */
+import { authorityOfRunManifests } from '../../domain/enterprise/collection/authority';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES } from '../../domain/enterprise/storageKeys';
 import type { HttpResponseLike } from '../../domain/enterprise/collection/quotaGovernor';
@@ -204,7 +205,7 @@ async function deepDrift(kv: KvStore, nowIso: string) {
   const { probes } = await newestCommittedRuns(kv, 8);
   const deep = probes.filter((p) => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); });
   if (deep.length < 2) return { status: 'NOT_AVAILABLE' as const, reason: deep.length === 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'ONLY_ONE_RUN_WITH_DEEP_DATASETS', deepRuns: deep.length };
-  const newer = deep[0], older = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext);
+  const newer = deep[0], older = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext && authorityOfRunManifests(p.manifests) === authorityOfRunManifests(newer.manifests));   // S1b: same context AND same authority
   if (!older) return { status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', deepRuns: deep.length };
   // A run whose stored chunks expired or no longer verify must not turn the whole view into an error: it is reported as not readable and nothing is compared.
   const read = async (runId: string) => { const o = await deepDescriptorOutcome(kv, runId, nowIso); return o.status === 'OK' ? o.descriptor : null; };
