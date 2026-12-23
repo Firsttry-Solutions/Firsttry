@@ -5,6 +5,7 @@
  *  - compareAccessRuns: AI-3/AI-4, the EXISTING drift engine over two deep runs of one context, with the attribution slot on every item.
  *  - utilisationReview: AI-5, account counts per retained run.
  */
+import { authorityNotice, authorityOfRunManifests, type CollectionAuthority } from '../../domain/enterprise/collection/authority';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { chunkKey } from '../../domain/enterprise/storageKeys';
 import { verifyManifestAsync, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
@@ -29,10 +30,11 @@ export const MAX_COMPARE_ITEMS = 5000;
 export const COMPARE_PAGE = 50;
 
 const isDeep = (p: OkProbe) => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); };
-export interface RunInfo { readonly runId: string; readonly collectedAtUtc: string; readonly context: string; readonly deep: boolean }
+/** S1b: `authority` is DERIVED at read time from the stored context and dataset kinds (never stored, never a grant); `authorityNotice` is the plain-language qualification (app-principal breadth is never end-user access). */
+export interface RunInfo { readonly runId: string; readonly collectedAtUtc: string; readonly context: string; readonly deep: boolean; readonly authority: CollectionAuthority; readonly authorityNotice: string | null }
 export async function listRuns(kv: KvStore): Promise<{ runs: RunInfo[]; probes: OkProbe[]; truncated: boolean }> {
   const { probes, truncated } = await newestCommittedRuns(kv, MAX_RUNS_LISTED, { exhaustive: true });
-  return { runs: probes.map((p) => ({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc, context: String(p.run.collectionContext), deep: isDeep(p) })), probes, truncated };
+  return { runs: probes.map((p) => ({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc, context: String(p.run.collectionContext), deep: isDeep(p), authority: authorityOfRunManifests(p.manifests), authorityNotice: authorityNotice(authorityOfRunManifests(p.manifests)) })), probes, truncated };
 }
 
 type RunAccess = { status: 'OK'; runId: string; collectedAtUtc: string; contentHash: string; grantsStatus: string; projects: ProjectAccess[]; projectsFailed: number; failedByCode: Record<string, number>; coverage: Record<string, string> } | { status: 'UNREADABLE' };
@@ -54,7 +56,8 @@ export async function effectiveAccess(kv: KvStore, q: LensQuery, cursor: unknown
   if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason, notEvaluated: NOT_EVALUATED };
   const g = r.snap.snapshot.accessGrants as { status: string; projects: ProjectAccess[]; projectsEvaluated: number; projectsFailed: number; failedByCode: Record<string, number> };
   const cov = r.snap.snapshot.collection.coverage as Record<string, { state?: string }>;
-  const evidence = { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string };
+  const authority = authorityOfRunManifests(r.snap.probe.manifests);
+  const evidence = { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, authority, authorityNotice: authorityNotice(authority) };
   const coverage = { projectsEvaluated: g.projectsEvaluated, projectsNotEvaluated: g.projectsFailed, notEvaluatedByReason: g.failedByCode, datasets: Object.fromEntries(['projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) };
   const res = lensRows(g.projects, q);
   const binding = cursorBinding(q, evidence.runContentHash);
@@ -104,7 +107,7 @@ const ord = (a: string | null, b: string | null) => ((a ?? '') < (b ?? '') ? -1 
 export async function compareAccessRuns(kv: KvStore, req: { fromRunId: string | null; toRunId: string | null }, cursorOffset: number | null, nowIso: string) {
   const { runs, probes, truncated } = await listRuns(kv);
   const deep = runs.filter((x) => x.deep);
-  const runList = deep.slice(0, 20).map((x) => ({ runId: x.runId, collectedAtUtc: x.collectedAtUtc, context: x.context }));
+  const runList = deep.slice(0, 20).map((x) => ({ runId: x.runId, collectedAtUtc: x.collectedAtUtc, context: x.context, authority: x.authority }));
   if (deep.length < 2 && !(req.fromRunId && req.toRunId)) return { status: 'NOT_AVAILABLE' as const, reason: deep.length === 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'ONLY_ONE_RUN_WITH_DEEP_DATASETS', runs: runList, historyTruncated: truncated };
   let older: RunInfo | undefined, newer: RunInfo | undefined;
   if (req.fromRunId && req.toRunId) { older = deep.find((x) => x.runId === req.fromRunId); newer = deep.find((x) => x.runId === req.toRunId); if (!older || !newer) return { status: 'RUN_NOT_FOUND' as const, reason: !older ? 'FROM_RUN_NOT_RETAINED_OR_NOT_DEEP' : 'TO_RUN_NOT_RETAINED_OR_NOT_DEEP', runs: runList, historyTruncated: truncated }; if (older.collectedAtUtc >= newer.collectedAtUtc) return { status: 'RANGE_INVALID' as const, reason: 'FROM_MUST_BE_OLDER_THAN_TO', runs: runList, historyTruncated: truncated }; }
@@ -112,7 +115,9 @@ export async function compareAccessRuns(kv: KvStore, req: { fromRunId: string | 
   void probes;
   const read = async (id: string) => { const o = await deepDescriptorOutcome(kv, id, nowIso); return o.status === 'OK' ? o.descriptor : null; };   // an unreadable run is returned to the caller as NOT_COMPARABLE with reason RUN_NOT_READABLE and is never compared
   const a = await read(older.runId), b = await read(newer.runId);
-  const from = { runId: older.runId, collectedAtUtc: older.collectedAtUtc }, to = { runId: newer.runId, collectedAtUtc: newer.collectedAtUtc };
+  const from = { runId: older.runId, collectedAtUtc: older.collectedAtUtc, authority: older.authority }, to = { runId: newer.runId, collectedAtUtc: newer.collectedAtUtc, authority: newer.authority };
+  // S1b: a difference between runs collected under different authority is a difference of vantage point, not of access: never compared.
+  if (older.authority !== newer.authority) return { status: 'NOT_COMPARABLE' as const, reason: 'AUTHORITY_MISMATCH', from, to, runs: runList, historyTruncated: truncated };
   if (!a || !b) return { status: 'NOT_COMPARABLE' as const, reason: 'RUN_NOT_READABLE', from, to, runs: runList, historyTruncated: truncated };
   const d = computeDrift(a, b);
   const keyOf = new Map<string, string>(); for (const side of [a, b]) for (const p of side.subset.projects) keyOf.set(p.projectId, p.keyLabel ?? '');
@@ -160,9 +165,9 @@ export async function accessCoverage(kv: KvStore, offset = 0, windowSize = MAX_C
   const deepRuns: RunCoverage[] = [];
   for (const x of wanted) {
     const a = await readRunAccess(kv, x.runId);
-    if (a.status !== 'OK') { deepRuns.push({ runId: x.runId, collectedAtUtc: x.collectedAtUtc, readable: false, grantsStatus: null, projectsEvaluated: 0, projectsNotEvaluated: 0, datasets: {} }); continue; }
+    if (a.status !== 'OK') { deepRuns.push({ runId: x.runId, collectedAtUtc: x.collectedAtUtc, authority: x.authority, readable: false, grantsStatus: null, projectsEvaluated: 0, projectsNotEvaluated: 0, datasets: {} }); continue; }
     const gs = a.grantsStatus === 'EVALUATED' || a.grantsStatus === 'PARTIAL' || a.grantsStatus === 'NOT_EVALUATED' ? a.grantsStatus : null;
-    deepRuns.push({ runId: a.runId, collectedAtUtc: a.collectedAtUtc, readable: true, grantsStatus: gs, projectsEvaluated: a.projects.length, projectsNotEvaluated: a.projectsFailed, datasets: a.coverage });
+    deepRuns.push({ runId: a.runId, collectedAtUtc: a.collectedAtUtc, authority: x.authority, authorityNotice: x.authorityNotice, readable: true, grantsStatus: gs, projectsEvaluated: a.projects.length, projectsNotEvaluated: a.projectsFailed, datasets: a.coverage });
   }
   let groupMemberCounts: ExtendedState | null = null;
   type Stored = { schema?: string; collectedAtUtc?: string; result?: { id?: string; state?: string } } | undefined;

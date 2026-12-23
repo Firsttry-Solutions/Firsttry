@@ -21,6 +21,8 @@ export type Comparability = 'COMPARABLE' | 'NOT_COMPARABLE';
 /** What one stored deep collection says about its own coverage (read by the existing run reader; no project or group is named here). */
 export interface RunCoverage {
   readonly runId: string; readonly collectedAtUtc: string;
+  /** S1b: authority derived at read time (never stored, never a grant) and its plain-language qualification. */
+  readonly authority?: string; readonly authorityNotice?: string | null;
   /** false: the run could not be read or verified; nothing about it is known. */
   readonly readable: boolean;
   readonly grantsStatus: 'EVALUATED' | 'PARTIAL' | 'NOT_EVALUATED' | null;
