@@ -108,3 +108,65 @@ export function disclosureDecision(i: DisclosureInput): { readonly allow: true; 
   if ((isPrivilegedAuthority(i.authority) || !known) && i.readerIsVerifiedAdmin !== true) return { allow: false, reason: 'READER_NOT_VERIFIED_ADMIN' };
   return { allow: true, qualified: !known };
 }
+
+// ---- S1b: authority of a stored EvidenceRef, reader-kind disclosure, qualification text ---------------------------------------------------------------
+
+/** Owner-approved wording for historical evidence whose collection authority cannot be established (exact text; do not paraphrase). */
+export const LEGACY_AUTHORITY_NOTICE = 'Collection authority could not be independently established for this historical snapshot. Results must not be interpreted as complete or administrator-verified access evidence.';
+/** Wording for a run whose administrator-read datasets carry no execution-time attestation (qualified, never complete-access assurance). */
+export const UNVERIFIED_AUTHORITY_NOTICE = 'Collection authority for part of this run is not attested. Results must not be interpreted as complete or administrator-verified access evidence.';
+/** Wording for observations read by the app principal: breadth of the app, never an end user\'s access. */
+export const APP_AUTHORITY_NOTICE = 'Collected by the app principal. This shows what the app can see, not what any end user can access.';
+
+const LEGACY_SCHEMA_PREFIXES = ['firsttry-snapshot@legacy', 'legacy.snapshot@', 'ecl.snapshot@'] as const;
+
+/**
+ * Authority of the evidence an EvidenceRef points at, derived READ-TIME from fields already in the ref (no schema change, nothing stored, no input a caller controls).
+ * The ref's `collectionContext: 'ADMIN_INITIATED'` of a legacy snapshot is a schema placeholder and is NEVER read as authority: a CANONICAL_HASH ref, a legacy
+ * schema version or `coverage.legacy` is LEGACY_UNKNOWN. A sharded run is APP_SCHEDULED (scheduled context) or INVOKING_USER_UNVERIFIED (administrator context: the
+ * administrator-read datasets carry no execution-time attestation, so ADMIN_INITIATED_USER is not reachable from a ref). Malformed input is LEGACY_UNKNOWN.
+ */
+export function authorityOfRef(ref: unknown): CollectionAuthority {
+  if (!ref || typeof ref !== 'object' || Array.isArray(ref)) return 'LEGACY_UNKNOWN';
+  const r = ref as Record<string, unknown>;
+  if (r.hashKind !== 'CONTENT_HASH') return 'LEGACY_UNKNOWN';
+  const v = r.evidenceSchemaVersion;
+  if (typeof v !== 'string' || LEGACY_SCHEMA_PREFIXES.some((p) => v.startsWith(p))) return 'LEGACY_UNKNOWN';
+  const cov = r.coverage;
+  if (!cov || typeof cov !== 'object' || (cov as Record<string, unknown>).legacy !== false) return 'LEGACY_UNKNOWN';
+  if (r.collectionContext === 'SCHEDULED_APP') return 'APP_SCHEDULED';
+  if (r.collectionContext === 'ADMIN_INITIATED') return 'INVOKING_USER_UNVERIFIED';
+  return 'LEGACY_UNKNOWN';
+}
+
+/** Human-readable qualification of an authority (null when none is needed). Rendered text only; never part of a hash. */
+export function authorityNotice(a: CollectionAuthority): string | null {
+  switch (a) {
+    case 'LEGACY_UNKNOWN': return LEGACY_AUTHORITY_NOTICE;
+    case 'INVOKING_USER_UNVERIFIED': return UNVERIFIED_AUTHORITY_NOTICE;
+    case 'APP_SCHEDULED': case 'APP_IN_ADMIN_RUN': return APP_AUTHORITY_NOTICE;
+    default: return null;
+  }
+}
+
+/** Who is reading. VERIFIED_ADMIN = the central guard's administrator probe answered yes in THIS invocation. GRANTED_AUDITOR = a live, in-scope auditor grant was re-read by the auditor guard for THIS call. */
+export type ReaderKind = 'VERIFIED_ADMIN' | 'GRANTED_AUDITOR' | 'NONE';
+export interface ReaderDisclosureInput {
+  readonly authority: CollectionAuthority;
+  readonly observationSlot: string | null | undefined;
+  readonly readerSlot: string | null | undefined;
+  readonly reader: unknown;
+  readonly sensitivity: 'SENSITIVE' | 'AGGREGATE';
+}
+/**
+ * Disclosure decision for a reader class. Only the literal 'VERIFIED_ADMIN' is an administrator (`disclosureDecision` rules apply unchanged). A granted auditor is a
+ * non-administrator whose scoped grant already authorised the evidence class: the observation is disclosed QUALIFIED (never as administrator-verified) and only for the
+ * installation it is bound to; SENSITIVE data of unknown authority is refused to every reader. Any other reader is refused. The authority label is never the grant.
+ */
+export function disclosureForReader(i: ReaderDisclosureInput): { readonly allow: true; readonly qualified: boolean } | { readonly allow: false; readonly reason: DisclosureRefusal } {
+  if (i.reader === 'VERIFIED_ADMIN') return disclosureDecision({ authority: i.authority, observationSlot: i.observationSlot, readerSlot: i.readerSlot, readerIsVerifiedAdmin: true, sensitivity: i.sensitivity });
+  if (i.reader !== 'GRANTED_AUDITOR') return disclosureDecision({ authority: i.authority, observationSlot: i.observationSlot, readerSlot: i.readerSlot, readerIsVerifiedAdmin: false, sensitivity: i.sensitivity });
+  if (typeof i.observationSlot !== 'string' || i.observationSlot === '' || i.observationSlot !== i.readerSlot) return { allow: false, reason: 'TENANT_MISMATCH' };
+  if (i.sensitivity === 'SENSITIVE' && !isKnownAuthority(i.authority)) return { allow: false, reason: 'AUTHORITY_UNVERIFIED' };
+  return { allow: true, qualified: true };
+}
