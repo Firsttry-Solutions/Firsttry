@@ -11,12 +11,21 @@ import { ACCOUNT_ID, MAX_SECURITY_PROJECTS } from '../../../domain/enterprise/ac
 import { GROUP_NAME } from '../../../domain/enterprise/access/groupMembers';
 import { personAccessDisplay, issueSecurityDisplay, groupMembersDisplay } from '../../../domain/enterprise/access/deepAccessDisplay';
 import { sha256Hex } from '../../../domain/enterprise/canonical';
+import { readerKindOfCall } from '../../../infra/enterprise/disclosureGuard';
 
 type Json = Record<string, unknown>;
 const plain = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
 const payloadOf = (r: unknown): Json => plain(plain(r)?.payload) ?? {};
 const at = (c: EnterpriseCall) => new Date(c.deps.clock.nowMs()).toISOString();
 const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generatedAtUtc: at(c), data });
+/**
+ * S1b: these three keys join STORED grants of the latest committed run (whose collection authority is at best INVOKING_USER_UNVERIFIED) with a live read, and return run ids, collection
+ * times, project keys, security level names and group member references. A delegated role holder is not a verified administrator, so they are administrator-only like the sibling
+ * effective-access keys: the reader class is derived from the sealed call (never the payload) BEFORE any stored or Jira read.
+ */
+const NOT_ADMIN = { ok: false as const, status: 'FORBIDDEN' as const, reason: 'Jira administrator permission is required for this action.', debugCode: 'NOT_ADMINISTRATOR', retryable: false, nextStep: 'Ask a Jira administrator (Settings > User management) to open this page or to grant you the administrator permission.' };
+const verifiedAdminOnly = (h: EnterpriseHandler): EnterpriseHandler => async (request, call) =>
+  readerKindOfCall({ authz: call.authz, auth: call.auth as never, auditor: call.auditor }) === 'VERIFIED_ADMIN' ? h(request, call) : (NOT_ADMIN as never);
 const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: at(c) });
 const KEY = /^[A-Za-z][A-Za-z0-9_]{1,9}$/;
 const only = (p: Json, allowed: readonly string[]) => Object.keys(p).every((k) => allowed.includes(k));
@@ -53,7 +62,7 @@ export function createAccessDeepeningModule(deps: DeepAccessDeps): EnterpriseRes
   };
   return {
     name: 'access-deepening',
-    resolvers: { ft_getPersonAccess_v1: person, ft_getIssueSecurityOverview_v1: security, ft_getGroupMembers_v1: group },
+    resolvers: { ft_getPersonAccess_v1: verifiedAdminOnly(person), ft_getIssueSecurityOverview_v1: verifiedAdminOnly(security), ft_getGroupMembers_v1: verifiedAdminOnly(group) },
     classification: { ft_getPersonAccess_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' }, ft_getIssueSecurityOverview_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' }, ft_getGroupMembers_v1: { class: 'ADMIN_LICENSED', capability: 'VIEW_CAMPAIGNS' } },
   };
 }
