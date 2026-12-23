@@ -20,4 +20,8 @@ concurrency:
 
 jobs:
   core:
+    # A called workflow's job permissions cannot exceed the caller's grant: ci-core.yml's dedupe job requests actions: read, so the calling job must grant it (read only; no write permission).
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/ci-core.yml

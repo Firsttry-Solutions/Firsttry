@@ -2,7 +2,7 @@
  * UNMOCKED contract against the REAL installed Forge SDK packages. Unit tests mock @forge/api, so they cannot see a dependency
  * change that removes an export the app relies on. This test exists because @forge/api 8.5.1 (no `storage` export) was once
  * installed while ~70 modules imported { storage } from '@forge/api': every storage call would have failed on Forge.
- * The shipped graph now stores through @forge/kvs and the direct @forge/api is 8.5.1, the version @forge/kvs itself requires
+ * The shipped graph now stores through @forge/kvs and the direct @forge/api is 8.6.1 (accepted by @forge/kvs and @forge/events; DOMUTILS remediation)
  * (one copy in the tree). This test therefore asserts the removal is real and that the SDK surface the backend imports exists.
  * NOT a Forge deployment: it proves the SDK surface the backend imports exists in node_modules, nothing about the platform.
  */
