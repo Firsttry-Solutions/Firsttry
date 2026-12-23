@@ -73,3 +73,20 @@ updates:
       - "type: dependencies"
       - "type: security"
     target-branch: main
+  # CI dependency environments (security updates only, same semantics as above): the pinned Forge CLI used by the read-only validation workflow, the repository-root tooling environment used by docs and security workflows, and the docs build requirements.
+  - package-ecosystem: npm
+    directory: "/.github/forge-validation"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: pip
+    directory: "/docs"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  # Deliberately NOT monitored: dashboard/ and vscode-extension/ (dormant since 2025, referenced by no workflow), FirstTry---Audit-Evidence-for-Jira/ (frozen historical copy), generated/archived directories.
