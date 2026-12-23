@@ -271,7 +271,7 @@ describe('export resolvers: reachable end to end through the registry', () => {
   it('open, every page and the verified assembly work through ft_exportOpen_v1 / ft_exportPage_v1; the pack verifies offline; audit events reach the sink; nothing is written', async () => {
     const r = await exportRig();
     const opened: any = await call(r, 'ft_exportOpen_v1', { runRef: JOB, uiReqId: 'u1' });
-    expect(opened).toMatchObject({ ok: true, data: { packFormat: 5 }, audit: { kind: 'EXPORT_OPENED', outcome: 'ALLOWED' } });
+    expect(opened, JSON.stringify(opened).slice(0, 400)).toMatchObject({ ok: true, data: { packFormat: 5 }, audit: { kind: 'EXPORT_OPENED', outcome: 'ALLOWED' } });
     const out = await assembleExport({ plan: opened.data, fetchPage: fetcher(r, JOB), hasher });
     expect(out.status).toBe('COMPLETE');
     const v = verify(Buffer.from((out as { zip: Uint8Array }).zip)); expect(v.failures).toEqual([]);
@@ -303,6 +303,42 @@ describe('export resolvers: reachable end to end through the registry', () => {
     const page: any = await call(other, 'ft_exportPage_v1', { runRef: JOB, planHash: opened.data.planHash, pageIndex: 0 });
     expect(page).toMatchObject({ ok: false, code: 'NOT_AUTHORISED' }); expect(page.data).toBeUndefined();
   });
+  it('S1b: no optional bypass: a decision that carries no sealed authority, a malformed one, or forged request fields never reach a disclosure; nothing about the run is echoed', async () => {
+    const strip = (r: ReturnType<typeof build>, mutate: (d: any) => any) => { const inner = r.deps.authorize; (r.deps as { authorize: unknown }).authorize = async (c: any, q: unknown, rq?: unknown) => { const d: any = await (inner as any)(c, q, rq); return d.allow === true ? mutate(d) : d; }; return r; };
+    for (const [label, mutate] of [['none', (d: any) => { const { authority, ...rest } = d; return rest; }], ['null', (d: any) => ({ ...d, authority: null })], ['no tenant', (d: any) => ({ ...d, authority: { ...d.authority, context: { ...d.authority.context, tenantId: '' } } })]] as Array<[string, (d: any) => any]>) {
+      const r = strip(await exportRig(), mutate);
+      const res: any = await call(r, 'ft_exportOpen_v1', { runRef: JOB });
+      expect(res, label).toMatchObject({ ok: false, code: 'NOT_AUTHORISED' }); expect(JSON.stringify(res), label).not.toContain(JOB);
+      expect(await call(r, 'ft_exportPage_v1', { runRef: JOB, planHash: 'a'.repeat(64), pageIndex: 0 }), label).toMatchObject({ ok: false, code: 'NOT_AUTHORISED' });
+    }
+    // request fields that look like a reader class or an authority label are rejected by the strict payload or ignored: they never establish authorisation
+    const denied = withAuthority(await exportRig(), { adminCheck: 'NOT_ADMIN', capabilities: [] });
+    for (const extra of [{ reader: 'VERIFIED_ADMIN' }, { adminCheck: 'VERIFIED_ADMIN' }, { authority: 'APP_SCHEDULED' }, { auditor: true }]) {
+      const res: any = await call(denied, 'ft_exportOpen_v1', { runRef: JOB, ...extra }); expect(res.ok, JSON.stringify(extra)).toBe(false);
+    }
+  }, 60000);
+  it('S1b installation partition: a run (and its plan hash) of ANOTHER installation cannot be opened, paged or substituted here; the answer carries no data and no oracle', async () => {
+    const mine = withAuthority(await exportRig(), { adminCheck: 'VERIFIED_ADMIN', capabilities: ['EXPORT_EVIDENCE'] });
+    const theirs = withAuthority(build(), { adminCheck: 'VERIFIED_ADMIN', capabilities: ['EXPORT_EVIDENCE'] });   // a separate installation: its own storage partition, which holds NO run
+    await publishRun(theirs.world, { jobId: 'job_other_installation_9', kinds: [...COVERAGE_DATASETS], items: 5, withProjectIds: true });
+    const foreign: any = await call(mine, 'ft_exportOpen_v1', { runRef: 'job_other_installation_9' });
+    expect(foreign.ok).toBe(false); expect(foreign.data).toBeUndefined();
+    const own: any = await call(mine, 'ft_exportOpen_v1', { runRef: JOB }); expect(own.ok).toBe(true);
+    const theirOpen: any = await call(theirs, 'ft_exportOpen_v1', { runRef: 'job_other_installation_9' }); expect(theirOpen.ok).toBe(true);
+    // a plan hash issued in one installation replayed against the same run reference of another is refused
+    const page: any = await call(mine, 'ft_exportPage_v1', { runRef: JOB, planHash: theirOpen.data.planHash, pageIndex: 0 });
+    expect(page.ok).toBe(false); expect(page.data).toBeUndefined();
+    const crossRun: any = await call(mine, 'ft_exportPage_v1', { runRef: 'job_other_installation_9', planHash: theirOpen.data.planHash, pageIndex: 0 });
+    expect(crossRun.ok).toBe(false); expect(crossRun.data).toBeUndefined();
+  }, 120000);
+  it('S1b concurrency: reads while a run is being published never disclose a partial run (an uncommitted run is not exportable; the committed one is complete)', async () => {
+    const r = withAuthority(build(), { adminCheck: 'VERIFIED_ADMIN', capabilities: ['EXPORT_EVIDENCE'] });
+    const before: any = await call(r, 'ft_exportOpen_v1', { runRef: JOB }); expect(before.ok).toBe(false);
+    const reads = Promise.all([1, 2, 3, 4].map(() => call(r, 'ft_exportOpen_v1', { runRef: JOB })));
+    await publishRun(r.world, { jobId: JOB, kinds: [...COVERAGE_DATASETS], items: 30, withProjectIds: true });
+    for (const x of (await reads) as any[]) { if (x.ok) expect(x.data.packFormat).toBe(5); else expect(x.data).toBeUndefined(); }
+    const after: any = await call(r, 'ft_exportOpen_v1', { runRef: JOB }); expect(after.ok).toBe(true);
+  }, 120000);
   it('R77 P08: a configured cadence through the module port adds the periodCoverage section (opt-in); none configured leaves packs exactly as before; an invalid cadence adds nothing', async () => {
     const enterpriseOf = async (o: Opt) => { const r = await exportRig(o); const op: any = await call(r, 'ft_exportOpen_v1', { runRef: JOB }); const out: any = await assembleExport({ plan: op.data, fetchPage: fetcher(r, JOB), hasher }); expect(out.status).toBe('COMPLETE');
       return JSON.parse(Buffer.from((await import('../../../../../tools/verify_evidence_pack.mjs') as any).readZip(Buffer.from(out.zip)).entries.get('enterprise.json')).toString('utf8')); };

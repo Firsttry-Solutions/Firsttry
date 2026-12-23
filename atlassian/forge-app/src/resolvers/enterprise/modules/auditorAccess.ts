@@ -22,13 +22,15 @@ import { planAuditorGrant, planAuditorRevoke, planAuditorReduce, type AuditorGra
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { GOVERNANCE_RESOLVERS } from '../../../domain/enterprise/reporting/wire';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseKeyClassification, EnterpriseResolverModule } from '../registry';
-import { AUDITOR_DISABLED, auditorEvent, auditorRefusalOf, emitAuditorEvent } from '../auditorGuard';
+import { AUDITOR_AUTHORITY_UNVERIFIED, AUDITOR_DISABLED, auditorEvent, auditorRefusalOf, emitAuditorEvent } from '../auditorGuard';
 import { createReportingModule, defaultReportingPorts, type ReportingModulePorts } from './reporting';
 import { scopeFromGrant, scopeRevisionOf } from '../../../domain/enterprise/exportScope';
 import { signScopedFiles } from '../../../domain/enterprise/reporting/scopedExtractSigning';
 import { signingKeyInfo } from '../../../domain/enterprise/receiptSignature';
 import { buildScopedExtract, planScopedExtract, type ScopedSources } from '../../../domain/enterprise/reporting/scopedExtract';
 import { EXPORT_MAX_PAGES, EXPORT_PAGE_SCHEMA } from '../../../domain/enterprise/reporting/exportPlan';
+import { authorityOfRef } from '../../../domain/enterprise/collection/authority';
+import { RISK_HISTORY_SNAPSHOTS } from '../../../domain/enterprise/reporting/dashboardService';
 import { createExportSource } from '../../../infra/enterprise/exportSource';
 import { probeCommittedRun } from '../../../infra/enterprise/reportingReaders';
 
@@ -68,6 +70,14 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
   const inner = (key: string): EnterpriseHandler => reporting.resolvers[key];
   const through = (key: string, allow: readonly Capability[], exportOk = false): EnterpriseHandler => async (request, call) => {
     if (!call.auditor) return AUDITOR_DISABLED;
+    // S1b: the stored-snapshot risk list is sensitive evidence; a grant scopes WHAT the auditor may see, the authority label never widens it. A list built from any snapshot of unknown
+    // (legacy) collection authority is refused to the auditor (administrators keep the qualified view); a failure to establish the authority also refuses.
+    if (key === GOVERNANCE_RESOLVERS.risks) {
+      try {
+        const l = await defaultReportingPorts(call.deps).evidence.recentSnapshots(RISK_HISTORY_SNAPSHOTS);
+        if (l.snapshots.some((x) => authorityOfRef(x.ref) === 'LEGACY_UNKNOWN')) return AUDITOR_AUTHORITY_UNVERIFIED;
+      } catch { return AUDITOR_AUTHORITY_UNVERIFIED; }
+    }
     return inner(key)(request, { ...call, deps: grantDeps(call.deps, allow, exportOk) });
   };
 

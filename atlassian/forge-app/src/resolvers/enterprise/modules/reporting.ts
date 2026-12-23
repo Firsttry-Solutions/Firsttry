@@ -167,9 +167,11 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
   }
   /** S1b: server-side disclosure of the loaded run to THIS reader (derived from the sealed call, never the payload). The authority label qualifies or refuses; it never grants. */
   const exportDisclosureOf = (call: EnterpriseCall) => (manifests: ReadonlyArray<{ readonly collectionContext?: unknown; readonly dataset?: { readonly datasetKind?: unknown } }>): string | null => {
-    // A call served by the real guard always carries the sealed authority; a call without one has only the central EXPORT_EVIDENCE decision (checked before this point) to rely on, so no reader class can be derived.
-    if (!call.auth) return null;
+    // Fail closed: the reader class is derived ONLY from the sealed call. A call without sealed authority (or with a tenant that cannot be slotted) has no verifiable reader and is refused.
+    if (!call.auth || typeof call.auth !== 'object') return 'READER_NOT_VERIFIED_ADMIN';
+    if (typeof call.auth.tenantId !== 'string' || call.auth.tenantId === '') return 'TENANT_MISMATCH';
     const slot = tenantSlotOf(call.auth.tenantId);
+    if (typeof slot !== 'string' || slot === '') return 'TENANT_MISMATCH';
     const d = runDisclosure(readerKindOfCall({ authz: call.authz, auth: call.auth, auditor: call.auditor, capability: 'EXPORT_EVIDENCE' }), authorityOfRunManifests(manifests), slot);
     return d.allow === true ? null : (d as { reason: string }).reason;
   };

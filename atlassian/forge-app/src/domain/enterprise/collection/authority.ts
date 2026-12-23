@@ -54,8 +54,9 @@ export function parseAuthority(v: unknown): CollectionAuthority {
   return typeof v === 'string' && (COLLECTION_AUTHORITIES as readonly string[]).includes(v) ? (v as CollectionAuthority) : 'LEGACY_UNKNOWN';
 }
 
-export const isKnownAuthority = (a: CollectionAuthority): boolean => a !== 'LEGACY_UNKNOWN' && a !== 'INVOKING_USER_UNVERIFIED';
-export const isPrivilegedAuthority = (a: CollectionAuthority): boolean => a === 'APP_SCHEDULED' || a === 'APP_IN_ADMIN_RUN' || a === 'ADMIN_INITIATED_USER';
+// S1b: a label is validated at RUNTIME before it is classed as known or privileged (a type is not a security boundary): anything that is not an exact member of the enumeration is unknown, never known.
+export const isKnownAuthority = (a: unknown): boolean => typeof a === 'string' && (COLLECTION_AUTHORITIES as readonly string[]).includes(a) && a !== 'LEGACY_UNKNOWN' && a !== 'INVOKING_USER_UNVERIFIED';
+export const isPrivilegedAuthority = (a: unknown): boolean => a === 'APP_SCHEDULED' || a === 'APP_IN_ADMIN_RUN' || a === 'ADMIN_INITIATED_USER';
 
 export interface OutcomeInput { readonly status?: number | null; readonly exception?: CollectionException | null; readonly paginationEnded?: boolean | null; readonly coverage?: CoverageState | null }
 /** HTTP success is not completeness: VERIFIED needs a 2xx, an ended listing AND COMPLETE coverage. An authentication or permission refusal is INACCESSIBLE, never a denial of a permission. */

@@ -20,6 +20,7 @@ type Auditor = NonNullable<EnterpriseCall['auditor']>;
 const refusal = (status: 'FORBIDDEN' | 'NOT_AVAILABLE' | 'PERMISSION_CHECK_UNAVAILABLE', debugCode: string, reason: string, nextStep: string, retryable = false) => Object.freeze({ ok: false as const, status, reason, debugCode, retryable, nextStep });
 export const AUDITOR_GENERIC = refusal('FORBIDDEN', 'AUDITOR_ACCESS_REQUIRED', 'Auditor access is required for this action.', 'Ask a Jira administrator to grant you auditor access to the evidence you need to review.');
 export const AUDITOR_DISABLED = refusal('NOT_AVAILABLE', 'AUDITOR_ACCESS_DISABLED', 'Delegated auditor access is not enabled for this installation.', 'A Jira administrator can enable delegated auditor access for this site.');
+export const AUDITOR_AUTHORITY_UNVERIFIED = refusal('FORBIDDEN', 'AUDITOR_EVIDENCE_AUTHORITY_UNVERIFIED', 'This evidence cannot be shown: how it was collected could not be established.', 'A Jira administrator can review it, or fresh evidence can be collected.');
 export const AUDITOR_UNAVAILABLE = refusal('PERMISSION_CHECK_UNAVAILABLE', 'AUDITOR_CHECK_FAILED', 'Your access could not be checked right now. Please try again.', 'Reload the page and try again.', true);
 const SPECIFIC: Readonly<Record<string, ReturnType<typeof refusal>>> = Object.freeze({
   EXPIRED: refusal('FORBIDDEN', 'AUDITOR_GRANT_EXPIRED', 'Your auditor access has expired.', 'Ask a Jira administrator to issue a new grant.'),
