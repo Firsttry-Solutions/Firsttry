@@ -32,5 +32,5 @@ jobs:
           title="Scheduled security workflow failing: ${WF_NAME}"
           body="Scheduled run failed at ${RUN_AT} on ${HEAD_SHA}: ${RUN_URL}"
           gh label create security-monitoring --color B60205 --description "Scheduled security workflow failure" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
-          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label security-monitoring --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label security-monitoring --limit 100 --json number,title | jq -r --arg t "$title" '[.[] | select(.title == $t)][0].number // empty')
           if [ -n "$existing" ]; then gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"; else gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label security-monitoring --body "$body"; fi
