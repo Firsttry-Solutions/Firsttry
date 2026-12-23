@@ -1,0 +1,9 @@
+{
+  "schema": "ft.release.production@1",
+  "marketplaceListing": "com.firsttry.audit-evidence-jira",
+  "marketplaceVersion": "3.0.0",
+  "deployedSha": null,
+  "deployedSource": "UNVERIFIED",
+  "proposedSource": "4628a27964d657f3c7ce93b8353c1ee453f6b36e",
+  "note": "deployedSha stays null until the actual production deployment is bound to a Git SHA (forge deploy list output, signed release record, bundle digest). Update by a person at each release."
+}

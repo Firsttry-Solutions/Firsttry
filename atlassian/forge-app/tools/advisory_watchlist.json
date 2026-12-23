@@ -1,0 +1,1 @@
+{ "packages": ["undici", "jsdom", "parse5", "domutils", "htmlparser2", "cheerio", "css-select", "css-what", "prosemirror-view", "pdfkit", "@forge/api", "@forge/bridge", "@forge/kvs", "@forge/resolver", "@forge/events", "@forge/manifest", "ajv", "rollup", "minimatch", "glob"] }

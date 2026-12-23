@@ -1,0 +1,33 @@
+name: Dependency Advisory Watch
+
+# Weekly, read-only, zero cost. Upstream (GitHub advisory database) check of watched packages at the versions the lockfiles resolve; complements npm audit, which can lag.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "41 5 * * 2"
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Watch (app lockfile)
+        working-directory: atlassian/forge-app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/advisory_watch.mjs --lock package-lock.json
+      - name: Watch (gadget lockfile)
+        working-directory: atlassian/forge-app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/advisory_watch.mjs --lock src/gadget-ui/package-lock.json
+      - name: Released-tree status (release/production.json)
+        run: |
+          node -e "const r=require('./release/production.json'); if(!r.deployedSha){console.log('::warning::Released dependency tree is UNVERIFIED: release/production.json has no deployedSha (proposed source '+r.proposedSource+'). Bind the production deployment to a SHA.'); process.exit(0)} console.log('deployedSha '+r.deployedSha)"
