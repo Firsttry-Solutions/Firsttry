@@ -57,7 +57,7 @@ export interface ExportSource {
   /** Optional: classifies a chunk that is missing at page time. Without it a missing chunk is EXPORT_SOURCE_UNAVAILABLE. */
   whyMissing?(runRef: string, datasetId: string, index: number): Promise<MissingWhy>;
 }
-export interface ExportDeps { source: ExportSource; clock: Clock; auth: AuthDecision; pageMaxRawBytes?: number; responseLimitBytes?: number; /** Pseudonymous actor for the audit event; absent => NO_ACTOR (no identifier is ever written). */ actor?: ActorRef }
+export interface ExportDeps { source: ExportSource; clock: Clock; auth: AuthDecision; /** S1b: server-derived disclosure check for the loaded run (reader class + run authority). Absent only in unit doubles; every resolver wiring supplies it. Returns a refusal reason or null. */ disclosure?: (manifests: ReadonlyArray<{ readonly collectionContext?: unknown; readonly dataset?: { readonly datasetKind?: unknown } }>) => string | null; pageMaxRawBytes?: number; responseLimitBytes?: number; /** Pseudonymous actor for the audit event; absent => NO_ACTOR (no identifier is ever written). */ actor?: ActorRef }
 
 /** `audit` is carried by every result of exportOpen / exportPage (data, not a log line: the caller persists or forwards it). */
 export type ExportResult<T> = ApiEnvelope<T> & { detail?: string[]; audit?: AuditEvent };
@@ -116,6 +116,7 @@ async function loadAndDerive(d: ExportDeps, runRef: unknown): Promise<{ ok: true
   if (typeof runRef !== 'string' || !RUN_REF.test(runRef)) return { ok: false, result: err(d, 'EXPORT_REQUEST_INVALID') };
   const loaded = await d.source.load(runRef);
   if (!loaded.ok) return { ok: false, result: err(d, loaded.code, loaded.detail) };
+  if (d.disclosure && d.disclosure(loaded.input.manifests as never) !== null) return { ok: false, result: err(d, 'NOT_AUTHORISED') };   // S1b: authority is never a grant; refusal reveals nothing about the run
   const r = derive(d, loaded.input);
   if (!r.ok) {
     if (r.errors.includes('EXPORT_TOO_LARGE')) return { ok: false, result: err(d, 'EXPORT_TOO_LARGE') };

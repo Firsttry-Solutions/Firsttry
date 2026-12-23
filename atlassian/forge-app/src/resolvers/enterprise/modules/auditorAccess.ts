@@ -14,6 +14,9 @@
  * grant's classes map to are allowed (VIEW_EVIDENCE is NEVER allowed, so the remediation-history section of a pack is exported as the viewer-scoped subset, which is empty until a viewer-authorised
  * Jira read is wired). Nothing here starts collection, analysis, a campaign or a remediation history; nothing reads the licence (free floor).
  */
+import { authorityOfRunManifests } from '../../../domain/enterprise/collection/authority';
+import { runDisclosure } from '../../../infra/enterprise/disclosureGuard';
+import { tenantSlotOf } from '../../../infra/enterprise/collectionRuntime';
 import type { AuditEvent, AuthDecision, Capability } from '../../../domain/enterprise/sharedContracts';
 import { planAuditorGrant, planAuditorRevoke, planAuditorReduce, type AuditorGrantEntry, type AuditorEvidenceClass } from '../../../domain/enterprise/auditorGrants';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
@@ -186,6 +189,8 @@ export function createAuditorAccessModule(): EnterpriseResolverModule {
     if (latest !== runRef) return null;                                   // only the exportable run is addressable: a delegate cannot probe other run ids
     const probe = await probeCommittedRun(deps.kv, runRef);
     if (probe.status !== 'OK') return null;
+    // S1b: a run whose collection authority cannot be established is never disclosed through an auditor grant (a grant scopes WHAT is shown, the authority label never widens it).
+    if (!runDisclosure('GRANTED_AUDITOR', authorityOfRunManifests(probe.manifests), tenantSlotOf(grant.tenantId)).allow) return null;
     const generatedAtUtc = probe.rec.job.decidedAtUtc ?? probe.run.createdAtUtc;
     const gov = await ports.governanceExport.enterpriseInputs(probe.rec.runId);
     let snapshotEvidence: unknown | null = null;

@@ -170,3 +170,15 @@ export function disclosureForReader(i: ReaderDisclosureInput): { readonly allow:
   if (i.sensitivity === 'SENSITIVE' && !isKnownAuthority(i.authority)) return { allow: false, reason: 'AUTHORITY_UNVERIFIED' };
   return { allow: true, qualified: true };
 }
+
+/** Worst authority across the datasets of a committed run (by stored context and dataset kind; the administrator gate is never taken as verified). LEGACY_UNKNOWN > INVOKING_USER_UNVERIFIED > known. Empty/malformed input is LEGACY_UNKNOWN. */
+export function authorityOfRunManifests(manifests: ReadonlyArray<{ readonly collectionContext?: unknown; readonly dataset?: { readonly datasetKind?: unknown } }>): CollectionAuthority {
+  if (!Array.isArray(manifests) || manifests.length === 0) return 'LEGACY_UNKNOWN';
+  let worst: CollectionAuthority = 'APP_SCHEDULED'; let sawKnown: CollectionAuthority | null = null;
+  for (const m of manifests) {
+    const a = deriveAuthority({ contextKind: m?.collectionContext, identity: identityOfSealedDataset(m?.collectionContext, m?.dataset?.datasetKind), adminGateVerified: false });
+    if (a === 'LEGACY_UNKNOWN') return 'LEGACY_UNKNOWN';
+    if (a === 'INVOKING_USER_UNVERIFIED') worst = 'INVOKING_USER_UNVERIFIED'; else if (worst !== 'INVOKING_USER_UNVERIFIED') sawKnown = sawKnown ?? a;
+  }
+  return worst === 'INVOKING_USER_UNVERIFIED' ? worst : (sawKnown ?? 'APP_SCHEDULED');
+}

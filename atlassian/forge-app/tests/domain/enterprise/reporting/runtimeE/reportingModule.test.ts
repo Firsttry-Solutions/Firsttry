@@ -18,6 +18,7 @@ import { authorizeFeature } from '../../../../../src/domain/enterprise/assurance
 import { RESOLVER_CLASSIFICATION } from '../../../../../src/domain/enterprise/assurance/resolverClassification';
 import { cadenceHoursOf } from '../../../../../src/domain/enterprise/reporting/periodCoverage';
 import { buildEvidenceDocument } from '../../../../../src/export/evidencePack';
+import { NO_ACTOR } from '../../../../../src/domain/enterprise/actorRef';
 import { makeRig, request, issueSealed, CLOUD_A, CLOUD_B, testSealer } from '../../../../support/runtimeE/rig.mts';
 import { memoryReaders, manyCampaigns } from '../../../../support/runtimeE/memoryReaders.mts';
 import { seedLegacy, seedIndex, publishRun, seedFlags, NOW_MS, TENANT, COVERAGE_DATASETS } from '../../../../support/runtimeE/seed.mts';
@@ -278,6 +279,30 @@ describe('export resolvers: reachable end to end through the registry', () => {
     expect(r.log.kvWrites).toBe(0);
     expect(r.log.featureCalls.every(f => f === 'EXPORT_PACK_V5')).toBe(true);
   }, 60000);
+  // S1b step 3: the disclosure boundary derives the READER from the sealed authority of the call (never the payload) and refuses when it is not a verified administrator.
+  const withAuthority = (r: ReturnType<typeof build>, o: { adminCheck: 'VERIFIED_ADMIN' | 'NOT_ADMIN'; capabilities: string[]; tenant?: string }) => {
+    const inner = r.deps.authorize;
+    (r.deps as { authorize: unknown }).authorize = async (capability: any, req: unknown, requirement?: unknown) => {
+      const d: any = await (inner as any)(capability, req, requirement);
+      if (d.allow !== true) return d;
+      return { ...d, authority: { context: issueSealed({ capabilities: o.capabilities as never, tenant: o.tenant }), verifier: {} as never, attribution: { state: 'NONE', persistable: false, storedActor: NO_ACTOR }, adminCheck: o.adminCheck } };
+    };
+    return r;
+  };
+  it('S1b: a verified administrator reading a scheduled run through ft_exportOpen_v1 is allowed; a sealed authority that is not a verified administrator is refused NOT_AUTHORISED (authority is not a grant)', async () => {
+    const ok = withAuthority(await exportRig(), { adminCheck: 'VERIFIED_ADMIN', capabilities: ['EXPORT_EVIDENCE'] });
+    expect(await call(ok, 'ft_exportOpen_v1', { runRef: JOB })).toMatchObject({ ok: true });
+    const denied: any = await call(withAuthority(await exportRig(), { adminCheck: 'NOT_ADMIN', capabilities: [] }), 'ft_exportOpen_v1', { runRef: JOB });
+    expect(denied).toMatchObject({ ok: false, code: 'NOT_AUTHORISED' });
+    expect(JSON.stringify(denied)).not.toContain(JOB);   // refusal reveals nothing about the run
+  });
+  it('S1b: the same refusal holds for every page request (plan hash replay by a non-admin reader gets no bytes)', async () => {
+    const adm = withAuthority(await exportRig(), { adminCheck: 'VERIFIED_ADMIN', capabilities: ['EXPORT_EVIDENCE'] });
+    const opened: any = await call(adm, 'ft_exportOpen_v1', { runRef: JOB });
+    const other = withAuthority(await exportRig(), { adminCheck: 'NOT_ADMIN', capabilities: [] });
+    const page: any = await call(other, 'ft_exportPage_v1', { runRef: JOB, planHash: opened.data.planHash, pageIndex: 0 });
+    expect(page).toMatchObject({ ok: false, code: 'NOT_AUTHORISED' }); expect(page.data).toBeUndefined();
+  });
   it('R77 P08: a configured cadence through the module port adds the periodCoverage section (opt-in); none configured leaves packs exactly as before; an invalid cadence adds nothing', async () => {
     const enterpriseOf = async (o: Opt) => { const r = await exportRig(o); const op: any = await call(r, 'ft_exportOpen_v1', { runRef: JOB }); const out: any = await assembleExport({ plan: op.data, fetchPage: fetcher(r, JOB), hasher }); expect(out.status).toBe('COMPLETE');
       return JSON.parse(Buffer.from((await import('../../../../../tools/verify_evidence_pack.mjs') as any).readZip(Buffer.from(out.zip)).entries.get('enterprise.json')).toString('utf8')); };

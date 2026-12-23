@@ -50,3 +50,32 @@ describe('disclosureForReader', () => {
     expect(disclosureForReader({ ...base, reader: 'GRANTED_AUDITOR', authority: 'LEGACY_UNKNOWN', sensitivity: 'SENSITIVE' })).toEqual({ allow: false, reason: 'AUTHORITY_UNVERIFIED' });
   });
 });
+
+import { authorityOfRunManifests } from '../../../../src/domain/enterprise/collection/authority';
+import { readerKindOfCall, runDisclosure } from '../../../../src/infra/enterprise/disclosureGuard';
+
+describe('S1b step 3: run authority and the server-side reader class', () => {
+  const m = (collectionContext: unknown, datasetKind: unknown) => ({ collectionContext, dataset: { datasetKind } });
+  it('worst authority of a committed run: scheduled app-only => APP_SCHEDULED; administrator run with app datasets only => APP_IN_ADMIN_RUN; with administrator-read grants => INVOKING_USER_UNVERIFIED; malformed or empty => LEGACY_UNKNOWN', () => {
+    expect(authorityOfRunManifests([m('SCHEDULED_APP', 'accounts'), m('SCHEDULED_APP', 'projects')])).toBe('APP_SCHEDULED');
+    expect(authorityOfRunManifests([m('ADMIN_INITIATED', 'accounts'), m('ADMIN_INITIATED', 'projects')])).toBe('APP_IN_ADMIN_RUN');
+    expect(authorityOfRunManifests([m('ADMIN_INITIATED', 'accounts'), m('ADMIN_INITIATED', 'permissionSchemes')])).toBe('INVOKING_USER_UNVERIFIED');
+    for (const bad of [[], null, undefined, [m('EVIL', 'accounts')], [m('ADMIN_INITIATED', 'unknownKind')], [m('SCHEDULED_APP', 'accounts'), m(null, 'projects')]]) expect(authorityOfRunManifests(bad as never)).toBe('LEGACY_UNKNOWN');
+    expect(authorityOfRunManifests([m('ADMIN_INITIATED', 'permissionSchemes')])).not.toBe('ADMIN_INITIATED_USER');
+  });
+  it('reader class comes only from the sealed call: auditor guard => GRANTED_AUDITOR; probe verdict or an administrator-only capability in the sealed context => VERIFIED_ADMIN; anything else NONE', () => {
+    expect(readerKindOfCall({ auditor: { grant: 1 } })).toBe('GRANTED_AUDITOR');
+    expect(readerKindOfCall({ authz: { adminCheck: 'VERIFIED_ADMIN' } })).toBe('VERIFIED_ADMIN');
+    expect(readerKindOfCall({ auth: { capabilities: ['EXPORT_EVIDENCE'] }, capability: 'EXPORT_EVIDENCE' })).toBe('VERIFIED_ADMIN');
+    for (const c of [null, undefined, {}, { authz: { adminCheck: 'NOT_ADMIN' } }, { authz: { adminCheck: 'verified_admin' } }, { auth: { capabilities: [] }, capability: 'EXPORT_EVIDENCE' },
+      { auth: { capabilities: ['VIEW_CAMPAIGNS'] }, capability: 'VIEW_CAMPAIGNS' }, { auth: null, capability: 'EXPORT_EVIDENCE' }]) expect(readerKindOfCall(c as never)).toBe('NONE');
+  });
+  it('run disclosure: legacy/unknown authority is refused to every reader class; not-attested authority is disclosed qualified; a non-reader is always refused', () => {
+    expect(runDisclosure('VERIFIED_ADMIN', 'LEGACY_UNKNOWN', 'slot')).toMatchObject({ allow: false, reason: 'AUTHORITY_UNVERIFIED' });
+    expect(runDisclosure('GRANTED_AUDITOR', 'LEGACY_UNKNOWN', 'slot')).toMatchObject({ allow: false, reason: 'AUTHORITY_UNVERIFIED' });
+    expect(runDisclosure('VERIFIED_ADMIN', 'INVOKING_USER_UNVERIFIED', 'slot')).toEqual({ allow: true, qualified: true });
+    expect(runDisclosure('VERIFIED_ADMIN', 'APP_SCHEDULED', 'slot')).toEqual({ allow: true, qualified: false });
+    expect(runDisclosure('NONE', 'APP_SCHEDULED', 'slot')).toMatchObject({ allow: false, reason: 'READER_NOT_VERIFIED_ADMIN' });
+    expect(runDisclosure('VERIFIED_ADMIN', 'APP_SCHEDULED', null)).toMatchObject({ allow: false, reason: 'TENANT_MISMATCH' });
+  });
+});

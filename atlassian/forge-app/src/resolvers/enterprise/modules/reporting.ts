@@ -24,6 +24,9 @@
  *    the server unrecorded) and the guard reports the failure through its onError hook.
  *  - No resolver here writes storage.
  */
+import { authorityOfRunManifests } from '../../../domain/enterprise/collection/authority';
+import { readerKindOfCall, runDisclosure } from '../../../infra/enterprise/disclosureGuard';
+import { tenantSlotOf } from '../../../infra/enterprise/collectionRuntime';
 import type { AuditEvent, AuthDecision, AuthDenialReason, Capability } from '../../../domain/enterprise/sharedContracts';
 import type { FeatureId } from '../../../domain/enterprise/capabilityTiers';
 import { denialEnvelope } from '../licensedAdminOnly';
@@ -162,8 +165,17 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     if (!d || typeof d !== 'object' || d.allow !== true || d.capability !== 'EXPORT_EVIDENCE') return { envelope: denialEnvelope(reasonOf(d)) };
     return { auth: d };
   }
+  /** S1b: server-side disclosure of the loaded run to THIS reader (derived from the sealed call, never the payload). The authority label qualifies or refuses; it never grants. */
+  const exportDisclosureOf = (call: EnterpriseCall) => (manifests: ReadonlyArray<{ readonly collectionContext?: unknown; readonly dataset?: { readonly datasetKind?: unknown } }>): string | null => {
+    // A call served by the real guard always carries the sealed authority; a call without one has only the central EXPORT_EVIDENCE decision (checked before this point) to rely on, so no reader class can be derived.
+    if (!call.auth) return null;
+    const slot = tenantSlotOf(call.auth.tenantId);
+    const d = runDisclosure(readerKindOfCall({ authz: call.authz, auth: call.auth, auditor: call.auditor, capability: 'EXPORT_EVIDENCE' }), authorityOfRunManifests(manifests), slot);
+    return d.allow === true ? null : (d as { reason: string }).reason;
+  };
   const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision, request: unknown, stored: StoredOptions): ExportDeps => ({
     source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request), ...coverageOf(call, ports, request), ...periodOf(ports, call, request, stored), ...(stored.driftEvidenceInPack === true ? { driftEvidence: true } : {}), ...((typeof ports.listDecisionsInReport === 'function' ? ports.listDecisionsInReport(call, request) : ports.listDecisionsInReport ?? stored.listDecisionsInReport) === true ? { listDecisionsInReport: true } : {}), ...(call.deps.audit && call.auth ? { auditExcerpt: (period: { startUtc: string; endUtc: string }) => auditExcerptInput(call.deps.audit as NonNullable<typeof call.deps.audit>, (call.auth as NonNullable<typeof call.auth>).tenantId, period) } : {}) }), clock: call.deps.clock, auth,
+    disclosure: exportDisclosureOf(call),
   });
   const periodOf = (ports: ReportingModulePorts, call: EnterpriseCall, request: unknown, stored: StoredOptions): { periodCoverage?: { expectedCadenceHours: number; scheduled: () => Promise<{ observedFromUtc: string | null; slots: Array<{ slotStartUtc: string; status: string }> } | null> } } => { const c = typeof ports.periodCoverage === 'function' ? ports.periodCoverage(call, request) : (ports.periodCoverage ?? (stored.expectedCadenceHours !== null ? { expectedCadenceHours: stored.expectedCadenceHours } : undefined)); return c && Number.isFinite(c.expectedCadenceHours) && c.expectedCadenceHours > 0 ? { periodCoverage: { expectedCadenceHours: c.expectedCadenceHours, scheduled: () => readScheduledOutcomes(call.deps.kv) } } : {}; };
   const coverageOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown): { coverage?: PackCoverageDeps } => { const c = (typeof ports.packCoverage === 'function' ? ports.packCoverage(call, request) : ports.packCoverage) ?? (call.deps.packCoverage ? call.deps.packCoverage(call.auth ? call.auth.tenantId : null, ADMIN_SCOPE_DECLARATION) : undefined); return c ? { coverage: c } : {}; };   // R76G: the owner / administrator export covers every class, project and campaign
