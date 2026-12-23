@@ -1,0 +1,36 @@
+name: Security Failure Escalation
+
+# Zero-cost escalation through an existing authorised channel (a GitHub issue; GitHub notifies watchers/assignees). Fires only when a monitored scheduled security workflow fails.
+# One open issue per workflow: it is created on the first failure, commented on every later failure, and left open for a person to close (never auto-closed).
+on:
+  workflow_run:
+    workflows:
+      - "Security Lite (Secrets + Dependency Audit)"
+      - "Security History (secrets, licences, SBOM)"
+      - "Dependency Advisory Watch"
+    types: [completed]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  escalate:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open or update the escalation issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WF_NAME: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_AT: ${{ github.event.workflow_run.created_at }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          title="Scheduled security workflow failing: ${WF_NAME}"
+          body="Scheduled run failed at ${RUN_AT} on ${HEAD_SHA}: ${RUN_URL}"
+          gh label create security-monitoring --color B60205 --description "Scheduled security workflow failure" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label security-monitoring --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"; else gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label security-monitoring --body "$body"; fi

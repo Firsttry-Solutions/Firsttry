@@ -48,3 +48,28 @@ updates:
       separator: "/"
     rebase-strategy: auto
     target-branch: main
+
+  # npm: SECURITY updates only (open-pull-requests-limit 0 disables routine version-update PRs; security-update PRs are governed separately by GitHub).
+  # Every PR is reviewed by a person; there is no auto-merge anywhere in this repository.
+  - package-ecosystem: npm
+    directory: "/atlassian/forge-app"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "02:00"
+    open-pull-requests-limit: 0
+    labels:
+      - "type: dependencies"
+      - "type: security"
+    target-branch: main
+  - package-ecosystem: npm
+    directory: "/atlassian/forge-app/src/gadget-ui"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "02:00"
+    open-pull-requests-limit: 0
+    labels:
+      - "type: dependencies"
+      - "type: security"
+    target-branch: main
