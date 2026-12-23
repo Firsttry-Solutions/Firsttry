@@ -147,10 +147,10 @@ describe('verifyManifest results map onto the classifier inputs', () => {
 });
 
 describe('already downloaded complete packs stay verifiable: the offline verifier does not depend on R66 storage or retention', () => {
-  // Re-pinned by runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields) by R75 (optional remediationHistory subset checks) and by R76 (delegated-subset shape checks; PACKINTEG format 6 coverage, chain segment, authenticity) and by R77 (authenticity statement per state) and by R76H (trusted key list, signing-environment checks, exported helpers) and by R77 attribution (production export always format 6, coverage signature checks): the verifier file is pinned so that any further change is deliberate. Re-pinned by R77 D05 (drift recomputation, opt-in driftEvidence).
+  // Re-pinned by S1b verifier-first attestation (manifest @2 accepted structurally; the keyed seal is never verified offline). Earlier: runtime E2 (verifier ZIP hardening, sign-off references, verified/not verified fields) by R75 (optional remediationHistory subset checks) and by R76 (delegated-subset shape checks; PACKINTEG format 6 coverage, chain segment, authenticity) and by R77 (authenticity statement per state) and by R76H (trusted key list, signing-environment checks, exported helpers) and by R77 attribution (production export always format 6, coverage signature checks): the verifier file is pinned so that any further change is deliberate. Re-pinned by R77 D05 (drift recomputation, opt-in driftEvidence).
   it('the verifier file is the pinned revision (SHA-256) and does not import the storage or retention modules', () => {
     const src = readFileSync(join(__dirname, '..', '..', '..', '..', 'tools', 'verify_evidence_pack.mjs'));
-    expect(createHash('sha256').update(src).digest('hex')).toBe('23aff86bf2d2ebc47a8931ea43dc5de1a1bd37478f9226a71503df42bd015e1f');
+    expect(createHash('sha256').update(src).digest('hex')).toBe('32b2b497e276615de3bc35e438cb4968677a7fd2f1a82cae43961e71efc45c34');
     expect(src.toString('utf8')).not.toMatch(/retention|storageKeys|@forge/);
   });
 });

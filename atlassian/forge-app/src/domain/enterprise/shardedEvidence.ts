@@ -19,10 +19,13 @@ import {
 } from './canonical';
 import { COVERAGE_DATASETS, LEGACY_STATEMENT, isCoverageState, type CoverageState } from '../../resolvers/coverage';
 import { COLLECTION_CONTEXTS, type CollectionContext, type DatasetName } from './evidenceRef';
+import { attestationSchema, type AttestationV2 } from './collection/attestationV2';
 import { KVS_VALUE_BUDGET_BYTES, chunkKey, jobKey, manifestKey } from './storageKeys';
 
 export const CHUNK_SCHEMA_VERSION = 1 as const;
 export const MANIFEST_SCHEMA_VERSION = 1 as const;
+/** Verifier-first: readers and the offline verifier accept @2 (a manifest that additionally carries an attestation, see collection/attestationV2.ts). No writer produces it in production. */
+export const MANIFEST_SCHEMA_VERSION_2 = 2 as const;
 /** Maximum SERIALIZED size of one chunk value (envelope included): 192 KiB, leaving 48 KiB under the 240 KiB value budget for storage-layer overhead. */
 export const CHUNK_BYTE_BUDGET = 192 * 1024;
 export const CHUNK_ENVELOPE_RESERVE_BYTES = 16 * 1024;
@@ -33,7 +36,7 @@ export interface DatasetIdentity { readonly datasetId: string; readonly datasetK
 export interface ChunkRef { readonly index: number; readonly byteLength: number; readonly sha256: string; readonly count: number }
 export interface DatasetCoverageMeta { readonly state: CoverageState; readonly reason: string | null; readonly basis: string }
 export interface ChunkManifest {
-  readonly schemaVersion: typeof MANIFEST_SCHEMA_VERSION;
+  readonly schemaVersion: typeof MANIFEST_SCHEMA_VERSION | typeof MANIFEST_SCHEMA_VERSION_2;
   readonly dataset: DatasetIdentity;
   readonly jobId: string;
   readonly collectionContext: CollectionContext;
@@ -44,6 +47,8 @@ export interface ChunkManifest {
   readonly totalBytes: number;
   readonly chunks: readonly ChunkRef[];
   readonly datasetHash: string;
+  /** Present exactly when schemaVersion is 2 (covered by manifestHash). */
+  readonly attestation?: AttestationV2;
   readonly manifestHash: string;
 }
 
@@ -120,15 +125,18 @@ const schema = {
   },
 };
 const checkSchema = compileStrict(schema);
+const schemaV2 = { ...schema, required: [...schema.required, 'attestation'], properties: { ...schema.properties, schemaVersion: { const: MANIFEST_SCHEMA_VERSION_2 }, attestation: attestationSchema } };
+const checkSchemaV2 = compileStrict(schemaV2 as never);
 const manifestBody = (m: Omit<ChunkManifest, 'manifestHash'>) => ({
   schemaVersion: m.schemaVersion, dataset: m.dataset, jobId: m.jobId, collectionContext: m.collectionContext, coverage: m.coverage, createdAtUtc: m.createdAtUtc,
   chunkCount: m.chunkCount, totalCount: m.totalCount, totalBytes: m.totalBytes, chunks: m.chunks, datasetHash: m.datasetHash,
+  ...(m.schemaVersion === MANIFEST_SCHEMA_VERSION_2 ? { attestation: m.attestation } : {}),   // @1 body is byte-identical to before
 });
 
 /** Validates shape AND inventory consistency: contiguous indexes from 0, counts, bytes, dataset hash, manifest hash, size under the value budget. */
 export function validateChunkManifest(input: unknown): Validation<ChunkManifest> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('MANIFEST_INVALID_SHAPE');
-  const errors = checkSchema(input);
+  const errors = (input as { schemaVersion?: unknown }).schemaVersion === MANIFEST_SCHEMA_VERSION_2 ? checkSchemaV2(input) : checkSchema(input);
   if (errors.length > 0) return fail(...errors);
   const m = cloneJson(input) as ChunkManifest;
   const bad: string[] = [];
