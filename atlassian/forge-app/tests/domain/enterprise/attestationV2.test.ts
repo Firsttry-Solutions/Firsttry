@@ -115,13 +115,13 @@ describe('the writer is disabled and unreachable', () => {
     expect(buildAttestedManifestV2(base, att(), { enabled: true, provider: provider('s', null) })).toMatchObject({ ok: false });
     expect(buildAttestedManifestV2(base, att(), undefined as never)).toMatchObject({ ok: false });
   });
-  it('the executor is the ONLY production importer of the writer, and no production source supplies the executor attest dependency', () => {
+  it('the executor is the ONLY production importer of the writer, and no production source supplies the executor attestation dependency', () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.ts') ? [p] : []; });
     const src = walk(join(__dirname, '../../../src'));
     const importers = src.filter((f) => !f.endsWith('attestationWriterV2.ts') && /attestationWriterV2/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop());
     expect(importers).toEqual(['collectionExecutor.ts']);
-    // nothing in production constructs the executor with an attest dependency, nor imports the recorder
-    const suppliers = src.filter((f) => !f.endsWith('collectionExecutor.ts') && !f.endsWith('transportPrincipalRecorder.ts') && (/\battest\s*:/.test(readFileSync(f, 'utf8')) && /ExecutorDeps|new CollectionExecutor/.test(readFileSync(f, 'utf8')) || /transportPrincipalRecorder/.test(readFileSync(f, 'utf8'))));
+    // nothing in production constructs the executor with an attestation dependency, nor imports the recorder
+    const suppliers = src.filter((f) => !f.endsWith('collectionExecutor.ts') && !f.endsWith('transportPrincipalRecorder.ts') && (/\battestation\s*:/.test(readFileSync(f, 'utf8')) && /ExecutorDeps|new CollectionExecutor/.test(readFileSync(f, 'utf8')) || /transportPrincipalRecorder/.test(readFileSync(f, 'utf8'))));
     expect(suppliers.map((f) => f.split('/').pop())).toEqual([]);
   });
 });

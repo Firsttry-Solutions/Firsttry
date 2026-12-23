@@ -93,7 +93,7 @@ export interface ExecutorDeps {
    * provider that has an installation binding, a dataset whose read was fully observed by the transport recorder is sealed as a version 2 manifest. `gate` comes from the trusted admission
    * context (the central administrator decision), never from this executor. Anything missing (no span, mixed principals, no gate, no provider) writes the ordinary version 1 manifest.
    */
-  readonly attest?: { readonly enabled: boolean; readonly recorder: TransportRecorder; readonly provider: AttestationKeyProvider | null; readonly gate: (job: JobRecord) => { verified: boolean; invocationDigest: string } | null };
+  readonly attestation?: { readonly enabled: boolean; readonly recorder: TransportRecorder; readonly provider: AttestationKeyProvider | null; readonly gate: (job: JobRecord) => { verified: boolean; invocationDigest: string } | null };
 }
 
 /** R77 TTV order for an administrator FULL job under the flag: schemes (one call), projects, scheme mapping, roles (all per project), and the expensive account listing LAST (2 points per account). Same datasets, same coverage rules; only the order differs. */
@@ -193,7 +193,7 @@ export class CollectionExecutor implements BatchExecutor {
 
   /** The version 2 manifest for a fully observed dataset, or null (then the caller writes version 1). The principal is the one the transport recorder OBSERVED executing; a disagreement with the planned identity is a fallback. */
   private attested(job: JobRecord, key: DatasetKind, state: string, input: Parameters<typeof buildManifest>[0], nowMs: number) {
-    const a = this.d.attest; if (!a || a.enabled !== true) return null;
+    const a = this.d.attestation; if (!a || a.enabled !== true) return null;
     const span = a.recorder.finish(job.jobId, key); if (span === null || span.principals.length !== 1) return null;
     const gate = a.gate(job); if (!gate) return null;
     const planned = identityOfSealedDataset(job.contextKind, key); if (!planned) return null;
@@ -216,7 +216,7 @@ export class CollectionExecutor implements BatchExecutor {
     if (key === null) throw new Error('runBatch called on a finished checkpoint');
     if (!(IMPLEMENTED[job.contextKind] as readonly string[]).includes(key) || !isCoverage(key)) return { kind: 'FAIL', code: 'DATASET_NOT_IMPLEMENTED' };
     const p = cp.datasets[key];
-    if (this.d.attest && p.chunksWritten === 0 && p.recordsCollected === 0 && (p.cursor === null || p.cursor === undefined || (p.cursor as { startAt?: number }).startAt === 0 || (p.cursor as { kind?: string }).kind !== 'OFFSET')) this.d.attest.recorder.begin(job.jobId, key);
+    if (this.d.attestation && p.chunksWritten === 0 && p.recordsCollected === 0 && (p.cursor === null || p.cursor === undefined || (p.cursor as { startAt?: number }).startAt === 0 || (p.cursor as { kind?: string }).kind !== 'OFFSET')) this.d.attestation.recorder.begin(job.jobId, key);
     const datasetId = deriveDatasetId(job.jobId, key);
     const before = { calls: gov.stats.requests, points: gov.stats.pointsCharged, r429: gov.stats.burst429 + gov.stats.quota429, retries: gov.stats.retries };
     const fail = (code: string): BatchOutcome => ({ kind: 'PROGRESS', checkpoint: this.nextCp(cp, key, { status: 'FAILED', failureCode: code }, ctx, before) });

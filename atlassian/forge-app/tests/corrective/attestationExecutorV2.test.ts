@@ -49,7 +49,7 @@ describe('executor wrapper: the principal that EXECUTED is attested, never the p
   });
   it('enabled + synthetic provider + trusted gate + a read observed as the user: version 2 USER attestation that verifies', async () => {
     const r = rig(); const rec = createTransportRecorder(); const p = await prepareAttestationProvider(r.providerFor(RAW_INSTALL_A));
-    const e = r.exec({ adminGrants: forgeAdminGrantsPort(recordingApi(r.fakeApi, rec)), attest: { enabled: true, recorder: rec, provider: p, gate: GATE_OK } });
+    const e = r.exec({ adminGrants: forgeAdminGrantsPort(recordingApi(r.fakeApi, rec)), attestation: { enabled: true, recorder: rec, provider: p, gate: GATE_OK } });
     const m = await r.run(e, 'job-att-aaaa0002');
     expect(m.schemaVersion).toBe(2); expect(m.attestation).toMatchObject({ v: 2, principal: 'USER', fallback: false, read: { outcome: 'COMPLETE', totalKnown: true }, gate: { verified: true } });
     const loaded = await loadExistingAttestationProvider(r.providerFor(RAW_INSTALL_A));
@@ -59,7 +59,7 @@ describe('executor wrapper: the principal that EXECUTED is attested, never the p
     const r = rig(); const rec = createTransportRecorder(); const p = await prepareAttestationProvider(r.providerFor(RAW_INSTALL_A));
     const rec_ = recordingApi(r.fakeApi, rec) as any;
     const grants = { ...forgeAdminGrantsPort(r.fakeApi), permissionSchemes: () => rec_.asApp().requestJira('x') };   // a port bug / silent downgrade: the transport that ran is the app
-    const m = await r.run(r.exec({ adminGrants: grants, attest: { enabled: true, recorder: rec, provider: p, gate: GATE_OK } }), 'job-att-aaaa0003');
+    const m = await r.run(r.exec({ adminGrants: grants, attestation: { enabled: true, recorder: rec, provider: p, gate: GATE_OK } }), 'job-att-aaaa0003');
     expect(m.attestation).toMatchObject({ principal: 'APP', fallback: true });
     const v = verify(m, await loadExistingAttestationProvider(r.providerFor(RAW_INSTALL_A)), r.nowMs());
     expect(v.established).toBe(false); expect(v.reasons).toContain('PRINCIPAL_FALLBACK');
@@ -69,7 +69,7 @@ describe('executor wrapper: the principal that EXECUTED is attested, never the p
     const base = async (id: string, mk: (rec: ReturnType<typeof createTransportRecorder>, p: any) => any, grants?: (rec: any) => any) => {
       const rec = createTransportRecorder(); const p = await prepareAttestationProvider(r.providerFor(RAW_INSTALL_A));
       const adminGrants = grants ? grants(recordingApi(r.fakeApi, rec)) : forgeAdminGrantsPort(recordingApi(r.fakeApi, rec));
-      return r.run(r.exec({ adminGrants, attest: mk(rec, p) }), id);
+      return r.run(r.exec({ adminGrants, attestation: mk(rec, p) }), id);
     };
     const noGate = await base('job-att-bbbb0001', (rec, p) => ({ enabled: true, recorder: rec, provider: p, gate: () => null }));
     expect(noGate.schemaVersion).toBe(1);
@@ -87,7 +87,7 @@ describe('executor wrapper: the principal that EXECUTED is attested, never the p
 describe('D2 synthetic provider lifecycle (existing keyed-reference infrastructure, two purpose-separated subkeys)', () => {
   const sealed = async (r: ReturnType<typeof rig>, inst: string, jobId: string) => {
     const rec = createTransportRecorder(); const p = await prepareAttestationProvider(r.providerFor(inst));
-    return r.run(r.exec({ adminGrants: forgeAdminGrantsPort(recordingApi(r.fakeApi, rec)), attest: { enabled: true, recorder: rec, provider: p, gate: GATE_OK } }), jobId);
+    return r.run(r.exec({ adminGrants: forgeAdminGrantsPort(recordingApi(r.fakeApi, rec)), attestation: { enabled: true, recorder: rec, provider: p, gate: GATE_OK } }), jobId);
   };
   it('binding: a keyed digest (not the raw installation id), stable, and purpose-separated from other keyed references and from the seal key', async () => {
     const r = rig(); const ref = r.providerFor(RAW_INSTALL_A); const p = await prepareAttestationProvider(ref);
