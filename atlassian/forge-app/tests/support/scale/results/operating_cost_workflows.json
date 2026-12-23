@@ -23,7 +23,7 @@
      "transact": 2
     },
     "largestValueBytes": 49196,
-    "wallMs": 67
+    "wallMs": 43
    },
    "dashboardRead": {
     "status": "COMPLETED",
@@ -42,12 +42,12 @@
      "query": 1
     },
     "largestValueBytes": 49196,
-    "wallMs": 5
+    "wallMs": 4
    },
    "exportPack": {
     "status": "COMPLETED",
     "virtualInvocationMs": 230,
-    "responseBytes": 345921,
+    "responseBytes": 348037,
     "kvsReads": 4,
     "kvsWrites": 0,
     "bytesRead": 99984,
@@ -60,7 +60,7 @@
      "get": 3
     },
     "largestValueBytes": 49196,
-    "wallMs": 15
+    "wallMs": 12
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
@@ -81,7 +81,7 @@
      "transact": 2
     },
     "largestValueBytes": 49196,
-    "wallMs": 17
+    "wallMs": 13
    },
    "storedSnapshotBytes": 49248
   },
@@ -106,7 +106,7 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 34
+    "wallMs": 33
    },
    "dashboardRead": {
     "status": "COMPLETED",
@@ -130,7 +130,7 @@
    "exportPack": {
     "status": "COMPLETED",
     "virtualInvocationMs": 230,
-    "responseBytes": 315001,
+    "responseBytes": 317117,
     "kvsReads": 4,
     "kvsWrites": 0,
     "bytesRead": 87141,
@@ -143,7 +143,7 @@
      "get": 3
     },
     "largestValueBytes": 42894,
-    "wallMs": 7
+    "wallMs": 6
    },
    "collectionAsUi25s": {
     "status": "COMPLETED",
@@ -164,7 +164,7 @@
      "transact": 2
     },
     "largestValueBytes": 42894,
-    "wallMs": 34
+    "wallMs": 27
    },
    "storedSnapshotBytes": 42946
   },
@@ -189,7 +189,7 @@
      "transact": 2
     },
     "largestValueBytes": 419,
-    "wallMs": 277
+    "wallMs": 178
    },
    "dashboardRead": {
     "status": "COMPLETED",
@@ -208,7 +208,7 @@
      "set": 1
     },
     "largestValueBytes": 419,
-    "wallMs": 2
+    "wallMs": 1
    },
    "exportPack": null,
    "collectionAsUi25s": {
@@ -227,7 +227,7 @@
      "entitySet": 1
     },
     "largestValueBytes": 0,
-    "wallMs": 38
+    "wallMs": 44
    },
    "storedSnapshotBytes": null
   },
@@ -244,7 +244,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13001,
-    "wallMs": 16
+    "wallMs": 19
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -293,7 +293,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13006,
-    "wallMs": 15
+    "wallMs": 14
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -306,7 +306,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 14
+    "wallMs": 12
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -342,7 +342,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 13006,
-    "wallMs": 36
+    "wallMs": 23
    },
    "page2Unlinked": {
     "visibleRows": 8,
@@ -355,7 +355,7 @@
     "jiraDirectReads": 0,
     "jiraProjectKey": 2,
     "responseBytes": 12796,
-    "wallMs": 36
+    "wallMs": 22
    },
    "discoverEightRows": {
     "kvsReads": 56,
@@ -375,7 +375,7 @@
     "jiraDirectReads": 8,
     "jiraProjectKey": 0,
     "responseBytes": 14377,
-    "wallMs": 31
+    "wallMs": 18
    }
   }
  }

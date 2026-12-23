@@ -247,6 +247,8 @@ const chash = (v) => sha256(canonicalJson(v));
 
 const manifestPath = (k) => `datasets/${k}/manifest.json`;
 const chunkPath = (k, i) => `datasets/${k}/chunks/${String(i).padStart(4, '0')}.json`;
+// Exported for the verifier-first manifest @1/@2 compatibility tests (a dataset is verified from its files alone).
+
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const sameKeys = (o, keys) => isObj(o) && Object.keys(o).sort().join() === [...keys].sort().join();
 // Unreadable or malformed JSON yields null; every caller records an explicit failure for a null (MISSING_FILE, INVALID_ENTERPRISE or a dataset failure).
@@ -261,6 +263,14 @@ function expectedV5(ent, v6) {
   if (isObj(ent) && Array.isArray(ent.datasets)) for (const d of ent.datasets) if (isObj(d) && COVERAGE_DATASETS.includes(d.kind) && Number.isInteger(d.chunkCount) && d.chunkCount >= 0 && d.chunkCount <= 1000) { names.push(manifestPath(d.kind)); for (let i = 0; i < d.chunkCount; i++) names.push(chunkPath(d.kind, i)); }
   return [...new Set(names)].sort();
 }
+function validAttestationShape(a) {
+  const bool = (x) => x === true || x === false;
+  return isObj(a) && sameKeys(a, ['v', 'principal', 'fallback', 'read', 'gate', 'bind', 'seal']) && a.v === 2 && ['USER', 'APP'].includes(a.principal) && bool(a.fallback)
+    && isObj(a.read) && sameKeys(a.read, ['outcome', 'pagesRead', 'totalKnown']) && ['COMPLETE', 'PARTIAL', 'FAILED', 'INACCESSIBLE'].includes(a.read.outcome) && Number.isInteger(a.read.pagesRead) && a.read.pagesRead >= 0 && bool(a.read.totalKnown)
+    && isObj(a.gate) && sameKeys(a.gate, ['verified', 'invocationDigest']) && bool(a.gate.verified) && HEX64.test(String(a.gate.invocationDigest))
+    && isObj(a.bind) && sameKeys(a.bind, ['installation', 'sealedAtUtc', 'keyId']) && HEX64.test(String(a.bind.installation)) && typeof a.bind.sealedAtUtc === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(String(a.bind.keyId))
+    && HEX64.test(String(a.seal));
+}
 // Dataset: chunk hashes, counts, dataset hash and manifest hash are recomputed from the files; the manifest must agree with enterprise.json and with the coverage in evidence.json.
 function verifyDataset(entries, ev, d, bad) {
   const kind = d.kind, mb = entries.get(manifestPath(kind));
@@ -269,8 +279,12 @@ function verifyDataset(entries, ev, d, bad) {
   let unreadable = false;
   try { m = JSON.parse(mb.toString('utf8')); } catch { unreadable = true; }
   if (unreadable) { bad(`dataset ${kind}: manifest is not valid JSON`); return null; }
-  const MKEYS = ['schemaVersion', 'dataset', 'jobId', 'collectionContext', 'coverage', 'createdAtUtc', 'chunkCount', 'totalCount', 'totalBytes', 'chunks', 'datasetHash', 'manifestHash'];
-  if (!sameKeys(m, MKEYS) || m.schemaVersion !== 1 || !sameKeys(m.dataset, ['datasetId', 'datasetKind', 'schemaVersion']) || !Array.isArray(m.chunks) || !HEX64.test(String(m.datasetHash)) || !HEX64.test(String(m.manifestHash))
+  const MKEYS1 = ['schemaVersion', 'dataset', 'jobId', 'collectionContext', 'coverage', 'createdAtUtc', 'chunkCount', 'totalCount', 'totalBytes', 'chunks', 'datasetHash', 'manifestHash'];
+  // Manifest @2 additionally carries an attestation covered by the manifest hash. Its keyed seal CANNOT be checked offline (no key): this verifier checks structure and hash coverage only and never reports authority.
+  const v2 = isObj(m) && m.schemaVersion === 2;
+  const MKEYS = v2 ? [...MKEYS1, 'attestation'] : MKEYS1;
+  if (v2 && !validAttestationShape(m.attestation)) { bad(`dataset ${kind}: attestation is malformed`); return null; }
+  if (!sameKeys(m, MKEYS) || (m.schemaVersion !== 1 && m.schemaVersion !== 2) || !sameKeys(m.dataset, ['datasetId', 'datasetKind', 'schemaVersion']) || !Array.isArray(m.chunks) || !HEX64.test(String(m.datasetHash)) || !HEX64.test(String(m.manifestHash))
     || !COLLECTION_CONTEXTS.includes(m.collectionContext) || !sameKeys(m.coverage, ['state', 'reason', 'basis']) || !COVERAGE_STATES.includes(m.coverage.state) || !isUtc(m.createdAtUtc) || typeof m.jobId !== 'string') { bad(`dataset ${kind}: manifest is malformed`); return null; }
   if (m.dataset.datasetKind !== kind || m.dataset.datasetId !== d.datasetId || !/^ds_[0-9a-f]{32}$/.test(m.dataset.datasetId)) bad(`dataset ${kind}: identity differs from enterprise.json`);
   let ok = true, count = 0, bytes = 0;
@@ -280,7 +294,7 @@ function verifyDataset(entries, ev, d, bad) {
   if (m.chunkCount !== d.chunkCount || m.totalCount !== d.totalCount || m.totalBytes !== d.totalBytes) bad(`dataset ${kind}: counts differ from enterprise.json`);
   const datasetHash = chash({ kind: 'ft.dataset@1', chunkHashes: m.chunks.map(c => c.sha256) });
   if (datasetHash !== m.datasetHash || datasetHash !== d.datasetHash) bad(`dataset ${kind}: dataset hash is not the hash of the chunk hashes`);
-  const body = { schemaVersion: m.schemaVersion, dataset: m.dataset, jobId: m.jobId, collectionContext: m.collectionContext, coverage: m.coverage, createdAtUtc: m.createdAtUtc, chunkCount: m.chunkCount, totalCount: m.totalCount, totalBytes: m.totalBytes, chunks: m.chunks, datasetHash: m.datasetHash };
+  const body = { schemaVersion: m.schemaVersion, dataset: m.dataset, jobId: m.jobId, collectionContext: m.collectionContext, coverage: m.coverage, createdAtUtc: m.createdAtUtc, chunkCount: m.chunkCount, totalCount: m.totalCount, totalBytes: m.totalBytes, chunks: m.chunks, datasetHash: m.datasetHash, ...(v2 ? { attestation: m.attestation } : {}) };
   if (chash(body) !== m.manifestHash || m.manifestHash !== d.manifestHash) bad(`dataset ${kind}: manifest hash differs`);
   if (canonicalJson(m.coverage) !== canonicalJson(d.coverage)) bad(`dataset ${kind}: coverage differs from enterprise.json`);
   const evCov = ev.collection && ev.collection.coverage && ev.collection.coverage[kind];
