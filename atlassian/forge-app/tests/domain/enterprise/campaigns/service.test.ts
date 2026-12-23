@@ -416,6 +416,12 @@ describe('reads and paging (Lane 4 DTOs)', () => {
     w.clock.advance(30 * DAY);
     expect(((await w.svc.getCampaign(readOnlyCtx(), s.id)) as any).data.isPastDue).toBe(true);
   });
+  it('S1b: the summary labels the bound evidence authority from the stored reference (derived, never a grant): a legacy-hash reference is LEGACY_UNKNOWN with the approved notice', async () => {
+    const w = newWorld(); const s = await seedCampaign(w);
+    const ev = ((await w.svc.getCampaign(readOnlyCtx(), s.id)) as any).data.evidence;
+    expect(ev.authority).toBe('LEGACY_UNKNOWN'); expect(ev.authorityNotice).toMatch(/^Collection authority could not be independently established for this historical snapshot\./);
+    expect(ev.authority).not.toBe('ADMIN_INITIATED_USER');
+  });
   it('unknown campaign ids report not found', async () => { expect(((await newWorld().svc.getCampaign(adminCtx(), 'cmp_' + '0'.repeat(32))) as any).code).toBe('CAMPAIGN_NOT_FOUND'); });
 });
 

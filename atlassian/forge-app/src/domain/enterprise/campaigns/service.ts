@@ -12,6 +12,7 @@
  *
  * Every operation re-authorises through authorizeCampaignAction first, returns an audit event as data (DENIED included), and validates all input.
  */
+import { authorityNotice, authorityOfRef, type CollectionAuthority } from '../collection/authority';
 import { canonicalJson, parseUtcIso } from '../canonical';
 import { deriveRecordId, validateGovernanceRecord, type GovernanceRecord } from '../governanceRecord';
 import { lineageHeadKey, recordKey, templateKey, KEY_FAMILIES } from '../storageKeys';
@@ -658,7 +659,7 @@ export interface CampaignSummaryDto {
   readonly campaignId: string; readonly campaignKey: string; readonly revision: number; readonly status: CampaignStatus; readonly version: number;
   readonly template: { readonly templateId: string; readonly version: number };
   readonly period: CampaignPeriod; readonly isPastDue: boolean; readonly series: { readonly seriesId: string; readonly index: number } | null;
-  readonly evidence: { readonly snapshotId: string; readonly contentHash: string; readonly collectedAtUtc: string; readonly coverageOverall: string; readonly legacy: boolean; readonly collectionContext: string };
+  readonly evidence: { readonly snapshotId: string; readonly contentHash: string; readonly collectedAtUtc: string; readonly coverageOverall: string; readonly legacy: boolean; readonly collectionContext: string; /** S1b: authority DERIVED at read time from the stored evidence reference (never stored, never a grant). */ readonly authority: CollectionAuthority; readonly authorityNotice: string | null };
   readonly counts: { readonly itemCount: number; readonly reviewableCount: number; readonly notReviewableCount: number; readonly materialized: number };
   readonly rebasedFromCampaignId: string | null;
   /** R77: how person references in this campaign are protected. LEGACY_UNKEYED_V1 = stored before R76F: pseudonyms (and an unkeyed creation fingerprint over them) sit inside the hashed record; weaker guarantee, readable, transformable. */
@@ -680,7 +681,7 @@ function summaryOf(rec: GovernanceRecord, materialized: number, nowUtc: string):
   return {
     campaignId: p.rootRecordId, campaignKey: p.campaignKey, revision: p.revision, status: p.status, version: p.version, template: { templateId: p.template.templateId, version: p.template.version },
     period: p.period, isPastDue: (p.status === 'ACTIVE' || p.status === 'CLOSING') && (parseUtcIso(nowUtc) as number) > (parseUtcIso(p.period.dueAtUtc) as number), series: p.series,
-    evidence: { snapshotId: p.evidence.snapshotId, contentHash: p.evidence.contentHash, collectedAtUtc: p.evidence.collectedAtUtc, coverageOverall: p.evidence.coverage.overall, legacy: p.evidence.coverage.legacy, collectionContext: p.evidence.collectionContext },
+    evidence: { snapshotId: p.evidence.snapshotId, contentHash: p.evidence.contentHash, collectedAtUtc: p.evidence.collectedAtUtc, coverageOverall: p.evidence.coverage.overall, legacy: p.evidence.coverage.legacy, collectionContext: p.evidence.collectionContext , authority: authorityOfRef(p.evidence), authorityNotice: authorityNotice(authorityOfRef(p.evidence)) },
     counts: { itemCount: p.itemRecordIds.length, reviewableCount: p.scopeResolution.reviewableCount, notReviewableCount: p.scopeResolution.notReviewableCount, materialized },
     rebasedFromCampaignId: p.rebasedFrom?.recordId ?? null,
     attributionGuarantee: p.attrVersion === 2 ? 'KEYED_COMMITMENT_V2' : (p.approvers ?? []).length > 0 ? 'LEGACY_UNKEYED_V1' : 'NO_PERSON_REFERENCES',

@@ -19,6 +19,7 @@ import type { AuthDenialReason, Page } from '../sharedContracts';
 import type { JobStateName } from '../sharedContracts';
 import { isEvidencePairComparable, isEvidenceSufficient, type DatasetName, type EvidenceRef } from '../evidenceRef';
 import { parseUtcIso } from '../canonical';
+import { authorityNotice, authorityOfRef } from '../collection/authority';
 import type { RiskStatus } from '../exceptionStatus';
 import { SEVERITY_ORDER, type CampaignRowDto, type EvidenceKey, type ExceptionRowDto, type PageKind, type RemediationRowDto, type RiskRowDto, type Severity } from './pagination';
 
@@ -94,7 +95,7 @@ const safeCode = (c: unknown): string => (typeof c === 'string' && /^[A-Z0-9_]{3
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function cite(e: EvidenceRef): EvidenceCitation {
-  return { evidenceId: e.snapshotId, contentHash: e.contentHash, collectedAtUtc: e.collectedAtUtc, coverageLabel: e.coverage.legacy ? 'Legacy (completeness not verified)' : `Coverage state: ${e.coverage.overall}` };
+  return { evidenceId: e.snapshotId, contentHash: e.contentHash, collectedAtUtc: e.collectedAtUtc, coverageLabel: e.coverage.legacy ? 'Legacy (completeness not verified)' : authorityOfRef(e) === 'LEGACY_UNKNOWN' ? `Coverage state: ${e.coverage.overall} (collection authority not established)` : `Coverage state: ${e.coverage.overall}` };
 }
 const citeKey = (k: EvidenceKey): EvidenceCitation => ({ evidenceId: k.snapshotId, contentHash: k.contentHash, collectedAtUtc: null, coverageLabel: null });
 const uniq = (cs: EvidenceCitation[], max = 12): EvidenceCitation[] => { const seen = new Set<string>(); const out: EvidenceCitation[] = []; for (const c of cs) { const k = `${c.evidenceId}|${c.contentHash}`; if (!seen.has(k) && out.length < max) { seen.add(k); out.push(c); } } return out; };
@@ -111,8 +112,14 @@ const metric = (id: string, label: string, value: string, o: { detail?: string |
 };
 
 const INCOMPLETE_NOTE = 'Coverage of this evidence is not complete: counts say nothing about the parts of the site that were not read.';
+// S1b: a snapshot whose collection authority cannot be established (legacy hash/schema; the stored context is only a schema placeholder) always carries the approved notice.
+const authorityUnknown = (e: EvidenceRef): boolean => authorityOfRef(e) === 'LEGACY_UNKNOWN';
 const coverageOk = (e: EvidenceRef) => !e.coverage.legacy && e.coverage.overall === 'COMPLETE';
-const coverageLimitation = (e: EvidenceRef | null): string[] => (!e ? ['No evidence reference is available for this value.'] : e.coverage.legacy ? [LEGACY_STATEMENT + '.'] : e.coverage.overall !== 'COMPLETE' ? [INCOMPLETE_NOTE] : ['Covers what the app could read: accounts returned by Jira user search and the projects visible to the app.']);
+const coverageLimitation = (e: EvidenceRef | null): string[] => {
+  if (!e) return ['No evidence reference is available for this value.'];
+  const base = e.coverage.legacy ? [LEGACY_STATEMENT + '.'] : e.coverage.overall !== 'COMPLETE' ? [INCOMPLETE_NOTE] : ['Covers what the app could read: accounts returned by Jira user search and the projects visible to the app.'];
+  return authorityUnknown(e) ? [...base, authorityNotice('LEGACY_UNKNOWN') as string] : base;
+};
 
 function nonSection(id: TileId, s: Section<unknown>): TileViewModel | null {
   if (!s || typeof s !== 'object') return tile(id, 'ERROR', { summary: 'Could not be loaded (SECTION_MISSING).' });

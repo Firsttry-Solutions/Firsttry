@@ -20,7 +20,7 @@ import { canonicalizeToJSON } from '../../canonicalize';
 import { isPastRetention, snapshotCreatedMs } from '../retention';
 import { HEX64, parseUtcIso } from '../../domain/enterprise/canonical';
 import { materializeShardedSnapshot } from './shardedSnapshot';
-import { newestCommittedRuns } from './reportingReaders';
+import { newestCommittedRuns, LEGACY_CONTEXT_PLACEHOLDER } from './reportingReaders';
 
 export type EvidenceRead = { status: 'OK'; descriptor: ReviewEvidenceDescriptor } | { status: 'NOT_AVAILABLE'; reason: string };
 export interface EvidenceReader {
@@ -60,7 +60,7 @@ export function createLegacyEvidenceReader(kv: KvStore): EvidenceReader {
     const coverage = hasCoverage(collection) ? (collection!.coverage as Record<string, unknown>) : legacyCoverage();
     const ref: EvidenceRef = {
       snapshotId, contentHash: recorded, hashKind: 'CANONICAL_HASH', evidenceSchemaVersion: `legacy.snapshot@${String(snap.schemaVersion ?? '0').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 40)}`,
-      collectionContext: 'ADMIN_INITIATED', collectedAtUtc: new Date(parseUtcIso(collectedAtUtc) as number).toISOString(),
+      collectionContext: LEGACY_CONTEXT_PLACEHOLDER, collectedAtUtc: new Date(parseUtcIso(collectedAtUtc) as number).toISOString(),
       coverage: summarizeCoverage(coverage as never, { historyTruncated: entry.findingKeysTruncated === true, projectIdentityPresent: identityComplete }),
     };
     const grants = obj(snap.accessGrants);

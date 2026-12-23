@@ -50,6 +50,11 @@ export const MAX_VERIFY_CHUNKS = 120;
 export const MAX_JOB_KEYS = 200;
 export const RECENT_RUNS_SHOWN = 5;
 export const LEGACY_SCHEMA_VERSION = 'firsttry-snapshot@legacy';
+/**
+ * S1b: the EvidenceRef schema requires a collection context, and a legacy snapshot has none on record. This is a SCHEMA PLACEHOLDER (the enum cannot be changed without a schema
+ * change): it is never read as authority. Authority of such a ref is derived by `authorityOfRef` (CANONICAL_HASH / legacy schema version => LEGACY_UNKNOWN).
+ */
+export const LEGACY_CONTEXT_PLACEHOLDER = 'ADMIN_INITIATED' as const;
 const LEGACY_KEY = /^ft:snapshot:governance:(\d+)$/;
 /** Severities that are risks in this view (INFO is informational and excluded by design). */
 const isRiskSeverity = (s: unknown): boolean => isSeverity(s) && s !== 'INFO';
@@ -145,7 +150,7 @@ function legacyView(entry: Record<string, unknown>, payload: unknown): EvidenceS
   const inventory = p && Array.isArray(p.projectInventory) ? (p.projectInventory as Array<Record<string, unknown>>) : null;
   const identityPresent = inventory !== null && inventory.every(x => isObj(x) && x.id !== undefined && x.id !== null && String(x.id) !== '');
   const coverage = summarizeCoverage((cov ? { ...cov, overall: (p!.collection as { coverage: { overall: CoverageState } }).coverage.overall } : legacyCoverage()) as never, { historyTruncated: entry.findingKeysTruncated === true, projectIdentityPresent: identityPresent });
-  const ref = { snapshotId, contentHash: entry.canonicalHash as string, hashKind: 'CANONICAL_HASH' as const, evidenceSchemaVersion: LEGACY_SCHEMA_VERSION, collectionContext: 'ADMIN_INITIATED' as const, collectedAtUtc: entry.createdAtUtc as string, coverage };
+  const ref = { snapshotId, contentHash: entry.canonicalHash as string, hashKind: 'CANONICAL_HASH' as const, evidenceSchemaVersion: LEGACY_SCHEMA_VERSION, collectionContext: LEGACY_CONTEXT_PLACEHOLDER, collectedAtUtc: entry.createdAtUtc as string, coverage };
   const valid = validateEvidenceRef(ref);
   if (!valid.ok) return null;
   const datasets: DatasetStatusDto[] = COVERAGE_DATASETS.map(kind => ({
