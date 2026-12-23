@@ -5,7 +5,7 @@
  *  - compareAccessRuns: AI-3/AI-4, the EXISTING drift engine over two deep runs of one context, with the attribution slot on every item.
  *  - utilisationReview: AI-5, account counts per retained run.
  */
-import { authorityNotice, authorityOfRunManifests, type CollectionAuthority } from '../../domain/enterprise/collection/authority';
+import { authorityNotice, authorityOfRunManifests, parseAuthority, type CollectionAuthority } from '../../domain/enterprise/collection/authority';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { chunkKey } from '../../domain/enterprise/storageKeys';
 import { verifyManifestAsync, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
@@ -104,6 +104,9 @@ export async function accessAsOf(kv: KvStore, projectKey: string, day: { startMs
 // ---- AI-3 / AI-4 --------------------------------------------------------------------------------------------------------------------------------------
 export interface CompareItem { readonly change: string; readonly entity: string; readonly direction: string; readonly projectId: string | null; readonly projectKey: string | null; readonly permission: string | null; readonly subject: string | null; readonly before: unknown; readonly after: unknown; readonly attribution: Attribution }
 const ord = (a: string | null, b: string | null) => ((a ?? '') < (b ?? '') ? -1 : (a ?? '') > (b ?? '') ? 1 : 0);
+/** Two runs are comparable only when BOTH carry the same, validated label (an unexpected value is never equal to anything, not even itself). */
+export const sameCollectionAuthority = (a: unknown, b: unknown): boolean => a === b && typeof a === 'string' && parseAuthority(a) === a;
+
 export async function compareAccessRuns(kv: KvStore, req: { fromRunId: string | null; toRunId: string | null }, cursorOffset: number | null, nowIso: string) {
   const { runs, probes, truncated } = await listRuns(kv);
   const deep = runs.filter((x) => x.deep);
@@ -117,7 +120,7 @@ export async function compareAccessRuns(kv: KvStore, req: { fromRunId: string | 
   const a = await read(older.runId), b = await read(newer.runId);
   const from = { runId: older.runId, collectedAtUtc: older.collectedAtUtc, authority: older.authority }, to = { runId: newer.runId, collectedAtUtc: newer.collectedAtUtc, authority: newer.authority };
   // S1b: a difference between runs collected under different authority is a difference of vantage point, not of access: never compared.
-  if (older.authority !== newer.authority) return { status: 'NOT_COMPARABLE' as const, reason: 'AUTHORITY_MISMATCH', from, to, runs: runList, historyTruncated: truncated };
+  if (!sameCollectionAuthority(older.authority, newer.authority)) return { status: 'NOT_COMPARABLE' as const, reason: 'AUTHORITY_MISMATCH', from, to, runs: runList, historyTruncated: truncated };
   if (!a || !b) return { status: 'NOT_COMPARABLE' as const, reason: 'RUN_NOT_READABLE', from, to, runs: runList, historyTruncated: truncated };
   const d = computeDrift(a, b);
   const keyOf = new Map<string, string>(); for (const side of [a, b]) for (const p of side.subset.projects) keyOf.set(p.projectId, p.keyLabel ?? '');

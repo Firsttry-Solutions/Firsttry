@@ -5,7 +5,7 @@
  *  - hygieneView: accounts by type and active state (observed) and groups OBSERVED in permission-scheme grants; membership, last activity and use outside grants are UNKNOWN.
  *  - collectFields / buildSnapshot: bounded paged reads of fields and trashed fields; a read that stops early is PARTIAL with its reason.
  */
-import { authorityOfRunManifests } from '../../domain/enterprise/collection/authority';
+import { authorityNotice, authorityOfRunManifests } from '../../domain/enterprise/collection/authority';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES } from '../../domain/enterprise/storageKeys';
 import type { HttpResponseLike } from '../../domain/enterprise/collection/quotaGovernor';
@@ -212,7 +212,7 @@ async function deepDrift(kv: KvStore, nowIso: string) {
   const a = await read(older.rec.runId), b = await read(newer.rec.runId);
   if (!a || !b) return { status: 'NOT_AVAILABLE' as const, reason: 'RUN_NOT_READABLE', deepRuns: deep.length };
   const d = computeDrift(a, b);
-  return { status: d.status, from: { runId: older.rec.runId, collectedAtUtc: older.run.createdAtUtc }, to: { runId: newer.rec.runId, collectedAtUtc: newer.run.createdAtUtc }, driftHash: d.driftHash, summary: d.summary,
+  return { status: d.status, authority: authorityOfRunManifests(newer.manifests), authorityNotice: authorityNotice(authorityOfRunManifests(newer.manifests)), from: { runId: older.rec.runId, collectedAtUtc: older.run.createdAtUtc }, to: { runId: newer.rec.runId, collectedAtUtc: newer.run.createdAtUtc }, driftHash: d.driftHash, summary: d.summary,
     itemsShown: Math.min(d.items.length, MAX_DRIFT_ITEMS_SHOWN), itemsTotal: d.items.length + d.omittedItems, items: d.items.slice(0, MAX_DRIFT_ITEMS_SHOWN).map((x) => ({ change: x.change, entity: x.entity, direction: x.direction, projectId: x.projectId, permission: x.permission, subject: x.subject })),
     notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), directionRules: DIRECTION_RULES, directionNotEvaluated: DIRECTION_NOT_EVALUATED, limitations: [...DRIFT_LIMITATIONS, 'On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.'] };
 }
