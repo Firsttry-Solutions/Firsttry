@@ -55,3 +55,6 @@ Baselines are retained indefinitely as part of the repository history. Historica
 
 ## Lint toolchain baseline refresh (2026-12-10)
 `package-lock.json.sha256` refreshed after adding the lint toolchain (devDependencies eslint 10.16.0, @eslint/js, typescript-eslint, globals; override eslint>ajv 6.15.0). Verified: the lockfile diff against the previous integration head only adds entries (no removed lines); `css-what` stays 8.1.0 (override intact); `npm audit` (all and --omit=dev) reports 0 vulnerabilities. `manifest.yml.sha256` unchanged.
+
+## Dependency-security baseline refresh: parse5 8.1.1 and domutils 4.1.2 family (2026-12-23)
+`package-lock.json.sha256` refreshed (bookkeeping, not release approval). The parse5 refresh of 5fe361ad did not update this anchor; this refresh covers both lockfile changes. Cause: GHSA-wp8c-jm64-5g84 and the six domutils advisories (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-qx47-vpjg-465w, GHSA-f3vc-4w2g-4762, GHSA-5pwf-qwq7-cwxj, GHSA-pvqx-4ghw-x6gp). Remedy: supported upstream upgrades (@forge/api 8.6.1, @forge/bridge 7.5.1, @forge/events 3.0.13, which pull @forge/manifest 13.11.0 and remove Cheerio from the production tree) and removal of the now-unneeded css-what, parse5-htmlparser2-tree-adapter, parse5-parser-stream and glob overrides. `manifest.yml` is unchanged.

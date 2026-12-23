@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * Focused compatibility evidence for the two npm overrides that fall OUTSIDE their parents' declared ranges:
- *   glob 14.0.7            (parent @forge/manifest declares ^13.0.0)
+ * Focused compatibility evidence for the npm override that falls OUTSIDE its parent's declared range:
  *   prosemirror-view 1.44.0 (parent @atlaskit/editor-prosemirror declares exactly 1.41.5)
+ * Retired with the @forge/manifest 13.11.0 upgrade (DOMUTILS remediation): the glob 14.0.7 override (the parent now declares ^15.0.2 and resolves it naturally)
+ * and the css-what 8.1.0 override (the Cheerio / css-select chain is no longer resolved). Their behavioural checks that still apply are kept below.
  * npm audit says nothing about behaviour; these tests exercise the exact API surface each parent uses.
  * Limits (recorded in docs/release/R18_DEPENDENCY_ASSURANCE.md): not a Forge deploy; only the used surface is exercised.
  */
@@ -16,10 +17,12 @@ const req = createRequire(import.meta.url);
 const APP = path.resolve(__dirname, '..', '..');
 const pkg = (name: string) => JSON.parse(fs.readFileSync(path.join(APP, 'node_modules', name, 'package.json'), 'utf8'));
 
-describe('glob 14.0.7 under @forge/manifest (declared ^13)', () => {
-  it('resolves to the pinned override version', () => {
-    expect(pkg('glob').version).toBe('14.0.7');
-    expect(JSON.parse(fs.readFileSync(path.join(APP, 'node_modules/@forge/manifest/package.json'), 'utf8')).dependencies.glob).toBe('^13.0.0');
+describe('glob under @forge/manifest (no override: the parent range is resolved naturally)', () => {
+  it('resolves inside the range @forge/manifest declares, with no glob override left in package.json', () => {
+    const declared = JSON.parse(fs.readFileSync(path.join(APP, 'node_modules/@forge/manifest/package.json'), 'utf8')).dependencies.glob as string;
+    const major = Number(declared.replace(/^[^0-9]*/, '').split('.')[0]);
+    expect(Number(pkg('glob').version.split('.')[0])).toBe(major);
+    expect(JSON.parse(fs.readFileSync(path.join(APP, 'package.json'), 'utf8')).overrides.glob).toBeUndefined();
   });
   it('the only API @forge/manifest uses (async glob(pattern) named export) behaves as its caller expects', async () => {
     const src = fs.readFileSync(path.join(APP, 'node_modules/@forge/manifest/out/validators/package-validator.js'), 'utf8');
@@ -32,7 +35,7 @@ describe('glob 14.0.7 under @forge/manifest (declared ^13)', () => {
     expect(hits.sort()).toEqual(['a.txt', path.join('sub', 'b.txt')]);
     expect(await glob('nothing-*.zzz', { cwd: dir })).toEqual([]);
   });
-  it('PackageValidator (the real parent code path) validates extraFiles with the overridden glob', async () => {
+  it('PackageValidator (the real parent code path) validates extraFiles with the resolved glob', async () => {
     const { PackageValidator } = req(path.join(APP, 'node_modules/@forge/manifest/out/validators/package-validator.js'));
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ft-pv-')); fs.writeFileSync(path.join(dir, 'present.txt'), 'x');
     const cwd = process.cwd(); process.chdir(dir);
@@ -97,17 +100,10 @@ describe('shipping scope of the two overrides (why a compatibility failure would
   });
 });
 
-describe('css-what 8.1.0 under cheerio-select / css-select 5 (declared ^6) - GHSA-4x64-245j-54h4 / GHSA-2xp8-p559-r942 / GHSA-9j36-46c5-8qff', () => {
-  it('resolves to the patched override version and is tooling-only (never in a backend handler bundle)', () => {
-    expect(pkg('css-what').version).toBe('8.1.0');
-    expect(JSON.parse(fs.readFileSync(path.join(APP, 'node_modules/css-select/package.json'), 'utf8')).dependencies['css-what']).toBe('^6.1.0');
-  });
-  it('the real parent code path (@forge/manifest resources validator -> cheerio -> css-select -> css-what) still selects correctly', () => {
-    const { load } = req(path.join(APP, 'node_modules/cheerio'));
-    const $ = load('<div><p class="a" id="x">hi</p><ul><li>1</li><li>2</li></ul><a href="u" data-k="v">l</a></div>');
-    expect($('p.a#x').text()).toBe('hi');
-    expect($('ul > li:nth-child(2)').text()).toBe('2');
-    expect($('a[data-k=v]:not(.z)').attr('href')).toBe('u');
-    expect($('div:has(ul) li:last-of-type').text()).toBe('2');
+describe('css-what override retired (the Cheerio / css-select chain left the production tree)', () => {
+  it('no css-what instance is resolved below the patched 8.1.0, and the retired override is gone', () => {
+    const lock = JSON.parse(fs.readFileSync(path.join(APP, 'package-lock.json'), 'utf8')) as { packages: Record<string, { version?: string }> };
+    for (const [k, e] of Object.entries(lock.packages)) if (k.endsWith('node_modules/css-what')) { const [a, b] = (e.version ?? '0.0.0').split('.').map(Number); expect(a > 8 || (a === 8 && b >= 1), `${k}@${e.version}`).toBe(true); }
+    expect(JSON.parse(fs.readFileSync(path.join(APP, 'package.json'), 'utf8')).overrides['css-what']).toBeUndefined();
   });
 });

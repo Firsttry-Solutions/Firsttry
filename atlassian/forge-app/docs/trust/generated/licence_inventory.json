@@ -5,11 +5,11 @@
   "locks": [
     {
       "lock": "package-lock.json",
-      "lockfileSha256": "2dbb09785ddf41734fc771c553d7f7ff168107f1a0e87e87fe595e484683698a",
+      "lockfileSha256": "8e37824f7e82bbb59620e7dbb20199f703eaa7e30d41dc19b5fa3f0ae3d3940b",
       "counts": {
         "runtime": {
-          "total": 166,
-          "ALLOWED": 155,
+          "total": 147,
+          "ALLOWED": 136,
           "ALLOWED_WITH_NOTE": 0,
           "REVIEWED_EXCEPTION": 10,
           "UNKNOWN": 1,
@@ -17,8 +17,8 @@
           "DENIED": 0
         },
         "development": {
-          "total": 279,
-          "ALLOWED": 266,
+          "total": 285,
+          "ALLOWED": 272,
           "ALLOWED_WITH_NOTE": 12,
           "REVIEWED_EXCEPTION": 0,
           "UNKNOWN": 1,
@@ -31,11 +31,11 @@
           "0BSD": 1,
           "<not declared>": 1,
           "Apache-2.0": 30,
-          "BSD-2-Clause": 12,
+          "BSD-2-Clause": 6,
           "BSD-3-Clause": 1,
-          "BlueOak-1.0.0": 6,
-          "ISC": 5,
-          "MIT": 99,
+          "BlueOak-1.0.0": 4,
+          "ISC": 4,
+          "MIT": 89,
           "Python-2.0": 1,
           "SEE LICENSE IN LICENSE.txt": 10
         },
@@ -43,11 +43,12 @@
           "(WTFPL OR MIT)": 1,
           "<not declared>": 1,
           "Apache-2.0": 18,
-          "BSD-2-Clause": 7,
+          "BSD-2-Clause": 8,
           "BSD-3-Clause": 4,
+          "BlueOak-1.0.0": 1,
           "CC0-1.0": 1,
           "ISC": 8,
-          "MIT": 225,
+          "MIT": 229,
           "MIT-0": 2,
           "MPL-2.0": 12
         }
@@ -380,7 +381,7 @@
         {
           "path": "node_modules/@forge/api",
           "name": "@forge/api",
-          "version": "8.5.1",
+          "version": "8.6.1",
           "scope": "runtime",
           "license": "SEE LICENSE IN LICENSE.txt",
           "verdict": "REVIEWED_EXCEPTION",
@@ -398,7 +399,7 @@
         {
           "path": "node_modules/@forge/bridge",
           "name": "@forge/bridge",
-          "version": "7.4.0",
+          "version": "7.5.1",
           "scope": "runtime",
           "license": "SEE LICENSE IN LICENSE.txt",
           "verdict": "REVIEWED_EXCEPTION",
@@ -407,7 +408,7 @@
         {
           "path": "node_modules/@forge/egress",
           "name": "@forge/egress",
-          "version": "3.0.1",
+          "version": "3.0.2",
           "scope": "runtime",
           "license": "SEE LICENSE IN LICENSE.txt",
           "verdict": "REVIEWED_EXCEPTION",
@@ -416,7 +417,7 @@
         {
           "path": "node_modules/@forge/events",
           "name": "@forge/events",
-          "version": "3.0.11",
+          "version": "3.0.13",
           "scope": "runtime",
           "license": "SEE LICENSE IN LICENSE.txt",
           "verdict": "REVIEWED_EXCEPTION",
@@ -443,7 +444,7 @@
         {
           "path": "node_modules/@forge/manifest",
           "name": "@forge/manifest",
-          "version": "13.9.1",
+          "version": "13.11.0",
           "scope": "runtime",
           "license": "SEE LICENSE IN LICENSE.txt",
           "verdict": "REVIEWED_EXCEPTION",
@@ -711,15 +712,6 @@
           "reason": null
         },
         {
-          "path": "node_modules/boolbase",
-          "name": "boolbase",
-          "version": "1.0.0",
-          "scope": "runtime",
-          "license": "ISC",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
           "path": "node_modules/bowser-ultralight",
           "name": "bowser-ultralight",
           "version": "1.0.6",
@@ -747,24 +739,6 @@
           "reason": null
         },
         {
-          "path": "node_modules/cheerio",
-          "name": "cheerio",
-          "version": "1.2.0",
-          "scope": "runtime",
-          "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/cheerio-select",
-          "name": "cheerio-select",
-          "version": "2.1.0",
-          "scope": "runtime",
-          "license": "BSD-2-Clause",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
           "path": "node_modules/clone",
           "name": "clone",
           "version": "2.1.2",
@@ -788,24 +762,6 @@
           "version": "0.0.4",
           "scope": "runtime",
           "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/css-select",
-          "name": "css-select",
-          "version": "5.2.2",
-          "scope": "runtime",
-          "license": "BSD-2-Clause",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/css-what",
-          "name": "css-what",
-          "version": "8.1.0",
-          "scope": "runtime",
-          "license": "BSD-2-Clause",
           "verdict": "ALLOWED",
           "reason": null
         },
@@ -839,16 +795,25 @@
         {
           "path": "node_modules/dom-serializer",
           "name": "dom-serializer",
-          "version": "2.0.0",
+          "version": "3.2.0",
           "scope": "runtime",
           "license": "MIT",
           "verdict": "ALLOWED",
           "reason": null
         },
         {
+          "path": "node_modules/dom-serializer/node_modules/entities",
+          "name": "entities",
+          "version": "9.0.0",
+          "scope": "runtime",
+          "license": "BSD-2-Clause",
+          "verdict": "ALLOWED",
+          "reason": null
+        },
+        {
           "path": "node_modules/domelementtype",
           "name": "domelementtype",
-          "version": "2.3.0",
+          "version": "3.0.0",
           "scope": "runtime",
           "license": "BSD-2-Clause",
           "verdict": "ALLOWED",
@@ -857,7 +822,7 @@
         {
           "path": "node_modules/domhandler",
           "name": "domhandler",
-          "version": "5.0.3",
+          "version": "6.0.1",
           "scope": "runtime",
           "license": "BSD-2-Clause",
           "verdict": "ALLOWED",
@@ -866,18 +831,9 @@
         {
           "path": "node_modules/domutils",
           "name": "domutils",
-          "version": "3.2.2",
+          "version": "4.1.2",
           "scope": "runtime",
           "license": "BSD-2-Clause",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/encoding-sniffer",
-          "name": "encoding-sniffer",
-          "version": "0.2.1",
-          "scope": "runtime",
-          "license": "MIT",
           "verdict": "ALLOWED",
           "reason": null
         },
@@ -929,7 +885,7 @@
         {
           "path": "node_modules/glob",
           "name": "glob",
-          "version": "14.0.7",
+          "version": "15.0.10",
           "scope": "runtime",
           "license": "BlueOak-1.0.0",
           "verdict": "ALLOWED",
@@ -956,7 +912,7 @@
         {
           "path": "node_modules/htmlparser2",
           "name": "htmlparser2",
-          "version": "10.1.0",
+          "version": "12.0.0",
           "scope": "runtime",
           "license": "MIT",
           "verdict": "ALLOWED",
@@ -965,18 +921,9 @@
         {
           "path": "node_modules/htmlparser2/node_modules/entities",
           "name": "entities",
-          "version": "7.0.1",
+          "version": "8.1.0",
           "scope": "runtime",
           "license": "BSD-2-Clause",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/iconv-lite",
-          "name": "iconv-lite",
-          "version": "0.6.3",
-          "scope": "runtime",
-          "license": "MIT",
           "verdict": "ALLOWED",
           "reason": null
         },
@@ -1071,15 +1018,6 @@
           "reason": null
         },
         {
-          "path": "node_modules/lru-cache",
-          "name": "lru-cache",
-          "version": "11.5.4",
-          "scope": "runtime",
-          "license": "BlueOak-1.0.0",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
           "path": "node_modules/markdown-it",
           "name": "markdown-it",
           "version": "14.3.3",
@@ -1134,29 +1072,11 @@
           "reason": null
         },
         {
-          "path": "node_modules/minipass",
-          "name": "minipass",
-          "version": "7.1.3",
-          "scope": "runtime",
-          "license": "BlueOak-1.0.0",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
           "path": "node_modules/ms",
           "name": "ms",
           "version": "2.1.3",
           "scope": "runtime",
           "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/nth-check",
-          "name": "nth-check",
-          "version": "2.1.1",
-          "scope": "runtime",
-          "license": "BSD-2-Clause",
           "verdict": "ALLOWED",
           "reason": null
         },
@@ -1179,63 +1099,9 @@
           "reason": null
         },
         {
-          "path": "node_modules/parse5",
-          "name": "parse5",
-          "version": "8.1.1",
-          "scope": "runtime",
-          "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/parse5-htmlparser2-tree-adapter",
-          "name": "parse5-htmlparser2-tree-adapter",
-          "version": "8.0.2",
-          "scope": "runtime",
-          "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/parse5-htmlparser2-tree-adapter/node_modules/domelementtype",
-          "name": "domelementtype",
-          "version": "3.0.0",
-          "scope": "runtime",
-          "license": "BSD-2-Clause",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/parse5-htmlparser2-tree-adapter/node_modules/domhandler",
-          "name": "domhandler",
-          "version": "6.0.1",
-          "scope": "runtime",
-          "license": "BSD-2-Clause",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/parse5-parser-stream",
-          "name": "parse5-parser-stream",
-          "version": "8.1.1",
-          "scope": "runtime",
-          "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/parse5/node_modules/entities",
-          "name": "entities",
-          "version": "9.0.0",
-          "scope": "runtime",
-          "license": "BSD-2-Clause",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
           "path": "node_modules/path-scurry",
           "name": "path-scurry",
-          "version": "3.0.3",
+          "version": "4.1.5",
           "scope": "runtime",
           "license": "BlueOak-1.0.0",
           "verdict": "ALLOWED",
@@ -1422,15 +1288,6 @@
           "reason": null
         },
         {
-          "path": "node_modules/safer-buffer",
-          "name": "safer-buffer",
-          "version": "2.1.2",
-          "scope": "runtime",
-          "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
           "path": "node_modules/scheduler",
           "name": "scheduler",
           "version": "0.23.2",
@@ -1476,15 +1333,6 @@
           "reason": null
         },
         {
-          "path": "node_modules/undici",
-          "name": "undici",
-          "version": "7.30.2",
-          "scope": "runtime",
-          "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
           "path": "node_modules/unicode-properties",
           "name": "unicode-properties",
           "version": "1.4.1",
@@ -1515,24 +1363,6 @@
           "path": "node_modules/w3c-keyname",
           "name": "w3c-keyname",
           "version": "2.2.8",
-          "scope": "runtime",
-          "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/whatwg-encoding",
-          "name": "whatwg-encoding",
-          "version": "3.1.1",
-          "scope": "runtime",
-          "license": "MIT",
-          "verdict": "ALLOWED",
-          "reason": null
-        },
-        {
-          "path": "node_modules/whatwg-mimetype",
-          "name": "whatwg-mimetype",
-          "version": "4.0.0",
           "scope": "runtime",
           "license": "MIT",
           "verdict": "ALLOWED",

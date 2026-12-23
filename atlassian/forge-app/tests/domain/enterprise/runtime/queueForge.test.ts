@@ -1,4 +1,4 @@
-/** R68 B4: the real @forge/events binding (pinned 3.0.11) maps the queue seam correctly; the live queue is HOSTED_UNVERIFIED (no deployment). */
+/** R68 B4: the real @forge/events binding (pinned 3.0.13; re-verified after the DOMUTILS remediation upgrade from 3.0.11) maps the queue seam correctly; the live queue is HOSTED_UNVERIFIED (no deployment). */
 import { describe, it, expect } from 'vitest';
 import { createForgeQueuePort, createForgeInvocationErrorFactory, WAKE_QUEUE_KEY } from '../../../../src/infra/enterprise/queueForge';
 import { ForgeQueueAdapter, createConsumerHandler } from '../../../../src/infra/enterprise/queue';
@@ -29,7 +29,7 @@ describe('forge queue binding', () => {
   it('the queue key equals the manifest consumer queue, and only queueForge.ts imports @forge/events', () => {
     expect(readFileSync('manifest.yml', 'utf8')).toContain(`queue: ${WAKE_QUEUE_KEY}`);
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-    expect(pkg.dependencies['@forge/events']).toBe('3.0.11');   // exact pin; its @forge/api dependency is the app's 8.5.1
+    expect(pkg.dependencies['@forge/events']).toBe('3.0.13');   // exact pin; its @forge/api dependency is the app's 8.6.1
     const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
     expect(lock.packages['node_modules/@forge/events'].dependencies['@forge/api']).toBe(lock.packages['node_modules/@forge/api'].version);
   });

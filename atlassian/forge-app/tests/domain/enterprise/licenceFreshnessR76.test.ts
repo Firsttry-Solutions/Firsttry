@@ -74,7 +74,7 @@ describe('no production licence override', () => {
   });
 });
 
-describe('SDK compatibility (installed @forge/api 8.5.1)', () => {
+describe('SDK compatibility (installed @forge/api 8.6.1)', () => {
   const src = join(__dirname, '../../../src');
   it('requestAtlassian is typed RequestProductMethod(url: Route) and the SDK rejects a plain string path; the binding therefore builds the path with route', () => {
     const d = readFileSync(join(__dirname, '../../../node_modules/@forge/api/out/index.d.ts'), 'utf8');

@@ -5,7 +5,7 @@
  * Negative control (recorded, not runnable here): parse5 7.3.0 throws "RangeError: Invalid code point 1114112" on parseFragment('\uDC00\uDC00').
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -14,6 +14,8 @@ const req = createRequire(join(ROOT, 'package.json'));
 const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')) as { packages: Record<string, { version?: string }> };
 const semverGte = (v: string, min: string): boolean => { const a = v.split('.').map(Number), b = min.split('.').map(Number); for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; };
 const instances = (name: string): Array<[string, string]> => Object.entries(lock.packages).filter(([p]) => p === `node_modules/${name}` || p.endsWith(`/node_modules/${name}`)).map(([p, e]) => [p, e.version ?? '']);
+/** The streaming parser and Cheerio left the production tree when @forge/manifest 13.11.0 dropped Cheerio (DOMUTILS remediation); their behavioural checks stay armed for any later reintroduction. */
+const installed = (n: string): boolean => existsSync(join(ROOT, 'node_modules', n, 'package.json'));
 const MALFORMED = ['\uDC00\uDC00', 'a\uDC00\uDC00b', '<p>\uDC00\uDC00\uDC00</p>', '\uD800\uD800\uDC00'];
 
 describe('parse5 advisory GHSA-wp8c-jm64-5g84 is resolved in the actual resolved tree', () => {
@@ -31,7 +33,7 @@ describe('parse5 advisory GHSA-wp8c-jm64-5g84 is resolved in the actual resolved
     for (const s of MALFORMED) { expect(() => p5.parse(s)).not.toThrow(); expect(() => p5.parseFragment(s)).not.toThrow(); }
     const f = p5.parseFragment('a\uDC00\uDC00b'); expect(f.childNodes[0].value).toBe('a\uDC00\uDC00b');
   });
-  it('the streaming parser handles the same input across chunk boundaries', async () => {
+  it.runIf(installed('parse5-parser-stream'))('the streaming parser handles the same input across chunk boundaries', async () => {
     const { ParserStream } = req('parse5-parser-stream');
     for (const s of MALFORMED) {
       const ps = new ParserStream(); const done = new Promise<void>((res, rej) => { ps.on('finish', res); ps.on('error', rej); });
@@ -39,7 +41,7 @@ describe('parse5 advisory GHSA-wp8c-jm64-5g84 is resolved in the actual resolved
       ps.end(); await done; expect(ps.document.childNodes.length).toBeGreaterThan(0);
     }
   });
-  it('the Cheerio integration (the dependency that pulls the parser family) parses it, document and fragment mode', () => {
+  it.runIf(installed('cheerio'))('the Cheerio integration (the dependency that pulls the parser family) parses it, document and fragment mode', () => {
     const cheerio = req('cheerio');
     for (const s of MALFORMED) { expect(() => cheerio.load(s)).not.toThrow(); expect(() => cheerio.load(s, null, false)).not.toThrow(); }
     expect(cheerio.load('<ul><li>a</li><li>b</li></ul>')('li').length).toBe(2);

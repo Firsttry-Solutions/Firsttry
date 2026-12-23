@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:2dbb0978-5ddf-4173-8fc7-71c553d7f7ff",
+  "serialNumber": "urn:uuid:8e37824f-7e82-4bb5-8620-e7dbb20199f7",
   "version": 1,
   "metadata": {
     "component": {
@@ -13,7 +13,7 @@
     "properties": [
       {
         "name": "ft:lockfileSha256",
-        "value": "2dbb09785ddf41734fc771c553d7f7ff168107f1a0e87e87fe595e484683698a"
+        "value": "8e37824f7e82bbb59620e7dbb20199f703eaa7e30d41dc19b5fa3f0ae3d3940b"
       },
       {
         "name": "ft:lockfileVersion",
@@ -33,27 +33,27 @@
       },
       {
         "name": "ft:count:runtimeComponents",
-        "value": "166"
+        "value": "147"
       },
       {
         "name": "ft:count:distinctNames",
-        "value": "148"
+        "value": "131"
       },
       {
         "name": "ft:count:distinctNameVersions",
-        "value": "158"
+        "value": "139"
       },
       {
         "name": "ft:count:developmentOnlyExcluded",
-        "value": "279"
+        "value": "285"
       },
       {
         "name": "ft:count:lockfileTotal",
-        "value": "445"
+        "value": "432"
       },
       {
         "name": "ft:count:runtimeWithoutIntegrity",
-        "value": "56"
+        "value": "54"
       },
       {
         "name": "ft:count:runtimeWithoutLicence",
@@ -1142,10 +1142,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40forge/api@8.5.1?path=node_modules%2F%40forge%2Fapi",
+      "bom-ref": "pkg:npm/%40forge/api@8.6.1?path=node_modules%2F%40forge%2Fapi",
       "name": "@forge/api",
-      "version": "8.5.1",
-      "purl": "pkg:npm/%40forge/api@8.5.1",
+      "version": "8.6.1",
+      "purl": "pkg:npm/%40forge/api@8.6.1",
       "licenses": [
         {
           "expression": "SEE LICENSE IN LICENSE.txt"
@@ -1154,7 +1154,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "0ab542f31b00b872a6189f31399931b7938878666dbbeb2979860f1ba9e781dac768ec9f9ee6c8e0444b91312f027714b9c8d70c9f0a8e471cd120b0b18b11ba"
+          "content": "0b833af441525478ee5308c25381b1ef3b642dac1dcb50b489f9ab26fb4ffcef6658c01fb4357d7a841dec8455f73579d1f60a80bc3a0b7c156920072e5054d3"
         }
       ],
       "properties": [
@@ -1206,10 +1206,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40forge/bridge@7.4.0?path=node_modules%2F%40forge%2Fbridge",
+      "bom-ref": "pkg:npm/%40forge/bridge@7.5.1?path=node_modules%2F%40forge%2Fbridge",
       "name": "@forge/bridge",
-      "version": "7.4.0",
-      "purl": "pkg:npm/%40forge/bridge@7.4.0",
+      "version": "7.5.1",
+      "purl": "pkg:npm/%40forge/bridge@7.5.1",
       "licenses": [
         {
           "expression": "SEE LICENSE IN LICENSE.txt"
@@ -1218,7 +1218,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "b023cb089d660bd6a5de7a7539466ea29c597a9daf6e3b07a486de8947c97ebe229dcd282aefc2a7cfb7d5bc8b237d0faa1a8d54e82cd0157936f76ea31b47ad"
+          "content": "449b20d97fad466ea18f1a60246bb3b351809635551ac63359614e0ab12aa57b5f065716d9ecb2677490c6757f184f23977173dc5c59332cf416e41e6f0b7eb7"
         }
       ],
       "properties": [
@@ -1238,10 +1238,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40forge/egress@3.0.1?path=node_modules%2F%40forge%2Fegress",
+      "bom-ref": "pkg:npm/%40forge/egress@3.0.2?path=node_modules%2F%40forge%2Fegress",
       "name": "@forge/egress",
-      "version": "3.0.1",
-      "purl": "pkg:npm/%40forge/egress@3.0.1",
+      "version": "3.0.2",
+      "purl": "pkg:npm/%40forge/egress@3.0.2",
       "licenses": [
         {
           "expression": "SEE LICENSE IN LICENSE.txt"
@@ -1250,7 +1250,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "1b7d83fa3b6bf4feb1e4b82291c7fa3fba01220b85203f3d9d40e8087a53c24edd932484053419e661d49b54e2978fcae8cd0d63583100bd142e6d17ea0a8988"
+          "content": "83db9b9192e33a087e2294d42484fef3e4a3798bc7b42520754c854a6a71a970441c0b526cf5f56dc2da87ec3fa74de40dd2754a339932066b878ede63b2bab2"
         }
       ],
       "properties": [
@@ -1270,10 +1270,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40forge/events@3.0.11?path=node_modules%2F%40forge%2Fevents",
+      "bom-ref": "pkg:npm/%40forge/events@3.0.13?path=node_modules%2F%40forge%2Fevents",
       "name": "@forge/events",
-      "version": "3.0.11",
-      "purl": "pkg:npm/%40forge/events@3.0.11",
+      "version": "3.0.13",
+      "purl": "pkg:npm/%40forge/events@3.0.13",
       "licenses": [
         {
           "expression": "SEE LICENSE IN LICENSE.txt"
@@ -1282,7 +1282,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "ea10752e468b8d72b6aa77fb89c341aa5b584a9e2c7480e4fbf01684d3c84cb0bf0823207b534a0eff039e32d4226facbaa1fe50e0ce28a0ff01a24b3c8ba3ac"
+          "content": "11a429723f9424014b6663dd946587c658a43df8acc63b3c2d3ecfa4424214967d057a575a746a55efd3b79bf5c324bdf742075a01ec62b80a94bc6823276f2d"
         }
       ],
       "properties": [
@@ -1366,10 +1366,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40forge/manifest@13.9.1?path=node_modules%2F%40forge%2Fmanifest",
+      "bom-ref": "pkg:npm/%40forge/manifest@13.11.0?path=node_modules%2F%40forge%2Fmanifest",
       "name": "@forge/manifest",
-      "version": "13.9.1",
-      "purl": "pkg:npm/%40forge/manifest@13.9.1",
+      "version": "13.11.0",
+      "purl": "pkg:npm/%40forge/manifest@13.11.0",
       "licenses": [
         {
           "expression": "SEE LICENSE IN LICENSE.txt"
@@ -1378,7 +1378,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "5b6261d44b6a00ee9d8ca327b5316b840702a576cbe28ed4c320fa23a15fae8e0cde74b1156d2a149a4e99cc3914617ec7b7ca11b707f4e5bb79f3f53e5adaf9"
+          "content": "91a1bfb6d54da9620ad34e2bce8f519c79f2515526ad7ea8c730d5393e95a1abab620e02eae4a73fdc5805615fc934904643104e3825121afa4e6328a4c12ed7"
         }
       ],
       "properties": [
@@ -2260,38 +2260,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase",
-      "name": "boolbase",
-      "version": "1.0.0",
-      "purl": "pkg:npm/boolbase@1.0.0",
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "25939203b328f6c34607cf948d283374bb68916024cb5cdbced3375912c26d9ef4ff771300d99098e751ef2da0f89d1ed965f2c32d724b8ebcb58f88aeea84c3"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/boolbase"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/bowser-ultralight@1.0.6?path=node_modules%2Fbowser-ultralight",
       "name": "bowser-ultralight",
       "version": "1.0.6",
@@ -2373,70 +2341,6 @@
         {
           "name": "ft:integrity",
           "value": "absent-in-lockfile"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/cheerio@1.2.0?path=node_modules%2Fcheerio",
-      "name": "cheerio",
-      "version": "1.2.0",
-      "purl": "pkg:npm/cheerio@1.2.0",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "583af26dcfe0285a53610bad2882ba52f7dcbb18a32197cc7d76989bc34cb0f431498bdffb5ddf5d4278af3b4619b25c050fc6179e60beb67405cd1b8ff9aabe"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/cheerio"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/cheerio-select@2.1.0?path=node_modules%2Fcheerio-select",
-      "name": "cheerio-select",
-      "version": "2.1.0",
-      "purl": "pkg:npm/cheerio-select@2.1.0",
-      "licenses": [
-        {
-          "expression": "BSD-2-Clause"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f6ff641b42efceb95cba782d9c9b6918dc58f9fcc40902a12b8106257daf0727a388c5fce0c14d430e14c4f265ddb15b4ccc3e0dfb37ed7688902c1365f2e1e2"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/cheerio-select"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2530,70 +2434,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/css-select@5.2.2?path=node_modules%2Fcss-select",
-      "name": "css-select",
-      "version": "5.2.2",
-      "purl": "pkg:npm/css-select@5.2.2",
-      "licenses": [
-        {
-          "expression": "BSD-2-Clause"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4e2cd3cd475d1bfc582c0dcd5e87453347d26cd8b35e338a86a890430be196ca5a759a249f5283cb4359152d30b84b9b218015e7f735fe502bd1369a157117cf"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/css-select"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/css-what@8.1.0?path=node_modules%2Fcss-what",
-      "name": "css-what",
-      "version": "8.1.0",
-      "purl": "pkg:npm/css-what@8.1.0",
-      "licenses": [
-        {
-          "expression": "BSD-2-Clause"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "3fb54cab6eb937cf9081bf28e9d3e9c8682ae283daf242da2ca39a750bdae5393e2703c02d7461f5322a3775389a8c57248505acc15b82a83d0f9e05b96a4681"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/css-what"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/csstype@3.2.3?path=node_modules%2Fcsstype",
       "name": "csstype",
       "version": "3.2.3",
@@ -2672,10 +2512,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/dom-serializer@2.0.0?path=node_modules%2Fdom-serializer",
+      "bom-ref": "pkg:npm/dom-serializer@3.2.0?path=node_modules%2Fdom-serializer",
       "name": "dom-serializer",
-      "version": "2.0.0",
-      "purl": "pkg:npm/dom-serializer@2.0.0",
+      "version": "3.2.0",
+      "purl": "pkg:npm/dom-serializer@3.2.0",
       "licenses": [
         {
           "expression": "MIT"
@@ -2684,7 +2524,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "c08900af28aab7f9d5e4440aa90a68dd24e848e57d2740e76c9ab02bb5affd3adcf76cc801867816532ef893c55b50df185b7cd594c21a00c469b7df5de2f226"
+          "content": "a92c32db00480c011c12502b748be8d9321aadf589bb22abb663453d0e3797700378476f5f14dc9a314a6fe5f0fb5af2a250133102c2b1e7159f2a539c57872a"
         }
       ],
       "properties": [
@@ -2704,10 +2544,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
-      "name": "domelementtype",
-      "version": "2.3.0",
-      "purl": "pkg:npm/domelementtype@2.3.0",
+      "bom-ref": "pkg:npm/entities@9.0.0?path=node_modules%2Fdom-serializer%2Fnode_modules%2Fentities",
+      "name": "entities",
+      "version": "9.0.0",
+      "purl": "pkg:npm/entities@9.0.0",
       "licenses": [
         {
           "expression": "BSD-2-Clause"
@@ -2716,7 +2556,39 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "38b113063eb0d0eb1a801c1d5e73dd37472731f17da2937af5ca3eed9adb7cf1ab7693d5341523d36b298ba07537bc0284b4223e7e02487ff326f5f0e7a8261f"
+          "content": "a0914d0c98379133f0003d5c367dbe5a652ae30168a34f67a5cdd875fd43ec40f8b264625abb0a9da2f1ca4ad35a0c8611cbac73cecfe5dc650257a897d92992"
+        }
+      ],
+      "properties": [
+        {
+          "name": "ft:lockPath",
+          "value": "node_modules/dom-serializer/node_modules/entities"
+        },
+        {
+          "name": "ft:integrity",
+          "value": "present"
+        },
+        {
+          "name": "ft:license",
+          "value": "declared-in-lockfile"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fdomelementtype",
+      "name": "domelementtype",
+      "version": "3.0.0",
+      "purl": "pkg:npm/domelementtype@3.0.0",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ba609089dde329b0e6563c7c8c6696eee532926e031147b2576d613f134ca369d5f79e438544e1c2ac8e203b6b79ea4fdf5865f385fb1b953d65fb16bc80773e"
         }
       ],
       "properties": [
@@ -2736,10 +2608,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+      "bom-ref": "pkg:npm/domhandler@6.0.1?path=node_modules%2Fdomhandler",
       "name": "domhandler",
-      "version": "5.0.3",
-      "purl": "pkg:npm/domhandler@5.0.3",
+      "version": "6.0.1",
+      "purl": "pkg:npm/domhandler@6.0.1",
       "licenses": [
         {
           "expression": "BSD-2-Clause"
@@ -2748,7 +2620,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "720c25bffd621508859d4f7a5d78113a1f314de7adb272620ec4dced36022c577dfbf58d908a8f4f188cffca5277c548ae15c64dfd4dcb5ab586ab95a83241e7"
+          "content": "818cefb4cef666dc503b44f4e3c91de875926db18234e5307277d0d3572a209e17d8860a1451d9e662afad01137055f1b1139b66e94368a9b2fff47b4cfb6c06"
         }
       ],
       "properties": [
@@ -2768,10 +2640,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
+      "bom-ref": "pkg:npm/domutils@4.1.2?path=node_modules%2Fdomutils",
       "name": "domutils",
-      "version": "3.2.2",
-      "purl": "pkg:npm/domutils@3.2.2",
+      "version": "4.1.2",
+      "purl": "pkg:npm/domutils@4.1.2",
       "licenses": [
         {
           "expression": "BSD-2-Clause"
@@ -2780,45 +2652,13 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "ea464ac946a3943baa9472955f5c3b832b258fd30f217cc8162cffac6bb7e6e0b5c0c8be90c850c06865e25b7dba70bd55bf4836763d677fd9037f8584048b6b"
+          "content": "a1282b2a1f4a686cb102c2524e1424b268001310b51fea67b3a8e247adca62c8663883bde8be66b7bed1c1c8ec553f52c911ff0328cb395a8e44ae3d1d0f9702"
         }
       ],
       "properties": [
         {
           "name": "ft:lockPath",
           "value": "node_modules/domutils"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/encoding-sniffer@0.2.1?path=node_modules%2Fencoding-sniffer",
-      "name": "encoding-sniffer",
-      "version": "0.2.1",
-      "purl": "pkg:npm/encoding-sniffer@0.2.1",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "e60beadb44fabdfa5e915b6aad842c482159d70120e7ec16d3f41a64c5a416be81a83dcd7cab34acb0b1e2bad59525897996f934126054bb302bfc3631653e1b"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/encoding-sniffer"
         },
         {
           "name": "ft:integrity",
@@ -2980,10 +2820,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/glob@14.0.7?path=node_modules%2Fglob",
+      "bom-ref": "pkg:npm/glob@15.0.10?path=node_modules%2Fglob",
       "name": "glob",
-      "version": "14.0.7",
-      "purl": "pkg:npm/glob@14.0.7",
+      "version": "15.0.10",
+      "purl": "pkg:npm/glob@15.0.10",
       "licenses": [
         {
           "expression": "BlueOak-1.0.0"
@@ -2992,7 +2832,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "a1bf0fd156f212370b1b6c9c3589b3621663eb992470de5beedb799a81a14eadeb917b6e53c301fa2d062333ed2e7487545d8390ae0cfa7411a230efb0e19527"
+          "content": "865efcb2a9636eb73dc1e3cddb2998ee3fb9307cfd7247b8b6ce8df26cf7d7d22f8a2932e3a6c35e1b4fd66227420c5e8279c5f3b688373602bfe24aa4fc40d9"
         }
       ],
       "properties": [
@@ -3070,10 +2910,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/htmlparser2@10.1.0?path=node_modules%2Fhtmlparser2",
+      "bom-ref": "pkg:npm/htmlparser2@12.0.0?path=node_modules%2Fhtmlparser2",
       "name": "htmlparser2",
-      "version": "10.1.0",
-      "purl": "pkg:npm/htmlparser2@10.1.0",
+      "version": "12.0.0",
+      "purl": "pkg:npm/htmlparser2@12.0.0",
       "licenses": [
         {
           "expression": "MIT"
@@ -3082,7 +2922,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "55366433d196440b44a6f7a1ecc485e928e3ae935534d5497c5ba9ef14d8dd4a45b66ebb7e8cbd1c35579de2ed155b78a4ccf9919b6035cbc29e23456f586511"
+          "content": "4f3eeed62f79fe0db1da3cfcd7ec741415610616396914ef0f7b575dd15a963b8d7730cb27c506351ad3723d9c810bc0837896fe1efb173d799cb5b42f40ab67"
         }
       ],
       "properties": [
@@ -3102,10 +2942,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/entities@7.0.1?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities",
+      "bom-ref": "pkg:npm/entities@8.1.0?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities",
       "name": "entities",
-      "version": "7.0.1",
-      "purl": "pkg:npm/entities@7.0.1",
+      "version": "8.1.0",
+      "purl": "pkg:npm/entities@8.1.0",
       "licenses": [
         {
           "expression": "BSD-2-Clause"
@@ -3114,7 +2954,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "4d6ae02ce1544131fdf78614ca5d724f8bb26af6399cd0799ae7dff91b566aa3550802b8d3c6f96679db34050458b4c2a6e9bdc3a6ab4fbd22d57750e1478e3c"
+          "content": "9312fb9ac21f7d2ba1f5a68500c0fbaf1008b9344c00731e06d8075b6c94756c3bdf664d87831e86417681d8efb5d9a29246883fd6c50c324e3e5b2f9bb6afac"
         }
       ],
       "properties": [
@@ -3125,32 +2965,6 @@
         {
           "name": "ft:integrity",
           "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/iconv-lite@0.6.3?path=node_modules%2Ficonv-lite",
-      "name": "iconv-lite",
-      "version": "0.6.3",
-      "purl": "pkg:npm/iconv-lite@0.6.3",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/iconv-lite"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "absent-in-lockfile"
         },
         {
           "name": "ft:license",
@@ -3438,38 +3252,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/lru-cache@11.5.4?path=node_modules%2Flru-cache",
-      "name": "lru-cache",
-      "version": "11.5.4",
-      "purl": "pkg:npm/lru-cache@11.5.4",
-      "licenses": [
-        {
-          "expression": "BlueOak-1.0.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "07c9c90938bc26e49a0c1834b4176722657a8f93b60976aa29f763db86530856f28af37c299d99f912f76878f02407cbbad0fd70d9ce6c6e122205b880cb9f8b"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/lru-cache"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/markdown-it@14.3.3?path=node_modules%2Fmarkdown-it",
       "name": "markdown-it",
       "version": "14.3.3",
@@ -3662,38 +3444,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/minipass@7.1.3?path=node_modules%2Fminipass",
-      "name": "minipass",
-      "version": "7.1.3",
-      "purl": "pkg:npm/minipass@7.1.3",
-      "licenses": [
-        {
-          "expression": "BlueOak-1.0.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b44047a839c8a0cff5ad7304d738246bd83a43695ca029311cbb9cece0c9e41c5b3f977873667970682d5c092ee7ddb4d02c7b762b874ce61f4810fc9fa9a6f0"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/minipass"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/ms@2.1.3?path=node_modules%2Fms",
       "name": "ms",
       "version": "2.1.3",
@@ -3711,38 +3461,6 @@
         {
           "name": "ft:integrity",
           "value": "absent-in-lockfile"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/nth-check@2.1.1?path=node_modules%2Fnth-check",
-      "name": "nth-check",
-      "version": "2.1.1",
-      "purl": "pkg:npm/nth-check@2.1.1",
-      "licenses": [
-        {
-          "expression": "BSD-2-Clause"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "96a8eb8e668ea009d67cc9813cbf97367ca7661dbeb30c625f7594134b38c841c8ea6f80c2b2b65193a2988465dd7ff841cb55a92f008998c5ab2386acc5dbff"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/nth-check"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3804,202 +3522,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5",
-      "name": "parse5",
-      "version": "8.1.1",
-      "purl": "pkg:npm/parse5@8.1.1",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "11c47fe960dc53b6f6377bd04b12802c293d9571ad50c4315e2a34d3c38430113491abeeffb24b7c111e14fce2e379cca950d26c49f74022be04c09cf733bfff"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/parse5"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
-      "name": "parse5-htmlparser2-tree-adapter",
-      "version": "8.0.2",
-      "purl": "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "c88ef5c9414b6a3182d1f7e31942ae880411d25a86e2b1a1235854c1d50e023d52743511e347b4d2d949543f6484b3329ee851ebc2cf188536690b3bb13214e4"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/parse5-htmlparser2-tree-adapter"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomelementtype",
-      "name": "domelementtype",
-      "version": "3.0.0",
-      "purl": "pkg:npm/domelementtype@3.0.0",
-      "licenses": [
-        {
-          "expression": "BSD-2-Clause"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "ba609089dde329b0e6563c7c8c6696eee532926e031147b2576d613f134ca369d5f79e438544e1c2ac8e203b6b79ea4fdf5865f385fb1b953d65fb16bc80773e"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/parse5-htmlparser2-tree-adapter/node_modules/domelementtype"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/domhandler@6.0.1?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomhandler",
-      "name": "domhandler",
-      "version": "6.0.1",
-      "purl": "pkg:npm/domhandler@6.0.1",
-      "licenses": [
-        {
-          "expression": "BSD-2-Clause"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "818cefb4cef666dc503b44f4e3c91de875926db18234e5307277d0d3572a209e17d8860a1451d9e662afad01137055f1b1139b66e94368a9b2fff47b4cfb6c06"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/parse5-htmlparser2-tree-adapter/node_modules/domhandler"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/parse5-parser-stream@8.1.1?path=node_modules%2Fparse5-parser-stream",
-      "name": "parse5-parser-stream",
-      "version": "8.1.1",
-      "purl": "pkg:npm/parse5-parser-stream@8.1.1",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "84c7156db50971098ff2b511594758ad3d5f951881881563abf4581a0b89a435202174aa7582a51340b1b6199d316a1294102e2f96d405aef7834a6db52cbb1f"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/parse5-parser-stream"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/entities@9.0.0?path=node_modules%2Fparse5%2Fnode_modules%2Fentities",
-      "name": "entities",
-      "version": "9.0.0",
-      "purl": "pkg:npm/entities@9.0.0",
-      "licenses": [
-        {
-          "expression": "BSD-2-Clause"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a0914d0c98379133f0003d5c367dbe5a652ae30168a34f67a5cdd875fd43ec40f8b264625abb0a9da2f1ca4ad35a0c8611cbac73cecfe5dc650257a897d92992"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/parse5/node_modules/entities"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/path-scurry@3.0.3?path=node_modules%2Fpath-scurry",
+      "bom-ref": "pkg:npm/path-scurry@4.1.5?path=node_modules%2Fpath-scurry",
       "name": "path-scurry",
-      "version": "3.0.3",
-      "purl": "pkg:npm/path-scurry@3.0.3",
+      "version": "4.1.5",
+      "purl": "pkg:npm/path-scurry@4.1.5",
       "licenses": [
         {
           "expression": "BlueOak-1.0.0"
@@ -4008,7 +3534,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "21eddcdc5fbb5893940abd2bf15f2e12e9d8e528f83c6143a0166f170ec998726cffe1f91992be1ac20cf2d1cc719cbb736ed98fe53534e715cea942eed049a6"
+          "content": "c953769fbe13c7e0e274078a0c8deee2a8e9ccd7656c2290398643f695c9d400f61624ff343dede8c82f87e6cca1bff098932f6375b67711c7037f44626c7434"
         }
       ],
       "properties": [
@@ -4627,32 +4153,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/safer-buffer@2.1.2?path=node_modules%2Fsafer-buffer",
-      "name": "safer-buffer",
-      "version": "2.1.2",
-      "purl": "pkg:npm/safer-buffer@2.1.2",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/safer-buffer"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "absent-in-lockfile"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/scheduler@0.23.2?path=node_modules%2Fscheduler",
       "name": "scheduler",
       "version": "0.23.2",
@@ -4795,38 +4295,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/undici@7.30.2?path=node_modules%2Fundici",
-      "name": "undici",
-      "version": "7.30.2",
-      "purl": "pkg:npm/undici@7.30.2",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "98bc8f4271f053168cfeb89d7a82bff8a2fc0da0092d197868109f997e38e1a0922e721aa26a8f2ed3517b68dd09872c939c19cd7ac32100bc65e60d44063220"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/undici"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/unicode-properties@1.4.1?path=node_modules%2Funicode-properties",
       "name": "unicode-properties",
       "version": "1.4.1",
@@ -4930,70 +4398,6 @@
         {
           "name": "ft:lockPath",
           "value": "node_modules/w3c-keyname"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/whatwg-encoding@3.1.1?path=node_modules%2Fwhatwg-encoding",
-      "name": "whatwg-encoding",
-      "version": "3.1.1",
-      "purl": "pkg:npm/whatwg-encoding@3.1.1",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "eaa37884974cc1f601b44dd80534c78687ae52b0c13d999b41ac5602a4802d5fcc7849d1e73d7177c50ab9dd910241683e4981fa1962d536529f28bce31cf5bd"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/whatwg-encoding"
-        },
-        {
-          "name": "ft:integrity",
-          "value": "present"
-        },
-        {
-          "name": "ft:license",
-          "value": "declared-in-lockfile"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/whatwg-mimetype@4.0.0?path=node_modules%2Fwhatwg-mimetype",
-      "name": "whatwg-mimetype",
-      "version": "4.0.0",
-      "purl": "pkg:npm/whatwg-mimetype@4.0.0",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "41a2b187478d222da613da76bc47737da80e28709c8f5a49e7a1041c640e571a7cafdfe2b332d4515eeff3dc7d3b5a7f4fe3654cce56ee35baf9ccf816ad5856"
-        }
-      ],
-      "properties": [
-        {
-          "name": "ft:lockPath",
-          "value": "node_modules/whatwg-mimetype"
         },
         {
           "name": "ft:integrity",
@@ -5354,12 +4758,12 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40forge/api@8.5.1?path=node_modules%2F%40forge%2Fapi",
+      "ref": "pkg:npm/%40forge/api@8.6.1?path=node_modules%2F%40forge%2Fapi",
       "dependsOn": [
         "pkg:npm/%40forge/auth@1.0.0?path=node_modules%2F%40forge%2Fauth",
-        "pkg:npm/%40forge/egress@3.0.1?path=node_modules%2F%40forge%2Fegress",
+        "pkg:npm/%40forge/egress@3.0.2?path=node_modules%2F%40forge%2Fegress",
         "pkg:npm/%40forge/i18n@1.0.2?path=node_modules%2F%40forge%2Fi18n",
-        "pkg:npm/%40forge/manifest@13.9.1?path=node_modules%2F%40forge%2Fmanifest",
+        "pkg:npm/%40forge/manifest@13.11.0?path=node_modules%2F%40forge%2Fmanifest",
         "pkg:npm/%40forge/util@4.1.0?path=node_modules%2F%40forge%2Futil",
         "pkg:npm/headers-utils@3.0.2?path=node_modules%2Fheaders-utils",
         "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
@@ -5373,13 +4777,13 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40forge/bridge@7.4.0?path=node_modules%2F%40forge%2Fbridge",
+      "ref": "pkg:npm/%40forge/bridge@7.5.1?path=node_modules%2F%40forge%2Fbridge",
       "dependsOn": [
         "pkg:npm/%40atlaskit/adf-schema@56.7.3?path=node_modules%2F%40atlaskit%2Fadf-schema",
         "pkg:npm/%40atlaskit/tokens@1.61.0?path=node_modules%2F%40atlaskit%2Ftokens",
-        "pkg:npm/%40forge/egress@3.0.1?path=node_modules%2F%40forge%2Fegress",
+        "pkg:npm/%40forge/egress@3.0.2?path=node_modules%2F%40forge%2Fegress",
         "pkg:npm/%40forge/i18n@1.0.2?path=node_modules%2F%40forge%2Fi18n",
-        "pkg:npm/%40forge/manifest@13.9.1?path=node_modules%2F%40forge%2Fmanifest",
+        "pkg:npm/%40forge/manifest@13.11.0?path=node_modules%2F%40forge%2Fmanifest",
         "pkg:npm/%40forge/resolver@2.0.2?path=node_modules%2F%40forge%2Fresolver",
         "pkg:npm/%40types/history@4.7.11?path=node_modules%2F%40types%2Fhistory",
         "pkg:npm/%40types/iframe-resizer@3.5.13?path=node_modules%2F%40types%2Fiframe-resizer",
@@ -5388,15 +4792,15 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40forge/egress@3.0.1?path=node_modules%2F%40forge%2Fegress",
+      "ref": "pkg:npm/%40forge/egress@3.0.2?path=node_modules%2F%40forge%2Fegress",
       "dependsOn": [
         "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
       ]
     },
     {
-      "ref": "pkg:npm/%40forge/events@3.0.11?path=node_modules%2F%40forge%2Fevents",
+      "ref": "pkg:npm/%40forge/events@3.0.13?path=node_modules%2F%40forge%2Fevents",
       "dependsOn": [
-        "pkg:npm/%40forge/api@8.5.1?path=node_modules%2F%40forge%2Fapi",
+        "pkg:npm/%40forge/api@8.6.1?path=node_modules%2F%40forge%2Fapi",
         "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
       ]
     },
@@ -5410,19 +4814,19 @@
     {
       "ref": "pkg:npm/%40forge/kvs@2.1.3?path=node_modules%2F%40forge%2Fkvs",
       "dependsOn": [
-        "pkg:npm/%40forge/api@8.5.1?path=node_modules%2F%40forge%2Fapi",
+        "pkg:npm/%40forge/api@8.6.1?path=node_modules%2F%40forge%2Fapi",
         "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript"
       ]
     },
     {
-      "ref": "pkg:npm/%40forge/manifest@13.9.1?path=node_modules%2F%40forge%2Fmanifest",
+      "ref": "pkg:npm/%40forge/manifest@13.11.0?path=node_modules%2F%40forge%2Fmanifest",
       "dependsOn": [
         "pkg:npm/%40forge/i18n@1.0.2?path=node_modules%2F%40forge%2Fi18n",
         "pkg:npm/%40sentry/node@7.106.0?path=node_modules%2F%40sentry%2Fnode",
         "pkg:npm/ajv@8.18.0?path=node_modules%2Fajv",
         "pkg:npm/ajv-formats@2.1.1?path=node_modules%2Fajv-formats",
-        "pkg:npm/cheerio@1.2.0?path=node_modules%2Fcheerio",
-        "pkg:npm/glob@14.0.7?path=node_modules%2Fglob",
+        "pkg:npm/glob@15.0.10?path=node_modules%2Fglob",
+        "pkg:npm/htmlparser2@12.0.0?path=node_modules%2Fhtmlparser2",
         "pkg:npm/lodash@4.18.1?path=node_modules%2Flodash",
         "pkg:npm/mime-types@2.1.35?path=node_modules%2Fmime-types",
         "pkg:npm/typescript@5.9.3?path=node_modules%2Ftypescript",
@@ -5591,10 +4995,6 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/bowser-ultralight@1.0.6?path=node_modules%2Fbowser-ultralight",
       "dependsOn": []
     },
@@ -5611,33 +5011,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/cheerio-select@2.1.0?path=node_modules%2Fcheerio-select",
-      "dependsOn": [
-        "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase",
-        "pkg:npm/css-select@5.2.2?path=node_modules%2Fcss-select",
-        "pkg:npm/css-what@8.1.0?path=node_modules%2Fcss-what",
-        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
-        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
-        "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils"
-      ]
-    },
-    {
-      "ref": "pkg:npm/cheerio@1.2.0?path=node_modules%2Fcheerio",
-      "dependsOn": [
-        "pkg:npm/cheerio-select@2.1.0?path=node_modules%2Fcheerio-select",
-        "pkg:npm/dom-serializer@2.0.0?path=node_modules%2Fdom-serializer",
-        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
-        "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
-        "pkg:npm/encoding-sniffer@0.2.1?path=node_modules%2Fencoding-sniffer",
-        "pkg:npm/htmlparser2@10.1.0?path=node_modules%2Fhtmlparser2",
-        "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5",
-        "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
-        "pkg:npm/parse5-parser-stream@8.1.1?path=node_modules%2Fparse5-parser-stream",
-        "pkg:npm/undici@7.30.2?path=node_modules%2Fundici",
-        "pkg:npm/whatwg-mimetype@4.0.0?path=node_modules%2Fwhatwg-mimetype"
-      ]
-    },
-    {
       "ref": "pkg:npm/clone@2.1.2?path=node_modules%2Fclone",
       "dependsOn": []
     },
@@ -5647,20 +5020,6 @@
     },
     {
       "ref": "pkg:npm/css-color-names@0.0.4?path=node_modules%2Fcss-color-names",
-      "dependsOn": []
-    },
-    {
-      "ref": "pkg:npm/css-select@5.2.2?path=node_modules%2Fcss-select",
-      "dependsOn": [
-        "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase",
-        "pkg:npm/css-what@8.1.0?path=node_modules%2Fcss-what",
-        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
-        "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
-        "pkg:npm/nth-check@2.1.1?path=node_modules%2Fnth-check"
-      ]
-    },
-    {
-      "ref": "pkg:npm/css-what@8.1.0?path=node_modules%2Fcss-what",
       "dependsOn": []
     },
     {
@@ -5678,46 +5037,29 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/dom-serializer@2.0.0?path=node_modules%2Fdom-serializer",
+      "ref": "pkg:npm/dom-serializer@3.2.0?path=node_modules%2Fdom-serializer",
       "dependsOn": [
-        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
-        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
-        "pkg:npm/entities@4.5.0?path=node_modules%2Fentities"
+        "pkg:npm/entities@9.0.0?path=node_modules%2Fdom-serializer%2Fnode_modules%2Fentities",
+        "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fdomelementtype",
+        "pkg:npm/domhandler@6.0.1?path=node_modules%2Fdomhandler"
       ]
     },
     {
-      "ref": "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
+      "ref": "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fdomelementtype",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomelementtype",
-      "dependsOn": []
-    },
-    {
-      "ref": "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
+      "ref": "pkg:npm/domhandler@6.0.1?path=node_modules%2Fdomhandler",
       "dependsOn": [
-        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype"
+        "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fdomelementtype"
       ]
     },
     {
-      "ref": "pkg:npm/domhandler@6.0.1?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomhandler",
+      "ref": "pkg:npm/domutils@4.1.2?path=node_modules%2Fdomutils",
       "dependsOn": [
-        "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomelementtype"
-      ]
-    },
-    {
-      "ref": "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
-      "dependsOn": [
-        "pkg:npm/dom-serializer@2.0.0?path=node_modules%2Fdom-serializer",
-        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
-        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler"
-      ]
-    },
-    {
-      "ref": "pkg:npm/encoding-sniffer@0.2.1?path=node_modules%2Fencoding-sniffer",
-      "dependsOn": [
-        "pkg:npm/iconv-lite@0.6.3?path=node_modules%2Ficonv-lite",
-        "pkg:npm/whatwg-encoding@3.1.1?path=node_modules%2Fwhatwg-encoding"
+        "pkg:npm/dom-serializer@3.2.0?path=node_modules%2Fdom-serializer",
+        "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fdomelementtype",
+        "pkg:npm/domhandler@6.0.1?path=node_modules%2Fdomhandler"
       ]
     },
     {
@@ -5725,11 +5067,11 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/entities@7.0.1?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities",
+      "ref": "pkg:npm/entities@8.1.0?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/entities@9.0.0?path=node_modules%2Fparse5%2Fnode_modules%2Fentities",
+      "ref": "pkg:npm/entities@9.0.0?path=node_modules%2Fdom-serializer%2Fnode_modules%2Fentities",
       "dependsOn": []
     },
     {
@@ -5759,11 +5101,10 @@
       ]
     },
     {
-      "ref": "pkg:npm/glob@14.0.7?path=node_modules%2Fglob",
+      "ref": "pkg:npm/glob@15.0.10?path=node_modules%2Fglob",
       "dependsOn": [
         "pkg:npm/minimatch@11.0.10?path=node_modules%2Fminimatch",
-        "pkg:npm/minipass@7.1.3?path=node_modules%2Fminipass",
-        "pkg:npm/path-scurry@3.0.3?path=node_modules%2Fpath-scurry"
+        "pkg:npm/path-scurry@4.1.5?path=node_modules%2Fpath-scurry"
       ]
     },
     {
@@ -5775,18 +5116,12 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/htmlparser2@10.1.0?path=node_modules%2Fhtmlparser2",
+      "ref": "pkg:npm/htmlparser2@12.0.0?path=node_modules%2Fhtmlparser2",
       "dependsOn": [
-        "pkg:npm/domelementtype@2.3.0?path=node_modules%2Fdomelementtype",
-        "pkg:npm/domhandler@5.0.3?path=node_modules%2Fdomhandler",
-        "pkg:npm/domutils@3.2.2?path=node_modules%2Fdomutils",
-        "pkg:npm/entities@7.0.1?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities"
-      ]
-    },
-    {
-      "ref": "pkg:npm/iconv-lite@0.6.3?path=node_modules%2Ficonv-lite",
-      "dependsOn": [
-        "pkg:npm/safer-buffer@2.1.2?path=node_modules%2Fsafer-buffer"
+        "pkg:npm/domelementtype@3.0.0?path=node_modules%2Fdomelementtype",
+        "pkg:npm/domhandler@6.0.1?path=node_modules%2Fdomhandler",
+        "pkg:npm/domutils@4.1.2?path=node_modules%2Fdomutils",
+        "pkg:npm/entities@8.1.0?path=node_modules%2Fhtmlparser2%2Fnode_modules%2Fentities"
       ]
     },
     {
@@ -5833,10 +5168,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/lru-cache@11.5.4?path=node_modules%2Flru-cache",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/markdown-it@14.3.3?path=node_modules%2Fmarkdown-it",
       "dependsOn": [
         "pkg:npm/argparse@2.0.1?path=node_modules%2Fargparse",
@@ -5873,18 +5204,8 @@
       ]
     },
     {
-      "ref": "pkg:npm/minipass@7.1.3?path=node_modules%2Fminipass",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/ms@2.1.3?path=node_modules%2Fms",
       "dependsOn": []
-    },
-    {
-      "ref": "pkg:npm/nth-check@2.1.1?path=node_modules%2Fnth-check",
-      "dependsOn": [
-        "pkg:npm/boolbase@1.0.0?path=node_modules%2Fboolbase"
-      ]
     },
     {
       "ref": "pkg:npm/orderedmap@2.1.1?path=node_modules%2Forderedmap",
@@ -5895,30 +5216,8 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/parse5-htmlparser2-tree-adapter@8.0.2?path=node_modules%2Fparse5-htmlparser2-tree-adapter",
-      "dependsOn": [
-        "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5",
-        "pkg:npm/domhandler@6.0.1?path=node_modules%2Fparse5-htmlparser2-tree-adapter%2Fnode_modules%2Fdomhandler"
-      ]
-    },
-    {
-      "ref": "pkg:npm/parse5-parser-stream@8.1.1?path=node_modules%2Fparse5-parser-stream",
-      "dependsOn": [
-        "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5"
-      ]
-    },
-    {
-      "ref": "pkg:npm/parse5@8.1.1?path=node_modules%2Fparse5",
-      "dependsOn": [
-        "pkg:npm/entities@9.0.0?path=node_modules%2Fparse5%2Fnode_modules%2Fentities"
-      ]
-    },
-    {
-      "ref": "pkg:npm/path-scurry@3.0.3?path=node_modules%2Fpath-scurry",
-      "dependsOn": [
-        "pkg:npm/lru-cache@11.5.4?path=node_modules%2Flru-cache",
-        "pkg:npm/minipass@7.1.3?path=node_modules%2Fminipass"
-      ]
+      "ref": "pkg:npm/path-scurry@4.1.5?path=node_modules%2Fpath-scurry",
+      "dependsOn": []
     },
     {
       "ref": "pkg:npm/pdfkit@0.17.2?path=node_modules%2Fpdfkit",
@@ -6050,10 +5349,6 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/safer-buffer@2.1.2?path=node_modules%2Fsafer-buffer",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/scheduler@0.23.2?path=node_modules%2Fscheduler",
       "dependsOn": [
         "pkg:npm/loose-envify@1.4.0?path=node_modules%2Floose-envify"
@@ -6076,10 +5371,6 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/undici@7.30.2?path=node_modules%2Fundici",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/unicode-properties@1.4.1?path=node_modules%2Funicode-properties",
       "dependsOn": [
         "pkg:npm/base64-js@1.5.1?path=node_modules%2Fbase64-js",
@@ -6099,16 +5390,6 @@
     },
     {
       "ref": "pkg:npm/w3c-keyname@2.2.8?path=node_modules%2Fw3c-keyname",
-      "dependsOn": []
-    },
-    {
-      "ref": "pkg:npm/whatwg-encoding@3.1.1?path=node_modules%2Fwhatwg-encoding",
-      "dependsOn": [
-        "pkg:npm/iconv-lite@0.6.3?path=node_modules%2Ficonv-lite"
-      ]
-    },
-    {
-      "ref": "pkg:npm/whatwg-mimetype@4.0.0?path=node_modules%2Fwhatwg-mimetype",
       "dependsOn": []
     },
     {
