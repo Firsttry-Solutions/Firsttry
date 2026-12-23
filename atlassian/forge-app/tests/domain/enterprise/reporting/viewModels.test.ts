@@ -170,6 +170,15 @@ describe('campaigns, review progress, exceptions, remediation, collection, audit
     expect(label('rem_4')).toMatch(/not visible to the app \(not resolved\)/i);
     expect(label('rem_5')).toMatch(/still present/i);
     expect(t.metrics.find(m => m.id === 'checked_resolved')!.value).toBe('1'); expect(t.metrics.find(m => m.id === 'not_verifiable')!.value).toBe('1');
+    // S1b: a recorded VERIFIED result is qualified at read time where its original verification basis cannot be established (never rewritten, never shown as independent assurance)
+    const hist = remediationRows(); hist[1] = { ...hist[1], verification: { state: 'RESOLVED_VERIFIED', evidence: evRef({ n: 8, at: day(-1) }) } };   // single-value (legacy) evidence
+    const histT = tile(buildDashboardViewModel(dashboard({ remediation: { status: 'OK', data: remediation(hist) } })), 'REMEDIATION');
+    expect(histT.table!.rows.find(r => r.id === 'rem_2')!.statusLabel as string).toMatch(/original verification basis could not be established/i);
+    expect(histT.metrics.find(m => m.id === 'checked_resolved')!.value).toBe('0');
+    const adm = remediationRows(); adm[1] = { ...adm[1], verification: { state: 'RESOLVED_VERIFIED', evidence: evRef({ n: 9, at: day(-1), hashKind: 'CONTENT_HASH' }) } };   // administrator-run, part not attested
+    const admT = tile(buildDashboardViewModel(dashboard({ remediation: { status: 'OK', data: remediation(adm) } })), 'REMEDIATION');
+    expect(admT.table!.rows.find(r => r.id === 'rem_2')!.statusLabel as string).toMatch(/not independent assurance/i);
+    expect(admT.metrics.find(m => m.id === 'checked_resolved')!.value).toBe('0');
     const stale = remediationRows(); stale[1] = { ...stale[1], verification: { state: 'RESOLVED_VERIFIED', evidence: evRef({ n: 7, at: day(-90) }) } };
     expect((tile(buildDashboardViewModel(dashboard({ remediation: { status: 'OK', data: remediation(stale) } })), 'REMEDIATION').table!.rows.find(r => r.id === 'rem_2')!.statusLabel as string)).toMatch(/cannot be verified.*too old/i);
   });

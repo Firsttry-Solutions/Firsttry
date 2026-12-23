@@ -42,7 +42,8 @@ export interface CampaignSignoffPort { getCampaignSignoff(campaignId: string, ap
 export type EvidenceObservation =
   | { availability: 'MISSING' }
   | { availability: 'INACCESSIBLE' }
-  | { availability: 'AVAILABLE'; evidenceRef: unknown; lifecycleState: string; findingId: string; projectId: string };
+  /** `authorityBasis`: whether the datasets this assertion depends on were collected under an established authority (server-derived by the port; absent or anything but `{established:true,gaps:[]}` = NOT established, so a resolution can never be VERIFIED). */
+  | { availability: 'AVAILABLE'; evidenceRef: unknown; lifecycleState: string; findingId: string; projectId: string; authorityBasis?: { readonly established: boolean; readonly gaps: readonly string[] } };
 export interface OutcomeEvidencePort {
   /** Observation of the item's finding in the candidate snapshot, classified against the item's baseline snapshot. Failures other than MISSING/INACCESSIBLE propagate. */
   observe(input: { reviewItemId: string; findingId: string; projectId: string; baselineSnapshotId: string; candidateSnapshotId: string }): Promise<EvidenceObservation>;

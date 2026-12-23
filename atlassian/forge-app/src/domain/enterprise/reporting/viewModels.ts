@@ -303,6 +303,10 @@ function remediationLabel(r: RemediationRowDto, asOf: number, maxAgeMs: number):
     if (!suff.sufficient) return { label: 'Cannot be verified: evidence coverage is not sufficient', kind: 'unknown', bucket: 'not_verifiable' };
     const at = parseUtcIso(v.evidence.collectedAtUtc);
     if (at === null || at > asOf || asOf - at > maxAgeMs) return { label: 'Cannot be verified: evidence is too old or its time is not established', kind: 'unknown', bucket: 'not_verifiable' };
+    // S1b: a VERIFIED record is never rewritten; where its original verification basis cannot be established the assurance is qualified here, at read time.
+    const auth = authorityOfRef(v.evidence);
+    if (auth === 'LEGACY_UNKNOWN') return { label: 'Recorded as resolved; the original verification basis could not be established (collection authority unknown), so this is not independent assurance', kind: 'unknown', bucket: 'not_verifiable' };
+    if (auth === 'INVOKING_USER_UNVERIFIED') return { label: `Resolved (checked against snapshot ${v.evidence.snapshotId}; coverage limits apply; part of the collection is not attested, so this is not independent assurance)`, kind: 'unknown', bucket: 'other' };
     return { label: `Resolved (checked against snapshot ${v.evidence.snapshotId}; coverage limits apply)`, kind: 'ok', bucket: 'resolved' };
   }
   if (v.state === 'RISK_REMAINS') return { label: 'Risk still present', kind: 'attention', bucket: 'present' };

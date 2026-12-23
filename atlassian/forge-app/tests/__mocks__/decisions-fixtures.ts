@@ -103,5 +103,5 @@ export function harness(over: { config?: Partial<DecisionConfig>; item?: Partial
 }
 
 /** Observation of a fresh, sufficient candidate snapshot in which the finding is gone. */
-export const resolvedObs = (over: Partial<Extract<EvidenceObservation, { availability: 'AVAILABLE' }>> = {}): EvidenceObservation => ({ availability: 'AVAILABLE', evidenceRef: FRESH(), lifecycleState: 'RESOLVED_VERIFIED', findingId: 'ANYONE_BROWSE', projectId: '10001', ...over });
+export const resolvedObs = (over: Partial<Extract<EvidenceObservation, { availability: 'AVAILABLE' }>> = {}): EvidenceObservation => ({ availability: 'AVAILABLE', evidenceRef: FRESH(), lifecycleState: 'RESOLVED_VERIFIED', findingId: 'ANYONE_BROWSE', projectId: '10001', /* S1b: the trusted evidence a real port derives (datasets collected under an established authority); tests of the refusal pass authorityBasis explicitly */ authorityBasis: { established: true, gaps: [] }, ...over });
 export { completeCoverage, mkRef };

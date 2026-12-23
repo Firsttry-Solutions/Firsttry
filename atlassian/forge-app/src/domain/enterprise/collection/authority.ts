@@ -182,3 +182,17 @@ export function authorityOfRunManifests(manifests: ReadonlyArray<{ readonly coll
   }
   return worst === 'INVOKING_USER_UNVERIFIED' ? worst : (sawKnown ?? 'APP_SCHEDULED');
 }
+
+/** Authority basis of the datasets ONE assertion depends on (not of the whole run): established only when every required dataset is present and its derived authority is known. */
+export interface AuthorityBasis { readonly established: boolean; readonly gaps: readonly string[] }
+export function authorityBasisOfRun(manifests: ReadonlyArray<{ readonly collectionContext?: unknown; readonly dataset?: { readonly datasetKind?: unknown } }>, required: readonly string[]): AuthorityBasis {
+  const ok = new Set<string>();
+  if (Array.isArray(manifests)) for (const m of manifests) {
+    const kind = m?.dataset?.datasetKind;
+    if (typeof kind !== 'string') continue;
+    const a = deriveAuthority({ contextKind: m?.collectionContext, identity: identityOfSealedDataset(m?.collectionContext, kind), adminGateVerified: false });
+    if (isKnownAuthority(a)) ok.add(kind);
+  }
+  const gaps = [...new Set(required)].filter((k) => !ok.has(k)).sort();
+  return { established: gaps.length === 0, gaps };
+}
