@@ -3,6 +3,9 @@
  * free read), the pump / list / decision service consuming the installation's active version, independence (self-review refused, UNDETERMINABLE when identity is erased), historical vs current compliance, the briefing
  * and the gadget payload. Harness proof only (FakeKvs, fake clock, simulated Jira): NOT hosted.
  */
+// S1b test-integrity: ISOLATED DOWNSTREAM-FLOW test. It needs ESTABLISHED evidence authority to exercise the remediation flow after verification; the real production authority
+// path (NOT_VERIFIABLE without an established basis) is exercised by tests/runtime/s1bStep4VerificationAuthority.test.ts and acceptance/s1bStep4ShardedPending.test.ts.
+(globalThis as { __FT_SIMULATE_ESTABLISHED_AUTHORITY__?: boolean }).__FT_SIMULATE_ESTABLISHED_AUTHORITY__ = true;
 import { describe, it, expect } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';

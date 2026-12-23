@@ -1,4 +1,6 @@
 /** R66 D: exception expiry, verified outcomes over real snapshots, regression reopen, sign-off, kill/resume, deletion enumeration. */
+// S1b test-integrity: ISOLATED DOWNSTREAM-FLOW test (see tests/ci/authoritySimulationIsExplicit.test.ts): established evidence authority is simulated explicitly for the lifecycle flow.
+(globalThis as { __FT_SIMULATE_ESTABLISHED_AUTHORITY__?: boolean }).__FT_SIMULATE_ESTABLISHED_AUTHORITY__ = true;
 import { describe, it, expect } from 'vitest';
 import { createWorld, kvsModuleOf } from '../support/scale/index.mts';
 import { newDecisionsWorld, actorOf, DAY, baseKey, candKey, snapshot, BOTH, INV, T0, type DW } from '../support/runtime/decisionsWorld.mts';

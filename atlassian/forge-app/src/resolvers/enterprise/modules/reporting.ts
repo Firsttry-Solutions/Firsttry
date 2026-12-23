@@ -51,6 +51,30 @@ import { ADMIN_SCOPE_DECLARATION } from '../../../infra/enterprise/packCoverageW
 import { createExportSource, type EvidenceDocumentPort, type PackCoverageDeps } from '../../../infra/enterprise/exportSource';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
 
+/**
+ * S1b (delegated readers): a delegated role (reviewer, auditor role slot, ...) reads campaign, decision, exception, remediation and audit views through the central capability check, but a
+ * delegate is not a verified administrator, so the citation of the underlying snapshot (its id and content hash, whose authority a key-only citation cannot establish) is not disclosed to it.
+ * Counts and table rows (workflow records) are unchanged; every evidence array is emptied and marked. A verified administrator receives the citations as before.
+ */
+export const EVIDENCE_NOT_DISCLOSED_TO_ROLE = 'EVIDENCE_REFERENCE_NOT_DISCLOSED_TO_THIS_ROLE';
+export function withholdCitationsFromDelegates<T>(data: T, call: { authz?: { adminCheck?: unknown } | undefined; auth?: unknown; auditor?: unknown }): T {
+  if (readerKindOfCall({ authz: call.authz, auth: call.auth as never, auditor: call.auditor }) === 'VERIFIED_ADMIN') return data;
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      const o: Record<string, unknown> = {};
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        if (k === 'evidence' && Array.isArray(x)) { o.evidence = []; if (x.length > 0 && (o.evidenceUnavailable === undefined || o.evidenceUnavailable === null)) o.evidenceUnavailable = EVIDENCE_NOT_DISCLOSED_TO_ROLE; }
+        else if (k === 'evidenceUnavailable' && o.evidenceUnavailable !== undefined) continue;
+        else o[k] = walk(x);
+      }
+      return o;
+    }
+    return v;
+  };
+  return walk(data) as T;
+}
+
 export const REPORTING_KEYS: readonly string[] = Object.freeze(Object.values(GOVERNANCE_RESOLVERS));
 
 export interface ReportingModulePorts extends ReportingPorts {
@@ -142,7 +166,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     const ports = provider(call.deps);
     const [campaigns, audit] = await Promise.all([decide(call.deps, 'VIEW_CAMPAIGNS', request, true), decide(call.deps, 'VIEW_AUDIT_HISTORY', request, true)]);
     const built = await buildGovernanceDashboard(ports, { campaigns, audit }, gate, call.deps.clock.nowMs());
-    return { ok: true, status: 'OK', data: built.data, generatedAtUtc: iso(call.deps) };
+    return { ok: true, status: 'OK', data: withholdCitationsFromDelegates(built.data, call), generatedAtUtc: iso(call.deps) };
   };
 
   const list = (kind: ListKind): EnterpriseHandler => async (request, call) => {
@@ -150,7 +174,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     // Exceptions are licensed data: the free risk list reads them only when the caller is also allowed VIEW_CAMPAIGNS (otherwise statuses are computed without them, never with a guess).
     const effective: ReportingPorts = kind === 'risks' && !(await decide(call.deps, 'VIEW_CAMPAIGNS', request, true)).allow ? { ...ports, decisions: UNAVAILABLE_DECISIONS } : ports;
     const r = await listPage(effective, kind, payloadOf(request), call.deps.clock.nowMs());
-    if (r.ok === true) return { ok: true, status: 'OK', data: { tiles: r.tiles, rowCount: r.rowCount, nextCursor: r.nextCursor, total: r.total }, generatedAtUtc: iso(call.deps) };
+    if (r.ok === true) return { ok: true, status: 'OK', data: { tiles: withholdCitationsFromDelegates(r.tiles, call), rowCount: r.rowCount, nextCursor: r.nextCursor, total: r.total }, generatedAtUtc: iso(call.deps) };
     if (r.code === 'NOT_AVAILABLE') return { ok: false, status: 'NOT_AVAILABLE', reason: r.text ?? 'NOT AVAILABLE', debugCode: 'NOT_AVAILABLE', retryable: false };
     if (r.code === 'SCAN_LIMIT_EXCEEDED') return { ok: false, status: 'ERROR', reason: 'Service temporarily unavailable. Please try again.', debugCode: r.code, retryable: false };
     return invalid(r.code);

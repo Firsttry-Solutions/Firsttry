@@ -11,7 +11,6 @@ import { authorityBasisOfLoaded } from '../../src/infra/enterprise/evidenceAutho
 import { DEPENDENT_DATASETS } from '../../src/domain/enterprise/evidenceRef';
 import { resolvedObs, FRESH } from '../__mocks__/decisions-fixtures';
 
-beforeAll(() => { (globalThis as { __FT_REAL_AUTHORITY_BASIS__?: boolean }).__FT_REAL_AUTHORITY_BASIS__ = true; });
 const REQ = DEPENDENT_DATASETS.VERIFY_REMEDIATION;
 const man = (ctx: string, kinds: readonly string[]) => kinds.map((k) => ({ collectionContext: ctx, dataset: { datasetKind: k } }));
 

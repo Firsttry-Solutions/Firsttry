@@ -38,7 +38,6 @@ async function setup() {
 const schemesOf = (a: any) => (a.rt.world as any).tenant.schemes as Array<{ permissions: any[] }>;
 
 
-beforeAll(() => { (globalThis as { __FT_REAL_AUTHORITY_BASIS__?: boolean }).__FT_REAL_AUTHORITY_BASIS__ = true; });
 
 describe('S1b: real committed sharded administrator-run evidence (the product path today) cannot complete a remediation without execution-time attestation', () => {
   it('fixed run: the verification is pending (NOT_VERIFIABLE, only a VERIFICATION record, remediation not VERIFIED); a run where the grant is back still reports STILL_PRESENT/REGRESSED; monitoring and fresh evidence requests keep working', async () => {

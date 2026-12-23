@@ -89,15 +89,16 @@ vi.mock('@forge/kvs', async () => {
   return { kvs: fake.kvs, default: fake.kvs, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME', CREATED_AT: 'CREATED_AT', UPDATED_AT: 'UPDATED_AT' }, WhereConditions: { beginsWith: (x: string) => x }, Filter: fake.Filter, FilterConditions: fake.FilterConditions };
 });
 
-// S1b (documented test seam, class D fixtures): the downstream remediation flows (auto-verification, human list, lifecycle, governance workflows) are exercised on fixtures that
-// carry NO execution-time attestation, so the real server-derived authority basis would (correctly) keep every verification pending. For those flows the basis is simulated as
-// established, exactly like a future attested port would deliver it. Tests of the real derivation and of the refusal set `globalThis.__FT_REAL_AUTHORITY_BASIS__ = true`
-// before importing, and assert the pending outcome on the real ports.
+// S1b test-integrity: REAL production authority semantics are the default for every test. A test that genuinely needs ESTABLISHED downstream evidence (an isolated downstream-flow
+// test of the remediation flows: auto-verification, human list, lifecycle, governance workflows) must opt in EXPLICITLY with
+// `(globalThis as any).__FT_SIMULATE_ESTABLISHED_AUTHORITY__ = true` at the top of the file; tests/ci/authoritySimulationIsExplicit.test.ts pins the exact set of such files.
+// The simulation replaces ONLY the derivation of the authority basis of loaded evidence; evaluateVerification, the disclosure checks and the auditor gate always run for real.
+delete (globalThis as { __FT_SIMULATE_ESTABLISHED_AUTHORITY__?: boolean }).__FT_SIMULATE_ESTABLISHED_AUTHORITY__;
 vi.mock('./src/infra/enterprise/evidenceAuthorityBasis', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./src/infra/enterprise/evidenceAuthorityBasis')>();
   return {
     ...actual,
     authorityBasisOfLoaded: (sharded: boolean, manifests: Parameters<typeof actual.authorityBasisOfLoaded>[1]) =>
-      (globalThis as { __FT_REAL_AUTHORITY_BASIS__?: boolean }).__FT_REAL_AUTHORITY_BASIS__ === true ? actual.authorityBasisOfLoaded(sharded, manifests) : { established: true, gaps: [] },
+      (globalThis as { __FT_SIMULATE_ESTABLISHED_AUTHORITY__?: boolean }).__FT_SIMULATE_ESTABLISHED_AUTHORITY__ === true ? { established: true, gaps: [] } : actual.authorityBasisOfLoaded(sharded, manifests),
   };
 });

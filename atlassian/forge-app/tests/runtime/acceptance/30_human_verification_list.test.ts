@@ -3,6 +3,9 @@
  * (recurrence, freshness, policy, attestation, retention, incomplete enumeration), viewer authority through the real resolver registry, and the briefing section. Harness proof only (FakeKvs, fake
  * clock, simulated Jira): NOT hosted.
  */
+// S1b test-integrity: ISOLATED DOWNSTREAM-FLOW test. It needs ESTABLISHED evidence authority to exercise the remediation flow after verification; the real production authority
+// path (NOT_VERIFIABLE without an established basis) is exercised by tests/runtime/s1bStep4VerificationAuthority.test.ts and acceptance/s1bStep4ShardedPending.test.ts.
+(globalThis as { __FT_SIMULATE_ESTABLISHED_AUTHORITY__?: boolean }).__FT_SIMULATE_ESTABLISHED_AUTHORITY__ = true;
 import { describe, it, expect } from 'vitest';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../../support/scale/index.mts';
