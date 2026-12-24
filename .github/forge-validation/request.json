@@ -1,6 +1,6 @@
 {
-    "sha": "89d1026a69f7f82c545f55cb76c55cbfa4a20b01",
-    "app_dir": "atlassian/forge-app",
-    "provenance_environment": "staging",
-    "app_identity": "manifest"
+  "sha": "89d1026a69f7f82c545f55cb76c55cbfa4a20b01",
+  "app_dir": "atlassian/forge-app",
+  "provenance_environment": "staging",
+  "app_identity": "manifest"
 }

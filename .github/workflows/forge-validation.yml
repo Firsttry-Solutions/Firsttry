@@ -122,7 +122,9 @@ jobs:
           rc=$?
           set -e
           echo "LINT_RC=$rc" >> "$GITHUB_ENV"
-          { echo "forge_lint_exit=$rc"; grep -iE 'errorType|requestId|permission|denied|no issues|passed|error:' "$RUNNER_TEMP/lint.out" | grep -viF -- "$FORGE_EMAIL" | cut -c1-200 | head -n 20; } | tee -a "$GITHUB_STEP_SUMMARY"
+          esc_email=$(printf '%s' "$FORGE_EMAIL" | sed -E 's/[][\\.*^$\/+?(){}|]/\\&/g')
+          scrub() { sed -E "s/${esc_email}/<email>/Ig; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g; s/(authori[sz]ation|bearer|basic)[ :=]+[^ ]+/\1 <redacted>/Ig; s/(token|secret|password|api[_-]?key|cookie)[ ]*[:=][ ]*[^ ]+/\1=<redacted>/Ig; s/eyJ[A-Za-z0-9_.-]+/<redacted>/g; s/[A-Za-z0-9_+\/=-]{32,}/<redacted>/g; s/\?[^ ]*//g" | cut -c1-240; }
+          { echo "forge_lint_exit=$rc"; { grep -iE 'errorType|requestId|permission|denied|no issues|passed|error:' "$RUNNER_TEMP/lint.out" | scrub | head -n 20; } || true; } | tee -a "$GITHUB_STEP_SUMMARY"
           # Diagnostic (nothing is acknowledged: no --approve, no verbose). ALLOW-LIST extraction from the lint output: only lines that carry a diagnostic identifier are published, and every
           # published line is credential-scrubbed by VALUE (the line itself is kept): ANSI removed, the configured email and any e-mail address masked, Authorization/Bearer/Basic and
           # token/secret/password/api-key/cookie values redacted, JWT-like and 32+ character token-like strings redacted, URL query strings dropped. Kept: Error/Warning/Info lines, UPPER_SNAKE
@@ -130,12 +132,10 @@ jobs:
           # Omitted lines are COUNTED, never silently lost.
           sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/lint.out" > "$RUNNER_TEMP/lint.plain"
           keep='^[[:space:]]*(Error|Warning|Info)\b|\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b|approv|major|rule|scope|permission|egress|deprecat|errorType|requestId|manifest\.yml|[0-9]+:[0-9]+|line [0-9]+|no issues|passed'
-          esc_email=$(printf '%s' "$FORGE_EMAIL" | sed -E 's/[][\\.*^$\/+?(){}|]/\\&/g')
-          scrub() { sed -E "s/${esc_email}/<email>/Ig; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g; s/(authori[sz]ation|bearer|basic)[ :=]+[^ ]+/\1 <redacted>/Ig; s/(token|secret|password|api[_-]?key|cookie)[ ]*[:=][ ]*[^ ]+/\1=<redacted>/Ig; s/eyJ[A-Za-z0-9_.-]+/<redacted>/g; s/[A-Za-z0-9_+\/=-]{32,}/<redacted>/g; s/\?[^ ]*//g" | cut -c1-240; }
           total=$(wc -l < "$RUNNER_TEMP/lint.plain"); published=$(grep -ciE "$keep" "$RUNNER_TEMP/lint.plain" || true)
           { echo "lint_allowlisted_begin lines_total=$total lines_published=$published lines_omitted=$((total - published))"
             { grep -iE "$keep" "$RUNNER_TEMP/lint.plain" | scrub | head -n 150; } || true
-            echo "lint_rule_identifiers=$(grep -oE '\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b' "$RUNNER_TEMP/lint.plain" | sort -u | tr '\n' ' ')"
+            echo "lint_rule_identifiers=$(grep -oE '\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b' "$RUNNER_TEMP/lint.plain" | sort -u | tr '\n' ' ' | scrub)"
             echo "lint_allowlisted_end"; } | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
 
@@ -149,6 +149,8 @@ jobs:
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/src/$IN_DIR"
+          esc_email=$(printf '%s' "$FORGE_EMAIL" | sed -E 's/[][\\.*^$\/+?(){}|]/\\&/g')
+          scrub() { sed -E "s/${esc_email}/<email>/Ig; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g; s/(authori[sz]ation|bearer|basic)[ :=]+[^ ]+/\1 <redacted>/Ig; s/(token|secret|password|api[_-]?key|cookie)[ ]*[:=][ ]*[^ ]+/\1=<redacted>/Ig; s/eyJ[A-Za-z0-9_.-]+/<redacted>/g; s/[A-Za-z0-9_+\/=-]{32,}/<redacted>/g; s/\?[^ ]*//g" | cut -c1-240; }
           set +e
           forge deploy list --non-interactive -e "$IN_ENV" --since 365d --json > "$RUNNER_TEMP/deploys.json" 2>/dev/null; drc=$?
           forge install list --non-interactive -e "$IN_ENV" --json > "$RUNNER_TEMP/installs.json" 2> "$RUNNER_TEMP/installs.err"; irc=$?
@@ -156,7 +158,7 @@ jobs:
           echo "deploy_list_exit=$drc" >> "$GITHUB_STEP_SUMMARY"
           echo "install_list_exit=$irc" >> "$GITHUB_STEP_SUMMARY"
           echo "DEP_RC=$drc" >> "$GITHUB_ENV"; echo "INS_RC=$irc" >> "$GITHUB_ENV"
-          if [[ "$irc" != "0" ]]; then grep -iE 'access|permission|denied|requestId' "$RUNNER_TEMP/installs.err" | grep -viF -- "$FORGE_EMAIL" | cut -c1-200 | head -n 5 >> "$GITHUB_STEP_SUMMARY" || true; fi
+          if [[ "$irc" != "0" ]]; then { grep -iE 'access|permission|denied|requestId' "$RUNNER_TEMP/installs.err" | scrub | head -n 5 >> "$GITHUB_STEP_SUMMARY"; } || true; fi
           node - <<'NODE'
           const fs = require('fs');
           const T = process.env.RUNNER_TEMP;
@@ -179,13 +181,16 @@ jobs:
             if (!items.every((x) => x && typeof x === 'object' && !Array.isArray(x))) return { ok: false, why: 'UNRECOGNISED_ITEMS' };
             return { ok: true, items, shape };
           };
+          const MAIL = (process.env.FORGE_EMAIL || '').toLowerCase();
+          const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+          const clean = (v) => { let t = String(v).slice(0, 80); if (MAIL) t = t.split(new RegExp(MAIL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig')).join('<email>'); return t.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<email>').replace(/eyJ[A-Za-z0-9_.-]+/g, '<redacted>').replace(/[A-Za-z0-9_+\/=-]{32,}/g, (m) => (UUID.test(m) ? m : '<redacted>')); };
           const keep = ['id','status','createdAt','created','environment','environmentKey','version','majorVersion','tag','appVersion'];
           const dep = parse('deploys.json', process.env.DEP_RC);
           const ins = parse('installs.json', process.env.INS_RC);
           const lines = [
             'provenance_valid=' + dep.ok + ' provenance_shape=' + (dep.ok ? dep.shape : dep.why) + ' provenance_count=' + (dep.ok ? dep.items.length : 'INVALID'),
             'provenance_note=Forge version/time only; this does NOT establish the production Git SHA'];
-          if (dep.ok) for (const d of dep.items.slice(0, 20)) { const row = {}; for (const k of keep) if (d[k] !== undefined && typeof d[k] !== 'object') row[k] = String(d[k]).slice(0, 80); lines.push(JSON.stringify(row)); }
+          if (dep.ok) for (const d of dep.items.slice(0, 20)) { const row = {}; for (const k of keep) if (d[k] !== undefined && typeof d[k] !== 'object') row[k] = clean(d[k]); lines.push(JSON.stringify(row)); }
           lines.push('installation_valid=' + ins.ok + ' installation_shape=' + (ins.ok ? ins.shape : ins.why) + ' installation_count=' + (ins.ok ? ins.items.length : 'INVALID') + ' (counts only; site names and identifiers are never printed)');
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
           fs.appendFileSync(process.env.GITHUB_ENV, 'DEP_VALID=' + (dep.ok ? 1 : 0) + '\nINS_VALID=' + (ins.ok ? 1 : 0) + '\n');
