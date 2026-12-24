@@ -12,7 +12,7 @@ Purpose: prove, on the real repository and the real GitHub plan, the properties 
 2. The production ruleset `ft-guarded-claims` is created only after the probes pass, with the same rules on `ft-claim/*` and `ft-receipt/*`.
 
 ## Probe workflow (to be drafted only after this plan is approved)
-- trigger: push to `forge-probe/run` changing `.github/forge-probe/request.json` only; no dispatch/inputs/schedule.
+- trigger: `workflow_dispatch` on the locked ref `forge-probe/run` only, with inputs `probe_id` and `phase` (the former push-of-request-file transport is removed); no push/schedule.
 - permissions: `contents: write` ONLY. No `actions`, `id-token`, `packages`, `pull-requests`. No `environment:`, so no secrets can exist in it. No third-party actions. Code identical to main (same check as production).
 - the claim helper is the production helper (`guarded_lib.mjs`) with the namespace prefix as a parameter; nothing else differs.
 
@@ -34,7 +34,7 @@ Purpose: prove, on the real repository and the real GitHub plan, the properties 
 - Probe refs are tiny (about 20 refs) and are blocked from deletion by the probe ruleset by design. Recommended: RETAIN them as evidence until the production ruleset is verified; afterwards the owner disables the probe ruleset and deletes the probe refs in one step (a single `gh api` loop which I will supply), then deletes the probe ruleset. Alternative: leave them permanently.
 - Nothing in the probe touches `ft-claim/*`, `ft-receipt/*`, the validation branch, secrets or environments.
 
-## Phases (request file `.github/forge-probe/request.json`: exactly `probe_id` and `phase`)
+## Phases (dispatch inputs: exactly `probe_id` and `phase`)
 - `initial`: P1 ten concurrent runners claim one NEW id: exactly 1 winner + 9 confirmed duplicates; then update/force-update/deletion denial, invalid reference, receipt replay, interruption, rerun-refusal evidence.
 - `persistence` (a later push with the SAME `probe_id`): the same ten-runner claim must give 0 winners + 10 confirmed duplicates, plus a separate-runner `persist` check. A never-used id cannot pass this phase.
 - The request is committed by the owner to the protected `forge-probe/run` branch; Claude only prepares its content.

@@ -79,7 +79,7 @@ exit 0
 const run = (script, env, cwd) => new Promise((resolve) => { const p = spawn('bash', ['-e', '-o', 'pipefail', '-c', script], { env, cwd }); let o = ''; p.stdout.on('data', (d) => (o += d)); p.stderr.on('data', (d) => (o += d)); p.on('close', (code) => resolve({ code, o })); });
 const evalExpr = (ex, c) => { // the small expression set used by these two jobs
   ex = ex.trim(); let m;
-  if (ex === 'secrets.FORGE_EMAIL || vars.FORGE_EMAIL') return EMAIL; if (ex === 'secrets.FORGE_API_TOKEN') return TOKEN; if (ex === 'github.token') return 'ghs_testtoken'; if (ex === 'github.run_id') return c.runId; if (ex === 'runner.temp') return c.tmp;
+  if (ex === 'secrets.FORGE_EMAIL || vars.FORGE_EMAIL') return EMAIL; if (ex === 'secrets.FORGE_API_TOKEN') return TOKEN; if (ex === 'toJSON(inputs)') return c.baseEnv.REQUEST_JSON; if (ex === 'github.token') return 'ghs_testtoken'; if (ex === 'github.run_id') return c.runId; if (ex === 'runner.temp') return c.tmp;
   if ((m = /^env\.(\w+)$/.exec(ex))) return c.env()[m[1]] ?? ''; if ((m = /^steps\.(\w+)\.outputs\.(\w+)$/.exec(ex))) return (c.steps[m[1]] || {})[m[2]] ?? '';
   if ((m = /^needs\.(\w+)\.outputs\.(\w+)$/.exec(ex))) return (c.needs[m[1]] || {})[m[2]] ?? ''; throw new Error('unsupported expression: ' + ex);
 };
@@ -117,7 +117,7 @@ async function newCtx(c, { mode = 'dry_run', attempt = '1', runId = '4242', mock
   for (const [k, v] of Object.entries(mock)) writeFileSync(join(md, k), v);
   const art = join(tmp, 'artifact'); mkdirSync(art); const tgz = buildArtifact(art); const outsSha = sha256(readFileSync(tgz));
   const home = mkdtempSync(join(W, 'home-'));
-  const baseEnv = { PATH: bin + ':' + process.env.PATH, HOME: home, RUNNER_TEMP: tmp, GITHUB_REPOSITORY: 'o/r', GITHUB_REF: 'refs/heads/forge-guarded/run', GITHUB_SHA: sha, GITHUB_RUN_ID: runId, GITHUB_RUN_ATTEMPT: attempt, GITHUB_STEP_SUMMARY: join(tmp, 'summary'), GITHUB_API_URL: apiUrl,
+  const baseEnv = { PATH: bin + ':' + process.env.PATH, HOME: home, RUNNER_TEMP: tmp, GITHUB_REPOSITORY: 'o/r', GITHUB_REF: 'refs/heads/forge-guarded/run', GITHUB_SHA: sha, REQUEST_JSON: JSON.stringify(request), GITHUB_RUN_ID: runId, GITHUB_RUN_ATTEMPT: attempt, GITHUB_STEP_SUMMARY: join(tmp, 'summary'), GITHUB_API_URL: apiUrl,
     MOCK_DIR: md, FT_GUARD_TEST_GRAPHQL_URL: graphUrl, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
     FORGE_CLI_VERSION: '16.2.0', FORGE_LOCK_SHA256: sha256('{"lockfileVersion":3}\n'), GUARD_CODE_SHA: CODE, GUARD_FILE_SHA256: sha256(readFileSync(join(guard, GUARD_REL))), ALLOWED_SIGNERS_SHA256: sha256(readFileSync(signers)),
     SIGNER_FINGERPRINT: c.fp, DEV_APP_ID: APP, STAGING_ENV_ID: ENVID, ...over };
@@ -176,7 +176,7 @@ test('F01+F02+F03+F04 dry run through the real deploy-job steps in a clean envir
 });
 test('F01: without the repository-local SSH signature configuration the unmodified guard refuses the same approval (the defect this change fixes)', { skip }, async () => {
   const c = ctxApproval(); const x = await deployFlow(c);
-  const r = await runJob('deploy', x, { mutate: (n, s) => s.split('\n').filter((l) => !/git config --local gpg/.test(l)).join('\n') }); assert.notEqual(r.code, 0); assert.match(r.log, /approval commit is not signature-verified/);
+  const r = await runJob('deploy', x, { mutate: (n, s) => s.split('\n').filter((l) => !/git config --local gpg/.test(l)).join('\n') }); assert.notEqual(r.code, 0); assert.match(r.log, /REFUSED: code=SIGNATURE/);
 });
 test('F01: wrong signer is still refused through the whole path', { skip }, async () => {
   const c = ctxApproval({}, () => keyB); const x = await newCtx(c); const v = await verifyOutputs(x); assert.notEqual(v.code, 0); assert.match(v.log, /not signed by the trusted/);

@@ -1,10 +1,18 @@
 # SYNTHETIC replay-protection probes. Probe namespace only (refs/tags/ft-probe-claim/*, ft-probe-receipt/*). No environment, no Forge secrets, no deployment, no production namespace.
-# Push to forge-probe/run changing .github/forge-probe/request.json (fields: probe_id "probe-..." and phase set). Code must equal main (same check as production).
+# workflow_dispatch ONLY, run on the locked ref refs/heads/forge-probe/run (any other ref fails closed). Inputs: probe_id "probe-..." and phase (initial|persistence). Code must equal main (same check as production).
 name: Forge Guarded Probes (synthetic, no credentials)
 on:
-  push:
-    branches: ["forge-probe/run"]
-    paths: [".github/forge-probe/request.json"]
+  workflow_dispatch:
+    inputs:
+      probe_id:
+        description: "synthetic id, probe-..."
+        required: true
+        type: string
+      phase:
+        description: "initial or persistence"
+        required: true
+        type: choice
+        options: [initial, persistence]
 permissions:
   contents: read
 concurrency:
@@ -33,14 +41,18 @@ jobs:
           [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
       - id: p
         name: Validate the probe request (synthetic id only) and require code identical to main
+        env:
+          REQUEST_JSON: ${{ toJSON(inputs) }}
         run: |
           set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/forge-probe/run" ]] || { echo "PROBE REQUEST REFUSED: unexpected ref"; exit 1; }
           mkdir -p "$RUNNER_TEMP/val" && cd "$RUNNER_TEMP/val"
           git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch -q --depth 1 origin main && MAIN="$(git rev-parse FETCH_HEAD)"
           git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
           git diff --quiet "$MAIN" -- .github/workflows/forge-guarded-probe.yml .github/forge-guarded ':(exclude).github/forge-guarded/request.json' || { echo "probe code differs from main"; exit 1; }
-          node .github/forge-guarded/probe_lib.mjs validate .github/forge-probe/request.json > "$RUNNER_TEMP/probe.request.json"
+          printf '%s' "$REQUEST_JSON" > "$RUNNER_TEMP/probe.input.json"
+          node .github/forge-guarded/probe_lib.mjs validate "$RUNNER_TEMP/probe.input.json" > "$RUNNER_TEMP/probe.request.json"
           echo "probe_id=$(node -p "require('$RUNNER_TEMP/probe.request.json').probe_id")" >> "$GITHUB_OUTPUT"
           echo "phase=$(node -p "require('$RUNNER_TEMP/probe.request.json').phase")" >> "$GITHUB_OUTPUT"
   p1-concurrent:
