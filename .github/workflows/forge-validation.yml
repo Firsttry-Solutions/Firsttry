@@ -93,13 +93,16 @@ jobs:
         run: |
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
-          if forge whoami --non-interactive > "$RUNNER_TEMP/who.out" 2>&1; then
+          [[ -n "${FORGE_EMAIL:-}" ]] || { echo "forge_whoami=FAIL configured email is empty; failing closed" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          set +e; forge whoami --non-interactive > "$RUNNER_TEMP/who.out" 2>&1; wrc=$?; set -e
+          if [[ "$wrc" == "0" ]]; then
             if grep -qiF -- "$FORGE_EMAIL" "$RUNNER_TEMP/who.out"; then acct=MATCHES_CONFIGURED_EMAIL; else acct=DIFFERS_FROM_CONFIGURED_EMAIL; fi
             rm -f "$RUNNER_TEMP/who.out"
-            echo "forge_whoami=PASS account=$acct cli=$FORGE_CLI_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            echo "forge_whoami=PASS whoami_exit=$wrc account=$acct cli=$FORGE_CLI_VERSION" >> "$GITHUB_STEP_SUMMARY"
+            [[ "$acct" == "MATCHES_CONFIGURED_EMAIL" ]] || { echo "account mismatch; failing closed, no further Forge commands run" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
           else
             rm -f "$RUNNER_TEMP/who.out"
-            echo "forge_whoami=FAIL (authentication). Stopping; no further Forge commands run." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "forge_whoami=FAIL whoami_exit=$wrc (authentication). Stopping; no further Forge commands run." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
@@ -120,6 +123,20 @@ jobs:
           set -e
           echo "LINT_RC=$rc" >> "$GITHUB_ENV"
           { echo "forge_lint_exit=$rc"; grep -iE 'errorType|requestId|permission|denied|no issues|passed|error:' "$RUNNER_TEMP/lint.out" | grep -viF -- "$FORGE_EMAIL" | cut -c1-200 | head -n 20; } | tee -a "$GITHUB_STEP_SUMMARY"
+          # Diagnostic (nothing is acknowledged: no --approve, no verbose). ALLOW-LIST extraction from the lint output: only lines that carry a diagnostic identifier are published, and every
+          # published line is credential-scrubbed by VALUE (the line itself is kept): ANSI removed, the configured email and any e-mail address masked, Authorization/Bearer/Basic and
+          # token/secret/password/api-key/cookie values redacted, JWT-like and 32+ character token-like strings redacted, URL query strings dropped. Kept: Error/Warning/Info lines, UPPER_SNAKE
+          # rule identifiers, approval, major version, rule, scope, permission, egress, deprecat*, errorType, requestId, manifest.yml references and file:line:column locations.
+          # Omitted lines are COUNTED, never silently lost.
+          sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/lint.out" > "$RUNNER_TEMP/lint.plain"
+          keep='^[[:space:]]*(Error|Warning|Info)\b|\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b|approv|major|rule|scope|permission|egress|deprecat|errorType|requestId|manifest\.yml|[0-9]+:[0-9]+|line [0-9]+|no issues|passed'
+          esc_email=$(printf '%s' "$FORGE_EMAIL" | sed -E 's/[][\\.*^$\/+?(){}|]/\\&/g')
+          scrub() { sed -E "s/${esc_email}/<email>/Ig; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/<email>/g; s/(authori[sz]ation|bearer|basic)[ :=]+[^ ]+/\1 <redacted>/Ig; s/(token|secret|password|api[_-]?key|cookie)[ ]*[:=][ ]*[^ ]+/\1=<redacted>/Ig; s/eyJ[A-Za-z0-9_.-]+/<redacted>/g; s/[A-Za-z0-9_+\/=-]{32,}/<redacted>/g; s/\?[^ ]*//g" | cut -c1-240; }
+          total=$(wc -l < "$RUNNER_TEMP/lint.plain"); published=$(grep -ciE "$keep" "$RUNNER_TEMP/lint.plain" || true)
+          { echo "lint_allowlisted_begin lines_total=$total lines_published=$published lines_omitted=$((total - published))"
+            { grep -iE "$keep" "$RUNNER_TEMP/lint.plain" | scrub | head -n 150; } || true
+            echo "lint_rule_identifiers=$(grep -oE '\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b' "$RUNNER_TEMP/lint.plain" | sort -u | tr '\n' ' ')"
+            echo "lint_allowlisted_end"; } | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
 
       - name: Read-only provenance and visibility (allow-listed fields and counts only; no site names, no customer identifiers)
@@ -133,25 +150,55 @@ jobs:
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/src/$IN_DIR"
           set +e
-          forge deploy list --non-interactive -e "$IN_ENV" --since 365d --json > "$RUNNER_TEMP/deploys.json" 2>/dev/null; echo "deploy_list_exit=$?" >> "$GITHUB_STEP_SUMMARY"
+          forge deploy list --non-interactive -e "$IN_ENV" --since 365d --json > "$RUNNER_TEMP/deploys.json" 2>/dev/null; drc=$?
           forge install list --non-interactive -e "$IN_ENV" --json > "$RUNNER_TEMP/installs.json" 2> "$RUNNER_TEMP/installs.err"; irc=$?
           set -e
+          echo "deploy_list_exit=$drc" >> "$GITHUB_STEP_SUMMARY"
           echo "install_list_exit=$irc" >> "$GITHUB_STEP_SUMMARY"
+          echo "DEP_RC=$drc" >> "$GITHUB_ENV"; echo "INS_RC=$irc" >> "$GITHUB_ENV"
           if [[ "$irc" != "0" ]]; then grep -iE 'access|permission|denied|requestId' "$RUNNER_TEMP/installs.err" | grep -viF -- "$FORGE_EMAIL" | cut -c1-200 | head -n 5 >> "$GITHUB_STEP_SUMMARY" || true; fi
           node - <<'NODE'
           const fs = require('fs');
-          const read = (f) => { try { const r = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/' + f, 'utf8')); return Array.isArray(r) ? r : (r.deployments || r.installations || r.items || []); } catch { return null; } };
+          const T = process.env.RUNNER_TEMP;
+          const KEYS = ['deployments', 'installations', 'items'];
+          // Strict: only a top-level array, or an object holding exactly one known key whose value is an array of objects, is accepted. Anything else (empty output, non-JSON,
+          // an unknown structure, a mixed or scalar array) is INVALID and is never reported as a count.
+          const parse = (f, rc) => {
+            if (String(rc) !== '0') return { ok: false, why: 'COMMAND_EXIT_' + rc };
+            let raw; try { raw = fs.readFileSync(T + '/' + f, 'utf8'); } catch { return { ok: false, why: 'NO_OUTPUT_FILE' }; }
+            if (raw.trim() === '') return { ok: false, why: 'EMPTY_OUTPUT' };
+            let j; try { j = JSON.parse(raw); } catch { return { ok: false, why: 'NOT_JSON' }; }
+            let items, shape;
+            if (Array.isArray(j)) { items = j; shape = 'top-level array'; }
+            else if (j && typeof j === 'object') {
+              const known = Object.keys(j).filter((k) => KEYS.includes(k));
+              const other = Object.keys(j).filter((k) => !KEYS.includes(k)).map((k) => (/^[A-Za-z0-9_]{1,30}$/.test(k) ? k : '?')).slice(0, 8);
+              if (known.length !== 1 || !Array.isArray(j[known[0]])) return { ok: false, why: 'UNRECOGNISED_STRUCTURE keys=' + Object.keys(j).slice(0, 8).map((k) => (/^[A-Za-z0-9_]{1,30}$/.test(k) ? k : '?')).join(',') };
+              items = j[known[0]]; shape = 'object.' + known[0] + (other.length ? ' (+keys ' + other.join(',') + ')' : '');
+            } else return { ok: false, why: 'UNRECOGNISED_STRUCTURE type=' + typeof j };
+            if (!items.every((x) => x && typeof x === 'object' && !Array.isArray(x))) return { ok: false, why: 'UNRECOGNISED_ITEMS' };
+            return { ok: true, items, shape };
+          };
           const keep = ['id','status','createdAt','created','environment','environmentKey','version','majorVersion','tag','appVersion'];
-          const dep = read('deploys.json');
-          const ins = read('installs.json');
-          const lines = ['provenance_count=' + (dep ? dep.length : 'UNREADABLE'), 'provenance_note=Forge version/time only; this does NOT establish the production Git SHA'];
-          if (dep) for (const d of dep.slice(0, 20)) { const row = {}; for (const k of keep) if (d && d[k] !== undefined && typeof d[k] !== 'object') row[k] = String(d[k]).slice(0, 80); lines.push(JSON.stringify(row)); }
-          lines.push('installation_count=' + (ins ? ins.length : 'UNAVAILABLE') + ' (counts only; site names and identifiers are never printed)');
+          const dep = parse('deploys.json', process.env.DEP_RC);
+          const ins = parse('installs.json', process.env.INS_RC);
+          const lines = [
+            'provenance_valid=' + dep.ok + ' provenance_shape=' + (dep.ok ? dep.shape : dep.why) + ' provenance_count=' + (dep.ok ? dep.items.length : 'INVALID'),
+            'provenance_note=Forge version/time only; this does NOT establish the production Git SHA'];
+          if (dep.ok) for (const d of dep.items.slice(0, 20)) { const row = {}; for (const k of keep) if (d[k] !== undefined && typeof d[k] !== 'object') row[k] = String(d[k]).slice(0, 80); lines.push(JSON.stringify(row)); }
+          lines.push('installation_valid=' + ins.ok + ' installation_shape=' + (ins.ok ? ins.shape : ins.why) + ' installation_count=' + (ins.ok ? ins.items.length : 'INVALID') + ' (counts only; site names and identifiers are never printed)');
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          fs.appendFileSync(process.env.GITHUB_ENV, 'DEP_VALID=' + (dep.ok ? 1 : 0) + '\nINS_VALID=' + (ins.ok ? 1 : 0) + '\n');
           console.log(lines.join('\n'));
           NODE
 
-      - name: Verdict (fails the job if forge lint failed)
+      - name: Verdict (fails the job if forge lint failed or the deployment/installation inventory is not valid)
         if: ${{ always() }}
         run: |
-          [[ "${LINT_RC:-unset}" == "0" ]] || { echo "forge_lint_failed_or_not_run rc=${LINT_RC:-unset}"; exit 1; }
+          bad=0
+          [[ "${LINT_RC:-unset}" == "0" ]] || { echo "forge_lint_failed_or_not_run rc=${LINT_RC:-unset}"; bad=1; }
+          if [[ "${IN_ENV:-none}" != "none" ]]; then
+            [[ "${DEP_RC:-unset}" == "0" && "${DEP_VALID:-0}" == "1" ]] || { echo "deployment history invalid or failed rc=${DEP_RC:-unset}"; bad=1; }
+            [[ "${INS_RC:-unset}" == "0" && "${INS_VALID:-0}" == "1" ]] || { echo "installation inventory invalid or failed rc=${INS_RC:-unset}"; bad=1; }
+          fi
+          exit $bad
