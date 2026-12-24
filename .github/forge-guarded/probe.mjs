@@ -36,9 +36,12 @@ if (phase === 'claim') { // one of N parallel runners
   const a = await receipt(gh, repo, ID, e.GITHUB_SHA, { result: 'probe' }); const b = await receipt(gh, repo, ID, e.GITHUB_SHA, { result: 'probe' });
   expect(a.ok && !b.ok, 'receipt created once, replay refused (' + (b.reason || 'created twice') + ')');
 } else if (phase === 'crash') { // claims, then the job dies before any receipt
-  const r = await claim(gh, repo, rec()); expect(r.ok, 'claimed before the simulated crash'); process.exit(1);
+  const r = await claim(gh, repo, rec());
+  if (String(e.GITHUB_RUN_ATTEMPT) === '1') expect(r.ok, 'claimed before the simulated crash');
+  else expect(!r.ok && r.reason === 'CLAIM_RECORD_INVALID', 'rerun attempt ' + e.GITHUB_RUN_ATTEMPT + ' refused before any claim (reason ' + (r.reason || 'CLAIMED') + ')');
+  process.exit(1);
 } else if (phase === 'after-crash') { // a later job in the same run: nothing can proceed; no receipt exists
-  const c = await readClaim(gh, repo, ID); expect(c.ok, 'claim persists after the crash'); const r = await claim(gh, repo, rec()); expect(!r.ok && r.reason === 'ALREADY_CLAIMED', 'reclaim after crash refused');
+  const c = await readClaim(gh, repo, ID); expect(c.ok, 'claim persists after the crash'); const r = await claim(gh, repo, rec()); const want = String(e.GITHUB_RUN_ATTEMPT) === '1' ? 'ALREADY_CLAIMED' : 'CLAIM_RECORD_INVALID'; expect(!r.ok && r.reason === want, 'reclaim after crash refused (expected ' + want + ', got ' + (r.reason || 'CLAIMED') + ')');
   const rc = await gh('GET', `/repos/${repo}/git/ref/${receiptRef(ID).slice(5)}`); expect(rc.status === 404, 'no receipt exists after the crash');
 } else if (phase === 'rerun-refusal') { // evidence for owner-triggered reruns: attempt >1 can never claim
   if (String(e.GITHUB_RUN_ATTEMPT) !== '1') { out({ result: 'RERUN_REFUSED_ATTEMPT_' + e.GITHUB_RUN_ATTEMPT }); process.exit(1); }

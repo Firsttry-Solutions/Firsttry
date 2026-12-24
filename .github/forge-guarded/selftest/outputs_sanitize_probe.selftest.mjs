@@ -54,7 +54,7 @@ test('restore: nothing is extracted when validation fails, and a pre-existing un
 test('sanitise: only permitted structured lines survive; emails, tokens, long strings and URLs never do', () => {
   const email = 'owner.secret@example.test', tok = 'ATATT3xFfGF0SECRETSECRETSECRETSECRET1234567890', long = 'Zm9yZ2UtY3JlZGVudGlhbC1sb29raW5nLXN0cmluZy0xMjM0NTY3ODkw';
   const out = sanitize(`REFUSED: bad ${email}\n✔ Deployed ${tok} ${long} https://x.test/p?t=${long}\nrandom debug line with ${email}\nAuthorization: Bearer ${tok}\nError: [LINT_FAILED] The linter found 1 approval requested.\nremote identity verified (environment 84a4fd46-1d6f-4df2-8e15-7fb9529974a0)\n`, email).join('\n');
-  for (const s of [email, tok, long, 'Authorization', 'random debug', 'https://']) assert.ok(!out.includes(s), s); assert.match(out, /REFUSED: bad \[redacted\]/); assert.match(out, /LINT_FAILED/); assert.match(out, /environment 84a4fd46-1d6f-4df2-8e15-7fb9529974a0/);
+  for (const s of [email, tok, long, 'Authorization', 'random debug', 'https://']) assert.ok(!out.includes(s), s); assert.ok(!/REFUSED: bad/.test(out), 'free-text REFUSED with an email is dropped entirely'); assert.match(out, /LINT_FAILED/); assert.match(out, /environment 84a4fd46-1d6f-4df2-8e15-7fb9529974a0/);
 });
 test('isolation gate: pass only for a successful, recognised, empty listing', () => {
   assert.equal(evaluate('[]', 0).ok, true); assert.equal(evaluate('{"installations":[]}', 0).ok, true);
