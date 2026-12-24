@@ -23,6 +23,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  NODE_VERSION: "22.23.4"
+  NPM_VERSION: "10.9.9"
   FORGE_CLI_VERSION: "16.2.0"
   FORGE_LOCK_SHA256: "2985c404e073b3768a7897fe12e7e266ba311da4931e054c52964481b26e6eec"
   GUARD_CODE_SHA: "b13b39af71c051d574c7af86b6f1cc4103062293"
@@ -36,7 +38,7 @@ jobs:
   verify:
     name: "verify request and approval offline (no environment, no secrets, nothing consumed)"
     if: github.repository == 'firsttry-solutions/firsttry' && github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -48,6 +50,12 @@ jobs:
       approve_rule: ${{ steps.vc.outputs.approve_rule }}
       approval_sha256: ${{ steps.vc.outputs.approval_sha256 }}
     steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
       - name: Fetch the validation commit, require reviewed code identical to main, validate the request
         id: v
         run: |
@@ -82,13 +90,19 @@ jobs:
   build:
     name: "build candidate (no environment, no secrets; the only job running candidate scripts)"
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
     outputs:
       outputs_sha256: ${{ steps.pack.outputs.outputs_sha256 }}
     steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
       - name: Fetch the exact candidate and build with the recorded procedure
         id: pack
         env:
@@ -120,12 +134,18 @@ jobs:
     name: "durable atomic claim of the approval (execute mode only; no Forge secrets)"
     needs: [verify, build]
     if: ${{ needs.verify.outputs.mode == 'execute' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: firsttry-guarded-claim
     permissions:
       contents: write
     steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
       - name: Create the claim ref (create-only; any uncertain or failed claim stops the run; never retried)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -151,7 +171,7 @@ jobs:
     name: "existing release guard (dry run with remote verification; execute only after a successful claim)"
     needs: [verify, build, claim]
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.build.result == 'success' && (needs.verify.outputs.mode == 'dry_run' || needs.claim.result == 'success') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: firsttry-guarded-deploy
     permissions:
@@ -161,6 +181,12 @@ jobs:
       IN_APPROVAL_COMMIT: ${{ needs.verify.outputs.approval_commit }}
       IN_CANDIDATE: ${{ needs.verify.outputs.candidate_sha }}
     steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
       - name: Refuse every rerun before anything else (a failed-job-only or whole-workflow rerun can never reach a credential)
         run: |
           [[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || { echo "REFUSED: GITHUB_RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT; a deployment is only ever attempted by attempt 1 of a run"; exit 1; }
@@ -185,6 +211,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/guard" && cd "$RUNNER_TEMP/guard"
           git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch -q --depth 3 origin "$IN_APPROVAL_COMMIT" && git checkout -q --detach FETCH_HEAD
+          # The existing guard runs a plain `git verify-commit` in this checkout, so the trusted SSH signature configuration must live in the checkout itself (repository-local; not tracked, so the guard's clean-tree check is unaffected).
+          cp "$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt" "$RUNNER_TEMP/allowed_signers"
+          [[ "$(sha256sum "$RUNNER_TEMP/allowed_signers" | cut -d' ' -f1)" == "$ALLOWED_SIGNERS_SHA256" ]] || { echo "allowed-signers file differs from the pinned hash"; exit 1; }
+          git config --local gpg.format ssh
+          git config --local gpg.ssh.program ssh-keygen
+          git config --local gpg.ssh.allowedSignersFile "$RUNNER_TEMP/allowed_signers"
           mkdir -p "$RUNNER_TEMP/cand" && cd "$RUNNER_TEMP/cand"
           git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch -q --depth 1 origin "$IN_CANDIDATE" && git checkout -q --detach FETCH_HEAD
@@ -216,15 +248,11 @@ jobs:
           name: ft-build-${{ github.run_id }}
           path: ${{ runner.temp }}/artifact
 
-      - name: Restore build outputs (strict path allow-list; no links, no traversal, no node_modules)
+      - name: Restore build outputs (exact approved generated paths only; validated before extraction; candidate integrity rechecked after)
         run: |
           set -euo pipefail
           T="$RUNNER_TEMP/artifact/build-outputs.tgz"
-          tar -tzvf "$T" | grep -E '^[lh]' && { echo "links are not allowed in build outputs"; exit 1; } || true
-          while IFS= read -r p; do
-            [[ "$p" =~ ^atlassian/forge-app/[A-Za-z0-9_./@-]+$ && "$p" != *..* && "$p" != */node_modules/* ]] || { echo "path outside the allow-list"; exit 1; }
-          done < <(tar -tzf "$T")
-          tar -xzf "$T" -C "$RUNNER_TEMP/cand" --no-same-owner --no-same-permissions
+          node "$RUNNER_TEMP/val/.github/forge-guarded/restore_outputs.mjs" "$T" "$RUNNER_TEMP/cand"
           echo "RV_BUILD_OUTPUTS_SHA256=$(sha256sum "$T" | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - name: Claim gate before any credential (re-derives the operation itself; the durable claim must name this exact run, attempt, approval, candidate and artifact)
@@ -241,6 +269,19 @@ jobs:
           set -euo pipefail
           node "$RUNNER_TEMP/val/.github/forge-guarded/claim_cli.mjs" gate | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Immediate pre-execution isolation gate (exact DEV app and staging environment; fails closed unless the installation listing succeeds, is recognised and shows no installation)
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/cand/atlassian/forge-app"
+          grep -q "ari:cloud:ecosystem::app/${DEV_APP_ID}$" manifest.yml || { echo "isolation gate: manifest application id is not the DEV app"; exit 1; }
+          set +e; forge install list --non-interactive -e staging --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
+          node "$RUNNER_TEMP/val/.github/forge-guarded/inventory_gate.mjs" "$RUNNER_TEMP/installs.json" "$rc" 0 | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/installs.json"
+
       - name: Existing release guard - dry run with remote verification (credentials are present only in this step)
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
@@ -248,10 +289,14 @@ jobs:
         run: |
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
+          set +e
           node "$RUNNER_TEMP/guard/atlassian/forge-app/tools/release/ft_release_guard.mjs" --target dev --env staging \
             --expect-sha "$IN_CANDIDATE" --expect-guard-sha "$IN_APPROVAL_COMMIT" --repo "$RUNNER_TEMP/cand" \
             --approval "$RUNNER_TEMP/guard/$IN_APPROVAL_PATH" --require-signed-approval --verify-remote \
-            --ledger-dir "$RUNNER_TEMP/ledger" 2>&1 | grep -viF -- "$FORGE_EMAIL" | tee -a "$GITHUB_STEP_SUMMARY"
+            --ledger-dir "$RUNNER_TEMP/ledger" > "$RUNNER_TEMP/guard.out" 2>&1
+          rc=$?; set -e
+          node "$RUNNER_TEMP/val/.github/forge-guarded/sanitize.mjs" < "$RUNNER_TEMP/guard.out" | tee -a "$GITHUB_STEP_SUMMARY"; rm -f "$RUNNER_TEMP/guard.out"
+          exit "$rc"
 
       - name: "Acknowledged lint preflight (the pinned CLI 16.2.0 supports the approve option on lint and deploy; the rule is acknowledged only when the signed approval carries it)"
         env:
@@ -265,7 +310,8 @@ jobs:
           extra=(); [[ "$RV_APPROVE_RULE" == "MAJOR_VERSION_RULE" ]] && extra=(--approve MAJOR_VERSION_RULE)
           set +e; forge lint --non-interactive -e staging "${extra[@]}" > "$RUNNER_TEMP/lint.out" 2>&1; rc=$?; set -e
           echo "acknowledged_lint_exit=$rc acknowledged_rule=${RV_APPROVE_RULE:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
-          { sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/lint.out" | grep -oE '\b[A-Z][A-Z0-9]*(_[A-Z0-9]+)+\b' | sort -u | tr '\n' ' '; echo; } | sed 's/^/lint_rule_identifiers=/' | tee -a "$GITHUB_STEP_SUMMARY"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/sanitize.mjs" < "$RUNNER_TEMP/lint.out" | tee -a "$GITHUB_STEP_SUMMARY"
+          { { grep -oE '\b[A-Z]+(_[A-Z]+)*_RULE\b' "$RUNNER_TEMP/lint.out" || true; } | sort -u | tr '\n' ' ' | sed 's/^/lint_rule_identifiers=/'; echo; } | tee -a "$GITHUB_STEP_SUMMARY"; rm -f "$RUNNER_TEMP/lint.out"
           [[ "$rc" == "0" ]] || { echo "lint did not pass"; exit 1; }
 
       - name: "Existing release guard - EXECUTE (execute mode only, after the claim; never re-run; the guard also keeps its own exclusive local consumption)"
@@ -278,20 +324,30 @@ jobs:
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
           extra=(); [[ "$RV_APPROVE_RULE" == "MAJOR_VERSION_RULE" ]] && extra=(--approve-rule MAJOR_VERSION_RULE)
+          set +e
           node "$RUNNER_TEMP/guard/atlassian/forge-app/tools/release/ft_release_guard.mjs" --target dev --env staging \
             --expect-sha "$IN_CANDIDATE" --expect-guard-sha "$IN_APPROVAL_COMMIT" --repo "$RUNNER_TEMP/cand" \
             --approval "$RUNNER_TEMP/guard/$IN_APPROVAL_PATH" --require-signed-approval --verify-remote --execute "${extra[@]}" \
-            --ledger-dir "$RUNNER_TEMP/ledger" 2>&1 | grep -viF -- "$FORGE_EMAIL" | tee -a "$GITHUB_STEP_SUMMARY"
+            --ledger-dir "$RUNNER_TEMP/ledger" > "$RUNNER_TEMP/guard.out" 2>&1
+          rc=$?; set -e
+          node "$RUNNER_TEMP/val/.github/forge-guarded/sanitize.mjs" < "$RUNNER_TEMP/guard.out" | tee -a "$GITHUB_STEP_SUMMARY"; rm -f "$RUNNER_TEMP/guard.out"
+          exit "$rc"
 
   receipt:
     name: "durable execution receipt (create-only; no Forge secrets, no candidate code)"
     needs: [verify, build, claim, deploy]
     if: ${{ always() && needs.claim.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
       - name: Record the outcome (result only; no logs)
         env:
           GH_TOKEN: ${{ github.token }}

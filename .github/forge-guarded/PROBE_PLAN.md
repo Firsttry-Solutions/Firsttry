@@ -33,3 +33,8 @@ Purpose: prove, on the real repository and the real GitHub plan, the properties 
 ## Cleanup / retention
 - Probe refs are tiny (about 20 refs) and are blocked from deletion by the probe ruleset by design. Recommended: RETAIN them as evidence until the production ruleset is verified; afterwards the owner disables the probe ruleset and deletes the probe refs in one step (a single `gh api` loop which I will supply), then deletes the probe ruleset. Alternative: leave them permanently.
 - Nothing in the probe touches `ft-claim/*`, `ft-receipt/*`, the validation branch, secrets or environments.
+
+## Phases (request file `.github/forge-probe/request.json`: exactly `probe_id` and `phase`)
+- `initial`: P1 ten concurrent runners claim one NEW id: exactly 1 winner + 9 confirmed duplicates; then update/force-update/deletion denial, invalid reference, receipt replay, interruption, rerun-refusal evidence.
+- `persistence` (a later push with the SAME `probe_id`): the same ten-runner claim must give 0 winners + 10 confirmed duplicates, plus a separate-runner `persist` check. A never-used id cannot pass this phase.
+- The request is committed by the owner to the protected `forge-probe/run` branch; Claude only prepares its content.

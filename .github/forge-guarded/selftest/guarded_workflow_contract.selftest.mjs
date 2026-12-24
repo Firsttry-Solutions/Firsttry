@@ -8,10 +8,11 @@ test('trigger: push to the one dedicated branch and path only; no dispatch, inpu
   assert.match(body, /on:\n  push:\n    branches: \["forge-guarded\/run"\]\n    paths: \["\.github\/forge-guarded\/request\.json"\]/);
   for (const bad of ['workflow_dispatch', 'inputs:', 'schedule:', 'pull_request', 'workflow_run', 'repository_dispatch']) assert.ok(!body.includes(bad), bad);
 });
-test('only two GitHub-owned actions, both pinned to full commit SHAs; no direct forge deploy/install/lint, no manifest variant, no production or public target', () => {
-  const uses = [...body.matchAll(/uses: (\S+)/g)].map((m) => m[1]); assert.equal(uses.length, 2);
-  for (const u of uses) assert.match(u, /^actions\/(upload|download)-artifact@[0-9a-f]{40}$/);
-  assert.ok(!/forge (deploy|install|uninstall)\b/.test(body)); assert.equal((body.match(/forge lint --non-interactive/g) || []).length, 1); assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body));
+const stepsOf = (j) => job(j).split('\n      - name:').slice(1).filter((x) => !/pinned Node and npm/.test(x));
+test('only three GitHub-owned actions (artifact upload/download, setup-node), all pinned to full commit SHAs; no direct forge deploy/install/lint, no manifest variant, no production or public target', () => {
+  const uses = [...body.matchAll(/uses: (\S+)/g)].map((m) => m[1]); assert.equal(uses.length, 7);
+  for (const u of uses) assert.match(u, /^actions\/((upload|download)-artifact|setup-node)@[0-9a-f]{40}$/);
+  assert.ok(!/forge (deploy|uninstall)\b/.test(body)); assert.equal((body.match(/forge install list --non-interactive -e staging --json/g) || []).length, 1); assert.ok(!/forge install (?!list)/.test(body)); assert.equal((body.match(/forge lint --non-interactive/g) || []).length, 1); assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body));
   for (const bad of ['--manifest', '--env production', '--target public', 'ENTERPRISE_', 'continue-on-error', 'retry', 'nick-fields', '21f0bae2']) assert.ok(!body.includes(bad), bad);
   assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body)); assert.equal((body.match(/--approve-rule MAJOR_VERSION_RULE/g) || []).length, 1);
 });
@@ -26,14 +27,14 @@ test('permissions: read-only by default; contents: write only in claim and recei
   for (const j of ['verify', 'build', 'deploy']) assert.ok(!/contents: write/.test(job(j)), j);
 });
 test('Forge secrets appear only in the two existing-guard steps and the acknowledged-lint step of the deploy job', () => {
-  assert.equal((body.match(/secrets\.FORGE_API_TOKEN/g) || []).length, 3); assert.ok(!/FORGE_API_TOKEN/.test(job('verify') + job('build') + job('claim') + job('receipt')));
-  const steps = job('deploy').split('\n      - name:').slice(1); const withSecret = steps.filter((s) => /secrets\.FORGE_API_TOKEN/.test(s));
-  assert.equal(withSecret.length, 3); for (const s of withSecret) assert.match(s, /ft_release_guard\.mjs|forge lint --non-interactive -e staging/);
+  assert.equal((body.match(/secrets\.FORGE_API_TOKEN/g) || []).length, 4); assert.ok(!/FORGE_API_TOKEN/.test(job('verify') + job('build') + job('claim') + job('receipt')));
+  const steps = stepsOf('deploy'); const withSecret = steps.filter((s) => /secrets\.FORGE_API_TOKEN/.test(s));
+  assert.equal(withSecret.length, 4); for (const s of withSecret) assert.match(s, /ft_release_guard\.mjs|forge lint --non-interactive -e staging|forge install list --non-interactive -e staging --json/);
 });
 test('candidate-controlled scripts run only in the credential-free build job; the credential-bearing deploy job installs with --ignore-scripts and runs no npm scripts or build', () => {
   assert.match(job('build'), /npm ci --no-audit/); assert.match(job('build'), /npm run build:gadget/); assert.ok(!/environment:/.test(job('build'))); assert.ok(!/secrets\./.test(job('build')));
   const d = job('deploy'); assert.ok(!/npm run|build_meta|build:gadget/.test(d)); for (const m of d.matchAll(/npm ci[^\n]*/g)) assert.match(m[0], /--ignore-scripts/);
-  assert.match(d, /allow-list/); assert.match(d, /\^\[lh\]/);
+  assert.match(d, /restore_outputs\.mjs/);
 });
 test('protected environments and ordering: claim and deploy bind dedicated environments; deploy needs claim; verify and build have no environment', () => {
   assert.match(job('claim'), /environment: firsttry-guarded-claim/); assert.match(job('deploy'), /environment: firsttry-guarded-deploy/);
@@ -61,13 +62,13 @@ test('concurrency does not cancel in progress; fixed identities are the DEV app 
 
 import { spawnSync } from 'node:child_process';
 test('RERUN CONTROL: the deploy job refuses GITHUB_RUN_ATTEMPT != 1 in its FIRST step (real step executed), and the claim job and claim CLI refuse it too', () => {
-  const d = job('deploy'); const steps = d.split('\n      - name:').slice(1); assert.match(steps[0], /GITHUB_RUN_ATTEMPT" == "1"/);
+  const steps = stepsOf('deploy'); assert.match(steps[0], /GITHUB_RUN_ATTEMPT" == "1"/);
   const run = steps[0].match(/run: \|\n([\s\S]*)$/)[1].replace(/^ {10}/gm, '');
   for (const [att, want] of [['1', 0], ['2', 1], ['3', 1], ['', 1]]) { const r = spawnSync('bash', ['-e', '-c', run], { env: { PATH: process.env.PATH, GITHUB_RUN_ATTEMPT: att }, encoding: 'utf8' }); assert.equal(r.status === 0 ? 0 : 1, want, 'attempt=' + att); }
   assert.match(job('claim'), /GITHUB_RUN_ATTEMPT" == "1"/);
 });
 test('the claim gate (read-only token, no Forge secrets) precedes every credential-bearing step and the deployment, and uses values the deploy job derived itself', () => {
-  const steps = job('deploy').split('\n      - name:').slice(1); const gi = steps.findIndex((x) => /claim_cli\.mjs" gate/.test(x)); const ci = steps.findIndex((x) => /secrets\.FORGE_API_TOKEN/.test(x));
+  const steps = stepsOf('deploy'); const gi = steps.findIndex((x) => /claim_cli\.mjs" gate/.test(x)); const ci = steps.findIndex((x) => /secrets\.FORGE_API_TOKEN/.test(x));
   assert.ok(gi > 0 && ci > gi, 'gate before credentials'); assert.ok(!/FORGE_/.test(steps[gi]));
   assert.match(steps[gi], /APPROVAL_ID: \$\{\{ env\.RV_APPROVAL_ID \}\}/); assert.match(steps[gi], /BUILD_OUTPUTS_SHA256: \$\{\{ env\.RV_BUILD_OUTPUTS_SHA256 \}\}/); assert.match(steps[gi], /APPROVAL_SHA256: \$\{\{ steps\.rv\.outputs\.approval_sha256 \}\}/);
   assert.match(job('deploy'), /RV_BUILD_OUTPUTS_SHA256=\$\(sha256sum/); assert.match(job('build'), /outputs_sha256=\$\(sha256sum/);
@@ -78,7 +79,31 @@ const pw = readFileSync(new URL('../../workflows/forge-guarded-probe.yml', impor
 test('probe workflow: dedicated branch/path, probe namespace, contents: write only where needed, no environment, no secrets, no Forge, no production ids', () => {
   assert.match(pw, /branches: \["forge-probe\/run"\]/); assert.match(pw, /paths: \["\.github\/forge-probe\/request\.json"\]/); assert.match(pw, /FT_NAMESPACE: probe/);
   for (const bad of ['environment:', 'secrets.', 'FORGE_', 'forge ', 'workflow_dispatch', 'pull_request', 'ft-claim/', 'ft-receipt/', '21f0bae2', 'continue-on-error']) assert.ok(!pw.includes(bad), bad);
-  assert.match(pw, /\npermissions:\n  contents: read\n/); const uses = [...pw.matchAll(/uses: (\S+)/g)].map((m) => m[1]); for (const u of uses) assert.match(u, /^actions\/(upload|download)-artifact@[0-9a-f]{40}$/);
+  assert.match(pw, /\npermissions:\n  contents: read\n/); const uses = [...pw.matchAll(/uses: (\S+)/g)].map((m) => m[1]); for (const u of uses) assert.match(u, /^actions\/((upload|download)-artifact|setup-node)@[0-9a-f]{40}$/);
   assert.match(pw, /differs from main/);
 });
 test('production workflow never selects the probe namespace', () => { assert.ok(!/FT_NAMESPACE/.test(body)); assert.ok(!/forge-probe|ft-probe/.test(body)); });
+
+test('F07 toolchain: pinned runner image and Node/npm in every job of both workflows; Forge CLI 16.2.0 and its lockfile hash are preserved; no ubuntu-latest', () => {
+  for (const t of [body, pw]) {
+    assert.ok(!/ubuntu-latest/.test(t)); assert.match(t, /NODE_VERSION: "22\.23\.4"/); assert.match(t, /NPM_VERSION: "10\.9\.9"/);
+    const jobs = (t.match(/\n    runs-on: ubuntu-24\.04/g) || []).length; assert.equal((t.match(/actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4\.4\.0/g) || []).length, jobs); assert.equal((t.match(/Require the pinned Node and npm versions/g) || []).length, jobs);
+  }
+  assert.match(body, /FORGE_CLI_VERSION: "16\.2\.0"/); assert.match(body, /FORGE_LOCK_SHA256: "2985c404e073b3768a7897fe12e7e266ba311da4931e054c52964481b26e6eec"/);
+});
+test('F01 workflow text: the SSH signature configuration is set repository-locally in the guard checkout before the guard runs', () => {
+  const s = stepsOf('deploy'); const rv = s.findIndex((x) => /git config --local gpg\.ssh\.allowedSignersFile/.test(x)); const gi = s.findIndex((x) => /ft_release_guard\.mjs/.test(x)); assert.ok(rv >= 0 && gi > rv);
+  assert.match(s[rv], /git config --local gpg\.format ssh/); assert.match(s[rv], /ALLOWED_SIGNERS_SHA256/);
+});
+test('F02 workflow text: the isolation gate sits after the claim gate and before the first guard step, in dry-run and execute mode, with expected count 0 and the DEV app id check', () => {
+  const s = stepsOf('deploy'); const ig = s.findIndex((x) => /inventory_gate\.mjs/.test(x)), gi = s.findIndex((x) => /claim_cli\.mjs" gate/.test(x)), g1 = s.findIndex((x) => /ft_release_guard\.mjs/.test(x));
+  assert.ok(gi < ig && ig < g1); assert.ok(!/if:/.test(s[ig].split('run:')[0])); assert.match(s[ig], /"\$rc" 0/); assert.match(s[ig], /DEV_APP_ID/);
+});
+test('F03/F04 workflow text: restore uses the strict helper; guard and lint output go only through the structured sanitiser; no raw tee of CLI output', () => {
+  const d = job('deploy'); assert.match(d, /restore_outputs\.mjs/); assert.ok(!/tar -x/.test(d)); assert.equal((d.match(/sanitize\.mjs/g) || []).length, 3); assert.ok(!/grep -viF/.test(d));
+  for (const m of d.matchAll(/ft_release_guard\.mjs[\s\S]*?ledger-dir "\$RUNNER_TEMP\/ledger" ([^\n]*)/g)) assert.match(m[1], /> "\$RUNNER_TEMP\/guard\.out" 2>&1/);
+});
+test('F05 workflow text: probe phases are selected from the validated request; only the initial phase runs the destructive/interruption probes; persistence phase runs the persist probe', () => {
+  assert.match(pw, /probe_lib\.mjs validate/); assert.match(pw, /phase: \$\{\{ steps\.p\.outputs\.phase \}\}/); assert.match(pw, /p2-protect:[\s\S]*?if: \$\{\{ needs\.prepare\.outputs\.phase == 'initial' \}\}/);
+  assert.match(pw, /p5-persist:[\s\S]*?if: \$\{\{ needs\.prepare\.outputs\.phase == 'persistence' \}\}[\s\S]*?probe\.mjs persist/); assert.match(pw, /probe_lib\.mjs aggregate "\$\{\{ needs\.prepare\.outputs\.phase \}\}"/); assert.ok(!/grep -c '"CLAIMED"'/.test(pw));
+});

@@ -117,7 +117,7 @@ function jobRunBlocks(job) { // dependency-free extraction of `run: |` blocks of
   const txt = readFileSync(WF, 'utf8'); const start = txt.indexOf(`\n  ${job}:\n`); const rest = txt.slice(start + 1); const end = rest.slice(1).search(/\n  [a-z]+:\n/);
   const body = end < 0 ? rest : rest.slice(0, end + 1); const out = [];
   const re = /\n        run: \|\n((?:          .*\n?|\n)+)/g; let m; while ((m = re.exec(body))) out.push(m[1].replace(/^ {10}/gm, ''));
-  return out;
+  return out.filter((b) => !/unexpected toolchain/.test(b));
 }
 function mkOrigin(c, { tamperHelper = false, request }) {
   const origin = join(W, 'origin-' + Math.random().toString(16).slice(2, 8) + '.git'); sh(W, 'git', ['clone', '-q', '--bare', '--shared', SRC, origin]); sh(origin, 'git', ['config', 'uploadpack.allowAnySHA1InWant', 'true']);
