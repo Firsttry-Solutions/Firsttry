@@ -158,6 +158,7 @@ jobs:
           echo "deploy_list_exit=$drc" >> "$GITHUB_STEP_SUMMARY"
           echo "install_list_exit=$irc" >> "$GITHUB_STEP_SUMMARY"
           echo "DEP_RC=$drc" >> "$GITHUB_ENV"; echo "INS_RC=$irc" >> "$GITHUB_ENV"
+          export DEP_RC="$drc" INS_RC="$irc"
           if [[ "$irc" != "0" ]]; then { grep -iE 'access|permission|denied|requestId' "$RUNNER_TEMP/installs.err" | scrub | head -n 5 >> "$GITHUB_STEP_SUMMARY"; } || true; fi
           node - <<'NODE'
           const fs = require('fs');
