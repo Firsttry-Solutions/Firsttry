@@ -1,0 +1,207 @@
+# SYNTHETIC replay-protection probes. Probe namespace only (refs/tags/ft-probe-claim/*, ft-probe-receipt/*). No environment, no Forge secrets, no deployment, no production namespace.
+# Push to forge-probe/run changing .github/forge-probe/request.json (fields: probe_id "probe-..." and phase set). Code must equal main (same check as production).
+name: Forge Guarded Probes (synthetic, no credentials)
+on:
+  push:
+    branches: ["forge-probe/run"]
+    paths: [".github/forge-probe/request.json"]
+permissions:
+  contents: read
+concurrency:
+  group: firsttry-forge-probe
+  cancel-in-progress: false
+env:
+  NODE_VERSION: "22.23.4"
+  NPM_VERSION: "10.9.9"
+  FT_NAMESPACE: probe
+jobs:
+  prepare:
+    if: github.repository == 'firsttry-solutions/firsttry'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      probe_id: ${{ steps.p.outputs.probe_id }}
+      phase: ${{ steps.p.outputs.phase }}
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - id: p
+        name: Validate the probe request (synthetic id only) and require code identical to main
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/val" && cd "$RUNNER_TEMP/val"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin main && MAIN="$(git rev-parse FETCH_HEAD)"
+          git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
+          git diff --quiet "$MAIN" -- .github/workflows/forge-guarded-probe.yml .github/forge-guarded ':(exclude).github/forge-guarded/request.json' || { echo "probe code differs from main"; exit 1; }
+          node .github/forge-guarded/probe_lib.mjs validate .github/forge-probe/request.json > "$RUNNER_TEMP/probe.request.json"
+          echo "probe_id=$(node -p "require('$RUNNER_TEMP/probe.request.json').probe_id")" >> "$GITHUB_OUTPUT"
+          echo "phase=$(node -p "require('$RUNNER_TEMP/probe.request.json').phase")" >> "$GITHUB_OUTPUT"
+  p1-concurrent:
+    name: "P1 concurrent claims (10 runners)"
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        idx: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - name: Claim the shared synthetic id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE_ID: ${{ needs.prepare.outputs.probe_id }}-A1
+        run: |
+          set -euo pipefail
+          mkdir -p v && cd v && git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
+          node .github/forge-guarded/probe.mjs claim "${{ matrix.idx }}"
+          cp -r probe-out "$GITHUB_WORKSPACE/probe-out"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: probe-claim-${{ matrix.idx }}
+          path: probe-out
+  p1-aggregate:
+    name: "P1 verdict (initial: 1 winner + 9 duplicates; persistence: 0 winners + 10 duplicates)"
+    needs: [prepare, p1-concurrent]
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: probe-claim-*
+          path: results
+      - run: |
+          set -euo pipefail
+          mkdir -p v && cd v && git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
+          node .github/forge-guarded/probe_lib.mjs aggregate "${{ needs.prepare.outputs.phase }}" ../results | tee -a "$GITHUB_STEP_SUMMARY"
+  p2-protect:
+    name: "P4/P5 update and deletion denial; P8 invalid reference; P7 receipt replay"
+    needs: [prepare, p1-aggregate]
+    if: ${{ needs.prepare.outputs.phase == 'initial' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE_ID: ${{ needs.prepare.outputs.probe_id }}-A1
+        run: |
+          set -euo pipefail
+          mkdir -p v && cd v && git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
+          node .github/forge-guarded/probe.mjs protect
+          PROBE_ID="$PROBE_ID-inv" node .github/forge-guarded/probe.mjs invalid
+          PROBE_ID="$PROBE_ID-rcpt" node .github/forge-guarded/probe.mjs receipt
+  p5-persist:
+    name: "Persistence phase: a separate run and runners re-claim the already-consumed id; every attempt must be a confirmed duplicate"
+    needs: [prepare, p1-aggregate]
+    if: ${{ needs.prepare.outputs.phase == 'persistence' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE_ID: ${{ needs.prepare.outputs.probe_id }}-A1
+        run: |
+          set -euo pipefail
+          mkdir -p v && cd v && git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
+          node .github/forge-guarded/probe.mjs persist
+  p3-crash:
+    name: "P6 interruption: claim then crash; later jobs cannot proceed"
+    needs: [prepare, p2-protect]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE_ID: ${{ needs.prepare.outputs.probe_id }}-C1
+        run: |
+          mkdir -p v && cd v && git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
+          node .github/forge-guarded/probe.mjs crash
+  p3-after-crash:
+    name: "P6 after the crash (same run)"
+    needs: [prepare, p3-crash]
+    if: ${{ always() && needs.p3-crash.result == 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE_ID: ${{ needs.prepare.outputs.probe_id }}-C1
+        run: |
+          set -euo pipefail
+          mkdir -p v && cd v && git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
+          node .github/forge-guarded/probe.mjs after-crash
+  p4-rerun-evidence:
+    name: "P-rerun: owner re-runs this job (failed-only and whole workflow); attempt 2 must be refused"
+    needs: [prepare, p3-after-crash]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE_ID: ${{ needs.prepare.outputs.probe_id }}-C1
+        run: |
+          mkdir -p v && cd v && git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git" && git fetch -q --depth 1 origin "$GITHUB_SHA" && git checkout -q --detach "$GITHUB_SHA"
+          node .github/forge-guarded/probe.mjs rerun-refusal
