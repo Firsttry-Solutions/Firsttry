@@ -31,6 +31,11 @@ export function identityOfSealedDataset(context: unknown, kind: unknown): Datase
   return null;
 }
 
+/** The transport principal that a dataset identity denotes. Exact mapping; anything unrecognised is null so a caller can never default an unknown identity to the app. */
+export function principalOfIdentity(id: unknown): 'USER' | 'APP' | null {
+  return id === 'asUser' ? 'USER' : id === 'asApp' ? 'APP' : null;
+}
+
 export interface AuthorityInput {
   /** The stored context of the run/job (never taken from a request payload). */
   readonly contextKind: unknown;

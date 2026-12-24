@@ -39,7 +39,7 @@ import { TRACKED } from '../../domain/enterprise/grantAnalysis';
 import type { KeyedRefProvider } from './keyedRefProvider';
 import type { TransportRecorder } from './transportPrincipalRecorder';
 import { buildAttestedManifestV2 } from '../../domain/enterprise/collection/attestationWriterV2';
-import { identityOfSealedDataset } from '../../domain/enterprise/collection/authority';
+import { identityOfSealedDataset, principalOfIdentity } from '../../domain/enterprise/collection/authority';
 import type { AttestationKeyProvider } from '../../domain/enterprise/collection/attestationV2';
 
 /**
@@ -198,7 +198,7 @@ export class CollectionExecutor implements BatchExecutor {
     const gate = a.gate(job); if (!gate) return null;
     const planned = identityOfSealedDataset(job.contextKind, key); if (!planned) return null;
     const observed = span.principals[0] as 'USER' | 'APP';
-    const intended = /user$/i.test(String(planned)) ? 'USER' : 'APP';
+    const intended = principalOfIdentity(planned); if (!intended) return null;
     const read = { outcome: (state === 'COMPLETE' ? 'COMPLETE' : state === 'PARTIAL' ? 'PARTIAL' : 'FAILED') as 'COMPLETE' | 'PARTIAL' | 'FAILED', pagesRead: span.okCalls, totalKnown: state === 'COMPLETE' };
     const r = buildAttestedManifestV2(input, { principal: observed, fallback: observed !== intended, read, gate: { verified: gate.verified === true, invocationDigest: gate.invocationDigest }, sealedAtUtc: iso(nowMs) }, { enabled: true, provider: a.provider });
     return r.ok ? r : null;
