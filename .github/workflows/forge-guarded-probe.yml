@@ -188,6 +188,7 @@ jobs:
   p4-rerun-evidence:
     name: "P-rerun: owner re-runs this job (failed-only and whole workflow); attempt 2 must be refused"
     needs: [prepare, p3-after-crash]
+    if: ${{ always() && needs.p3-after-crash.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

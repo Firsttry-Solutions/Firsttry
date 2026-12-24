@@ -314,6 +314,20 @@ jobs:
           { { grep -oE '\b[A-Z]+(_[A-Z]+)*_RULE\b' "$RUNNER_TEMP/lint.out" || true; } | sort -u | tr '\n' ' ' | sed 's/^/lint_rule_identifiers=/'; echo; } | tee -a "$GITHUB_STEP_SUMMARY"; rm -f "$RUNNER_TEMP/lint.out"
           [[ "$rc" == "0" ]] || { echo "lint did not pass"; exit 1; }
 
+      - name: Repeated isolation gate immediately before the execute invocation (exact DEV app and staging environment; fails closed unless the installation listing succeeds, is recognised and shows no installation)
+        if: ${{ env.RV_MODE == 'execute' }}
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/cand/atlassian/forge-app"
+          grep -q "ari:cloud:ecosystem::app/${DEV_APP_ID}$" manifest.yml || { echo "isolation gate: manifest application id is not the DEV app"; exit 1; }
+          set +e; forge install list --non-interactive -e staging --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
+          node "$RUNNER_TEMP/val/.github/forge-guarded/inventory_gate.mjs" "$RUNNER_TEMP/installs.json" "$rc" 0 | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/installs.json"
+
       - name: "Existing release guard - EXECUTE (execute mode only, after the claim; never re-run; the guard also keeps its own exclusive local consumption)"
         if: ${{ env.RV_MODE == 'execute' }}
         env:

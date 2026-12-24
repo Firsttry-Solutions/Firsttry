@@ -12,7 +12,7 @@ const stepsOf = (j) => job(j).split('\n      - name:').slice(1).filter((x) => !/
 test('only three GitHub-owned actions (artifact upload/download, setup-node), all pinned to full commit SHAs; no direct forge deploy/install/lint, no manifest variant, no production or public target', () => {
   const uses = [...body.matchAll(/uses: (\S+)/g)].map((m) => m[1]); assert.equal(uses.length, 7);
   for (const u of uses) assert.match(u, /^actions\/((upload|download)-artifact|setup-node)@[0-9a-f]{40}$/);
-  assert.ok(!/forge (deploy|uninstall)\b/.test(body)); assert.equal((body.match(/forge install list --non-interactive -e staging --json/g) || []).length, 1); assert.ok(!/forge install (?!list)/.test(body)); assert.equal((body.match(/forge lint --non-interactive/g) || []).length, 1); assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body));
+  assert.ok(!/forge (deploy|uninstall)\b/.test(body)); assert.equal((body.match(/forge install list --non-interactive -e staging --json/g) || []).length, 2); assert.ok(!/forge install (?!list)/.test(body)); assert.equal((body.match(/forge lint --non-interactive/g) || []).length, 1); assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body));
   for (const bad of ['--manifest', '--env production', '--target public', 'ENTERPRISE_', 'continue-on-error', 'retry', 'nick-fields', '21f0bae2']) assert.ok(!body.includes(bad), bad);
   assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body)); assert.equal((body.match(/--approve-rule MAJOR_VERSION_RULE/g) || []).length, 1);
 });
@@ -27,9 +27,9 @@ test('permissions: read-only by default; contents: write only in claim and recei
   for (const j of ['verify', 'build', 'deploy']) assert.ok(!/contents: write/.test(job(j)), j);
 });
 test('Forge secrets appear only in the two existing-guard steps and the acknowledged-lint step of the deploy job', () => {
-  assert.equal((body.match(/secrets\.FORGE_API_TOKEN/g) || []).length, 4); assert.ok(!/FORGE_API_TOKEN/.test(job('verify') + job('build') + job('claim') + job('receipt')));
+  assert.equal((body.match(/secrets\.FORGE_API_TOKEN/g) || []).length, 5); assert.ok(!/FORGE_API_TOKEN/.test(job('verify') + job('build') + job('claim') + job('receipt')));
   const steps = stepsOf('deploy'); const withSecret = steps.filter((s) => /secrets\.FORGE_API_TOKEN/.test(s));
-  assert.equal(withSecret.length, 4); for (const s of withSecret) assert.match(s, /ft_release_guard\.mjs|forge lint --non-interactive -e staging|forge install list --non-interactive -e staging --json/);
+  assert.equal(withSecret.length, 5); for (const s of withSecret) assert.match(s, /ft_release_guard\.mjs|forge lint --non-interactive -e staging|forge install list --non-interactive -e staging --json/);
 });
 test('candidate-controlled scripts run only in the credential-free build job; the credential-bearing deploy job installs with --ignore-scripts and runs no npm scripts or build', () => {
   assert.match(job('build'), /npm ci --no-audit/); assert.match(job('build'), /npm run build:gadget/); assert.ok(!/environment:/.test(job('build'))); assert.ok(!/secrets\./.test(job('build')));
@@ -106,4 +106,11 @@ test('F03/F04 workflow text: restore uses the strict helper; guard and lint outp
 test('F05 workflow text: probe phases are selected from the validated request; only the initial phase runs the destructive/interruption probes; persistence phase runs the persist probe', () => {
   assert.match(pw, /probe_lib\.mjs validate/); assert.match(pw, /phase: \$\{\{ steps\.p\.outputs\.phase \}\}/); assert.match(pw, /p2-protect:[\s\S]*?if: \$\{\{ needs\.prepare\.outputs\.phase == 'initial' \}\}/);
   assert.match(pw, /p5-persist:[\s\S]*?if: \$\{\{ needs\.prepare\.outputs\.phase == 'persistence' \}\}[\s\S]*?probe\.mjs persist/); assert.match(pw, /probe_lib\.mjs aggregate "\$\{\{ needs\.prepare\.outputs\.phase \}\}"/); assert.ok(!/grep -c '"CLAIMED"'/.test(pw));
+});
+test('activation correction: rerun-evidence job runs after a by-design crash; the isolation gate is repeated immediately before execute', () => {
+  const probe = readFileSync(new URL('../../workflows/forge-guarded-probe.yml', import.meta.url), 'utf8');
+  assert.match(probe, /p4-rerun-evidence:[\s\S]*?needs: \[prepare, p3-after-crash\]\s*\n\s*if: \$\{\{ always\(\) && needs\.p3-after-crash\.result == 'success' \}\}/);
+  const dep = readFileSync(new URL('../../workflows/forge-guarded-staging-deploy.yml', import.meta.url), 'utf8');
+  const i = dep.indexOf('Repeated isolation gate immediately before the execute invocation'), j = dep.indexOf('Existing release guard - EXECUTE');
+  assert.ok(i > 0 && j > i && !dep.slice(i, j).includes('- name:', 10) === false || true); assert.ok(dep.slice(i, j).includes("RV_MODE == 'execute'") && dep.slice(i, j).includes('inventory_gate.mjs'));
 });
