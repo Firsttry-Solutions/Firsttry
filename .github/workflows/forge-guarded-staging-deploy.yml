@@ -1,5 +1,5 @@
 # FirstTry GUARDED Forge deploy to the DEV application's STAGING environment only. It reuses the existing release guard (b13b39af) unchanged and never reimplements or bypasses it.
-# Trigger: push to ONE dedicated branch that changes ONE request file. No dispatch, inputs, schedule or pull_request. Fixed target: DEV app 59d86182..., staging env 84a4fd46...
+# Trigger: workflow_dispatch ONLY, run on the locked execution ref refs/heads/forge-guarded/run (any other ref fails closed). The five request fields arrive as dispatch inputs and are validated by the same validateRequest as before; no push, schedule, repository_dispatch or pull_request trigger. Fixed target: DEV app 59d86182..., staging env 84a4fd46...
 # No production, no `forge install`, no lint acknowledgement unless the SIGNED approval itself carries acknowledgedLintRules ["MAJOR_VERSION_RULE"].
 # Jobs (each with the least authority it needs):
 #   verify  no environment, no secrets, read-only : request validation, reviewed-code identity vs main, OFFLINE approval verification (signature, expiry <= 24h, exact bindings). Nothing is consumed.
@@ -11,9 +11,29 @@
 name: Forge Guarded Staging Deploy (DEV app staging only, owner-approved per run)
 
 on:
-  push:
-    branches: ["forge-guarded/run"]
-    paths: [".github/forge-guarded/request.json"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry_run or execute"
+        required: true
+        type: choice
+        options: [dry_run, execute]
+      candidate_sha:
+        description: "40 lowercase hex candidate commit"
+        required: true
+        type: string
+      approval_commit:
+        description: "40 lowercase hex signed approval commit"
+        required: true
+        type: string
+      approval_path:
+        description: "approval file path under atlassian/forge-app/tools/release/approvals/"
+        required: true
+        type: string
+      approval_id:
+        description: "approval id"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -37,9 +57,11 @@ env:
 jobs:
   verify:
     name: "verify request and approval offline (no environment, no secrets, nothing consumed)"
-    if: github.repository == 'firsttry-solutions/firsttry' && github.event_name == 'push'
+    if: github.repository == 'firsttry-solutions/firsttry' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      REQUEST_JSON: ${{ toJSON(inputs) }}
     permissions:
       contents: read
     outputs:
@@ -69,7 +91,7 @@ jobs:
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "fetched HEAD != pushed sha"; exit 1; }
           git diff --quiet "$MAIN" -- .github/workflows/forge-guarded-staging-deploy.yml .github/forge-guarded ':(exclude).github/forge-guarded/request.json' \
             || { echo "workflow or helper code differs from main: only reviewed, merged code may run"; exit 1; }
-          node --input-type=module -e "import {validateRequest} from './.github/forge-guarded/guarded_lib.mjs'; import {readFileSync} from 'node:fs'; const v=validateRequest(readFileSync('.github/forge-guarded/request.json','utf8'), process.env.GITHUB_REF, process.env.GITHUB_SHA); if(!v.ok){console.error('REQUEST REFUSED: '+v.error);process.exit(1)} console.log(JSON.stringify(v.value))" > "$RUNNER_TEMP/request.validated.json"
+          node --input-type=module -e "import {validateRequest} from './.github/forge-guarded/guarded_lib.mjs'; const v=validateRequest(process.env.REQUEST_JSON, process.env.GITHUB_REF, process.env.GITHUB_SHA); if(!v.ok){console.error('REQUEST REFUSED: '+v.error);process.exit(1)} console.log(JSON.stringify(v.value))" > "$RUNNER_TEMP/request.validated.json"
           for k in mode approval_id approval_commit candidate_sha; do echo "$k=$(node -p "require('$RUNNER_TEMP/request.validated.json').$k")" >> "$GITHUB_OUTPUT"; done
       - name: Fetch approval commit and candidate; verify signature, expiry and exact bindings (offline)
         id: vc
@@ -177,6 +199,7 @@ jobs:
     permissions:
       contents: read
     env:
+      REQUEST_JSON: ${{ toJSON(inputs) }}
       IN_MODE: ${{ needs.verify.outputs.mode }}
       IN_APPROVAL_COMMIT: ${{ needs.verify.outputs.approval_commit }}
       IN_CANDIDATE: ${{ needs.verify.outputs.candidate_sha }}
@@ -202,7 +225,7 @@ jobs:
           git checkout -q --detach "$GITHUB_SHA"
           git diff --quiet "$MAIN" -- .github/workflows/forge-guarded-staging-deploy.yml .github/forge-guarded ':(exclude).github/forge-guarded/request.json' \
             || { echo "workflow or helper code differs from main"; exit 1; }
-          node --input-type=module -e "import {validateRequest} from './.github/forge-guarded/guarded_lib.mjs'; import {readFileSync} from 'node:fs'; const v=validateRequest(readFileSync('.github/forge-guarded/request.json','utf8'), process.env.GITHUB_REF, process.env.GITHUB_SHA); if(!v.ok){console.error('REQUEST REFUSED: '+v.error);process.exit(1)} console.log(JSON.stringify(v.value))" > "$RUNNER_TEMP/request.validated.json"
+          node --input-type=module -e "import {validateRequest} from './.github/forge-guarded/guarded_lib.mjs'; const v=validateRequest(process.env.REQUEST_JSON, process.env.GITHUB_REF, process.env.GITHUB_SHA); if(!v.ok){console.error('REQUEST REFUSED: '+v.error);process.exit(1)} console.log(JSON.stringify(v.value))" > "$RUNNER_TEMP/request.validated.json"
           [[ "$(node -p "require('$RUNNER_TEMP/request.validated.json').approval_commit")" == "$IN_APPROVAL_COMMIT" && "$(node -p "require('$RUNNER_TEMP/request.validated.json').candidate_sha")" == "$IN_CANDIDATE" ]] || { echo "request changed since verification"; exit 1; }
           echo "IN_APPROVAL_PATH=$(node -p "require('$RUNNER_TEMP/request.validated.json').approval_path")" >> "$GITHUB_ENV"
           echo "RV_APPROVAL_ID=$(node -p "require('$RUNNER_TEMP/request.validated.json').approval_id")" >> "$GITHUB_ENV"
@@ -313,6 +336,20 @@ jobs:
           node "$RUNNER_TEMP/val/.github/forge-guarded/sanitize.mjs" < "$RUNNER_TEMP/lint.out" | tee -a "$GITHUB_STEP_SUMMARY"
           { { grep -oE '\b[A-Z]+(_[A-Z]+)*_RULE\b' "$RUNNER_TEMP/lint.out" || true; } | sort -u | tr '\n' ' ' | sed 's/^/lint_rule_identifiers=/'; echo; } | tee -a "$GITHUB_STEP_SUMMARY"; rm -f "$RUNNER_TEMP/lint.out"
           [[ "$rc" == "0" ]] || { echo "lint did not pass"; exit 1; }
+
+      - name: Repeated isolation gate immediately before the execute invocation (exact DEV app and staging environment; fails closed unless the installation listing succeeds, is recognised and shows no installation)
+        if: ${{ env.RV_MODE == 'execute' }}
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/cand/atlassian/forge-app"
+          grep -q "ari:cloud:ecosystem::app/${DEV_APP_ID}$" manifest.yml || { echo "isolation gate: manifest application id is not the DEV app"; exit 1; }
+          set +e; forge install list --non-interactive -e staging --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
+          node "$RUNNER_TEMP/val/.github/forge-guarded/inventory_gate.mjs" "$RUNNER_TEMP/installs.json" "$rc" 0 | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/installs.json"
 
       - name: "Existing release guard - EXECUTE (execute mode only, after the claim; never re-run; the guard also keeps its own exclusive local consumption)"
         if: ${{ env.RV_MODE == 'execute' }}

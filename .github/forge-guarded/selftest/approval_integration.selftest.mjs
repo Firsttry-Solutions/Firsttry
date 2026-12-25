@@ -134,7 +134,7 @@ function mkOrigin(c, { tamperHelper = false, request }) {
 function runVerifyJob(c, o, request) {
   const { origin, sha } = mkOrigin(c, { ...o, request });
   const tmp = mkdtempSync(join(W, 'rt-')); const out = join(tmp, 'out'), sum = join(tmp, 'sum'); writeFileSync(out, ''); writeFileSync(sum, '');
-  const env = { ...process.env, RUNNER_TEMP: tmp, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: sum, GITHUB_REPOSITORY: 'o/r', GITHUB_REF: 'refs/heads/forge-guarded/run', GITHUB_SHA: sha, GITHUB_ENV: join(tmp, 'env'),
+  const env = { ...process.env, RUNNER_TEMP: tmp, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: sum, GITHUB_REPOSITORY: 'o/r', GITHUB_REF: o.ref || 'refs/heads/forge-guarded/run', GITHUB_SHA: sha, REQUEST_JSON: JSON.stringify(request), GITHUB_ENV: join(tmp, 'env'),
     GUARD_CODE_SHA: CODE, GUARD_FILE_SHA256: createHash('sha256').update(readFileSync(join(guard, GUARD_REL))).digest('hex'), ALLOWED_SIGNERS_SHA256: createHash('sha256').update(readFileSync(signers)).digest('hex'), SIGNER_FINGERPRINT: fpA, DEV_APP_ID: APP, STAGING_ENV_ID: ENVID,
     GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
   let log = '', code = 0;
@@ -163,4 +163,7 @@ test('workflow verify job: helper code that differs from main (tampered request 
 test('workflow verify job: malformed requests (extra key, bad mode, production-like field) are refused', { skip }, () => {
   const c = approvalClone(base(), keyA);
   for (const over of [{ mode: 'EXECUTE' }, { extra: 'x' }, { approval_path: '../../etc/passwd' }]) { const r = runVerifyJob(c, {}, REQ(c, over)); assert.notEqual(r.code, 0, JSON.stringify(over)); assert.match(r.log, /REQUEST REFUSED/); }
+});
+test('workflow verify job (real steps): a dispatch on any ref other than the locked execution ref fails closed before anything is consumed', { skip }, () => {
+  const c = approvalClone(base({}), keyA); for (const ref of ['refs/heads/main', 'refs/heads/forge-guarded/run-x', 'refs/tags/forge-guarded/run']) { const r = runVerifyJob(c, { ref }, REQ(c)); assert.notEqual(r.code, 0, ref); assert.match(r.log, /unexpected ref/); }
 });

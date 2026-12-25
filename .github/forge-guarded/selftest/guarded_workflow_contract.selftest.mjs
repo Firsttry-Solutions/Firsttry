@@ -4,15 +4,20 @@ import { readFileSync } from 'node:fs';
 const y = readFileSync(new URL('../../workflows/forge-guarded-staging-deploy.yml', import.meta.url), 'utf8');
 const body = y.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
 const job = (n) => { const m = body.match(new RegExp(`\\n  ${n}:\\n([\\s\\S]*?)(?=\\n  [a-z]+:\\n|$)`)); assert.ok(m, n); return m[1]; };
-test('trigger: push to the one dedicated branch and path only; no dispatch, inputs, schedule, pull_request', () => {
-  assert.match(body, /on:\n  push:\n    branches: \["forge-guarded\/run"\]\n    paths: \["\.github\/forge-guarded\/request\.json"\]/);
-  for (const bad of ['workflow_dispatch', 'inputs:', 'schedule:', 'pull_request', 'workflow_run', 'repository_dispatch']) assert.ok(!body.includes(bad), bad);
+test('trigger: workflow_dispatch only, with exactly the five request inputs; no push, schedule, pull_request, workflow_run or repository_dispatch', () => {
+  const on = /\non:\n([\s\S]*?)\npermissions:/.exec(body)[1];
+  assert.match(on, /^  workflow_dispatch:\n    inputs:\n/);
+  assert.deepEqual([...on.matchAll(/^      (\w+):\n/gm)].map((m) => m[1]), ['mode', 'candidate_sha', 'approval_commit', 'approval_path', 'approval_id']);
+  assert.match(on, /type: choice\n        options: \[dry_run, execute\]/);
+  for (const bad of ['push:', 'schedule:', 'pull_request', 'workflow_run', 'repository_dispatch', 'request.json"]']) assert.ok(!on.includes(bad), bad);
+  assert.ok(!/github\.event\.inputs|inputs\.\w+ *\}\}/.test(body.replace(/toJSON\(inputs\)/g, '')), 'inputs reach the job only as one JSON env value, never interpolated into a script');
+  assert.equal((body.match(/REQUEST_JSON: \$\{\{ toJSON\(inputs\) \}\}/g) || []).length, 2); assert.ok(!/\$\{\{[^}]*inputs[^}]*\}\}[^\n]*\n\s*run:/.test(body));
 });
 const stepsOf = (j) => job(j).split('\n      - name:').slice(1).filter((x) => !/pinned Node and npm/.test(x));
 test('only three GitHub-owned actions (artifact upload/download, setup-node), all pinned to full commit SHAs; no direct forge deploy/install/lint, no manifest variant, no production or public target', () => {
   const uses = [...body.matchAll(/uses: (\S+)/g)].map((m) => m[1]); assert.equal(uses.length, 7);
   for (const u of uses) assert.match(u, /^actions\/((upload|download)-artifact|setup-node)@[0-9a-f]{40}$/);
-  assert.ok(!/forge (deploy|uninstall)\b/.test(body)); assert.equal((body.match(/forge install list --non-interactive -e staging --json/g) || []).length, 1); assert.ok(!/forge install (?!list)/.test(body)); assert.equal((body.match(/forge lint --non-interactive/g) || []).length, 1); assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body));
+  assert.ok(!/forge (deploy|uninstall)\b/.test(body)); assert.equal((body.match(/forge install list --non-interactive -e staging --json/g) || []).length, 2); assert.ok(!/forge install (?!list)/.test(body)); assert.equal((body.match(/forge lint --non-interactive/g) || []).length, 1); assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body));
   for (const bad of ['--manifest', '--env production', '--target public', 'ENTERPRISE_', 'continue-on-error', 'retry', 'nick-fields', '21f0bae2']) assert.ok(!body.includes(bad), bad);
   assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body)); assert.equal((body.match(/--approve-rule MAJOR_VERSION_RULE/g) || []).length, 1);
 });
@@ -27,9 +32,9 @@ test('permissions: read-only by default; contents: write only in claim and recei
   for (const j of ['verify', 'build', 'deploy']) assert.ok(!/contents: write/.test(job(j)), j);
 });
 test('Forge secrets appear only in the two existing-guard steps and the acknowledged-lint step of the deploy job', () => {
-  assert.equal((body.match(/secrets\.FORGE_API_TOKEN/g) || []).length, 4); assert.ok(!/FORGE_API_TOKEN/.test(job('verify') + job('build') + job('claim') + job('receipt')));
+  assert.equal((body.match(/secrets\.FORGE_API_TOKEN/g) || []).length, 5); assert.ok(!/FORGE_API_TOKEN/.test(job('verify') + job('build') + job('claim') + job('receipt')));
   const steps = stepsOf('deploy'); const withSecret = steps.filter((s) => /secrets\.FORGE_API_TOKEN/.test(s));
-  assert.equal(withSecret.length, 4); for (const s of withSecret) assert.match(s, /ft_release_guard\.mjs|forge lint --non-interactive -e staging|forge install list --non-interactive -e staging --json/);
+  assert.equal(withSecret.length, 5); for (const s of withSecret) assert.match(s, /ft_release_guard\.mjs|forge lint --non-interactive -e staging|forge install list --non-interactive -e staging --json/);
 });
 test('candidate-controlled scripts run only in the credential-free build job; the credential-bearing deploy job installs with --ignore-scripts and runs no npm scripts or build', () => {
   assert.match(job('build'), /npm ci --no-audit/); assert.match(job('build'), /npm run build:gadget/); assert.ok(!/environment:/.test(job('build'))); assert.ok(!/secrets\./.test(job('build')));
@@ -77,8 +82,8 @@ test('the claim gate (read-only token, no Forge secrets) precedes every credenti
 
 const pw = readFileSync(new URL('../../workflows/forge-guarded-probe.yml', import.meta.url), 'utf8').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
 test('probe workflow: dedicated branch/path, probe namespace, contents: write only where needed, no environment, no secrets, no Forge, no production ids', () => {
-  assert.match(pw, /branches: \["forge-probe\/run"\]/); assert.match(pw, /paths: \["\.github\/forge-probe\/request\.json"\]/); assert.match(pw, /FT_NAMESPACE: probe/);
-  for (const bad of ['environment:', 'secrets.', 'FORGE_', 'forge ', 'workflow_dispatch', 'pull_request', 'ft-claim/', 'ft-receipt/', '21f0bae2', 'continue-on-error']) assert.ok(!pw.includes(bad), bad);
+  assert.match(pw, /on:\n  workflow_dispatch:\n    inputs:\n      probe_id:/); assert.ok(!/^  push:/m.test(pw)); assert.match(pw, /FT_NAMESPACE: probe/);
+  for (const bad of ['environment:', 'secrets.', 'FORGE_', 'forge ', 'pull_request', 'ft-claim/', 'ft-receipt/', '21f0bae2', 'continue-on-error']) assert.ok(!pw.includes(bad), bad);
   assert.match(pw, /\npermissions:\n  contents: read\n/); const uses = [...pw.matchAll(/uses: (\S+)/g)].map((m) => m[1]); for (const u of uses) assert.match(u, /^actions\/((upload|download)-artifact|setup-node)@[0-9a-f]{40}$/);
   assert.match(pw, /differs from main/);
 });
@@ -106,4 +111,16 @@ test('F03/F04 workflow text: restore uses the strict helper; guard and lint outp
 test('F05 workflow text: probe phases are selected from the validated request; only the initial phase runs the destructive/interruption probes; persistence phase runs the persist probe', () => {
   assert.match(pw, /probe_lib\.mjs validate/); assert.match(pw, /phase: \$\{\{ steps\.p\.outputs\.phase \}\}/); assert.match(pw, /p2-protect:[\s\S]*?if: \$\{\{ needs\.prepare\.outputs\.phase == 'initial' \}\}/);
   assert.match(pw, /p5-persist:[\s\S]*?if: \$\{\{ needs\.prepare\.outputs\.phase == 'persistence' \}\}[\s\S]*?probe\.mjs persist/); assert.match(pw, /probe_lib\.mjs aggregate "\$\{\{ needs\.prepare\.outputs\.phase \}\}"/); assert.ok(!/grep -c '"CLAIMED"'/.test(pw));
+});
+test('activation correction: rerun-evidence job runs after a by-design crash; the isolation gate is repeated immediately before execute with no step in between', () => {
+  const probe = readFileSync(new URL('../../workflows/forge-guarded-probe.yml', import.meta.url), 'utf8');
+  assert.match(probe, /p4-rerun-evidence:[\s\S]*?needs: \[prepare, p3-after-crash\]\s*\n\s*if: \$\{\{ always\(\) && needs\.p3-after-crash\.result == 'success' \}\}/);
+  const names = [...job('deploy').matchAll(/\n      - name: (.*)/g)].map((m) => m[1].replace(/^"|"$/g, ''));
+  const gates = names.flatMap((n, i) => (/isolation gate/i.test(n) ? [i] : [])), exec = names.findIndex((n) => /Existing release guard - EXECUTE/.test(n));
+  assert.equal(gates.length, 2); assert.ok(exec > 0); assert.equal(gates[1], exec - 1, 'the repeated gate is the step immediately before the execute step'); assert.match(names[gates[1]], /Repeated isolation gate/);
+  const blk = job('deploy').slice(job('deploy').indexOf('Repeated isolation gate')); assert.match(blk.split('\n      - name:')[0], /if: \$\{\{ env\.RV_MODE == 'execute' \}\}[\s\S]*inventory_gate\.mjs/);
+});
+test('dispatch transport: the ref is fixed to the locked execution ref and fails closed in both workflows', () => {
+  assert.match(body, /\[\[ "\$GITHUB_REF" == "refs\/heads\/forge-guarded\/run" \]\]/);
+  const probe = readFileSync(new URL('../../workflows/forge-guarded-probe.yml', import.meta.url), 'utf8'); assert.match(probe, /\[\[ "\$GITHUB_REF" == "refs\/heads\/forge-probe\/run" \]\]/); assert.ok(!/^  push:/m.test(probe));
 });
