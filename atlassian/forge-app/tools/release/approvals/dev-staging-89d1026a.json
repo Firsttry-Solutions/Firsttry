@@ -1,0 +1,23 @@
+{
+  "approvalId": "dev-stg-89d1026a-20261225a",
+  "applicationSha": "89d1026a69f7f82c545f55cb76c55cbfa4a20b01",
+  "target": "dev",
+  "appId": "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+  "environment": "staging",
+  "environmentId": "84a4fd46-1d6f-4df2-8e15-7fb9529974a0",
+  "guardSha": "b13b39af71c051d574c7af86b6f1cc4103062293",
+  "assetsSha256": "65f08997bbdb5ac357dbeba5017f30a3d2bf309fd7a999659dc19cd67c91f248",
+  "deployedManifestSha256": "181abc6c92f8faad20bcb8d74ef5c48badc558823f2e1857b9f023ebf80ef1c9",
+  "licensingEnabled": false,
+  "generatedLicenceConfigSha256": "dd0570e3a73baafd39b54c06b90cefd600cd4a1cf7aa897a3d610a49dccfb88e",
+  "buildDigest": "bba87675712ffe6105d16b5cb38b84b6464e161c822179597a450f0fb1a06505",
+  "packageLockSha256": "3b8a5d00bd1f8e457ef52922c9e6cfce0070c89261e53f2860d998a0a743af9d",
+  "digestScheme": "hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only",
+  "bindingDigest": "6a821339bd253d08b0a9d0a224b255a86f257c0dc0a5a87ada3ed6b91febd5ab",
+  "approvedBy": "Arnab Poddar; accepts unverified admin tag-deletion test for synthetic DEV staging of 89d1026a on app 59d86182 env 84a4fd46 only, 25 Dec 2026",
+  "approvedAt": "2026-12-25T09:15:00Z",
+  "expiresAt": "2026-12-26T08:15:00Z",
+  "acknowledgedLintRules": [
+    "MAJOR_VERSION_RULE"
+  ]
+}
