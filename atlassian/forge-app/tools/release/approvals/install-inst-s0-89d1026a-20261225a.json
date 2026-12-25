@@ -1,0 +1,21 @@
+{
+  "approvalId": "inst-s0-89d1026a-20261225a",
+  "operation": "install",
+  "applicationSha": "89d1026a69f7f82c545f55cb76c55cbfa4a20b01",
+  "appId": "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+  "environment": "staging",
+  "environmentId": "84a4fd46-1d6f-4df2-8e15-7fb9529974a0",
+  "site": "one-atlas-y8y2x.atlassian.net",
+  "product": "jira",
+  "deployedVersion": "3.0.0",
+  "manifestSha256": "181abc6c92f8faad20bcb8d74ef5c48badc558823f2e1857b9f023ebf80ef1c9",
+  "guardSha": "b13b39af71c051d574c7af86b6f1cc4103062293",
+  "deployApprovalId": "dev-stg-89d1026a-20261225a",
+  "deployApprovalCommit": "645775ddba9b0b356b73031e35a5503a8bdfdd37",
+  "deployRunId": "51789334294",
+  "deployBuildOutputsSha256": "5e33925bc22d84bf339dfc718863f7166611b1076c3e544778f32511db798f6a",
+  "reconciledInstallApprovalIds": [],
+  "approvedBy": "Arnab Poddar; INSTALL ONLY of 89d1026a (deployed 3.0.0) on DEV app 59d86182 staging 84a4fd46 into synthetic Jira site one-atlas-y8y2x.atlassian.net; accepts the documented same-major deployment race for this installation only; no licence activation, scope expansion or production authority; 25 Dec 2026",
+  "approvedAt": "2026-12-25T22:05:50Z",
+  "expiresAt": "2026-12-26T21:55:50Z"
+}
