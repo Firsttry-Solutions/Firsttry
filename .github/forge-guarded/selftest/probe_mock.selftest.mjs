@@ -62,19 +62,20 @@ test('F05: initial phase = 1 winner + 9 duplicates; the SAME id in a later run =
 });
 test('F05: the real prepare step selects the phase from the validated request and refuses malformed or non-synthetic requests', () => {
   const wfp = new URL('../../workflows/forge-guarded-probe.yml', import.meta.url).pathname, txt = readFileSync(wfp, 'utf8');
-  const blk = /- id: p\n {8}name: .*\n {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(txt)[1].replace(/^ {10}/gm, '');
-  const mkRun = (reqText) => {
+  const blk = /- id: p\n {8}name: .*\n(?: {8}env:\n(?: {10}.*\n)+)? {8}run: \|\n((?: {10}.*\n|\n)+)/.exec(txt)[1].replace(/^ {10}/gm, '');
+  const mkRun = (reqText, ref = 'refs/heads/forge-probe/run') => {
     const W = mkdtempSync(join(tmpdir(), 'pp-')), origin = join(W, 'o.git'); const g = (c, ...a) => execFileSync('git', a, { cwd: c, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } }).trim();
     execFileSync('git', ['init', '-q', '--bare', origin]); g(origin, 'config', 'uploadpack.allowAnySHA1InWant', 'true'); const w = join(W, 'w'); mk(w); g(w, 'init', '-q', '.'); for (const [k, v] of [['user.name', 'x'], ['user.email', 'x@x'], ['commit.gpgsign', 'false']]) g(w, 'config', k, v);
     mk(join(w, '.github/workflows'), { recursive: true }); cpSync(wfp, join(w, '.github/workflows/forge-guarded-probe.yml')); cpSync(new URL('..', import.meta.url).pathname, join(w, '.github/forge-guarded'), { recursive: true, filter: (x) => !x.includes('/selftest') });
-    g(w, 'add', '-A'); g(w, 'commit', '-q', '-m', 'm'); g(w, 'push', '-q', origin, 'HEAD:refs/heads/main'); mk(join(w, '.github/forge-probe'), { recursive: true }); wf(join(w, '.github/forge-probe/request.json'), reqText); g(w, 'add', '-A'); g(w, 'commit', '-q', '-m', 'r');
+    g(w, 'add', '-A'); g(w, 'commit', '-q', '-m', 'm'); g(w, 'push', '-q', origin, 'HEAD:refs/heads/main'); g(w, 'commit', '-q', '--allow-empty', '-m', 'r');
     g(w, 'push', '-q', origin, 'HEAD:refs/heads/forge-probe/run'); const sha = g(w, 'rev-parse', 'HEAD'); const out = join(W, 'out'); wf(out, ''); mk(join(W, 'rt'));
     const script = blk.replaceAll('https://github.com/${GITHUB_REPOSITORY}.git', 'file://' + origin).replace(/git fetch/g, 'git -c protocol.file.allow=always fetch');
-    const r = spawnSync('bash', ['-ec', script], { encoding: 'utf8', cwd: W, env: { ...process.env, RUNNER_TEMP: join(W, 'rt'), GITHUB_OUTPUT: out, GITHUB_SHA: sha, GITHUB_REPOSITORY: 'o/r', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } });
+    const r = spawnSync('bash', ['-ec', script], { encoding: 'utf8', cwd: W, env: { ...process.env, RUNNER_TEMP: join(W, 'rt'), GITHUB_OUTPUT: out, GITHUB_SHA: sha, GITHUB_REF: ref, REQUEST_JSON: reqText, GITHUB_REPOSITORY: 'o/r', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } });
     return { code: r.status, out: readFileSync(out, 'utf8'), log: r.stdout + r.stderr };
   };
   const ok = mkRun('{"probe_id":"probe-2026122403-AAAA","phase":"persistence"}'); assert.equal(ok.code, 0, ok.log); assert.match(ok.out, /phase=persistence/); assert.match(ok.out, /probe_id=probe-2026122403-AAAA/);
   assert.match(mkRun('{"probe_id":"probe-2026122403-AAAA","phase":"initial"}').out, /phase=initial/);
+  assert.notEqual(mkRun('{"probe_id":"probe-2026122403-AAAA","phase":"initial"}', 'refs/heads/main').code, 0, 'wrong ref fails closed');
   for (const bad of ['{"probe_id":"dev-stg-89d1026a-20261224a","phase":"initial"}', '{"probe_id":"probe-2026122403-AAAA","phase":"both"}', '{"probe_id":"probe-2026122403-AAAA"}']) { const r = mkRun(bad); assert.notEqual(r.code, 0, bad); assert.match(r.log, /PROBE REQUEST REFUSED/); }
 });
 test('stop mock', () => { server.close(); });
