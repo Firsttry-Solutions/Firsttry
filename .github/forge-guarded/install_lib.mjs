@@ -97,7 +97,7 @@ export function evaluateNoInstall(json, rc) {
 // PLUS the Forge listing itself: exactly one successful staging deployment created inside that run's time window, of the approved major version, and no deployment of any kind created after it.
 // Returns a fingerprint of the relevant entries (person names excluded) so a later listing can be compared for intervening deployments.
 export const DEPLOY_TOLERANCE_MS = 120000;
-// The CLI pages deployments 100 at a time and silently stops (rc 0) if a later page returns no nodes: a full first page may be partial, so it is refused (fail closed).
+// The CLI fetches ALL environments' deployments in pages of 100 (filtering by environment afterwards, client side) and silently stops (rc 0) if a later page returns no nodes. The workflow bounds the fetch with `--since <run start - 10 min>`; a result of 100 or more entries is refused as possibly partial (fail closed). This is a bounded mitigation, not proof for the whole environment history.
 export const DEPLOY_PAGE_SIZE = 100;
 export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTALL_FIXED.deployedVersion), envKey = INSTALL_FIXED.environment) {
   if (String(rc) !== '0') return { ok: false, code: 'DEPLOY_LIST_FAILED' };
@@ -170,8 +170,9 @@ export function classifyInstall(i) {
   const O = OUTCOMES;
   if (!i.attempted) return { outcome: O.NOT_ATTEMPTED, code: 'INSTALL_COMMAND_NOT_REACHED' };
   const list = i.postInstalls, ins = list ? evaluateNoInstall(list.json, list.rc) : null;
-  const observed = ins !== null && ins.code === 'EXISTING_INSTALLATION';   // at least one installation entry was read
-  const emptyReadable = ins !== null && ins.ok;
+  const parsedList = list ? parseCliArray(list.json) : null;
+  const observed = String(list?.rc) === '0' && Array.isArray(parsedList) && parsedList.length > 0;   // at least one installation entry was read
+  const emptyReadable = ins !== null && ins.ok;  // (readable, empty)
   const unknown = (code) => ({ outcome: O.UNKNOWN, code });
   const incomplete = (code) => ({ outcome: O.INCOMPLETE, code });
   if (i.installRc === 'NO_RC') return observed ? incomplete('INSTALL_COMMAND_DID_NOT_FINISH_INSTALLATION_OBSERVED') : unknown('INSTALL_COMMAND_DID_NOT_FINISH_NO_INSTALLATION_OBSERVED');

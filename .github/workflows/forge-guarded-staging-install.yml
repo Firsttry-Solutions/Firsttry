@@ -242,9 +242,10 @@ jobs:
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/ws"
           C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
+          SINCE="$(node "$C" since)"
           set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
           node "$C" noinstall "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
-          set +e; forge deploy list -e staging --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
+          set +e; forge deploy list -e staging --since "$SINCE" --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
           node "$C" deploys "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
       - name: Dry run ends here
         if: ${{ env.IN_MODE == 'dry_run' }}
@@ -269,9 +270,10 @@ jobs:
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/ws"
           C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
+          SINCE="$(node "$C" since)"
           set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
           node "$C" noinstall "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
-          set +e; forge deploy list -e staging --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
+          set +e; forge deploy list -e staging --since "$SINCE" --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
           node "$C" deploys "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
       - name: EXECUTE the single fresh install, pinned to the approved major version (never retried; its exit code is classified, not trusted)
         if: ${{ env.IN_MODE == 'execute' }}
@@ -300,13 +302,14 @@ jobs:
           set -uo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
           C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
+          SINCE="$(node "$C" since)"
           export RUN_WINDOW_FILE="$RUNNER_TEMP/run_window.json"
           if [[ "$(cat "$RUNNER_TEMP/install.attempt" 2>/dev/null)" != "ATTEMPTED" ]]; then
             node "$C" classify "$RUNNER_TEMP/install.attempt" "$RUNNER_TEMP/install.rc"; exit $?
           fi
           cd "$RUNNER_TEMP/ws"
           set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/post_installs.json" 2> /dev/null; irc=$?
-          forge deploy list -e staging --json > "$RUNNER_TEMP/post_deploys.json" 2> /dev/null; drc=$?
+          forge deploy list -e staging --since "$SINCE" --json > "$RUNNER_TEMP/post_deploys.json" 2> /dev/null; drc=$?
           node "$C" classify "$RUNNER_TEMP/install.attempt" "$RUNNER_TEMP/install.rc" "$RUNNER_TEMP/post_installs.json" "$irc" "$RUNNER_TEMP/post_deploys.json" "$drc" "$RUNNER_TEMP/install.err"; rc=$?
           rm -f "$RUNNER_TEMP/post_installs.json" "$RUNNER_TEMP/post_deploys.json" "$RUNNER_TEMP/install.err"; exit $rc
     outputs:

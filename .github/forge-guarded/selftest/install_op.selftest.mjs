@@ -103,6 +103,8 @@ test('outcomes: NOT_ATTEMPTED, FAILED, SUCCEEDED_VERIFIED and SUCCEEDED_VERIFICA
   assert.equal(classifyInstall(base({ postDeploys: { json: out('deploy_list_two'), rc: '0' } })).code, 'POST_INTERVENING_DEPLOYMENT_AFTER_RUN', 'a deployment during the install is flagged');
   assert.equal(classifyInstall(base({ preFingerprint: 'f'.repeat(64) })).code, 'POST_DEPLOYMENTS_CHANGED_DURING_INSTALL');
   for (const o of Object.values(OUTCOMES)) assert.match(o, /^INSTALL_/);
+  assert.equal(classifyInstall(base({ postInstalls: { json: '[{"x":1}]', rc: '0' } })).outcome, OUTCOMES.INCOMPLETE, 'any visible entry counts as an observed installation');
+  assert.equal(classifyInstall(base({ postInstalls: { json: 'garbage', rc: '0' } })).outcome, OUTCOMES.UNKNOWN);
   assert.equal(new Set(Object.values(OUTCOMES)).size, 5);
   assert.match(readFileSync(new URL('../../workflows/forge-guarded-staging-install.yml', import.meta.url), 'utf8'), new RegExp(`\\|\\| '${OUTCOMES.UNKNOWN}'`), 'the receipt default for a skipped/cancelled job or an unrun classifier is exactly the UNKNOWN outcome (no sixth value)');
 });

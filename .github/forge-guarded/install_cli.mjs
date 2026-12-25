@@ -1,4 +1,4 @@
-// node install_cli.mjs validate|verify|provenance|noinstall|deploys|classify|manifest ... : thin wrappers for the install workflow. Prints only fixed codes; never raw CLI output.
+// node install_cli.mjs validate|verify|provenance|since|noinstall|deploys|classify|manifest ... : thin wrappers for the install workflow. Prints only fixed codes; never raw CLI output.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -34,6 +34,10 @@ if (cmd === 'validate') {
   out(v.ok ? 'provenance_check=PASS (claim, receipt and run record bind candidate, approval commit, run id, attempt 1, artifact digest and success)' : `provenance_check=FAIL code=${v.code}`);
   if (!v.ok) process.exit(1);
   writeFileSync(a2, JSON.stringify(v.window));
+} else if (cmd === 'since') {
+  // Lower bound for `forge deploy list --since`: 10 minutes before the deploy run started, so the CLI's unfiltered-by-environment paging stays far below its 100-per-page limit.
+  const w = JSON.parse(read(e.RUN_WINDOW_FILE) || 'null'); if (!w || !Number.isFinite(w.startMs)) { console.error('since=FAIL'); process.exit(1); }
+  process.stdout.write(new Date(w.startMs - 600000).toISOString());
 } else if (cmd === 'noinstall') {
   const v = evaluateNoInstall(read(a1), a2); out(v.ok ? 'noinstall_check=PASS' : `noinstall_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
 } else if (cmd === 'deploys') {

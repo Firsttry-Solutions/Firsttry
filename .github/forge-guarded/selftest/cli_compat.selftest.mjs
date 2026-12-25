@@ -30,12 +30,12 @@ test('committed fixtures equal fresh output of the real CLI for every scenario (
 });
 
 // Every forge command line in the workflow is executed (variables substituted, redirections removed) against the real CLI.
-const consts = { SITE, DEV_APP_ID: DEV_APP, INSTALL_MAJOR: '3' };
+const consts = { SITE, DEV_APP_ID: DEV_APP, INSTALL_MAJOR: '3', SINCE: '2026-12-25T13:50:00.000Z' };
 const cmds = [...body.matchAll(/^\s*(?:set \+e; )?(forge (?:install|deploy) [^\n]*)$/gm)].map((m) => m[1].replace(/ *> *\S+.*$/, '').replace(/;.*$/, '').trim());
 const unq = [...new Set(cmds)];
 test('the workflow runs exactly these Forge commands (list, list, install) and nothing else', () => {
   assert.deepEqual(unq.map((c) => c.replace(/"/g, '')), [
-    'forge install list -e staging --app-id-override $DEV_APP_ID --json', 'forge deploy list -e staging --json',
+    'forge install list -e staging --app-id-override $DEV_APP_ID --json', 'forge deploy list -e staging --since $SINCE --json',
     'forge install --non-interactive --confirm-scopes -e staging -s $SITE -p Jira --major-version $INSTALL_MAJOR --app-id-override $DEV_APP_ID']);
 });
 test('each workflow command is accepted by the pinned CLI parser and behaves as the evaluators expect', async () => {

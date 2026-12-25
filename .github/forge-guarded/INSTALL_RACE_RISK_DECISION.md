@@ -3,7 +3,7 @@
 **Status: PREPARED, NOT DECIDED. No production exception is requested or implied. The race is NOT eliminated.**
 
 ## The residual
-`forge install --major-version 3` pins the *major* (the CLI resolves `versions(majorVersion:3).nodes[0]` server-side when it runs). If another actor deploys a different build of major 3 to the DEV staging environment between the last gate check and that lookup, that build is installed. Forge exposes no build id, digest or minor version to the CLI, so the workflow cannot name or compare the resolved build at run time. The mutation carries a version id, but the workflow cannot read it back.
+`forge install --major-version 3` pins the *major* (the CLI queries `versions(first:1, majorVersion:3)` when it starts and sends that version id in the install mutation). If another actor deploys a different build of major 3 to the DEV staging environment between the last gate check and that lookup, that build is installed. Forge exposes no build id, digest or minor version to the CLI, so the workflow cannot name or compare the resolved build at run time. The mutation carries a version id, but the workflow cannot read it back.
 
 ## Controls that reduce it (all already in the branch unless marked OWNER)
 1. Strongest available identity before the install: signed approval -> claim/receipt/run record -> exactly one Success staging deployment of major 3 inside the deploy run window and none after it (fingerprint recorded).
