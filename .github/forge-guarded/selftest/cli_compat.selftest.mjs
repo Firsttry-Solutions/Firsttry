@@ -75,9 +75,13 @@ test('end to end (real CLI): command exit 0 but the listing is empty or the host
   assert.equal((await e2e(installHandlers(), listHandlers())).c.outcome, OUTCOMES.INCOMPLETE);
   const u = await e2e(installHandlers(), listHandlers({ forge_cli_getEcosystemInstallationsByApp: installs([node()]), forge_cli_getHostnameForTenantContextsByCloudIds: { data: { tenantContexts: [] } } })); assert.equal(u.c.outcome, OUTCOMES.INCOMPLETE); assert.equal(u.c.code, 'POST_UNVERIFIED_SITE_UNRESOLVED');
 });
-test('end to end (real CLI): failed task with nothing installed is INSTALL_FAILED; failed command with an installation present or unreadable is INCOMPLETE; already installed is INCOMPLETE', async () => {
+test('end to end (real CLI): a rejected mutation with nothing installed is INSTALL_FAILED, a failed task (INSTALL_FAILED code) is INCOMPLETE; failed command with an installation present or unreadable is INCOMPLETE; already installed is INCOMPLETE', async () => {
   const failed = installHandlers({ forge_cli_getInstallationTask: { data: { appInstallationTask: { state: 'FAILED', errors: [{ message: 'boom', extensions: { errorType: 'X', statusCode: 500 } }] } } } });
-  let x = await e2e(failed, listHandlers()); assert.equal(x.ir.rc, 1); assert.equal(x.c.outcome, OUTCOMES.FAILED);
+  let x = await e2e(failed, listHandlers()); assert.equal(x.ir.rc, 1); assert.equal(errCodeOf(x.ir.stderr), 'INSTALL_FAILED'); assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE);
+  const rejected = installHandlers({ forge_cli_installApplication: { data: { installApp: { success: false, taskId: null, installationId: null, errors: [{ message: 'no', extensions: { errorType: 'X', statusCode: 400 } }] } } } });
+  x = await e2e(rejected, listHandlers()); assert.equal(x.ir.rc, 1); assert.equal(errCodeOf(x.ir.stderr), 'INSTALL_REJECTED'); assert.equal(x.c.outcome, OUTCOMES.FAILED);
+  const noTask = installHandlers({ forge_cli_installApplication: { data: { installApp: { success: true, taskId: null, installationId: 'inst-1', errors: null } } } });
+  x = await e2e(noTask, listHandlers()); assert.equal(x.ir.rc, 1); assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE, 'accepted without a task id: the install may still land');
   x = await e2e(failed, listHandlers({ forge_cli_getEcosystemInstallationsByApp: installs([node()]) })); assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE);
   x = await e2e(failed, listHandlers({ forge_cli_getEcosystemInstallationsByApp: { data: null, errors: [{ message: 'x' }] } })); assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE);
   const already = installHandlers({ forge_cli_installApplication: { data: { installApp: { success: false, taskId: null, installationId: null, errors: [{ message: 'e', extensions: { errorType: 'APP_ALREADY_INSTALLED', statusCode: 409 } }] } } } });
@@ -94,7 +98,6 @@ test('the HTTP layer failing (500) or auth failing never looks like an empty inv
   }
 });
 test('end to end (real CLI): a transport error while polling AFTER the mutation was accepted is INCOMPLETE, never FAILED (the server-side task may still land)', async () => {
-  let n = 0;
   const x = await e2e(installHandlers({ forge_cli_getInstallationTask: () => ({ __status: 502 }) }), listHandlers());
-  assert.equal(x.ir.rc, 1); assert.equal(errCodeOf(x.ir.stderr), null); assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE); void n;
+  assert.equal(x.ir.rc, 1); assert.equal(errCodeOf(x.ir.stderr), null); assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE);
 });

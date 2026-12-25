@@ -41,6 +41,7 @@ env:
   NODE_VERSION: "22.23.4"
   NPM_VERSION: "10.9.9"
   FORGE_CLI_VERSION: "16.2.0"
+  FORGE_PKG_SHA256: "84a9c3fe1bdad105a5c237071945b12c8f88f444e9daac66a56ee4b8a8353783"
   FORGE_LOCK_SHA256: "2985c404e073b3768a7897fe12e7e266ba311da4931e054c52964481b26e6eec"
   GUARD_CODE_SHA: "b13b39af71c051d574c7af86b6f1cc4103062293"
   ALLOWED_SIGNERS_SHA256: "7b66d06a84449b8037771615f362e5bf95939f4324b02eed38b955fe41d0970d"
@@ -204,6 +205,8 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/val/.github/forge-validation"
           [[ "$(sha256sum package-lock.json | cut -d' ' -f1)" == "$FORGE_LOCK_SHA256" ]] || { echo "lockfile hash differs from the reviewed lockfile"; exit 1; }
+          [[ "$(sha256sum package.json | cut -d' ' -f1)" == "$FORGE_PKG_SHA256" ]] || { echo "package.json differs from the reviewed one"; exit 1; }
+          [[ ! -e .npmrc && ! -e ../../.npmrc ]] || { echo "unexpected .npmrc"; exit 1; }
           npm ci --ignore-scripts --no-audit --no-fund >/dev/null
           [[ "$(node_modules/.bin/forge --version)" == "$FORGE_CLI_VERSION" ]] || { echo "unexpected Forge CLI version"; exit 1; }
           echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"

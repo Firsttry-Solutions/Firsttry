@@ -83,7 +83,8 @@ const base = (o = {}) => ({ attempted: true, installRc: '0', postInstalls: { jso
 test('outcomes: NOT_ATTEMPTED, FAILED, SUCCEEDED_VERIFIED and SUCCEEDED_VERIFICATION_INCOMPLETE are distinct; nothing ambiguous is called verified or failed', () => {
   assert.equal(classifyInstall({ attempted: false }).outcome, OUTCOMES.NOT_ATTEMPTED);
   assert.deepEqual([classifyInstall(base()).outcome, classifyInstall(base()).code], [OUTCOMES.VERIFIED, 'OK']);
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_FAILED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_FAILED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.INCOMPLETE, 'INSTALL_FAILED can also mean accepted-without-task-id: the install may still land');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: null, postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.INCOMPLETE, 'unknown failure with nothing listed may still land');
   assert.equal(classifyInstall(base({ preFingerprint: '' })).code, 'PRE_FINGERPRINT_MISSING');
   assert.equal(classifyInstall(base({ installRc: '1' })).outcome, OUTCOMES.INCOMPLETE, 'command failed but an installation exists: reconcile');

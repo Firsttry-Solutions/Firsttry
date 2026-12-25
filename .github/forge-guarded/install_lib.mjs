@@ -153,8 +153,8 @@ export function evaluateInstalled(json, rc, want = INSTALL_FIXED) {
 
 // The four outcomes of an execute run. NOTHING here ever triggers a retry; anything not fully verified keeps the approval consumed until the owner reconciles it.
 export const OUTCOMES = Object.freeze({ NOT_ATTEMPTED: 'INSTALL_NOT_ATTEMPTED', FAILED: 'INSTALL_FAILED', VERIFIED: 'INSTALL_SUCCEEDED_VERIFIED', INCOMPLETE: 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE' });
-// Only these CLI error codes prove the install was rejected or failed server-side. Any other non-zero exit (e.g. a transport error while polling) may leave a task still running: INCOMPLETE, never FAILED.
-export const DEFINITIVE_FAILURE = new Set(['INSTALL_FAILED', 'INSTALL_REJECTED', 'DEPLOYMENT_NOT_FOUND']);
+// INSTALL_FAILED is deliberately NOT here: the CLI also emits it when the mutation succeeded but returned no task id, or the polled task failed with a 5xx while the install may still land. Only these CLI error codes prove the install was rejected or failed server-side. Any other non-zero exit (e.g. a transport error while polling) may leave a task still running: INCOMPLETE, never FAILED.
+export const DEFINITIVE_FAILURE = new Set(['INSTALL_REJECTED', 'DEPLOYMENT_NOT_FOUND']);
 export const errCodeOf = (stderr) => (/^Error: \[([A-Z_]+)\]/m.exec(String(stderr ?? '')) || [])[1] ?? null;
 export function classifyInstall(i) {
   const O = OUTCOMES;
