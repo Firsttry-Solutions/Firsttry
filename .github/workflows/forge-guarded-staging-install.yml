@@ -281,7 +281,7 @@ jobs:
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/ws"
           echo "ATTEMPTED" > "$RUNNER_TEMP/install.attempt"
-          forge install --non-interactive --confirm-scopes -e staging -s "$SITE" -p Jira --major-version "$INSTALL_MAJOR" --app-id-override "$DEV_APP_ID" > /dev/null 2>&1; rc=$?
+          forge install --non-interactive --confirm-scopes -e staging -s "$SITE" -p Jira --major-version "$INSTALL_MAJOR" --app-id-override "$DEV_APP_ID" > /dev/null 2> "$RUNNER_TEMP/install.err"; rc=$?
           echo "$rc" > "$RUNNER_TEMP/install.rc"
           [[ "$rc" == "0" ]] && echo "INSTALL_COMMAND=EXIT_0 (classified in the next step; not trusted alone)" | tee -a "$GITHUB_STEP_SUMMARY" || echo "INSTALL_COMMAND=EXIT_NONZERO (classified in the next step)" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
@@ -303,9 +303,9 @@ jobs:
           fi
           cd "$RUNNER_TEMP/ws"
           set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/post_installs.json" 2> /dev/null; irc=$?
-          forge deploy list -e staging --json > "$RUNNER_TEMP/post_deploys.json" 2> /dev/null; drc=$?; set -e
-          node "$C" classify "$RUNNER_TEMP/install.attempt" "$RUNNER_TEMP/install.rc" "$RUNNER_TEMP/post_installs.json" "$irc" "$RUNNER_TEMP/post_deploys.json" "$drc"; rc=$?
-          rm -f "$RUNNER_TEMP/post_installs.json" "$RUNNER_TEMP/post_deploys.json"; exit $rc
+          forge deploy list -e staging --json > "$RUNNER_TEMP/post_deploys.json" 2> /dev/null; drc=$?
+          node "$C" classify "$RUNNER_TEMP/install.attempt" "$RUNNER_TEMP/install.rc" "$RUNNER_TEMP/post_installs.json" "$irc" "$RUNNER_TEMP/post_deploys.json" "$drc" "$RUNNER_TEMP/install.err"; rc=$?
+          rm -f "$RUNNER_TEMP/post_installs.json" "$RUNNER_TEMP/post_deploys.json" "$RUNNER_TEMP/install.err"; exit $rc
     outputs:
       outcome: ${{ steps.post.outputs.outcome }}
 

@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployments, evaluateInstalled, evaluateProvenance, evaluateRunRecord, classifyInstall, OUTCOMES, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
+import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployments, evaluateInstalled, evaluateProvenance, evaluateRunRecord, classifyInstall, errCodeOf, OUTCOMES, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
 const e = process.env, [cmd, a1, a2] = process.argv.slice(2);
 const out = (s) => { console.log(s); if (e.GITHUB_STEP_SUMMARY) appendFileSync(e.GITHUB_STEP_SUMMARY, s + '\n'); };
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
@@ -18,7 +18,7 @@ if (cmd === 'validate') {
   if (!r.ok) process.exit(1);
   appendFileSync(e.GITHUB_OUTPUT, `approval_sha256=${r.approvalSha256}\n`);
 } else if (cmd === 'manifest') {
-  const ok = manifestHasNoLicensing(read(a1)) && new RegExp(`ari:cloud:ecosystem::app/${INSTALL_FIXED.appId}$`, 'm').test(read(a1));
+  const ok = manifestHasNoLicensing(read(a1)) && new RegExp(`^\\s*id:\\s*ari:cloud:ecosystem::app/${INSTALL_FIXED.appId}\\s*$`, 'm').test(read(a1));
   out(`manifest_gate=${ok ? 'PASS' : 'FAIL'} (DEV app id, no licensing)`); process.exit(ok ? 0 : 1);
 } else if (cmd === 'provenance') {
   // Reads the guarded deploy's own durable claim and receipt tags and run record from GitHub (read-only) and binds them to the approval's deploy* fields. Writes the run window for the version check.
@@ -46,10 +46,10 @@ if (cmd === 'validate') {
   out(v.ok ? 'deploy_identity_check=PASS (exactly one successful staging deployment of the approved major inside the recorded deploy run window; none after it)' : `deploy_identity_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
 } else if (cmd === 'classify') {
   // classify <attemptFlag> <installRcFile> <postInstallsJson> <postInstallsRc> <postDeploysJson> <postDeploysRc>
-  const [flag, rcFile, pij, pir, pdj, pdr] = process.argv.slice(3);
+  const [flag, rcFile, pij, pir, pdj, pdr, errFile] = process.argv.slice(3);
   const attempted = read(flag).trim() === 'ATTEMPTED';
   const window = e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE) || 'null') : null;
-  const r = classifyInstall({ attempted, installRc: attempted ? (read(rcFile).trim() || 'NO_RC') : null, postInstalls: pir ? { json: read(pij), rc: pir } : null,
+  const r = classifyInstall({ attempted, installErrCode: attempted && errFile ? errCodeOf(read(errFile)) : null, installRc: attempted ? (read(rcFile).trim() || 'NO_RC') : null, postInstalls: pir ? { json: read(pij), rc: pir } : null,
     postDeploys: pdr ? { json: read(pdj), rc: pdr } : null, window, preFingerprint: e.FP_EXPECT ? read(e.FP_EXPECT).trim() : null });
   out(`install_outcome=${r.outcome} code=${r.code}${r.installationId ? ' installation_id=' + r.installationId : ''}${r.outcome === OUTCOMES.VERIFIED ? '' : ' (no retry; the approval stays consumed until the owner reconciles it)'}`);
   if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `outcome=${r.outcome}\n`);

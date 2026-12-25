@@ -123,7 +123,7 @@ export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTAL
 export function evaluateRunRecord(run, runId) {
   if (!run || typeof run !== 'object') return { ok: false, code: 'RUN_RECORD_MISSING' };
   if (String(run.id) !== String(runId)) return { ok: false, code: 'RUN_ID_MISMATCH' };
-  if (run.path !== '.github/workflows/forge-guarded-staging-deploy.yml') return { ok: false, code: 'RUN_NOT_THE_DEPLOY_WORKFLOW' };
+  if (String(run.path).replace(/@.*$/, '') !== '.github/workflows/forge-guarded-staging-deploy.yml') return { ok: false, code: 'RUN_NOT_THE_DEPLOY_WORKFLOW' };
   if (run.head_branch !== 'forge-guarded/run' || run.event !== 'workflow_dispatch') return { ok: false, code: 'RUN_NOT_FROM_LOCKED_REF' };
   if (run.status !== 'completed' || run.conclusion !== 'success') return { ok: false, code: 'RUN_NOT_SUCCESSFUL' };
   if (Number(run.run_attempt) !== 1) return { ok: false, code: 'RUN_ATTEMPT_NOT_1' };
@@ -153,6 +153,9 @@ export function evaluateInstalled(json, rc, want = INSTALL_FIXED) {
 
 // The four outcomes of an execute run. NOTHING here ever triggers a retry; anything not fully verified keeps the approval consumed until the owner reconciles it.
 export const OUTCOMES = Object.freeze({ NOT_ATTEMPTED: 'INSTALL_NOT_ATTEMPTED', FAILED: 'INSTALL_FAILED', VERIFIED: 'INSTALL_SUCCEEDED_VERIFIED', INCOMPLETE: 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE' });
+// Only these CLI error codes prove the install was rejected or failed server-side. Any other non-zero exit (e.g. a transport error while polling) may leave a task still running: INCOMPLETE, never FAILED.
+export const DEFINITIVE_FAILURE = new Set(['INSTALL_FAILED', 'INSTALL_REJECTED', 'DEPLOYMENT_NOT_FOUND']);
+export const errCodeOf = (stderr) => (/^Error: \[([A-Z_]+)\]/m.exec(String(stderr ?? '')) || [])[1] ?? null;
 export function classifyInstall(i) {
   const O = OUTCOMES;
   if (!i.attempted) return { outcome: O.NOT_ATTEMPTED, code: 'INSTALL_COMMAND_NOT_REACHED' };
@@ -160,7 +163,7 @@ export function classifyInstall(i) {
   const listReadable = ins !== null && (ins.ok || ins.code === 'EXISTING_INSTALLATION');
   if (i.installRc === 'NO_RC') return { outcome: O.INCOMPLETE, code: 'INSTALL_COMMAND_DID_NOT_FINISH_STATE_UNCERTAIN' };
   if (String(i.installRc) !== '0') {
-    if (listReadable && ins.ok) return { outcome: O.FAILED, code: 'INSTALL_COMMAND_FAILED_NO_INSTALLATION_PRESENT' };
+    if (listReadable && ins.ok && DEFINITIVE_FAILURE.has(i.installErrCode)) return { outcome: O.FAILED, code: 'INSTALL_COMMAND_FAILED_NO_INSTALLATION_PRESENT' };
     return { outcome: O.INCOMPLETE, code: listReadable ? 'INSTALL_COMMAND_FAILED_BUT_INSTALLATION_PRESENT' : 'INSTALL_COMMAND_FAILED_STATE_UNREADABLE' };
   }
   if (!list) return { outcome: O.INCOMPLETE, code: 'POST_LIST_NOT_READ' };
@@ -168,7 +171,8 @@ export function classifyInstall(i) {
   if (!v.ok) return { outcome: O.INCOMPLETE, code: v.code };
   const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
   if (!dep.ok) return { outcome: O.INCOMPLETE, code: 'POST_' + dep.code };
-  if (i.preFingerprint && dep.fingerprint !== i.preFingerprint) return { outcome: O.INCOMPLETE, code: 'POST_DEPLOYMENTS_CHANGED_DURING_INSTALL' };
+  if (!i.preFingerprint) return { outcome: O.INCOMPLETE, code: 'PRE_FINGERPRINT_MISSING' };
+  if (dep.fingerprint !== i.preFingerprint) return { outcome: O.INCOMPLETE, code: 'POST_DEPLOYMENTS_CHANGED_DURING_INSTALL' };
   return { outcome: O.VERIFIED, code: 'OK', installationId: v.installationId };
 }
 

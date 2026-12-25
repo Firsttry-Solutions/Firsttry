@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { startMock, runForge, listHandlers, installHandlers, installs, node, deploys, dnode, forgeBin, DEV_APP, APP_ARI, SITE } from './cli_harness.mjs';
 import { SCEN } from './capture_fixtures.mjs';
-import { evaluateNoInstall, evaluateInstalled, evaluateDeployments, classifyInstall, OUTCOMES } from '../install_lib.mjs';
+import { evaluateNoInstall, evaluateInstalled, evaluateDeployments, classifyInstall, errCodeOf, OUTCOMES } from '../install_lib.mjs';
 
 const FIX = JSON.parse(readFileSync(new URL('./fixtures/cli_16.2.0.json', import.meta.url), 'utf8'));
 const WF = readFileSync(new URL('../../workflows/forge-guarded-staging-install.yml', import.meta.url), 'utf8');
@@ -68,7 +68,7 @@ async function e2e(installH, listAfter, extra = {}) {
   m = await startMock(listAfter); const li = await runForge(unq[0].replace(/"?\$(\w+)"?/g, (_, v) => consts[v]).split(/\s+/).slice(1), m.url);
   const ld = await runForge(unq[1].replace(/"?\$(\w+)"?/g, (_, v) => consts[v]).split(/\s+/).slice(1), m.url); await m.close();
   const fp = evaluateDeployments(FIX.deploy_list_one.stdout, 0, WIN).fingerprint;
-  return { ir, li, c: classifyInstall({ attempted: true, installRc: String(ir.rc), postInstalls: { json: li.stdout, rc: String(li.rc) }, postDeploys: { json: ld.stdout, rc: String(ld.rc) }, window: WIN, preFingerprint: fp, ...extra }) };
+  return { ir, li, c: classifyInstall({ attempted: true, installErrCode: errCodeOf(ir.stderr), installRc: String(ir.rc), postInstalls: { json: li.stdout, rc: String(li.rc) }, postDeploys: { json: ld.stdout, rc: String(ld.rc) }, window: WIN, preFingerprint: fp, ...extra }) };
 }
 test('end to end (real CLI): success and verified', async () => { const x = await e2e(installHandlers(), listHandlers({ forge_cli_getEcosystemInstallationsByApp: installs([node()]) })); assert.equal(x.ir.rc, 0); assert.equal(x.c.outcome, OUTCOMES.VERIFIED); });
 test('end to end (real CLI): command exit 0 but the listing is empty or the host unresolved is VERIFICATION_INCOMPLETE', async () => {
@@ -92,4 +92,9 @@ test('the HTTP layer failing (500) or auth failing never looks like an empty inv
     const m = await startMock(listHandlers(h)); const r = await runForge(args.replace(/"?\$(\w+)"?/g, (_, v) => consts[v]).split(/\s+/).slice(1), m.url, {}); await m.close();
     assert.notEqual(r.rc, 0); assert.equal(evaluateNoInstall(r.stdout, r.rc).ok, false); assert.equal(evaluateDeployments(r.stdout, r.rc, WIN).ok, false);
   }
+});
+test('end to end (real CLI): a transport error while polling AFTER the mutation was accepted is INCOMPLETE, never FAILED (the server-side task may still land)', async () => {
+  let n = 0;
+  const x = await e2e(installHandlers({ forge_cli_getInstallationTask: () => ({ __status: 502 }) }), listHandlers());
+  assert.equal(x.ir.rc, 1); assert.equal(errCodeOf(x.ir.stderr), null); assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE); void n;
 });
