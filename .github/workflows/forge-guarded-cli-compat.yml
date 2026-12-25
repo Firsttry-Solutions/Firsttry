@@ -1,0 +1,32 @@
+name: Forge guarded CLI compatibility
+# Runs the guarded install evaluators and workflow commands against the REAL pinned @forge/cli (installed from the committed lockfile) and a local mock gateway.
+# No secrets, no network access to Atlassian, no deployment or installation: read-only CI.
+on:
+  pull_request:
+    paths:
+      - ".github/forge-guarded/**"
+      - ".github/forge-validation/**"
+      - ".github/workflows/forge-guarded-*.yml"
+permissions:
+  contents: read
+jobs:
+  cli-compat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the pull request merge commit (no persisted credentials)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q . && git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA" && git checkout -q --detach FETCH_HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.23.4"
+      - name: Install the pinned Forge CLI from the committed lockfile (no scripts)
+        working-directory: .github/forge-validation
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: CLI compatibility and install evaluator selftests (real CLI; a missing CLI fails, nothing is skipped)
+        run: node --test .github/forge-guarded/selftest/cli_compat.selftest.mjs .github/forge-guarded/selftest/install_op.selftest.mjs
