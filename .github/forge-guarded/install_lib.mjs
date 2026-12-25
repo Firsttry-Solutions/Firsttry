@@ -11,7 +11,7 @@ export const INSTALL_FIXED = Object.freeze({
   site: 'one-atlas-y8y2x.atlassian.net', product: 'jira', deployedVersion: '3.0.0', guardSha: 'b13b39af71c051d574c7af86b6f1cc4103062293',
 });
 const REQ_KEYS = ['mode', 'candidate_sha', 'approval_commit', 'approval_path', 'approval_id'];
-const INST_ID = /^inst-[A-Za-z0-9._-]{12,123}$/;
+const INST_ID = /^inst-[A-Za-z0-9._-]{11,123}$/;   // 16..128 chars in total, exactly the request validation's id length bounds
 const HEX40 = /^[0-9a-f]{40}$/, HEX64 = /^[0-9a-f]{64}$/;
 export const APPROVAL_DIR = 'atlassian/forge-app/tools/release/approvals/';
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -55,7 +55,7 @@ export function verifyInstallApproval(o) {
   for (const k of Object.keys(a)) need(KEYS.includes(k), 'unexpected approval field: ' + k.slice(0, 40));
   for (const k of KEYS) need(a[k] !== undefined, 'missing approval field: ' + k);
   need(a.operation === 'install', 'approval operation is not install');
-  need(a.approvalId === o.approvalId, 'approvalId does not equal the request');
+  need(a.approvalId === o.approvalId && INST_ID.test(String(a.approvalId)), 'approvalId does not equal the request or is not a valid inst- id');
   need(a.applicationSha === o.candidateSha, 'applicationSha does not equal the requested candidate');
   for (const k of ['appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion']) need(a[k] === INSTALL_FIXED[k], `approval ${k} is not the approved install target`);
   need(a.guardSha === o.guardCodeSha, 'approval guardSha is not the approved guard code commit');

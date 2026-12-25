@@ -43,13 +43,13 @@ if (cmd === 'validate') {
   const gh = async (path) => { const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, { headers: { authorization: `Bearer ${e.GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'ft-guarded-install' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
   let v;
   try {
-    const refs = []; for (let page = 1; page <= 20; page++) { const b = await gh(`git/matching-refs/tags/ft-claim/?per_page=100&page=${page}`); refs.push(...b); if (b.length < 100) break; }
+    const refs = []; for (let page = 1; page <= 20; page++) { const b = await gh(`git/matching-refs/tags/ft-claim/?per_page=100&page=${page}`); refs.push(...b); if (b.length < 100) break; if (page === 20) throw new Error('too many claim refs to read completely'); }
     const priors = [];
     for (const ref of refs) {
       const rec = JSON.parse((await gh(`git/tags/${ref.object.sha}`)).message);
       if (typeof rec.approvalId !== 'string' || !rec.approvalId.startsWith('inst-')) continue;
       let receipt = null;
-      try { receipt = JSON.parse((await gh(`git/tags/${(await gh(`git/ref/tags/ft-receipt/${createHash('sha256').update(rec.approvalId).digest('hex')}`)).object.sha}`)).message); } catch { receipt = null; }
+      try { receipt = JSON.parse((await gh(`git/tags/${(await gh(`git/ref/tags/ft-receipt/${createHash('sha256').update(rec.approvalId).digest('hex')}`)).object.sha}`)).message); } catch (err) { if (!/http 404/.test(String(err.message))) throw err; receipt = null; }   // only a 404 means 'no receipt'; any other error is a read failure (fail closed)
       priors.push({ approvalId: rec.approvalId, receipt });
     }
     v = evaluatePriorInstalls(req.approval_id, priors, ap.reconciledInstallApprovalIds);

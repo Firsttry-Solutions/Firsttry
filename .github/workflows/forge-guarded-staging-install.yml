@@ -112,7 +112,7 @@ jobs:
           GUARD_DIR: ${{ runner.temp }}/guard
         run: |
           set -euo pipefail
-          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" prior "$RUNNER_TEMP/request.validated.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" prior "$RUNNER_TEMP/request.validated.json"
 
   claim:
     name: "durable atomic claim of the install approval (execute mode only; no Forge secrets)"

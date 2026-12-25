@@ -312,6 +312,9 @@ test('R2 prior installs: no claim, safe receipts and reconciled ids pass; missin
   for (const r of [null, 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED', 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE', 'success', '']) assert.deepEqual(evaluatePriorInstalls(cur, [rc(r)], []), { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: [prev] }, String(r));
   assert.ok(evaluatePriorInstalls(cur, [rc('INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED')], [prev]).ok, 'owner-signed reconciliation unblocks exactly that id');
   assert.equal(evaluatePriorInstalls(cur, [rc(null)], ['inst-other-0000000000']).ok, false);
+  assert.equal(evaluatePriorInstalls(cur, [{ approvalId: 'inst-abcdefghijk', receipt: null }], []).ok, false, '16-character inst- ids (the shortest the request allows) are not skipped');
+  assert.ok(validateInstallRequest(JSON.stringify({ mode: 'dry_run', candidate_sha: 'a'.repeat(40), approval_commit: 'b'.repeat(40), approval_path: 'atlassian/forge-app/tools/release/approvals/install-x.json', approval_id: 'inst-abcdefghijk' }), 'refs/heads/forge-guarded/run', 'c'.repeat(40)).ok);
+  assert.equal(validateInstallRequest(JSON.stringify({ mode: 'dry_run', candidate_sha: 'a'.repeat(40), approval_commit: 'b'.repeat(40), approval_path: 'atlassian/forge-app/tools/release/approvals/install-x.json', approval_id: 'abcdefghijklmnop' }), 'refs/heads/forge-guarded/run', 'c'.repeat(40)).ok, false);
   assert.ok(evaluatePriorInstalls(cur, [{ approvalId: cur, receipt: null }], []).ok, 'the current id is the claim gate\'s job');
   assert.ok(evaluatePriorInstalls(cur, [{ approvalId: 'dev-stg-89d1026a-20261225a', receipt: null }], []).ok, 'deploy claims are not install claims');
 });
