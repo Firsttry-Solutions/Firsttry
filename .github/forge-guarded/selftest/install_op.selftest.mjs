@@ -62,6 +62,8 @@ test('deployment identity (real CLI output): one Success staging deployment of m
   assert.equal(evaluateDeployments(L([{ ...row, environmentKey: 'production' }]), 0, WIN).code, 'DEPLOY_ENVIRONMENT_MISMATCH');
   assert.equal(evaluateDeployments(L([{ ...row, createdAt: 'yesterday' }]), 0, WIN).code, 'DEPLOY_ENTRY_UNRECOGNISED');
   assert.equal(evaluateDeployments(L([{ ...row, createdAt: new Date(WIN.startMs - DEPLOY_TOLERANCE_MS - 1000).toISOString() }]), 0, WIN).code, 'DEPLOY_NOT_FOUND_IN_RUN_WINDOW');
+  const full = Array.from({ length: 100 }, (_, k) => ({ ...row, createdAt: new Date(Date.parse('2026-11-01T00:00:00Z') + k * 1000).toISOString() })); full[0] = row;
+  assert.equal(evaluateDeployments(L(full), 0, WIN).code, 'DEPLOY_LIST_POSSIBLY_PARTIAL', 'a full first page may hide a silently dropped later page (CLI stops paging without error): refuse');
   const older = { ...row, createdAt: '2026-12-20T10:00:00.000Z' };
   assert.ok(evaluateDeployments(L([row, older]), 0, WIN).ok, 'older deployments before the window are history, not interference');
   assert.equal(evaluateDeployments(L([row]), 0, WIN).fingerprint, evaluateDeployments(L([row, older]), 0, WIN).fingerprint, 'history does not change the fingerprint');
@@ -84,27 +86,31 @@ test('outcomes: NOT_ATTEMPTED, FAILED, SUCCEEDED_VERIFIED and SUCCEEDED_VERIFICA
   assert.equal(classifyInstall({ attempted: false }).outcome, OUTCOMES.NOT_ATTEMPTED);
   assert.deepEqual([classifyInstall(base()).outcome, classifyInstall(base()).code], [OUTCOMES.VERIFIED, 'OK']);
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_FAILED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.INCOMPLETE, 'INSTALL_FAILED can also mean accepted-without-task-id: the install may still land');
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: null, postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.INCOMPLETE, 'unknown failure with nothing listed may still land');
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_FAILED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'INSTALL_FAILED can also mean accepted-without-task-id: the install may still land');
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: null, postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'unknown failure with nothing listed may still land');
   assert.equal(classifyInstall(base({ preFingerprint: '' })).code, 'PRE_FINGERPRINT_MISSING');
   assert.equal(classifyInstall(base({ installRc: '1' })).outcome, OUTCOMES.INCOMPLETE, 'command failed but an installation exists: reconcile');
-  assert.equal(classifyInstall(base({ installRc: '1', postInstalls: { json: '', rc: '1' } })).outcome, OUTCOMES.INCOMPLETE, 'command failed and the state is unreadable');
+  assert.equal(classifyInstall(base({ installRc: '1', postInstalls: { json: '', rc: '1' } })).outcome, OUTCOMES.UNKNOWN, 'command failed and the state is unreadable');
   assert.equal(classifyInstall(base({ installRc: 'NO_RC' })).outcome, OUTCOMES.INCOMPLETE, 'the install step was killed (timeout/runner loss): the install may still land');
-  assert.equal(classifyInstall(base({ installRc: 'NO_RC', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.INCOMPLETE, 'still no installation does not prove nothing will land');
-  assert.equal(classifyInstall(base({ postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.INCOMPLETE, 'exit 0 but nothing listed');
+  assert.equal(classifyInstall(base({ installRc: 'NO_RC', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'still no installation does not prove nothing will land');
+  assert.equal(classifyInstall(base({ postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'exit 0 but nothing listed');
   assert.equal(classifyInstall(base({ postInstalls: { json: out('install_list_host_unresolved'), rc: '0' } })).code, 'POST_UNVERIFIED_SITE_UNRESOLVED');
-  assert.equal(classifyInstall(base({ postInstalls: null })).code, 'POST_LIST_NOT_READ');
+  assert.equal(classifyInstall(base({ postInstalls: null })).outcome, OUTCOMES.UNKNOWN); assert.equal(classifyInstall(base({ postInstalls: null })).code, 'POST_LIST_NOT_READ');
+  assert.equal(classifyInstall({ attempted: true, installRc: 'NO_RC', postInstalls: null }).outcome, OUTCOMES.UNKNOWN);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED' })).outcome, OUTCOMES.INCOMPLETE, 'rejected but an installation is present: observed, reconcile');
   assert.equal(classifyInstall(base({ postDeploys: null })).code, 'POST_POST_DEPLOY_LIST_NOT_READ');
   assert.equal(classifyInstall(base({ postDeploys: { json: out('deploy_list_two'), rc: '0' } })).code, 'POST_INTERVENING_DEPLOYMENT_AFTER_RUN', 'a deployment during the install is flagged');
   assert.equal(classifyInstall(base({ preFingerprint: 'f'.repeat(64) })).code, 'POST_DEPLOYMENTS_CHANGED_DURING_INSTALL');
-  for (const o of [OUTCOMES.NOT_ATTEMPTED, OUTCOMES.FAILED, OUTCOMES.VERIFIED, OUTCOMES.INCOMPLETE]) assert.match(o, /^INSTALL_/);
-  assert.equal(new Set(Object.values(OUTCOMES)).size, 4);
+  for (const o of Object.values(OUTCOMES)) assert.match(o, /^INSTALL_/);
+  assert.equal(new Set(Object.values(OUTCOMES)).size, 5);
+  assert.match(readFileSync(new URL('../../workflows/forge-guarded-staging-install.yml', import.meta.url), 'utf8'), new RegExp(`\\|\\| '${OUTCOMES.UNKNOWN}'`), 'the receipt default for a skipped/cancelled job or an unrun classifier is exactly the UNKNOWN outcome (no sixth value)');
 });
 
 const CLAIM = { v: 1, approvalId: 'dev-stg-89d1026a-20261225a', approvalCommit: 'd'.repeat(40), approvalSha256: 'e'.repeat(64), candidate: CAND, buildOutputsSha256: 'f'.repeat(64), validationCommit: 'a'.repeat(40), runId: '51789334294', runAttempt: '1', approveRule: 'MAJOR_VERSION_RULE' };
 const RECEIPT = { approvalId: CLAIM.approvalId, approvalCommit: CLAIM.approvalCommit, run_id: '51789334294', run_attempt: '1', candidate: CAND, deploy_job_result: 'success' };
 const DA = { applicationSha: CAND, deployApprovalId: CLAIM.approvalId, deployApprovalCommit: CLAIM.approvalCommit, deployRunId: '51789334294', deployBuildOutputsSha256: CLAIM.buildOutputsSha256 };
-const RUN = { id: 51789334294, path: '.github/workflows/forge-guarded-staging-deploy.yml', head_branch: 'forge-guarded/run', event: 'workflow_dispatch', status: 'completed', conclusion: 'success', run_attempt: 1, run_started_at: '2026-12-25T14:00:00Z', updated_at: '2026-12-25T14:08:00Z' };
+const RUN = { head_sha: 'a'.repeat(40), id: 51789334294, path: '.github/workflows/forge-guarded-staging-deploy.yml', head_branch: 'forge-guarded/run', event: 'workflow_dispatch', status: 'completed', conclusion: 'success', run_attempt: 1, run_started_at: '2026-12-25T14:00:00Z', updated_at: '2026-12-25T14:08:00Z' };
 test('provenance: claim and receipt of the guarded deploy must bind candidate, approval commit, run id, attempt 1, artifact digest and success', () => {
   assert.ok(evaluateProvenance(DA, CLAIM, RECEIPT).ok);
   const bad = (a, c, r) => evaluateProvenance({ ...DA, ...a }, { ...CLAIM, ...c }, { ...RECEIPT, ...r }).code;
@@ -123,6 +129,11 @@ test('provenance: the run record must be the successful attempt-1 dispatch of th
   const r = evaluateRunRecord(RUN, '51789334294'); assert.ok(r.ok); assert.equal(r.window.startMs, WIN.startMs);
   const code = (o) => evaluateRunRecord({ ...RUN, ...o }, '51789334294').code;
   assert.equal(evaluateRunRecord(null, '1').code, 'RUN_RECORD_MISSING');
+  assert.ok(evaluateRunRecord(RUN, '51789334294', CLAIM).ok);
+  assert.equal(evaluateRunRecord({ ...RUN, head_sha: 'b'.repeat(40) }, '51789334294', CLAIM).code, 'RUN_HEAD_NOT_CLAIM_VALIDATION_COMMIT', 'the run must have executed the validation commit the claim recorded');
+  assert.equal(evaluateRunRecord({ ...RUN, head_sha: undefined }, '51789334294', CLAIM).code, 'RUN_HEAD_NOT_CLAIM_VALIDATION_COMMIT');
+  assert.equal(evaluateProvenance(DA, { ...CLAIM, approvalSha256: 'xyz' }, RECEIPT).code, 'PROVENANCE_RECORD_MALFORMED');
+  assert.equal(evaluateProvenance(DA, { ...CLAIM, v: 2 }, RECEIPT).code, 'PROVENANCE_RECORD_MALFORMED');
   assert.equal(code({ id: 5 }), 'RUN_ID_MISMATCH');
   assert.equal(code({ path: '.github/workflows/forge-guarded-probe.yml' }), 'RUN_NOT_THE_DEPLOY_WORKFLOW');
   assert.equal(code({ head_branch: 'main' }), 'RUN_NOT_FROM_LOCKED_REF');
@@ -256,5 +267,5 @@ test('install workflow: provenance, then the gate (inventory + deployment identi
   assert.match(job('install'), /GITHUB_RUN_ATTEMPT" == "1"/);
   assert.match(job('install'), /environment: firsttry-guarded-deploy/); assert.match(job('claim'), /environment: firsttry-guarded-claim/);
   assert.match(job('install'), /outputs:\n      outcome: \$\{\{ steps\.post\.outputs\.outcome \}\}/);
-  assert.match(y, /RESULT: \$\{\{ needs\.install\.outputs\.outcome \|\| 'INSTALL_STATE_UNKNOWN_RECONCILE_REQUIRED' \}\}/, 'the receipt records the classified outcome, never a bare job result');
+  assert.match(y, /RESULT: \$\{\{ needs\.install\.outputs\.outcome \|\| 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' \}\}/, 'the receipt records the classified outcome, never a bare job result');
 });

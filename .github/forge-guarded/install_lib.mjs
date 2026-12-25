@@ -97,9 +97,12 @@ export function evaluateNoInstall(json, rc) {
 // PLUS the Forge listing itself: exactly one successful staging deployment created inside that run's time window, of the approved major version, and no deployment of any kind created after it.
 // Returns a fingerprint of the relevant entries (person names excluded) so a later listing can be compared for intervening deployments.
 export const DEPLOY_TOLERANCE_MS = 120000;
+// The CLI pages deployments 100 at a time and silently stops (rc 0) if a later page returns no nodes: a full first page may be partial, so it is refused (fail closed).
+export const DEPLOY_PAGE_SIZE = 100;
 export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTALL_FIXED.deployedVersion), envKey = INSTALL_FIXED.environment) {
   if (String(rc) !== '0') return { ok: false, code: 'DEPLOY_LIST_FAILED' };
   const l = parseCliArray(json); if (!l || l.length === 0) return { ok: false, code: 'DEPLOY_LIST_UNRECOGNISED' };
+  if (l.length >= DEPLOY_PAGE_SIZE) return { ok: false, code: 'DEPLOY_LIST_POSSIBLY_PARTIAL' };
   if (!window || !Number.isFinite(window.startMs) || !Number.isFinite(window.endMs)) return { ok: false, code: 'DEPLOY_WINDOW_MISSING' };
   const rows = [];
   for (const d of l) {
@@ -120,13 +123,14 @@ export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTAL
   return { ok: true, fingerprint, deployedAt: one.createdAt };
 }
 // The guarded deploy run itself: the exact workflow, locked ref, dispatch, attempt 1, completed and successful. Returns its time window.
-export function evaluateRunRecord(run, runId) {
+export function evaluateRunRecord(run, runId, claim = null) {
   if (!run || typeof run !== 'object') return { ok: false, code: 'RUN_RECORD_MISSING' };
   if (String(run.id) !== String(runId)) return { ok: false, code: 'RUN_ID_MISMATCH' };
   if (String(run.path).replace(/@.*$/, '') !== '.github/workflows/forge-guarded-staging-deploy.yml') return { ok: false, code: 'RUN_NOT_THE_DEPLOY_WORKFLOW' };
   if (run.head_branch !== 'forge-guarded/run' || run.event !== 'workflow_dispatch') return { ok: false, code: 'RUN_NOT_FROM_LOCKED_REF' };
   if (run.status !== 'completed' || run.conclusion !== 'success') return { ok: false, code: 'RUN_NOT_SUCCESSFUL' };
   if (Number(run.run_attempt) !== 1) return { ok: false, code: 'RUN_ATTEMPT_NOT_1' };
+  if (claim && (!HEX40.test(String(claim.validationCommit)) || run.head_sha !== claim.validationCommit)) return { ok: false, code: 'RUN_HEAD_NOT_CLAIM_VALIDATION_COMMIT' };
   const startMs = Date.parse(run.run_started_at || run.created_at), endMs = Date.parse(run.updated_at);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return { ok: false, code: 'RUN_TIMES_INVALID' };
   return { ok: true, window: { startMs, endMs } };
@@ -152,7 +156,13 @@ export function evaluateInstalled(json, rc, want = INSTALL_FIXED) {
 }
 
 // The four outcomes of an execute run. NOTHING here ever triggers a retry; anything not fully verified keeps the approval consumed until the owner reconciles it.
-export const OUTCOMES = Object.freeze({ NOT_ATTEMPTED: 'INSTALL_NOT_ATTEMPTED', FAILED: 'INSTALL_FAILED', VERIFIED: 'INSTALL_SUCCEEDED_VERIFIED', INCOMPLETE: 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE' });
+// Five recorded outcomes. Only VERIFIED is success; only FAILED allows the owner to consider a replacement approval (and only after reconciliation); every other outcome keeps the approval consumed with NO retry until the owner reconciles it.
+//  NOT_ATTEMPTED  - the install command was never reached.
+//  FAILED         - definitive rejection: a CLI error code raised at/before mutation rejection AND an empty, readable inventory.
+//  VERIFIED       - exit 0, exactly one matching installation, unchanged deployment fingerprint, exactly one in-window deployment.
+//  INCOMPLETE     - an installation WAS OBSERVED in the inventory but verification did not complete (mismatch, unresolved site, deployments changed, command failed/hung while an installation exists).
+//  UNKNOWN        - NO installation observed and no definitive rejection (non-definitive CLI failure, killed/timeout, unreadable inventory, exit 0 with an empty inventory): the install may still land; reconcile before anything else. Never reported as success.
+export const OUTCOMES = Object.freeze({ NOT_ATTEMPTED: 'INSTALL_NOT_ATTEMPTED', FAILED: 'INSTALL_FAILED', VERIFIED: 'INSTALL_SUCCEEDED_VERIFIED', INCOMPLETE: 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE', UNKNOWN: 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' });
 // INSTALL_FAILED is deliberately NOT here: the CLI also emits it when the mutation succeeded but returned no task id, or the polled task failed with a 5xx while the install may still land. Only these CLI error codes prove the install was rejected or failed server-side. Any other non-zero exit (e.g. a transport error while polling) may leave a task still running: INCOMPLETE, never FAILED.
 export const DEFINITIVE_FAILURE = new Set(['INSTALL_REJECTED', 'DEPLOYMENT_NOT_FOUND']);
 export const errCodeOf = (stderr) => (/^Error: \[([A-Z_]+)\]/m.exec(String(stderr ?? '')) || [])[1] ?? null;
@@ -160,19 +170,24 @@ export function classifyInstall(i) {
   const O = OUTCOMES;
   if (!i.attempted) return { outcome: O.NOT_ATTEMPTED, code: 'INSTALL_COMMAND_NOT_REACHED' };
   const list = i.postInstalls, ins = list ? evaluateNoInstall(list.json, list.rc) : null;
-  const listReadable = ins !== null && (ins.ok || ins.code === 'EXISTING_INSTALLATION');
-  if (i.installRc === 'NO_RC') return { outcome: O.INCOMPLETE, code: 'INSTALL_COMMAND_DID_NOT_FINISH_STATE_UNCERTAIN' };
+  const observed = ins !== null && ins.code === 'EXISTING_INSTALLATION';   // at least one installation entry was read
+  const emptyReadable = ins !== null && ins.ok;
+  const unknown = (code) => ({ outcome: O.UNKNOWN, code });
+  const incomplete = (code) => ({ outcome: O.INCOMPLETE, code });
+  if (i.installRc === 'NO_RC') return observed ? incomplete('INSTALL_COMMAND_DID_NOT_FINISH_INSTALLATION_OBSERVED') : unknown('INSTALL_COMMAND_DID_NOT_FINISH_NO_INSTALLATION_OBSERVED');
   if (String(i.installRc) !== '0') {
-    if (listReadable && ins.ok && DEFINITIVE_FAILURE.has(i.installErrCode)) return { outcome: O.FAILED, code: 'INSTALL_COMMAND_FAILED_NO_INSTALLATION_PRESENT' };
-    return { outcome: O.INCOMPLETE, code: listReadable ? 'INSTALL_COMMAND_FAILED_BUT_INSTALLATION_PRESENT' : 'INSTALL_COMMAND_FAILED_STATE_UNREADABLE' };
+    if (emptyReadable && DEFINITIVE_FAILURE.has(i.installErrCode)) return { outcome: O.FAILED, code: 'INSTALL_REJECTED_NO_INSTALLATION_PRESENT' };
+    if (observed) return incomplete('INSTALL_COMMAND_FAILED_BUT_INSTALLATION_OBSERVED');
+    return unknown(emptyReadable ? 'INSTALL_COMMAND_FAILED_NON_DEFINITIVE_NO_INSTALLATION_OBSERVED' : 'INSTALL_COMMAND_FAILED_STATE_UNREADABLE');
   }
-  if (!list) return { outcome: O.INCOMPLETE, code: 'POST_LIST_NOT_READ' };
+  if (!list) return unknown('POST_LIST_NOT_READ');
+  if (!observed) return unknown(emptyReadable ? 'EXIT_0_BUT_NO_INSTALLATION_OBSERVED' : 'POST_LIST_UNREADABLE');
   const v = evaluateInstalled(list.json, list.rc, i.want ?? INSTALL_FIXED);
-  if (!v.ok) return { outcome: O.INCOMPLETE, code: v.code };
+  if (!v.ok) return incomplete(v.code);
   const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
-  if (!dep.ok) return { outcome: O.INCOMPLETE, code: 'POST_' + dep.code };
-  if (!i.preFingerprint) return { outcome: O.INCOMPLETE, code: 'PRE_FINGERPRINT_MISSING' };
-  if (dep.fingerprint !== i.preFingerprint) return { outcome: O.INCOMPLETE, code: 'POST_DEPLOYMENTS_CHANGED_DURING_INSTALL' };
+  if (!dep.ok) return incomplete('POST_' + dep.code);
+  if (!i.preFingerprint) return incomplete('PRE_FINGERPRINT_MISSING');
+  if (dep.fingerprint !== i.preFingerprint) return incomplete('POST_DEPLOYMENTS_CHANGED_DURING_INSTALL');
   return { outcome: O.VERIFIED, code: 'OK', installationId: v.installationId };
 }
 
@@ -180,6 +195,7 @@ export function classifyInstall(i) {
 export function evaluateProvenance(a, claimRec, receiptRec) {
   if (!claimRec || !receiptRec) return { ok: false, code: 'PROVENANCE_RECORD_MISSING' };
   const c = claimRec, r = receiptRec;
+  if (c.v !== 1 || !HEX40.test(String(c.approvalCommit)) || !HEX40.test(String(c.candidate)) || !HEX40.test(String(c.validationCommit)) || !HEX64.test(String(c.approvalSha256)) || !HEX64.test(String(c.buildOutputsSha256)) || !HEX40.test(String(r.approvalCommit)) || !HEX40.test(String(r.candidate))) return { ok: false, code: 'PROVENANCE_RECORD_MALFORMED' };
   if (c.approvalId !== a.deployApprovalId || r.approvalId !== a.deployApprovalId) return { ok: false, code: 'PROVENANCE_APPROVAL_ID_MISMATCH' };
   if (c.approvalCommit !== a.deployApprovalCommit || r.approvalCommit !== a.deployApprovalCommit) return { ok: false, code: 'PROVENANCE_APPROVAL_COMMIT_MISMATCH' };
   if (c.candidate !== a.applicationSha || r.candidate !== a.applicationSha) return { ok: false, code: 'PROVENANCE_CANDIDATE_MISMATCH' };

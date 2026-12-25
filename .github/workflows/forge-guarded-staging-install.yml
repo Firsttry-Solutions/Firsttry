@@ -335,7 +335,7 @@ jobs:
           APPROVAL_SHA256: ${{ needs.verify.outputs.approval_sha256 }}
           CANDIDATE_SHA: ${{ needs.verify.outputs.candidate_sha }}
           BUILD_OUTPUTS_SHA256: ${{ needs.verify.outputs.manifest_sha256 }}
-          RESULT: ${{ needs.install.outputs.outcome || 'INSTALL_STATE_UNKNOWN_RECONCILE_REQUIRED' }}
+          RESULT: ${{ needs.install.outputs.outcome || 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' }}
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
