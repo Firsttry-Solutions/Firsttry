@@ -1,8 +1,8 @@
-// node install_cli.mjs validate|verify|provenance|since|noinstall|deploys|classify|manifest ... : thin wrappers for the install workflow. Prints only fixed codes; never raw CLI output.
+// node install_cli.mjs validate|verify|prior|provenance|since|noinstall|deploys|classify|manifest ... : thin wrappers for the install workflow. Prints only fixed codes; never raw CLI output.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployments, evaluateInstalled, evaluateProvenance, evaluateRunRecord, classifyInstall, errCodeOf, OUTCOMES, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
+import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployments, evaluateInstalled, evaluateProvenance, evaluateRunRecord, evaluatePriorInstalls, verifyDeployApprovalFile, classifyInstall, errCodeOf, OUTCOMES, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
 const e = process.env, [cmd, a1, a2] = process.argv.slice(2);
 const out = (s) => { console.log(s); if (e.GITHUB_STEP_SUMMARY) appendFileSync(e.GITHUB_STEP_SUMMARY, s + '\n'); };
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
@@ -30,10 +30,32 @@ if (cmd === 'validate') {
   try {
     const [c, r, run] = await Promise.all([tagRecord('ft-claim'), tagRecord('ft-receipt'), gh(`actions/runs/${ap.deployRunId}`)]);
     v = evaluateProvenance(ap, c, r); if (v.ok) v = evaluateRunRecord(run, ap.deployRunId, c);
+    if (v.ok && e.DEPLOY_APPROVAL_DIR) { const f = verifyDeployApprovalFile({ dir: e.DEPLOY_APPROVAL_DIR, commit: ap.deployApprovalCommit, guardCodeSha: e.GUARD_CODE_SHA, allowedSignersFile: e.ALLOWED_SIGNERS_FILE, signerFingerprint: e.SIGNER_FINGERPRINT, deployApprovalId: ap.deployApprovalId, applicationSha: ap.applicationSha, claimApprovalSha256: c.approvalSha256 }); v = f.ok ? { ...v } : f; }
+    else if (v.ok) v = { ok: false, code: 'DEPLOY_APPROVAL_FILE_NOT_CHECKED' };
   } catch { v = { ok: false, code: 'PROVENANCE_READ_FAILED' }; }
   out(v.ok ? 'provenance_check=PASS (claim, receipt and run record bind candidate, approval commit, run id, attempt 1, artifact digest and success)' : `provenance_check=FAIL code=${v.code}`);
   if (!v.ok) process.exit(1);
   writeFileSync(a2, JSON.stringify(v.window));
+} else if (cmd === 'prior') {
+  // Refuse while an earlier install claim has no safe receipt and the signed approval has not recorded its reconciliation. Read-only (GitHub API); runs in the verify job BEFORE anything is claimed.
+  const req = JSON.parse(readFileSync(a1, 'utf8')), repo = e.GITHUB_REPOSITORY;
+  const ap = JSON.parse(execFileSync('git', ['-C', e.GUARD_DIR, 'show', `HEAD:${req.approval_path}`], { encoding: 'utf8' }));
+  const gh = async (path) => { const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, { headers: { authorization: `Bearer ${e.GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'ft-guarded-install' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
+  let v;
+  try {
+    const refs = []; for (let page = 1; page <= 20; page++) { const b = await gh(`git/matching-refs/tags/ft-claim/?per_page=100&page=${page}`); refs.push(...b); if (b.length < 100) break; }
+    const priors = [];
+    for (const ref of refs) {
+      const rec = JSON.parse((await gh(`git/tags/${ref.object.sha}`)).message);
+      if (typeof rec.approvalId !== 'string' || !rec.approvalId.startsWith('inst-')) continue;
+      let receipt = null;
+      try { receipt = JSON.parse((await gh(`git/tags/${(await gh(`git/ref/tags/ft-receipt/${createHash('sha256').update(rec.approvalId).digest('hex')}`)).object.sha}`)).message); } catch { receipt = null; }
+      priors.push({ approvalId: rec.approvalId, receipt });
+    }
+    v = evaluatePriorInstalls(req.approval_id, priors, ap.reconciledInstallApprovalIds);
+  } catch { v = { ok: false, code: 'PRIOR_INSTALL_READ_FAILED' }; }
+  out(v.ok ? 'prior_install_gate=PASS (no earlier install claim lacks a safe receipt or recorded reconciliation)' : `prior_install_gate=FAIL code=${v.code}${v.blocked ? ' blocked=' + v.blocked.join(',') : ''}`);
+  if (!v.ok) process.exit(1);
 } else if (cmd === 'since') {
   // Lower bound for `forge deploy list --since`: 10 minutes before the deploy run started, so the CLI's unfiltered-by-environment paging stays far below its 100-per-page limit.
   const w = JSON.parse(read(e.RUN_WINDOW_FILE) || 'null'); if (!w || !Number.isFinite(w.startMs)) { console.error('since=FAIL'); process.exit(1); }

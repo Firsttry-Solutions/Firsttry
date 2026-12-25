@@ -28,7 +28,7 @@ test('request: exact five keys, execution ref only, install-*.json approval path
   assert.equal(v({ ...good(), candidate_sha: VAL }).ok, false);
 });
 
-import { parseCliArray, evaluateDeployments, classifyInstall, OUTCOMES, DEPLOY_TOLERANCE_MS } from '../install_lib.mjs';
+import { evaluatePriorInstalls, verifyDeployApprovalFile, errCodeOf, parseCliArray, evaluateDeployments, classifyInstall, OUTCOMES, DEPLOY_TOLERANCE_MS } from '../install_lib.mjs';
 const FIX = JSON.parse(readFileSync(new URL('./fixtures/cli_16.2.0.json', import.meta.url), 'utf8'));   // stdout + exit code of the REAL pinned @forge/cli 16.2.0 (regenerate with capture_fixtures.mjs)
 const out = (k) => FIX[k].stdout, rcOf = (k) => FIX[k].rc;
 const WIN = { startMs: Date.parse('2026-12-25T14:00:00Z'), endMs: Date.parse('2026-12-25T14:08:00Z') };   // the fixture deployment is 14:04:10
@@ -82,7 +82,7 @@ test('post-install (real CLI output): exactly one installation, environment, res
 });
 const depFp = evaluateDeployments(out('deploy_list_one'), 0, WIN).fingerprint;
 const base = (o = {}) => ({ attempted: true, installRc: '0', postInstalls: { json: out('install_list_one'), rc: '0' }, postDeploys: { json: out('deploy_list_one'), rc: '0' }, window: WIN, preFingerprint: depFp, ...o });
-test('outcomes: NOT_ATTEMPTED, FAILED, SUCCEEDED_VERIFIED and SUCCEEDED_VERIFICATION_INCOMPLETE are distinct; nothing ambiguous is called verified or failed', () => {
+test('outcomes: the five outcomes (NOT_ATTEMPTED, FAILED, VERIFIED, INCOMPLETE, UNKNOWN) are distinct; nothing ambiguous is called verified or failed', () => {
   assert.equal(classifyInstall({ attempted: false }).outcome, OUTCOMES.NOT_ATTEMPTED);
   assert.deepEqual([classifyInstall(base()).outcome, classifyInstall(base()).code], [OUTCOMES.VERIFIED, 'OK']);
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
@@ -153,7 +153,7 @@ const sh = (cwd, cmd, args) => execFileSync(cmd, args, { cwd, encoding: 'utf8', 
 let W, signers, keyA, keyB, guardSha, fp, signersSha;
 const MAN = 'b'.repeat(64);
 const iso = (ms) => new Date(Date.now() + ms).toISOString();
-const approval = (o = {}) => ({ approvalId: 'inst-89d1026a-20261225a', operation: 'install', applicationSha: CAND, appId: INSTALL_FIXED.appId, environment: 'staging', environmentId: INSTALL_FIXED.environmentId, site: INSTALL_FIXED.site, product: 'jira', deployedVersion: '3.0.0', manifestSha256: MAN, guardSha: '', deployApprovalId: 'dev-stg-89d1026a-20261225a', deployApprovalCommit: 'd'.repeat(40), deployRunId: '51789334294', deployBuildOutputsSha256: 'f'.repeat(64), approvedBy: 'test', approvedAt: iso(-60000), expiresAt: iso(3600000), ...o });
+const approval = (o = {}) => ({ approvalId: 'inst-89d1026a-20261225a', operation: 'install', applicationSha: CAND, appId: INSTALL_FIXED.appId, environment: 'staging', environmentId: INSTALL_FIXED.environmentId, site: INSTALL_FIXED.site, product: 'jira', deployedVersion: '3.0.0', manifestSha256: MAN, guardSha: '', deployApprovalId: 'dev-stg-89d1026a-20261225a', deployApprovalCommit: 'd'.repeat(40), deployRunId: '51789334294', deployBuildOutputsSha256: 'f'.repeat(64), reconciledInstallApprovalIds: [], approvedBy: 'test', approvedAt: iso(-60000), expiresAt: iso(3600000), ...o });
 function mk(a, key) {
   const d = mkdtempSync(join(W, 'g-')); sh(W, 'git', ['clone', '-q', '--shared', join(W, 'guard'), d]); sh(d, 'git', ['checkout', '-q', '--detach', guardSha]);
   sh(d, 'git', ['config', 'user.name', 'o']); sh(d, 'git', ['config', 'user.email', 'o@e.test']); sh(d, 'git', ['config', 'gpg.format', 'ssh']); sh(d, 'git', ['config', 'gpg.ssh.program', 'ssh-keygen']); if (key) sh(d, 'git', ['config', 'user.signingkey', key]);
@@ -215,7 +215,6 @@ test('replay: a second claim of the same install approval, a rerun attempt, and 
   assert.ok((await receipt(gh, 'o/r', op.approvalId, AC, { run_id: '1' })).ok);
   assert.equal((await deployGate(gh, 'o/r', op)).reason, 'RECEIPT_EXISTS_ALREADY_EXECUTED');
 });
-test('cleanup', () => rmSync(W, { recursive: true, force: true }));
 
 // ---- workflow contract ----
 const y = readFileSync(new URL('../../workflows/forge-guarded-staging-install.yml', import.meta.url), 'utf8');
@@ -269,5 +268,63 @@ test('install workflow: provenance, then the gate (inventory + deployment identi
   assert.match(job('install'), /GITHUB_RUN_ATTEMPT" == "1"/);
   assert.match(job('install'), /environment: firsttry-guarded-deploy/); assert.match(job('claim'), /environment: firsttry-guarded-claim/);
   assert.match(job('install'), /outputs:\n      outcome: \$\{\{ steps\.post\.outputs\.outcome \}\}/);
-  assert.match(y, /RESULT: \$\{\{ needs\.install\.outputs\.outcome \|\| 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' \}\}/, 'the receipt records the classified outcome, never a bare job result');
+  assert.match(y, /RESULT: \$\{\{ \(github\.run_attempt == 1 && needs\.install\.outputs\.outcome\) \|\| 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' \}\}/, 'the receipt records the classified outcome, never a bare job result');
 });
+
+// ---- R1: the deploy approval named by the claim must be the real owner-signed file ----
+const DREL = 'atlassian/forge-app/tools/release/approvals/dev-staging-test.json';
+function mkAt(rel, a, key) {
+  const d = mkdtempSync(join(W, 'd-')); sh(W, 'git', ['clone', '-q', '--shared', join(W, 'guard'), d]); sh(d, 'git', ['checkout', '-q', '--detach', guardSha]);
+  sh(d, 'git', ['config', 'user.name', 'o']); sh(d, 'git', ['config', 'user.email', 'o@e.test']); sh(d, 'git', ['config', 'gpg.format', 'ssh']); sh(d, 'git', ['config', 'gpg.ssh.program', 'ssh-keygen']); if (key) sh(d, 'git', ['config', 'user.signingkey', key]);
+  mkdirSync(join(d, rel, '..'), { recursive: true }); const text = JSON.stringify(a, null, 2); writeFileSync(join(d, rel), text);
+  sh(d, 'git', ['add', '-A']); sh(d, 'git', ['commit', '-q', key ? '-S' : '--no-gpg-sign', '-m', 'deploy approval']);
+  return { dir: d, commit: sh(d, 'git', ['rev-parse', 'HEAD']), sha: createHash('sha256').update(text).digest('hex') };
+}
+test('R1 deploy approval file: real signed commit on the guard whose file hash equals the claim hash and names the same approval and candidate verifies; every deviation refuses', () => {
+  const da = { approvalId: 'dev-stg-89d1026a-20261225a', applicationSha: CAND };
+  const c = mkAt(DREL, da, keyA);
+  const o = { dir: c.dir, commit: c.commit, guardCodeSha: guardSha, allowedSignersFile: signers, signerFingerprint: fp, deployApprovalId: da.approvalId, applicationSha: CAND, claimApprovalSha256: c.sha };
+  assert.deepEqual(verifyDeployApprovalFile(o), { ok: true });
+  assert.equal(verifyDeployApprovalFile({ ...o, claimApprovalSha256: '0'.repeat(64) }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'claim hash differs from the actual file');
+  assert.equal(verifyDeployApprovalFile({ ...o, deployApprovalId: 'dev-stg-other-1234567890' }).ok, false);
+  assert.equal(verifyDeployApprovalFile({ ...o, applicationSha: 'c'.repeat(40) }).ok, false);
+  assert.equal(verifyDeployApprovalFile({ ...o, guardCodeSha: 'e'.repeat(40) }).ok, false, 'not directly on the approved guard');
+  assert.equal(verifyDeployApprovalFile({ ...o, signerFingerprint: 'SHA256:other' }).ok, false);
+  assert.equal(verifyDeployApprovalFile({ ...o, commit: 'e'.repeat(40) }).ok, false);
+  const wrongKey = mkAt(DREL, da, keyB); assert.equal(verifyDeployApprovalFile({ ...o, dir: wrongKey.dir, commit: wrongKey.commit, claimApprovalSha256: wrongKey.sha }).ok, false, 'signed by an untrusted key');
+  const unsigned = mkAt(DREL, da, null); assert.equal(verifyDeployApprovalFile({ ...o, dir: unsigned.dir, commit: unsigned.commit, claimApprovalSha256: unsigned.sha }).ok, false);
+  const inst = mkAt('atlassian/forge-app/tools/release/approvals/install-x.json', da, keyA); assert.equal(verifyDeployApprovalFile({ ...o, dir: inst.dir, commit: inst.commit, claimApprovalSha256: inst.sha }).ok, false, 'an install approval is not a deploy approval');
+  const elsewhere = mkAt('docs/other.json', da, keyA); assert.equal(verifyDeployApprovalFile({ ...o, dir: elsewhere.dir, commit: elsewhere.commit, claimApprovalSha256: elsewhere.sha }).ok, false);
+});
+test('R1 approval: reconciledInstallApprovalIds is mandatory (list, <=10, inst- ids, no self, no duplicates)', () => {
+  assert.deepEqual(ver(mk(approval({ reconciledInstallApprovalIds: ['inst-earlier-20261225a'] }), keyA)).errors, []);
+  for (const bad of [undefined, 'inst-earlier-20261225a', ['x'], ['inst-89d1026a-20261225a'], ['inst-earlier-20261225a', 'inst-earlier-20261225a'], Array.from({ length: 11 }, (_, i) => `inst-earlier-2026122${i}a`)]) {
+    const a = approval({ reconciledInstallApprovalIds: bad }); if (bad === undefined) delete a.reconciledInstallApprovalIds;
+    assert.equal(ver(mk(a, keyA)).ok, false, JSON.stringify(bad));
+  }
+});
+// ---- R2: prior install claims must have a safe receipt or a signed reconciliation ----
+test('R2 prior installs: no claim, safe receipts and reconciled ids pass; missing/UNKNOWN/INCOMPLETE receipts block until the signed approval lists them', () => {
+  const cur = 'inst-89d1026a-20261225b', prev = 'inst-89d1026a-20261225a';
+  const rc = (r) => ({ approvalId: prev, receipt: r === null ? null : { deploy_job_result: r } });
+  assert.ok(evaluatePriorInstalls(cur, [], []).ok);
+  for (const r of ['INSTALL_FAILED', 'INSTALL_NOT_ATTEMPTED', 'INSTALL_SUCCEEDED_VERIFIED']) assert.ok(evaluatePriorInstalls(cur, [rc(r)], []).ok, r);
+  for (const r of [null, 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED', 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE', 'success', '']) assert.deepEqual(evaluatePriorInstalls(cur, [rc(r)], []), { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: [prev] }, String(r));
+  assert.ok(evaluatePriorInstalls(cur, [rc('INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED')], [prev]).ok, 'owner-signed reconciliation unblocks exactly that id');
+  assert.equal(evaluatePriorInstalls(cur, [rc(null)], ['inst-other-0000000000']).ok, false);
+  assert.ok(evaluatePriorInstalls(cur, [{ approvalId: cur, receipt: null }], []).ok, 'the current id is the claim gate\'s job');
+  assert.ok(evaluatePriorInstalls(cur, [{ approvalId: 'dev-stg-89d1026a-20261225a', receipt: null }], []).ok, 'deploy claims are not install claims');
+});
+test('R4 errCodeOf strips ANSI colour codes', () => assert.equal(errCodeOf('\u001b[31mError: [INSTALL_REJECTED] x\u001b[39m'), 'INSTALL_REJECTED'));
+test('R1 workflow: re-run attempt 2+ can never record NOT_ATTEMPTED; receipt records UNKNOWN for attempt != 1; prior gate runs in the verify job before the claim; deploy approval file verified in both provenance steps', () => {
+  const y = readFileSync(new URL('../../workflows/forge-guarded-staging-install.yml', import.meta.url), 'utf8');
+  const post = y.slice(y.indexOf('id: post')), receipt = y.slice(y.indexOf('RESULT:'), y.indexOf('RESULT:') + 200);
+  assert.match(post, /GITHUB_RUN_ATTEMPT" != "1"[\s\S]*?outcome=INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED[\s\S]*?exit 1[\s\S]*?fi/);
+  assert.ok(post.indexOf('GITHUB_RUN_ATTEMPT') < post.indexOf('classify'), 'attempt guard precedes the classification');
+  assert.match(receipt, /github\.run_attempt == 1 && needs\.install\.outputs\.outcome\) \|\| 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED'/);
+  const verifyJob = y.slice(y.indexOf('  verify:'), y.indexOf('  claim:'));
+  assert.match(verifyJob, /install_cli\.mjs" prior /); assert.ok(y.indexOf('install_cli.mjs" prior') < y.indexOf('  claim:'));
+  assert.equal((y.match(/DEPLOY_APPROVAL_DIR=/g) || []).length, 2);
+});
+
+test('cleanup', () => rmSync(W, { recursive: true, force: true }));

@@ -106,6 +106,13 @@ jobs:
           node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" manifest "$RUNNER_TEMP/cand/atlassian/forge-app/manifest.yml"
           echo "manifest_sha256=$CANDIDATE_MANIFEST_SHA256" >> "$GITHUB_OUTPUT"
           node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" verify "$RUNNER_TEMP/request.validated.json"
+      - name: Prior install gate - no earlier install claim without a safe receipt or a recorded reconciliation (read-only, nothing consumed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GUARD_DIR: ${{ runner.temp }}/guard
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" prior "$RUNNER_TEMP/request.validated.json" | tee -a "$GITHUB_STEP_SUMMARY"
 
   claim:
     name: "durable atomic claim of the install approval (execute mode only; no Forge secrets)"
@@ -230,6 +237,11 @@ jobs:
           GUARD_DIR: ${{ runner.temp }}/guard
         run: |
           set -euo pipefail
+          DAC="$(git -C "$GUARD_DIR" show "HEAD:$(node -p "require('$RUNNER_TEMP/request.validated.json').approval_path")" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).deployApprovalCommit")"
+          [[ "$DAC" =~ ^[0-9a-f]{40}$ ]] || { echo "deployApprovalCommit invalid"; exit 1; }
+          rm -rf "$RUNNER_TEMP/dguard" && mkdir -p "$RUNNER_TEMP/dguard" && git -C "$RUNNER_TEMP/dguard" init -q . && git -C "$RUNNER_TEMP/dguard" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$RUNNER_TEMP/dguard" fetch -q --depth 3 origin "$DAC" && git -C "$RUNNER_TEMP/dguard" checkout -q --detach FETCH_HEAD
+          export DEPLOY_APPROVAL_DIR="$RUNNER_TEMP/dguard" ALLOWED_SIGNERS_FILE="$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt"
           node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
           echo "RUN_WINDOW_FILE=$RUNNER_TEMP/run_window.json" >> "$GITHUB_ENV"
       - name: Pre-install checks - credentials only in this step, read-only, fail closed - no installation on staging and the deployment identity of the approved candidate
@@ -258,6 +270,11 @@ jobs:
           GUARD_DIR: ${{ runner.temp }}/guard
         run: |
           set -euo pipefail
+          DAC="$(node -p "require('child_process').execFileSync('git',['-C',process.env.GUARD_DIR,'show','HEAD:'+require('$RUNNER_TEMP/request.validated.json').approval_path],{encoding:'utf8'}) && JSON.parse(require('child_process').execFileSync('git',['-C',process.env.GUARD_DIR,'show','HEAD:'+require('$RUNNER_TEMP/request.validated.json').approval_path],{encoding:'utf8'})).deployApprovalCommit")"
+          [[ "$DAC" =~ ^[0-9a-f]{40}$ ]] || { echo "deployApprovalCommit invalid"; exit 1; }
+          rm -rf "$RUNNER_TEMP/dguard" && mkdir -p "$RUNNER_TEMP/dguard" && git -C "$RUNNER_TEMP/dguard" init -q . && git -C "$RUNNER_TEMP/dguard" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$RUNNER_TEMP/dguard" fetch -q --depth 3 origin "$DAC" && git -C "$RUNNER_TEMP/dguard" checkout -q --detach FETCH_HEAD
+          export DEPLOY_APPROVAL_DIR="$RUNNER_TEMP/dguard" ALLOWED_SIGNERS_FILE="$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt"
           node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
       - name: Repeated no-installation and deployment identity gate immediately before the install (execute only; it must stay the step directly before the install step)
         if: ${{ env.IN_MODE == 'execute' }}
@@ -301,6 +318,10 @@ jobs:
         run: |
           set -uo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
+          if [[ "$GITHUB_RUN_ATTEMPT" != "1" ]]; then
+            # A re-run (attempt 2+) never saw the install flag files of attempt 1: it must never record NOT_ATTEMPTED for what may have been a real install.
+            echo "outcome=INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED" >> "$GITHUB_OUTPUT"; echo "install_outcome=INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED code=RERUN_ATTEMPT_NOT_1 (never re-attempted; owner reconciliation required)"; exit 1
+          fi
           C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
           SINCE="$(node "$C" since)"
           export RUN_WINDOW_FILE="$RUNNER_TEMP/run_window.json"
@@ -338,7 +359,7 @@ jobs:
           APPROVAL_SHA256: ${{ needs.verify.outputs.approval_sha256 }}
           CANDIDATE_SHA: ${{ needs.verify.outputs.candidate_sha }}
           BUILD_OUTPUTS_SHA256: ${{ needs.verify.outputs.manifest_sha256 }}
-          RESULT: ${{ needs.install.outputs.outcome || 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' }}
+          RESULT: ${{ (github.run_attempt == 1 && needs.install.outputs.outcome) || 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' }}
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail

@@ -71,11 +71,11 @@ async function e2e(installH, listAfter, extra = {}) {
   return { ir, li, c: classifyInstall({ attempted: true, installErrCode: errCodeOf(ir.stderr), installRc: String(ir.rc), postInstalls: { json: li.stdout, rc: String(li.rc) }, postDeploys: { json: ld.stdout, rc: String(ld.rc) }, window: WIN, preFingerprint: fp, ...extra }) };
 }
 test('end to end (real CLI): success and verified', async () => { const x = await e2e(installHandlers(), listHandlers({ forge_cli_getEcosystemInstallationsByApp: installs([node()]) })); assert.equal(x.ir.rc, 0); assert.equal(x.c.outcome, OUTCOMES.VERIFIED); });
-test('end to end (real CLI): command exit 0 but the listing is empty or the host unresolved is VERIFICATION_INCOMPLETE', async () => {
+test('end to end (real CLI): command exit 0 with an empty listing is UNKNOWN; an observed installation with an unresolved host is VERIFICATION_INCOMPLETE', async () => {
   assert.equal((await e2e(installHandlers(), listHandlers())).c.outcome, OUTCOMES.UNKNOWN, 'exit 0 with an empty inventory is unknown, never success');
   const u = await e2e(installHandlers(), listHandlers({ forge_cli_getEcosystemInstallationsByApp: installs([node()]), forge_cli_getHostnameForTenantContextsByCloudIds: { data: { tenantContexts: [] } } })); assert.equal(u.c.outcome, OUTCOMES.INCOMPLETE); assert.equal(u.c.code, 'POST_UNVERIFIED_SITE_UNRESOLVED');
 });
-test('end to end (real CLI): a rejected mutation with nothing installed is INSTALL_FAILED, a failed task (INSTALL_FAILED code) is INCOMPLETE; failed command with an installation present or unreadable is INCOMPLETE; already installed is INCOMPLETE', async () => {
+test('end to end (real CLI): a rejected mutation with nothing installed is INSTALL_FAILED; a failed task (INSTALL_FAILED code) with nothing observed is UNKNOWN; a failed command with an installation present is INCOMPLETE; an unreadable inventory is UNKNOWN; already installed is INCOMPLETE', async () => {
   const failed = installHandlers({ forge_cli_getInstallationTask: { data: { appInstallationTask: { state: 'FAILED', errors: [{ message: 'boom', extensions: { errorType: 'X', statusCode: 500 } }] } } } });
   let x = await e2e(failed, listHandlers()); assert.equal(x.ir.rc, 1); assert.equal(errCodeOf(x.ir.stderr), 'INSTALL_FAILED'); assert.equal(x.c.outcome, OUTCOMES.UNKNOWN);
   const rejected = installHandlers({ forge_cli_installApplication: { data: { installApp: { success: false, taskId: null, installationId: null, errors: [{ message: 'no', extensions: { errorType: 'X', statusCode: 400 } }] } } } });
@@ -87,7 +87,7 @@ test('end to end (real CLI): a rejected mutation with nothing installed is INSTA
   const already = installHandlers({ forge_cli_installApplication: { data: { installApp: { success: false, taskId: null, installationId: null, errors: [{ message: 'e', extensions: { errorType: 'APP_ALREADY_INSTALLED', statusCode: 409 } }] } } } });
   x = await e2e(already, listHandlers({ forge_cli_getEcosystemInstallationsByApp: installs([node()]) })); assert.equal(x.ir.rc, 1); assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE);
 });
-test('end to end (real CLI): a deployment made while the install ran is detected afterwards and the result is INCOMPLETE', async () => {
+test('end to end (real CLI): a deployment made while the install ran is detected afterwards and the result is INCOMPLETE (installation observed)', async () => {
   const x = await e2e(installHandlers(), listHandlers({ forge_cli_getEcosystemInstallationsByApp: installs([node()]), getAppDeployments: deploys([dnode(), dnode({ createdAt: '2026-12-25T14:20:00.000Z', majorVersion: { version: '3.0.1' } })]) }));
   assert.equal(x.c.outcome, OUTCOMES.INCOMPLETE); assert.equal(x.c.code, 'POST_INTERVENING_DEPLOYMENT_AFTER_RUN');
 });
@@ -97,14 +97,15 @@ test('the HTTP layer failing (500) or auth failing never looks like an empty inv
     assert.notEqual(r.rc, 0); assert.equal(evaluateNoInstall(r.stdout, r.rc).ok, false); assert.equal(evaluateDeployments(r.stdout, r.rc, WIN).ok, false);
   }
 });
-test('end to end (real CLI): a transport error while polling AFTER the mutation was accepted is INCOMPLETE, never FAILED (the server-side task may still land)', async () => {
+test('end to end (real CLI): a transport error while polling AFTER the mutation was accepted is UNKNOWN, never FAILED (the server-side task may still land)', async () => {
   const x = await e2e(installHandlers({ forge_cli_getInstallationTask: () => ({ __status: 502 }) }), listHandlers());
   assert.equal(x.ir.rc, 1); assert.equal(errCodeOf(x.ir.stderr), null); assert.equal(x.c.outcome, OUTCOMES.UNKNOWN);
 });
-test('end to end (real CLI): non-definitive CLI failures (options invalid, permission denied, auth failure, HTTP 500 on the mutation) with an EMPTY inventory are UNKNOWN, never SUCCEEDED_*', async () => {
+test('end to end (real CLI): failures with an EMPTY inventory are never SUCCEEDED_*: transport/auth/permission failures are UNKNOWN; a mutation rejection with a 400 status carries INSTALL_REJECTED and is FAILED (the code is necessary, not sufficient: it can also follow acceptance, so listing lag is a documented limitation)', async () => {
   const errOf = (type, status) => installHandlers({ forge_cli_installApplication: { data: { installApp: { success: false, taskId: null, installationId: null, errors: [{ message: 'x', extensions: { errorType: type, statusCode: status } }] } } } });
   for (const h of [errOf('INSTALL_PERMISSION_DENIED', 403), errOf('INSTALL_OPTIONS_INVALID', 400), installHandlers({ forge_cli_installApplication: () => ({ __status: 500 }) }), installHandlers({ forge_cli_getUserDetails: { data: null, errors: [{ message: 'unauth', extensions: { statusCode: 401 } }] } })]) {
-    const x = await e2e(h, listHandlers()); assert.notEqual(x.ir.rc, 0); assert.notEqual(x.c.outcome, OUTCOMES.VERIFIED); assert.notEqual(x.c.outcome, OUTCOMES.INCOMPLETE, 'no installation is present'); assert.ok([OUTCOMES.UNKNOWN, OUTCOMES.FAILED].includes(x.c.outcome));
+    const x = await e2e(h, listHandlers()); assert.notEqual(x.ir.rc, 0); assert.notEqual(x.c.outcome, OUTCOMES.VERIFIED); assert.notEqual(x.c.outcome, OUTCOMES.INCOMPLETE, 'no installation is present');
+    const want = errCodeOf(x.ir.stderr) === 'INSTALL_REJECTED' ? OUTCOMES.FAILED : OUTCOMES.UNKNOWN; assert.equal(x.c.outcome, want, errCodeOf(x.ir.stderr) + '');
     if (x.c.outcome === OUTCOMES.FAILED) assert.ok(['INSTALL_REJECTED', 'DEPLOYMENT_NOT_FOUND'].includes(errCodeOf(x.ir.stderr)));
   }
 });

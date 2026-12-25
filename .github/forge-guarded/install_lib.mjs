@@ -11,6 +11,7 @@ export const INSTALL_FIXED = Object.freeze({
   site: 'one-atlas-y8y2x.atlassian.net', product: 'jira', deployedVersion: '3.0.0', guardSha: 'b13b39af71c051d574c7af86b6f1cc4103062293',
 });
 const REQ_KEYS = ['mode', 'candidate_sha', 'approval_commit', 'approval_path', 'approval_id'];
+const INST_ID = /^inst-[A-Za-z0-9._-]{12,123}$/;
 const HEX40 = /^[0-9a-f]{40}$/, HEX64 = /^[0-9a-f]{64}$/;
 export const APPROVAL_DIR = 'atlassian/forge-app/tools/release/approvals/';
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -27,12 +28,12 @@ export function validateInstallRequest(text, githubRef, githubSha) {
   if (!HEX40.test(r.candidate_sha) || !HEX40.test(r.approval_commit)) return { ok: false, error: 'candidate_sha and approval_commit must be 40 lowercase hex' };
   if (r.candidate_sha === githubSha || r.approval_commit === githubSha || r.candidate_sha === r.approval_commit) return { ok: false, error: 'candidate, approval commit and validation commit must all differ' };
   if (typeof r.approval_path !== 'string' || !/^atlassian\/forge-app\/tools\/release\/approvals\/install-[A-Za-z0-9._-]{1,72}\.json$/.test(r.approval_path) || r.approval_path.includes('..')) return { ok: false, error: 'approval_path must be an install-*.json file under ' + APPROVAL_DIR };
-  if (typeof r.approval_id !== 'string' || !/^[A-Za-z0-9._-]{16,128}$/.test(r.approval_id) || r.approval_id.startsWith('probe-')) return { ok: false, error: 'approval_id invalid' };
+  if (typeof r.approval_id !== 'string' || !/^[A-Za-z0-9._-]{16,128}$/.test(r.approval_id) || !r.approval_id.startsWith('inst-')) return { ok: false, error: 'approval_id invalid (install approval ids start with inst-)' };
   return { ok: true, value: { ...r } };
 }
 
 // deploy* fields bind the approval to the exact guarded deployment of the candidate (its claim and receipt records), so a version number alone is never the evidence.
-const KEYS = ['approvalId', 'operation', 'applicationSha', 'appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion', 'manifestSha256', 'guardSha', 'deployApprovalId', 'deployApprovalCommit', 'deployRunId', 'deployBuildOutputsSha256', 'approvedBy', 'approvedAt', 'expiresAt'];
+const KEYS = ['approvalId', 'operation', 'applicationSha', 'appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion', 'manifestSha256', 'guardSha', 'deployApprovalId', 'deployApprovalCommit', 'deployRunId', 'deployBuildOutputsSha256', 'reconciledInstallApprovalIds', 'approvedBy', 'approvedAt', 'expiresAt'];
 
 // o: { guardDir, approvalCommit, approvalPath, approvalId, candidateSha, candidateManifestSha256, allowedSignersFile, allowedSignersSha256, signerFingerprint, guardCodeSha, now?, maxHours? }
 export function verifyInstallApproval(o) {
@@ -62,6 +63,7 @@ export function verifyInstallApproval(o) {
   need(HEX40.test(a.deployApprovalCommit || ''), 'deployApprovalCommit invalid');
   need(/^\d{5,20}$/.test(String(a.deployRunId ?? '')), 'deployRunId invalid');
   need(HEX64.test(a.deployBuildOutputsSha256 || ''), 'deployBuildOutputsSha256invalid');
+  need(Array.isArray(a.reconciledInstallApprovalIds) && a.reconciledInstallApprovalIds.length <= 10 && a.reconciledInstallApprovalIds.every((x) => typeof x === 'string' && INST_ID.test(x) && x !== a.approvalId) && new Set(a.reconciledInstallApprovalIds).size === a.reconciledInstallApprovalIds.length, 'reconciledInstallApprovalIds must be a list (possibly empty) of earlier inst- approval ids the owner has reconciled');
   need(a.manifestSha256 === o.candidateManifestSha256 && HEX64.test(a.manifestSha256 || ''), 'approved manifest digest does not equal the candidate manifest.yml');
   const ex = Date.parse(a.expiresAt), ap = Date.parse(a.approvedAt);
   need(Number.isFinite(ex) && Number.isFinite(ap), 'approvedAt/expiresAt invalid');
@@ -163,9 +165,9 @@ export function evaluateInstalled(json, rc, want = INSTALL_FIXED) {
 //  INCOMPLETE     - an installation WAS OBSERVED in the inventory but verification did not complete (mismatch, unresolved site, deployments changed, command failed/hung while an installation exists).
 //  UNKNOWN        - NO installation observed and no definitive rejection (non-definitive CLI failure, killed/timeout, unreadable inventory, exit 0 with an empty inventory): the install may still land; reconcile before anything else. Never reported as success.
 export const OUTCOMES = Object.freeze({ NOT_ATTEMPTED: 'INSTALL_NOT_ATTEMPTED', FAILED: 'INSTALL_FAILED', VERIFIED: 'INSTALL_SUCCEEDED_VERIFIED', INCOMPLETE: 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE', UNKNOWN: 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' });
-// INSTALL_FAILED is deliberately NOT here: the CLI also emits it when the mutation succeeded but returned no task id, or the polled task failed with a 5xx while the install may still land. Only these CLI error codes prove the install was rejected or failed server-side. Any other non-zero exit (e.g. a transport error while polling) may leave a task still running: INCOMPLETE, never FAILED.
+// INSTALL_FAILED is deliberately NOT here: the CLI also emits it when the mutation succeeded but returned no task id, or the polled task failed with a 5xx while the install may still land. These CLI codes are NECESSARY, not sufficient, for FAILED: INSTALL_REJECTED is also raised after acceptance (a polled task failing with a 4xx other than 429, success:false carrying a task/installation id, or without a status code), so FAILED additionally requires an empty readable inventory, and listing lag after an accepted install is unmeasured (documented limitation). Any other non-zero exit (e.g. a transport error while polling) may leave a task still running: INCOMPLETE, never FAILED.
 export const DEFINITIVE_FAILURE = new Set(['INSTALL_REJECTED', 'DEPLOYMENT_NOT_FOUND']);
-export const errCodeOf = (stderr) => (/^Error: \[([A-Z_]+)\]/m.exec(String(stderr ?? '')) || [])[1] ?? null;
+export const errCodeOf = (stderr) => (/^Error: \[([A-Z_]+)\]/m.exec(String(stderr ?? '').replace(ANSI, '')) || [])[1] ?? null;
 export function classifyInstall(i) {
   const O = OUTCOMES;
   if (!i.attempted) return { outcome: O.NOT_ATTEMPTED, code: 'INSTALL_COMMAND_NOT_REACHED' };
@@ -209,4 +211,40 @@ export function evaluateProvenance(a, claimRec, receiptRec) {
 // Zero cost (machine-checkable part): the candidate manifest must not enable licensing/billing.
 export function manifestHasNoLicensing(manifestText) {
   return !/^\s*licensing\s*:/m.test(manifestText);
+}
+
+// R2 machine enforcement: before ANY new install approval is consumed, every earlier install claim (approval ids starting inst-) must have a receipt that is definitive and safe
+// (FAILED, NOT_ATTEMPTED or VERIFIED), unless the owner's signed approval lists that earlier id in reconciledInstallApprovalIds (the owner's recorded reconciliation).
+// A claim with no receipt, an UNKNOWN or INCOMPLETE receipt, or an unreadable receipt blocks.
+export const SAFE_PRIOR = new Set(['INSTALL_FAILED', 'INSTALL_NOT_ATTEMPTED', 'INSTALL_SUCCEEDED_VERIFIED']);
+export function evaluatePriorInstalls(currentId, priors, reconciled) {
+  const blocked = [];
+  for (const p of priors) {
+    if (!p || !INST_ID.test(String(p.approvalId))) continue;
+    if (p.approvalId === currentId) continue;
+    const res = p.receipt && typeof p.receipt === 'object' ? p.receipt.deploy_job_result : null;
+    if (SAFE_PRIOR.has(res) || (reconciled || []).includes(p.approvalId)) continue;
+    blocked.push(p.approvalId);
+  }
+  return blocked.length === 0 ? { ok: true } : { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: blocked.slice(0, 5) };
+}
+
+// R1: the deploy approval named by the signed install approval must be the real, owner-signed approval commit whose file hash equals the claim's approvalSha256.
+// o: { dir (checkout at the deploy approval commit), commit, guardCodeSha, allowedSignersFile, signerFingerprint, deployApprovalId, applicationSha, claimApprovalSha256 }
+export function verifyDeployApprovalFile(o) {
+  const errors = []; const need = (c, m) => { if (!c) errors.push(m); };
+  try {
+    need(git(o.dir, 'rev-parse', 'HEAD') === o.commit, 'deploy approval checkout is not the named commit');
+    need(git(o.dir, 'rev-parse', 'HEAD^') === o.guardCodeSha, 'deploy approval commit is not directly on the approved guard code commit');
+    const path = git(o.dir, 'diff', '--name-only', 'HEAD^', 'HEAD');
+    need(/^atlassian\/forge-app\/tools\/release\/approvals\/[A-Za-z0-9._-]{1,80}\.json$/.test(path) && !path.includes('\n') && !path.split('/').pop().startsWith('install-'), 'deploy approval commit must change exactly one deploy approval file');
+    const sv = spawnSync('git', ['-C', o.dir, '-c', `gpg.ssh.allowedSignersFile=${o.allowedSignersFile}`, 'verify-commit', '--verbose', 'HEAD'], { encoding: 'utf8' });
+    const so = sv.status === 0 ? (sv.stdout || '') + (sv.stderr || '') : '';
+    need(so.includes('Good "git" signature') && so.includes(o.signerFingerprint), 'deploy approval commit is not signed by the trusted owner release identity');
+    const text = git(o.dir, 'show', `HEAD:${path}`);
+    need(sha256(text) === o.claimApprovalSha256, 'claim approvalSha256 does not equal the hash of the signed deploy approval file');
+    const j = JSON.parse(text);
+    need(j.approvalId === o.deployApprovalId && j.applicationSha === o.applicationSha, 'signed deploy approval does not name the same approval id and candidate');
+  } catch (e) { errors.push('deploy approval verification failed: ' + String(e.message).split('\n')[0].slice(0, 100)); }
+  return errors.length === 0 ? { ok: true } : { ok: false, code: 'DEPLOY_APPROVAL_FILE_UNVERIFIED', errors };
 }
