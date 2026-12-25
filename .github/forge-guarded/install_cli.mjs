@@ -1,6 +1,8 @@
-// node install_cli.mjs validate|verify|noinstall|version|installed|manifest ... : thin wrappers for the install workflow. Prints only fixed codes; never raw CLI output.
+// node install_cli.mjs validate|verify|provenance|noinstall|version|installed|manifest ... : thin wrappers for the install workflow. Prints only fixed codes; never raw CLI output.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
-import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployedVersion, evaluateInstalled, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
+import { createHash } from 'node:crypto';
+import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployedVersion, evaluateInstalled, evaluateProvenance, evaluateRunRecord, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
 const e = process.env, [cmd, a1, a2] = process.argv.slice(2);
 const out = (s) => { console.log(s); if (e.GITHUB_STEP_SUMMARY) appendFileSync(e.GITHUB_STEP_SUMMARY, s + '\n'); };
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
@@ -18,8 +20,22 @@ if (cmd === 'validate') {
 } else if (cmd === 'manifest') {
   const ok = manifestHasNoLicensing(read(a1)) && new RegExp(`ari:cloud:ecosystem::app/${INSTALL_FIXED.appId}$`, 'm').test(read(a1));
   out(`manifest_gate=${ok ? 'PASS' : 'FAIL'} (DEV app id, no licensing)`); process.exit(ok ? 0 : 1);
+} else if (cmd === 'provenance') {
+  // Reads the guarded deploy's own durable claim and receipt tags and run record from GitHub (read-only) and binds them to the approval's deploy* fields. Writes the run window for the version check.
+  const req = JSON.parse(readFileSync(a1, 'utf8')), repo = e.GITHUB_REPOSITORY;
+  const ap = JSON.parse(execFileSync('git', ['-C', e.GUARD_DIR, 'show', `HEAD:${req.approval_path}`], { encoding: 'utf8' }));
+  const gh = async (path) => { const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, { headers: { authorization: `Bearer ${e.GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'ft-guarded-install' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
+  const tagRecord = async (ns) => { const ref = await gh(`git/ref/tags/${ns}/${createHash('sha256').update(ap.deployApprovalId).digest('hex')}`); const tg = await gh(`git/tags/${ref.object.sha}`); return JSON.parse(tg.message); };
+  let v;
+  try {
+    const [c, r, run] = await Promise.all([tagRecord('ft-claim'), tagRecord('ft-receipt'), gh(`actions/runs/${ap.deployRunId}`)]);
+    v = evaluateProvenance(ap, c, r); if (v.ok) v = evaluateRunRecord(run, ap.deployRunId);
+  } catch { v = { ok: false, code: 'PROVENANCE_READ_FAILED' }; }
+  out(v.ok ? 'provenance_check=PASS (claim, receipt and run record bind candidate, approval commit, run id, attempt 1, artifact digest and success)' : `provenance_check=FAIL code=${v.code}`);
+  if (!v.ok) process.exit(1);
+  writeFileSync(a2, JSON.stringify(v.window));
 } else if (cmd === 'noinstall' || cmd === 'version' || cmd === 'installed') {
   const j = read(a1), rc = a2;
-  const v = cmd === 'noinstall' ? evaluateNoInstall(j, rc) : cmd === 'version' ? evaluateDeployedVersion(j, rc, INSTALL_FIXED.deployedVersion) : evaluateInstalled(j, rc);
-  out(v.ok ? `${cmd}_check=PASS${v.installationId ? ' installation_id=' + v.installationId : ''}` : `${cmd}_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
+  const v = cmd === 'noinstall' ? evaluateNoInstall(j, rc) : cmd === 'version' ? evaluateDeployedVersion(j, rc, INSTALL_FIXED.deployedVersion, e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE)) : null, e.REQUIRE_LINK === '1') : evaluateInstalled(j, rc);
+  out(v.ok ? `${cmd}_check=PASS${v.installationId ? ' installation_id=' + v.installationId : ''}${cmd === 'version' ? ' deploy_link=' + (v.linked ? 'VERIFIED_BY_TIME_WINDOW' : 'UNVERIFIED_NO_TIMESTAMP') : ''}` : `${cmd}_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
 } else { console.error('unknown command'); process.exit(2); }

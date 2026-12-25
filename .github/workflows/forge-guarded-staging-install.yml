@@ -151,6 +151,7 @@ jobs:
     environment: firsttry-guarded-deploy
     permissions:
       contents: read
+      actions: read
     env:
       REQUEST_JSON: ${{ toJSON(inputs) }}
       IN_MODE: ${{ needs.verify.outputs.mode }}
@@ -218,6 +219,15 @@ jobs:
         run: |
           set -euo pipefail
           node "$RUNNER_TEMP/val/.github/forge-guarded/claim_cli.mjs" gate | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Deployment provenance (read-only, no Forge secrets) - the guarded deploy run, claim and receipt must bind candidate, approval commit, run id, attempt 1, artifact digest and success
+        if: ${{ env.IN_MODE == 'execute' || env.IN_MODE == 'dry_run' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GUARD_DIR: ${{ runner.temp }}/guard
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
+          echo "RUN_WINDOW_FILE=$RUNNER_TEMP/run_window.json" >> "$GITHUB_ENV"
       - name: Pre-install checks - credentials only in this step, read-only, fail closed - no installation of any kind on staging and newest deployed version exactly 3.0.0
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
@@ -235,7 +245,15 @@ jobs:
         if: ${{ env.IN_MODE == 'dry_run' }}
         run: |
           echo "DRY RUN - nothing installed" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Repeated no-installation gate immediately before the install (execute only; it must stay the step directly before the install step)
+      - name: Deployment provenance re-read immediately before the install gate (read-only, no Forge secrets) - the guarded deploy run, claim and receipt must bind candidate, approval commit, run id, attempt 1, artifact digest and success
+        if: ${{ env.IN_MODE == 'execute' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GUARD_DIR: ${{ runner.temp }}/guard
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
+      - name: Repeated no-installation and deployment identity gate immediately before the install (execute only; it must stay the step directly before the install step)
         if: ${{ env.IN_MODE == 'execute' }}
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
@@ -246,6 +264,8 @@ jobs:
           cd "$RUNNER_TEMP/ws"
           set +e; forge install list --non-interactive -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
           node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" noinstall "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
+          set +e; forge deploy list --non-interactive -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
+          REQUIRE_LINK=1 node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" version "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
       - name: EXECUTE the single fresh install (no upgrade, no major-version flag, no other site or environment)
         if: ${{ env.IN_MODE == 'execute' }}
         env:

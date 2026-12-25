@@ -31,7 +31,8 @@ export function validateInstallRequest(text, githubRef, githubSha) {
   return { ok: true, value: { ...r } };
 }
 
-const KEYS = ['approvalId', 'operation', 'applicationSha', 'appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion', 'manifestSha256', 'guardSha', 'approvedBy', 'approvedAt', 'expiresAt'];
+// deploy* fields bind the approval to the exact guarded deployment of the candidate (its claim and receipt records), so a version number alone is never the evidence.
+const KEYS = ['approvalId', 'operation', 'applicationSha', 'appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion', 'manifestSha256', 'guardSha', 'deployApprovalId', 'deployApprovalCommit', 'deployRunId', 'deployBuildOutputsSha256', 'approvedBy', 'approvedAt', 'expiresAt'];
 
 // o: { guardDir, approvalCommit, approvalPath, approvalId, candidateSha, candidateManifestSha256, allowedSignersFile, allowedSignersSha256, signerFingerprint, guardCodeSha, now?, maxHours? }
 export function verifyInstallApproval(o) {
@@ -57,6 +58,10 @@ export function verifyInstallApproval(o) {
   need(a.applicationSha === o.candidateSha, 'applicationSha does not equal the requested candidate');
   for (const k of ['appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion']) need(a[k] === INSTALL_FIXED[k], `approval ${k} is not the approved install target`);
   need(a.guardSha === o.guardCodeSha, 'approval guardSha is not the approved guard code commit');
+  need(typeof a.deployApprovalId === 'string' && /^[A-Za-z0-9._-]{16,128}$/.test(a.deployApprovalId) && a.deployApprovalId !== a.approvalId, 'deployApprovalId invalid or equal to the install approval id');
+  need(HEX40.test(a.deployApprovalCommit || ''), 'deployApprovalCommit invalid');
+  need(/^\d{5,20}$/.test(String(a.deployRunId ?? '')), 'deployRunId invalid');
+  need(HEX64.test(a.deployBuildOutputsSha256 || ''), 'deployBuildOutputsSha256invalid');
   need(a.manifestSha256 === o.candidateManifestSha256 && HEX64.test(a.manifestSha256 || ''), 'approved manifest digest does not equal the candidate manifest.yml');
   const ex = Date.parse(a.expiresAt), ap = Date.parse(a.approvedAt);
   need(Number.isFinite(ex) && Number.isFinite(ap), 'approvedAt/expiresAt invalid');
@@ -77,32 +82,74 @@ export function evaluateNoInstall(json, rc) {
   const l = asList(json); if (!l) return { ok: false, code: 'LIST_UNRECOGNISED' };
   return l.length === 0 ? { ok: true } : { ok: false, code: 'EXISTING_INSTALLATION' };
 }
-// The newest deployment on staging must be exactly the approved version (provenance of what would be installed).
-export function evaluateDeployedVersion(json, rc, version) {
+// The newest deployment on staging must be exactly the approved version AND, when a run window is given, it must have been created inside the window of the recorded guarded deploy run.
+// A version number alone is never exact-candidate evidence: linked=false means the Forge listing carried no usable timestamp (explicit UNVERIFIED link); requireLink turns that into a failure.
+const TS_KEYS = ['createdAt', 'created', 'deployedAt', 'deployed', 'date', 'timestamp', 'updatedAt'];
+export function evaluateDeployedVersion(json, rc, version, window = null, requireLink = false) {
   if (String(rc) !== '0') return { ok: false, code: 'DEPLOY_LIST_FAILED' };
   const l = asList(json); if (!l || l.length === 0) return { ok: false, code: 'DEPLOY_LIST_UNRECOGNISED' };
   const vs = l.map((d) => pick(d, 'version', 'appVersion', 'majorVersion')).map((v) => (v === undefined ? undefined : String(v)));
   if (vs.some((v) => v === undefined)) return { ok: false, code: 'DEPLOY_VERSION_UNRECOGNISED' };
+  const bad = l.find((d) => { const s = pick(d, 'status', 'state'); return s !== undefined && !/^(success|succeeded|deployed|complete|completed|ok)$/i.test(String(s)); });
+  if (bad && String(pick(bad, 'version', 'appVersion', 'majorVersion')) === version) return { ok: false, code: 'DEPLOYMENT_NOT_SUCCESSFUL' };
   const newest = vs[0]; // forge lists newest first; the check below also refuses if any LATER-listed entry is a higher version
   const num = (v) => v.split('.').map((x) => Number(x));
   const cmp = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   if (vs.some((v) => !/^\d+(\.\d+){0,2}$/.test(v))) return { ok: false, code: 'DEPLOY_VERSION_UNRECOGNISED' };
   const top = vs.reduce((m, v) => (cmp(v, m) > 0 ? v : m), vs[0]);
-  return cmp(top, version) === 0 && cmp(newest, version) === 0 ? { ok: true } : { ok: false, code: 'DEPLOYED_VERSION_MISMATCH' };
+  if (!(cmp(top, version) === 0 && cmp(newest, version) === 0)) return { ok: false, code: 'DEPLOYED_VERSION_MISMATCH' };
+  let linked = false;
+  if (window) {
+    const raw = pick(l[0], ...TS_KEYS); const ts = raw === undefined ? NaN : Date.parse(String(raw));
+    if (Number.isFinite(ts)) {
+      if (ts < window.startMs - 60000 || ts > window.endMs + 60000) return { ok: false, code: 'DEPLOY_TIME_OUTSIDE_RUN_WINDOW' };
+      linked = true;
+    }
+  }
+  if (requireLink && !linked) return { ok: false, code: 'DEPLOY_LINK_UNVERIFIED' };
+  return { ok: true, linked };
 }
-// After the install: exactly one installation, on the approved site, product, environment and app, with a non-empty id; version equals the approved one when the listing reports it.
+// The guarded deploy run itself: the exact workflow, locked ref, dispatch, attempt 1, completed and successful. Returns its time window.
+export function evaluateRunRecord(run, runId) {
+  if (!run || typeof run !== 'object') return { ok: false, code: 'RUN_RECORD_MISSING' };
+  if (String(run.id) !== String(runId)) return { ok: false, code: 'RUN_ID_MISMATCH' };
+  if (run.path !== '.github/workflows/forge-guarded-staging-deploy.yml') return { ok: false, code: 'RUN_NOT_THE_DEPLOY_WORKFLOW' };
+  if (run.head_branch !== 'forge-guarded/run' || run.event !== 'workflow_dispatch') return { ok: false, code: 'RUN_NOT_FROM_LOCKED_REF' };
+  if (run.status !== 'completed' || run.conclusion !== 'success') return { ok: false, code: 'RUN_NOT_SUCCESSFUL' };
+  if (Number(run.run_attempt) !== 1) return { ok: false, code: 'RUN_ATTEMPT_NOT_1' };
+  const startMs = Date.parse(run.run_started_at || run.created_at), endMs = Date.parse(run.updated_at);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return { ok: false, code: 'RUN_TIMES_INVALID' };
+  return { ok: true, window: { startMs, endMs } };
+}
+// After the install: exactly one installation whose listing AUTHORITATIVELY shows the exact approved id, site, product, environment, app and full deployed version.
+// A listing that omits the app or the version is NOT verification: it returns an explicit UNVERIFIED code (never ok), and the workflow reports installation state UNVERIFIED until read back by another supported source.
 export function evaluateInstalled(json, rc, want = INSTALL_FIXED) {
   if (String(rc) !== '0') return { ok: false, code: 'POST_LIST_FAILED' };
   const l = asList(json); if (!l) return { ok: false, code: 'POST_LIST_UNRECOGNISED' };
   if (l.length !== 1) return { ok: false, code: 'POST_COUNT_' + l.length };
   const i = l[0]; const id = pick(i, 'id', 'installationId');
   if (!id || typeof id !== 'string' || !/^[A-Za-z0-9._-]{4,80}$/.test(id)) return { ok: false, code: 'POST_NO_INSTALLATION_ID' };
-  const site = pick(i, 'site', 'siteUrl', 'url'); if (norm(site) !== norm(want.site)) return { ok: false, code: 'POST_SITE_MISMATCH' };
-  const prod = pick(i, 'product', 'productName'); if (String(prod ?? '').toLowerCase() !== want.product) return { ok: false, code: 'POST_PRODUCT_MISMATCH' };
-  const env = pick(i, 'environmentKey', 'environment'); if (String(env ?? '').toLowerCase() !== want.environment) return { ok: false, code: 'POST_ENVIRONMENT_MISMATCH' };
-  const app = pick(i, 'appId', 'app'); if (app !== undefined && !String(app).includes(want.appId)) return { ok: false, code: 'POST_APP_MISMATCH' };
-  const ver = pick(i, 'version', 'appVersion', 'majorVersion'); if (ver !== undefined && String(ver).split('.')[0] !== want.deployedVersion.split('.')[0]) return { ok: false, code: 'POST_VERSION_MISMATCH' };
+  const site = pick(i, 'site', 'siteUrl', 'url'); if (site === undefined) return { ok: false, code: 'POST_UNVERIFIED_SITE_MISSING' }; if (norm(site) !== norm(want.site)) return { ok: false, code: 'POST_SITE_MISMATCH' };
+  const prod = pick(i, 'product', 'productName'); if (prod === undefined) return { ok: false, code: 'POST_UNVERIFIED_PRODUCT_MISSING' }; if (String(prod).toLowerCase() !== want.product) return { ok: false, code: 'POST_PRODUCT_MISMATCH' };
+  const env = pick(i, 'environmentKey', 'environment'); if (env === undefined) return { ok: false, code: 'POST_UNVERIFIED_ENVIRONMENT_MISSING' }; if (String(env).toLowerCase() !== want.environment) return { ok: false, code: 'POST_ENVIRONMENT_MISMATCH' };
+  const app = pick(i, 'appId', 'app'); if (app === undefined) return { ok: false, code: 'POST_UNVERIFIED_APP_MISSING' };
+  const appStr = String(app); if (appStr !== want.appId && appStr !== `ari:cloud:ecosystem::app/${want.appId}`) return { ok: false, code: 'POST_APP_MISMATCH' };
+  const ver = pick(i, 'version', 'appVersion'); if (ver === undefined) return { ok: false, code: 'POST_UNVERIFIED_VERSION_MISSING' };
+  if (String(ver) !== want.deployedVersion) return { ok: false, code: 'POST_VERSION_MISMATCH' };
   return { ok: true, installationId: id };
+}
+// Authoritative provenance of the deployment being installed: the guarded deploy's own durable claim and receipt records (candidate, signed approval commit, run id, artifact digest, success result).
+export function evaluateProvenance(a, claimRec, receiptRec) {
+  if (!claimRec || !receiptRec) return { ok: false, code: 'PROVENANCE_RECORD_MISSING' };
+  const c = claimRec, r = receiptRec;
+  if (c.approvalId !== a.deployApprovalId || r.approvalId !== a.deployApprovalId) return { ok: false, code: 'PROVENANCE_APPROVAL_ID_MISMATCH' };
+  if (c.approvalCommit !== a.deployApprovalCommit || r.approvalCommit !== a.deployApprovalCommit) return { ok: false, code: 'PROVENANCE_APPROVAL_COMMIT_MISMATCH' };
+  if (c.candidate !== a.applicationSha || r.candidate !== a.applicationSha) return { ok: false, code: 'PROVENANCE_CANDIDATE_MISMATCH' };
+  if (String(c.runId) !== String(a.deployRunId) || String(r.run_id) !== String(a.deployRunId)) return { ok: false, code: 'PROVENANCE_RUN_MISMATCH' };
+  if (c.runAttempt !== '1' || String(r.run_attempt) !== '1') return { ok: false, code: 'PROVENANCE_ATTEMPT_MISMATCH' };
+  if (c.buildOutputsSha256 !== a.deployBuildOutputsSha256) return { ok: false, code: 'PROVENANCE_BUILD_DIGEST_MISMATCH' };
+  if (r.deploy_job_result !== 'success') return { ok: false, code: 'PROVENANCE_DEPLOY_NOT_SUCCESSFUL' };
+  return { ok: true };
 }
 // Zero cost (machine-checkable part): the candidate manifest must not enable licensing/billing.
 export function manifestHasNoLicensing(manifestText) {

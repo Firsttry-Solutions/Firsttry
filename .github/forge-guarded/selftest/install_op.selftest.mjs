@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync } from 'nod
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployedVersion, evaluateInstalled, manifestHasNoLicensing, INSTALL_FIXED } from '../install_lib.mjs';
+import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployedVersion, evaluateInstalled, evaluateProvenance, evaluateRunRecord, manifestHasNoLicensing, INSTALL_FIXED } from '../install_lib.mjs';
 import { verifyApproval } from '../verify_approval.mjs';
 import { claim, opRecord, deployGate, receipt } from '../guarded_lib.mjs';
 
@@ -46,11 +46,55 @@ test('pre-install: newest deployed version must be exactly 3.0.0', () => {
   assert.equal(evaluateDeployedVersion(lst([]), 0, '3.0.0').code, 'DEPLOY_LIST_UNRECOGNISED');
   assert.equal(evaluateDeployedVersion(lst([{ version: '3.0.0' }]), 2, '3.0.0').code, 'DEPLOY_LIST_FAILED');
 });
+const WIN = { startMs: Date.parse('2026-12-25T14:00:00Z'), endMs: Date.parse('2026-12-25T14:08:00Z') };
+test('deploy identity: with a run window the newest deployment must be created inside it; no timestamp is an explicit UNVERIFIED link that execute refuses', () => {
+  assert.deepEqual(evaluateDeployedVersion(lst([{ version: '3.0.0', createdAt: '2026-12-25T14:04:00Z' }]), 0, '3.0.0', WIN, true), { ok: true, linked: true });
+  assert.equal(evaluateDeployedVersion(lst([{ version: '3.0.0', createdAt: '2026-12-25T09:00:00Z' }]), 0, '3.0.0', WIN, true).code, 'DEPLOY_TIME_OUTSIDE_RUN_WINDOW', 'a same-numbered deployment from another time is not the recorded run');
+  assert.equal(evaluateDeployedVersion(lst([{ version: '3.0.0' }]), 0, '3.0.0', WIN, true).code, 'DEPLOY_LINK_UNVERIFIED');
+  assert.deepEqual(evaluateDeployedVersion(lst([{ version: '3.0.0' }]), 0, '3.0.0', WIN, false), { ok: true, linked: false }, 'dry run reports the unverified link without failing');
+  assert.equal(evaluateDeployedVersion(lst([{ version: '3.0.0', status: 'FAILED' }]), 0, '3.0.0', WIN, false).code, 'DEPLOYMENT_NOT_SUCCESSFUL');
+});
+const CLAIM = { v: 1, approvalId: 'dev-stg-89d1026a-20261225a', approvalCommit: 'd'.repeat(40), approvalSha256: 'e'.repeat(64), candidate: CAND, buildOutputsSha256: 'f'.repeat(64), validationCommit: 'a'.repeat(40), runId: '51789334294', runAttempt: '1', approveRule: 'MAJOR_VERSION_RULE' };
+const RECEIPT = { approvalId: CLAIM.approvalId, approvalCommit: CLAIM.approvalCommit, run_id: '51789334294', run_attempt: '1', candidate: CAND, deploy_job_result: 'success' };
+const DA = { applicationSha: CAND, deployApprovalId: CLAIM.approvalId, deployApprovalCommit: CLAIM.approvalCommit, deployRunId: '51789334294', deployBuildOutputsSha256: CLAIM.buildOutputsSha256 };
+const RUN = { id: 51789334294, path: '.github/workflows/forge-guarded-staging-deploy.yml', head_branch: 'forge-guarded/run', event: 'workflow_dispatch', status: 'completed', conclusion: 'success', run_attempt: 1, run_started_at: '2026-12-25T14:00:00Z', updated_at: '2026-12-25T14:08:00Z' };
+test('provenance: claim and receipt of the guarded deploy must bind candidate, approval commit, run id, attempt 1, artifact digest and success', () => {
+  assert.ok(evaluateProvenance(DA, CLAIM, RECEIPT).ok);
+  const bad = (a, c, r) => evaluateProvenance({ ...DA, ...a }, { ...CLAIM, ...c }, { ...RECEIPT, ...r }).code;
+  assert.equal(evaluateProvenance(DA, null, RECEIPT).code, 'PROVENANCE_RECORD_MISSING');
+  assert.equal(evaluateProvenance(DA, CLAIM, null).code, 'PROVENANCE_RECORD_MISSING');
+  assert.equal(bad({ deployApprovalId: 'other-approval-id-1234' }, {}, {}), 'PROVENANCE_APPROVAL_ID_MISMATCH');
+  assert.equal(bad({}, { approvalCommit: 'c'.repeat(40) }, {}), 'PROVENANCE_APPROVAL_COMMIT_MISMATCH');
+  assert.equal(bad({}, { candidate: 'c'.repeat(40) }, {}), 'PROVENANCE_CANDIDATE_MISMATCH');
+  assert.equal(bad({}, {}, { candidate: 'c'.repeat(40) }), 'PROVENANCE_CANDIDATE_MISMATCH');
+  assert.equal(bad({ deployRunId: '1111111111' }, {}, {}), 'PROVENANCE_RUN_MISMATCH');
+  assert.equal(bad({}, { runAttempt: '2' }, {}), 'PROVENANCE_ATTEMPT_MISMATCH');
+  assert.equal(bad({ deployBuildOutputsSha256: '0'.repeat(64) }, {}, {}), 'PROVENANCE_BUILD_DIGEST_MISMATCH');
+  assert.equal(bad({}, {}, { deploy_job_result: 'failure' }), 'PROVENANCE_DEPLOY_NOT_SUCCESSFUL');
+});
+test('provenance: the run record must be the successful attempt-1 dispatch of the deploy workflow on the locked ref', () => {
+  const r = evaluateRunRecord(RUN, '51789334294'); assert.ok(r.ok); assert.equal(r.window.startMs, WIN.startMs);
+  const code = (o) => evaluateRunRecord({ ...RUN, ...o }, '51789334294').code;
+  assert.equal(evaluateRunRecord(null, '1').code, 'RUN_RECORD_MISSING');
+  assert.equal(code({ id: 5 }), 'RUN_ID_MISMATCH');
+  assert.equal(code({ path: '.github/workflows/forge-guarded-probe.yml' }), 'RUN_NOT_THE_DEPLOY_WORKFLOW');
+  assert.equal(code({ head_branch: 'main' }), 'RUN_NOT_FROM_LOCKED_REF');
+  assert.equal(code({ event: 'push' }), 'RUN_NOT_FROM_LOCKED_REF');
+  assert.equal(code({ conclusion: 'failure' }), 'RUN_NOT_SUCCESSFUL');
+  assert.equal(code({ run_attempt: 2 }), 'RUN_ATTEMPT_NOT_1');
+  assert.equal(code({ updated_at: '2026-12-25T13:00:00Z' }), 'RUN_TIMES_INVALID');
+});
 test('manifest gate: licensing block refuses', () => {
   assert.ok(manifestHasNoLicensing('app:\n  id: x\n  runtime:\n    name: nodejs22.x\n'));
   assert.ok(!manifestHasNoLicensing('app:\n  licensing:\n    enabled: true\n'));
 });
-const inst = (o = {}) => ({ id: 'inst-1234', site: 'one-atlas-y8y2x.atlassian.net', product: 'jira', environmentKey: 'staging', version: '3.0.0', ...o });
+const inst = (o = {}) => ({ id: 'inst-1234', site: 'one-atlas-y8y2x.atlassian.net', product: 'jira', environmentKey: 'staging', appId: INSTALL_FIXED.appId, version: '3.0.0', ...o });
+test('post-install: a listing that omits app, version, site, product or environment is UNVERIFIED, never verified', () => {
+  for (const [k, code] of [['appId', 'POST_UNVERIFIED_APP_MISSING'], ['version', 'POST_UNVERIFIED_VERSION_MISSING'], ['site', 'POST_UNVERIFIED_SITE_MISSING'], ['product', 'POST_UNVERIFIED_PRODUCT_MISSING'], ['environmentKey', 'POST_UNVERIFIED_ENVIRONMENT_MISSING']]) {
+    const i = inst(); delete i[k]; const r = evaluateInstalled(lst([i]), 0); assert.equal(r.ok, false, k); assert.equal(r.code, code, k);
+  }
+  assert.equal(evaluateInstalled(lst([{ id: 'inst-1234' }]), 0).ok, false, 'an id alone verifies nothing');
+});
 test('post-install: exactly one installation with id, site, app, environment, product and version', () => {
   assert.deepEqual(evaluateInstalled(lst([inst()]), 0), { ok: true, installationId: 'inst-1234' });
   assert.ok(evaluateInstalled(lst([inst({ site: 'https://ONE-ATLAS-Y8Y2X.atlassian.net/' })]), 0).ok);
@@ -59,6 +103,9 @@ test('post-install: exactly one installation with id, site, app, environment, pr
   assert.equal(evaluateInstalled(lst([inst({ product: 'confluence' })]), 0).code, 'POST_PRODUCT_MISMATCH');
   assert.equal(evaluateInstalled(lst([inst({ appId: '21f0bae2-05f4-49ab-96a6-cc4f245bde86' })]), 0).code, 'POST_APP_MISMATCH');
   assert.equal(evaluateInstalled(lst([inst({ version: '2.14.0' })]), 0).code, 'POST_VERSION_MISMATCH');
+  assert.equal(evaluateInstalled(lst([inst({ version: '3.0.1' })]), 0).code, 'POST_VERSION_MISMATCH', 'a matching major with another minor/patch is not the approved version');
+  assert.equal(evaluateInstalled(lst([inst({ version: '3' })]), 0).code, 'POST_VERSION_MISMATCH', 'major alone is not the full version');
+  assert.ok(evaluateInstalled(lst([inst({ appId: 'ari:cloud:ecosystem::app/' + INSTALL_FIXED.appId })]), 0).ok);
   assert.equal(evaluateInstalled(lst([inst({ id: undefined })]), 0).code, 'POST_NO_INSTALLATION_ID');
   assert.equal(evaluateInstalled(lst([inst({ id: 'bad id; rm' })]), 0).code, 'POST_NO_INSTALLATION_ID');
   assert.equal(evaluateInstalled(lst([inst(), inst({ id: 'inst-2' })]), 0).code, 'POST_COUNT_2');
@@ -71,7 +118,7 @@ const sh = (cwd, cmd, args) => execFileSync(cmd, args, { cwd, encoding: 'utf8', 
 let W, signers, keyA, keyB, guardSha, fp, signersSha;
 const MAN = 'b'.repeat(64);
 const iso = (ms) => new Date(Date.now() + ms).toISOString();
-const approval = (o = {}) => ({ approvalId: 'inst-89d1026a-20261225a', operation: 'install', applicationSha: CAND, appId: INSTALL_FIXED.appId, environment: 'staging', environmentId: INSTALL_FIXED.environmentId, site: INSTALL_FIXED.site, product: 'jira', deployedVersion: '3.0.0', manifestSha256: MAN, guardSha: '', approvedBy: 'test', approvedAt: iso(-60000), expiresAt: iso(3600000), ...o });
+const approval = (o = {}) => ({ approvalId: 'inst-89d1026a-20261225a', operation: 'install', applicationSha: CAND, appId: INSTALL_FIXED.appId, environment: 'staging', environmentId: INSTALL_FIXED.environmentId, site: INSTALL_FIXED.site, product: 'jira', deployedVersion: '3.0.0', manifestSha256: MAN, guardSha: '', deployApprovalId: 'dev-stg-89d1026a-20261225a', deployApprovalCommit: 'd'.repeat(40), deployRunId: '51789334294', deployBuildOutputsSha256: 'f'.repeat(64), approvedBy: 'test', approvedAt: iso(-60000), expiresAt: iso(3600000), ...o });
 function mk(a, key) {
   const d = mkdtempSync(join(W, 'g-')); sh(W, 'git', ['clone', '-q', '--shared', join(W, 'guard'), d]); sh(d, 'git', ['checkout', '-q', '--detach', guardSha]);
   sh(d, 'git', ['config', 'user.name', 'o']); sh(d, 'git', ['config', 'user.email', 'o@e.test']); sh(d, 'git', ['config', 'gpg.format', 'ssh']); sh(d, 'git', ['config', 'gpg.ssh.program', 'ssh-keygen']); if (key) sh(d, 'git', ['config', 'user.signingkey', key]);
@@ -90,7 +137,7 @@ test('setup', () => {
 });
 test('approval: a correctly signed install approval verifies', () => { const r = ver(mk(approval(), keyA)); assert.deepEqual(r.errors, []); assert.ok(r.ok); });
 test('approval: wrong site, wrong environment, wrong app, wrong version, wrong product, wrong candidate, wrong manifest are refused', () => {
-  const cases = [['site', 'other.atlassian.net', /site is not the approved/], ['environment', 'production', /environment is not/], ['environmentId', 'b4f77793-245c-413b-805f-50a3576ecb79', /environmentId is not/], ['appId', '21f0bae2-05f4-49ab-96a6-cc4f245bde86', /appId is not/], ['deployedVersion', '3.1.0', /deployedVersion is not/], ['product', 'confluence', /product is not/], ['applicationSha', 'd'.repeat(40), /applicationSha/], ['manifestSha256', 'e'.repeat(64), /manifest digest/]];
+  const cases = [['deployApprovalId', 'inst-89d1026a-20261225a', /deployApprovalId/], ['deployApprovalCommit', 'zz', /deployApprovalCommit/], ['deployRunId', 'abc', /deployRunId/], ['deployBuildOutputsSha256', 'short', /deployBuildOutputsSha256/], ['site', 'other.atlassian.net', /site is not the approved/], ['environment', 'production', /environment is not/], ['environmentId', 'b4f77793-245c-413b-805f-50a3576ecb79', /environmentId is not/], ['appId', '21f0bae2-05f4-49ab-96a6-cc4f245bde86', /appId is not/], ['deployedVersion', '3.1.0', /deployedVersion is not/], ['product', 'confluence', /product is not/], ['applicationSha', 'd'.repeat(40), /applicationSha/], ['manifestSha256', 'e'.repeat(64), /manifest digest/]];
   for (const [k, val, re] of cases) { const r = ver(mk(approval({ [k]: val }), keyA)); assert.equal(r.ok, false, k); assert.match(r.errors.join('|'), re, k); }
 });
 test('approval: wrong operation, deploy-shaped approval, unknown field, missing field are refused (mutual exclusivity)', () => {
@@ -171,10 +218,14 @@ test('install workflow: Forge secrets only in the four credential steps of the i
 test('install workflow: the repeated no-installation gate is the step directly before the install; execute steps are execute-only; rerun refused; claim gate before any credential', () => {
   const names = job('install').split('\n      - name:').slice(1).map((s) => s.split('\n')[0].trim());
   const i = names.findIndex((n) => /^EXECUTE the single fresh install/.test(n)); assert.ok(i > 0);
-  assert.match(names[i - 1], /^Repeated no-installation gate immediately before the install/);
+  assert.match(names[i - 1], /^Repeated no-installation and deployment identity gate immediately before the install/);
+  assert.match(names[i - 2], /^Deployment provenance re-read immediately before the install gate/);
+  const gateBody = job('install').split('\n      - name:').slice(1)[i - 1];
+  assert.match(gateBody, /forge install list[\s\S]*noinstall[\s\S]*forge deploy list[\s\S]*REQUIRE_LINK=1[^\n]*version/, 'inventory AND deployment identity are rechecked in the gate step');
+  assert.match(job('install'), /Deployment provenance \(read-only[^\n]*\n\s+if:[^\n]*\n\s+env:\n\s+GH_TOKEN: \$\{\{ github\.token \}\}/);
   const claimGate = names.findIndex((n) => /^Claim gate before any credential/.test(n)), firstSecret = job('install').split('\n      - name:').slice(1).findIndex((s) => /secrets\.FORGE_API_TOKEN/.test(s));
   assert.ok(claimGate >= 0 && claimGate < firstSecret);
-  for (const n of ['Repeated no-installation gate', 'EXECUTE the single fresh install', 'Post-install verification', 'Claim gate before any credential']) assert.match(job('install'), new RegExp(`- name: ${n}[^\\n]*\\n        if: \\$\\{\\{ env.IN_MODE == 'execute' \\}\\}`));
+  for (const n of ['Repeated no-installation and deployment identity gate', 'EXECUTE the single fresh install', 'Post-install verification', 'Claim gate before any credential']) assert.match(job('install'), new RegExp(`- name: ${n}[^\\n]*\\n        if: \\$\\{\\{ env.IN_MODE == 'execute' \\}\\}`));
   assert.match(job('install'), /GITHUB_RUN_ATTEMPT" == "1"/);
   assert.match(job('install'), /environment: firsttry-guarded-deploy/); assert.match(job('claim'), /environment: firsttry-guarded-claim/);
 });
