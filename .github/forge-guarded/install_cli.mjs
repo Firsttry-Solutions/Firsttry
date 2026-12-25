@@ -1,8 +1,8 @@
-// node install_cli.mjs validate|verify|provenance|noinstall|version|installed|manifest ... : thin wrappers for the install workflow. Prints only fixed codes; never raw CLI output.
+// node install_cli.mjs validate|verify|provenance|noinstall|deploys|classify|manifest ... : thin wrappers for the install workflow. Prints only fixed codes; never raw CLI output.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployedVersion, evaluateInstalled, evaluateProvenance, evaluateRunRecord, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
+import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployments, evaluateInstalled, evaluateProvenance, evaluateRunRecord, classifyInstall, OUTCOMES, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
 const e = process.env, [cmd, a1, a2] = process.argv.slice(2);
 const out = (s) => { console.log(s); if (e.GITHUB_STEP_SUMMARY) appendFileSync(e.GITHUB_STEP_SUMMARY, s + '\n'); };
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
@@ -34,8 +34,24 @@ if (cmd === 'validate') {
   out(v.ok ? 'provenance_check=PASS (claim, receipt and run record bind candidate, approval commit, run id, attempt 1, artifact digest and success)' : `provenance_check=FAIL code=${v.code}`);
   if (!v.ok) process.exit(1);
   writeFileSync(a2, JSON.stringify(v.window));
-} else if (cmd === 'noinstall' || cmd === 'version' || cmd === 'installed') {
-  const j = read(a1), rc = a2;
-  const v = cmd === 'noinstall' ? evaluateNoInstall(j, rc) : cmd === 'version' ? evaluateDeployedVersion(j, rc, INSTALL_FIXED.deployedVersion, e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE)) : null, e.REQUIRE_LINK === '1') : evaluateInstalled(j, rc);
-  out(v.ok ? `${cmd}_check=PASS${v.installationId ? ' installation_id=' + v.installationId : ''}${cmd === 'version' ? ' deploy_link=' + (v.linked ? 'VERIFIED_BY_TIME_WINDOW' : 'UNVERIFIED_NO_TIMESTAMP') : ''}` : `${cmd}_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
+} else if (cmd === 'noinstall') {
+  const v = evaluateNoInstall(read(a1), a2); out(v.ok ? 'noinstall_check=PASS' : `noinstall_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
+} else if (cmd === 'deploys') {
+  // Deployment identity from the real `forge deploy list --json`: exactly one Success deployment of the approved major inside the recorded run window and nothing after it.
+  // FP_OUT: write the fingerprint; FP_EXPECT: it must equal the fingerprint recorded earlier (an intervening deployment changes it).
+  const window = e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE) || 'null') : null;
+  let v = evaluateDeployments(read(a1), a2, window);
+  if (v.ok && e.FP_EXPECT && v.fingerprint !== read(e.FP_EXPECT).trim()) v = { ok: false, code: 'DEPLOY_STATE_CHANGED_SINCE_PRECHECK' };
+  if (v.ok && e.FP_OUT) writeFileSync(e.FP_OUT, v.fingerprint);
+  out(v.ok ? 'deploy_identity_check=PASS (exactly one successful staging deployment of the approved major inside the recorded deploy run window; none after it)' : `deploy_identity_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
+} else if (cmd === 'classify') {
+  // classify <attemptFlag> <installRcFile> <postInstallsJson> <postInstallsRc> <postDeploysJson> <postDeploysRc>
+  const [flag, rcFile, pij, pir, pdj, pdr] = process.argv.slice(3);
+  const attempted = read(flag).trim() === 'ATTEMPTED';
+  const window = e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE) || 'null') : null;
+  const r = classifyInstall({ attempted, installRc: attempted ? (read(rcFile).trim() || 'NO_RC') : null, postInstalls: pir ? { json: read(pij), rc: pir } : null,
+    postDeploys: pdr ? { json: read(pdj), rc: pdr } : null, window, preFingerprint: e.FP_EXPECT ? read(e.FP_EXPECT).trim() : null });
+  out(`install_outcome=${r.outcome} code=${r.code}${r.installationId ? ' installation_id=' + r.installationId : ''}${r.outcome === OUTCOMES.VERIFIED ? '' : ' (no retry; the approval stays consumed until the owner reconciles it)'}`);
+  if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `outcome=${r.outcome}\n`);
+  process.exit(r.outcome === OUTCOMES.VERIFIED ? 0 : 1);
 } else { console.error('unknown command'); process.exit(2); }

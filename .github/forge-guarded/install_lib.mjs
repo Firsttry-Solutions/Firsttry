@@ -71,43 +71,53 @@ export function verifyInstallApproval(o) {
   return { ok: errors.length === 0, errors, approvalSha256: sha256(git(o.guardDir, 'show', `HEAD:${o.approvalPath}`)) };
 }
 
-// ---- pre-install and post-install evaluators over `forge ... --json` output. Unrecognised structure always fails closed. ----
-const asList = (json) => { let r; try { r = JSON.parse(json); } catch { return null; } return Array.isArray(r) ? r : r && typeof r === 'object' && Array.isArray(r.installations) ? r.installations : r && typeof r === 'object' && Array.isArray(r.deployments) ? r.deployments : null; };
-const norm = (s) => String(s ?? '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '');
-const pick = (o, ...ks) => { for (const k of ks) if (o && o[k] !== undefined && o[k] !== null) return o[k]; return undefined; };
+// ---- evaluators over the REAL output of the pinned @forge/cli 16.2.0 (see selftest/fixtures/cli_16.2.0.json, captured from the real CLI). Anything unrecognised fails closed. ----
+// Real shapes (verified against the CLI's own code and fixtures):
+//   forge install list --json  -> [{ id: "ari:cloud:ecosystem::installation/..", environment: "staging", site: "<host>" (the CLOUD ID when the host cannot be resolved), product: "Jira",
+//                                  majorVersion: "3 (Latest)", appVersion: "3", status }]   (no app id, no minor version; unit installs carry unit/connectedTo instead of site/product)
+//   forge deploy list --json   -> [{ createdAt, createdBy (a person name: never printed), environmentKey, majorVersion: "3" (major only), status: "Success" | raw state, buildTag, expiry*, }]
+//   An error is a non-zero exit with nothing on stdout; deploy list prints "[]" when the server returns no deployments node (so "[]" is never proof of absence of an error).
+const ANSI = /\u001b\[[0-9;]*m/g;
+export function parseCliArray(stdout) {
+  const s = String(stdout ?? '').replace(ANSI, '').trim(); if (!s.startsWith('[')) return null;
+  let r; try { r = JSON.parse(s); } catch { return null; } return Array.isArray(r) && r.every((x) => x && typeof x === 'object' && !Array.isArray(x)) ? r : null;
+}
+const INSTALL_ID = /^[A-Za-z0-9:._\/-]{4,200}$/, CLOUD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const majorOf = (v) => String(v).split('.')[0];
 
-// No installation of any kind on the staging environment (fresh install only): any existing installation refuses, which also refuses upgrades.
+// Fresh install only: any installation of the app on the staging environment refuses (this also refuses upgrades). Empty stdout or a non-array is an error, never "no installation".
 export function evaluateNoInstall(json, rc) {
   if (String(rc) !== '0') return { ok: false, code: 'LIST_FAILED' };
-  const l = asList(json); if (!l) return { ok: false, code: 'LIST_UNRECOGNISED' };
+  const l = parseCliArray(json); if (!l) return { ok: false, code: 'LIST_UNRECOGNISED' };
+  if (l.some((i) => typeof i.id !== 'string' || i.id.length === 0)) return { ok: false, code: 'LIST_UNRECOGNISED' };
   return l.length === 0 ? { ok: true } : { ok: false, code: 'EXISTING_INSTALLATION' };
 }
-// The newest deployment on staging must be exactly the approved version AND, when a run window is given, it must have been created inside the window of the recorded guarded deploy run.
-// A version number alone is never exact-candidate evidence: linked=false means the Forge listing carried no usable timestamp (explicit UNVERIFIED link); requireLink turns that into a failure.
-const TS_KEYS = ['createdAt', 'created', 'deployedAt', 'deployed', 'date', 'timestamp', 'updatedAt'];
-export function evaluateDeployedVersion(json, rc, version, window = null, requireLink = false) {
+
+// Deployment identity. Forge exposes NO artifact digest, no full version and no build input hash through the CLI, so identity is established by the signed chain (approval -> claim -> receipt -> run record)
+// PLUS the Forge listing itself: exactly one successful staging deployment created inside that run's time window, of the approved major version, and no deployment of any kind created after it.
+// Returns a fingerprint of the relevant entries (person names excluded) so a later listing can be compared for intervening deployments.
+export const DEPLOY_TOLERANCE_MS = 120000;
+export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTALL_FIXED.deployedVersion), envKey = INSTALL_FIXED.environment) {
   if (String(rc) !== '0') return { ok: false, code: 'DEPLOY_LIST_FAILED' };
-  const l = asList(json); if (!l || l.length === 0) return { ok: false, code: 'DEPLOY_LIST_UNRECOGNISED' };
-  const vs = l.map((d) => pick(d, 'version', 'appVersion', 'majorVersion')).map((v) => (v === undefined ? undefined : String(v)));
-  if (vs.some((v) => v === undefined)) return { ok: false, code: 'DEPLOY_VERSION_UNRECOGNISED' };
-  const bad = l.find((d) => { const s = pick(d, 'status', 'state'); return s !== undefined && !/^(success|succeeded|deployed|complete|completed|ok)$/i.test(String(s)); });
-  if (bad && String(pick(bad, 'version', 'appVersion', 'majorVersion')) === version) return { ok: false, code: 'DEPLOYMENT_NOT_SUCCESSFUL' };
-  const newest = vs[0]; // forge lists newest first; the check below also refuses if any LATER-listed entry is a higher version
-  const num = (v) => v.split('.').map((x) => Number(x));
-  const cmp = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
-  if (vs.some((v) => !/^\d+(\.\d+){0,2}$/.test(v))) return { ok: false, code: 'DEPLOY_VERSION_UNRECOGNISED' };
-  const top = vs.reduce((m, v) => (cmp(v, m) > 0 ? v : m), vs[0]);
-  if (!(cmp(top, version) === 0 && cmp(newest, version) === 0)) return { ok: false, code: 'DEPLOYED_VERSION_MISMATCH' };
-  let linked = false;
-  if (window) {
-    const raw = pick(l[0], ...TS_KEYS); const ts = raw === undefined ? NaN : Date.parse(String(raw));
-    if (Number.isFinite(ts)) {
-      if (ts < window.startMs - 60000 || ts > window.endMs + 60000) return { ok: false, code: 'DEPLOY_TIME_OUTSIDE_RUN_WINDOW' };
-      linked = true;
-    }
+  const l = parseCliArray(json); if (!l || l.length === 0) return { ok: false, code: 'DEPLOY_LIST_UNRECOGNISED' };
+  if (!window || !Number.isFinite(window.startMs) || !Number.isFinite(window.endMs)) return { ok: false, code: 'DEPLOY_WINDOW_MISSING' };
+  const rows = [];
+  for (const d of l) {
+    const ts = Date.parse(d.createdAt);
+    if (!Number.isFinite(ts) || typeof d.status !== 'string' || typeof d.majorVersion !== 'string' || typeof d.environmentKey !== 'string') return { ok: false, code: 'DEPLOY_ENTRY_UNRECOGNISED' };
+    if (d.environmentKey !== envKey) return { ok: false, code: 'DEPLOY_ENVIRONMENT_MISMATCH' };
+    rows.push({ ts, createdAt: d.createdAt, status: d.status, majorVersion: d.majorVersion, buildTag: typeof d.buildTag === 'string' ? d.buildTag : null });
   }
-  if (requireLink && !linked) return { ok: false, code: 'DEPLOY_LINK_UNVERIFIED' };
-  return { ok: true, linked };
+  const lo = window.startMs - DEPLOY_TOLERANCE_MS, hi = window.endMs + DEPLOY_TOLERANCE_MS;
+  const relevant = rows.filter((r) => r.ts >= lo).sort((a, b) => a.ts - b.ts || a.createdAt.localeCompare(b.createdAt));
+  const fingerprint = sha256(JSON.stringify(relevant.map(({ createdAt, status, majorVersion, buildTag }) => [createdAt, status, majorVersion, buildTag])));
+  if (relevant.some((r) => r.ts > hi)) return { ok: false, code: 'INTERVENING_DEPLOYMENT_AFTER_RUN', fingerprint };
+  if (relevant.length === 0) return { ok: false, code: 'DEPLOY_NOT_FOUND_IN_RUN_WINDOW', fingerprint };
+  if (relevant.length > 1) return { ok: false, code: 'DEPLOY_IDENTITY_AMBIGUOUS_IN_RUN_WINDOW', fingerprint };
+  const one = relevant[0];
+  if (one.status !== 'Success') return { ok: false, code: 'DEPLOYMENT_NOT_SUCCESSFUL', fingerprint };
+  if (one.majorVersion !== wantMajor) return { ok: false, code: 'DEPLOYED_MAJOR_MISMATCH', fingerprint };
+  return { ok: true, fingerprint, deployedAt: one.createdAt };
 }
 // The guarded deploy run itself: the exact workflow, locked ref, dispatch, attempt 1, completed and successful. Returns its time window.
 export function evaluateRunRecord(run, runId) {
@@ -121,23 +131,47 @@ export function evaluateRunRecord(run, runId) {
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return { ok: false, code: 'RUN_TIMES_INVALID' };
   return { ok: true, window: { startMs, endMs } };
 }
-// After the install: exactly one installation whose listing AUTHORITATIVELY shows the exact approved id, site, product, environment, app and full deployed version.
-// A listing that omits the app or the version is NOT verification: it returns an explicit UNVERIFIED code (never ok), and the workflow reports installation state UNVERIFIED until read back by another supported source.
+
+// After the install: exactly one installation whose listing shows the exact approved environment, site, product and major version. The listing does NOT echo the app id (the query is scoped by the app id the CLI was given)
+// and carries no minor version: the result says so (notEchoed) and never claims more. A site that is the cloud id (host unresolved), a unit install, or any missing field is UNVERIFIED, never ok.
 export function evaluateInstalled(json, rc, want = INSTALL_FIXED) {
   if (String(rc) !== '0') return { ok: false, code: 'POST_LIST_FAILED' };
-  const l = asList(json); if (!l) return { ok: false, code: 'POST_LIST_UNRECOGNISED' };
+  const l = parseCliArray(json); if (!l) return { ok: false, code: 'POST_LIST_UNRECOGNISED' };
   if (l.length !== 1) return { ok: false, code: 'POST_COUNT_' + l.length };
-  const i = l[0]; const id = pick(i, 'id', 'installationId');
-  if (!id || typeof id !== 'string' || !/^[A-Za-z0-9._-]{4,80}$/.test(id)) return { ok: false, code: 'POST_NO_INSTALLATION_ID' };
-  const site = pick(i, 'site', 'siteUrl', 'url'); if (site === undefined) return { ok: false, code: 'POST_UNVERIFIED_SITE_MISSING' }; if (norm(site) !== norm(want.site)) return { ok: false, code: 'POST_SITE_MISMATCH' };
-  const prod = pick(i, 'product', 'productName'); if (prod === undefined) return { ok: false, code: 'POST_UNVERIFIED_PRODUCT_MISSING' }; if (String(prod).toLowerCase() !== want.product) return { ok: false, code: 'POST_PRODUCT_MISMATCH' };
-  const env = pick(i, 'environmentKey', 'environment'); if (env === undefined) return { ok: false, code: 'POST_UNVERIFIED_ENVIRONMENT_MISSING' }; if (String(env).toLowerCase() !== want.environment) return { ok: false, code: 'POST_ENVIRONMENT_MISMATCH' };
-  const app = pick(i, 'appId', 'app'); if (app === undefined) return { ok: false, code: 'POST_UNVERIFIED_APP_MISSING' };
-  const appStr = String(app); if (appStr !== want.appId && appStr !== `ari:cloud:ecosystem::app/${want.appId}`) return { ok: false, code: 'POST_APP_MISMATCH' };
-  const ver = pick(i, 'version', 'appVersion'); if (ver === undefined) return { ok: false, code: 'POST_UNVERIFIED_VERSION_MISSING' };
-  if (String(ver) !== want.deployedVersion) return { ok: false, code: 'POST_VERSION_MISMATCH' };
-  return { ok: true, installationId: id };
+  const i = l[0];
+  if (typeof i.id !== 'string' || !INSTALL_ID.test(i.id)) return { ok: false, code: 'POST_NO_INSTALLATION_ID' };
+  if (i.unit !== undefined || i.connectedTo !== undefined) return { ok: false, code: 'POST_NOT_A_SITE_INSTALLATION' };
+  if (i.environment === undefined) return { ok: false, code: 'POST_UNVERIFIED_ENVIRONMENT_MISSING' }; if (String(i.environment) !== want.environment) return { ok: false, code: 'POST_ENVIRONMENT_MISMATCH' };
+  if (i.site === undefined) return { ok: false, code: 'POST_UNVERIFIED_SITE_MISSING' }; if (CLOUD_ID.test(String(i.site))) return { ok: false, code: 'POST_UNVERIFIED_SITE_UNRESOLVED' };
+  if (String(i.site).toLowerCase() !== want.site) return { ok: false, code: 'POST_SITE_MISMATCH' };
+  if (i.product === undefined) return { ok: false, code: 'POST_UNVERIFIED_PRODUCT_MISSING' }; if (String(i.product).toLowerCase() !== want.product) return { ok: false, code: 'POST_PRODUCT_MISMATCH' };
+  const wantMajor = majorOf(want.deployedVersion);
+  if (i.appVersion === undefined || i.majorVersion === undefined) return { ok: false, code: 'POST_UNVERIFIED_VERSION_MISSING' };
+  if (String(i.appVersion) !== wantMajor || majorOf(String(i.majorVersion).split(' ')[0]) !== wantMajor) return { ok: false, code: 'POST_VERSION_MISMATCH' };
+  return { ok: true, installationId: i.id, notEchoed: ['appId', 'minorVersion'] };
 }
+
+// The four outcomes of an execute run. NOTHING here ever triggers a retry; anything not fully verified keeps the approval consumed until the owner reconciles it.
+export const OUTCOMES = Object.freeze({ NOT_ATTEMPTED: 'INSTALL_NOT_ATTEMPTED', FAILED: 'INSTALL_FAILED', VERIFIED: 'INSTALL_SUCCEEDED_VERIFIED', INCOMPLETE: 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE' });
+export function classifyInstall(i) {
+  const O = OUTCOMES;
+  if (!i.attempted) return { outcome: O.NOT_ATTEMPTED, code: 'INSTALL_COMMAND_NOT_REACHED' };
+  const list = i.postInstalls, ins = list ? evaluateNoInstall(list.json, list.rc) : null;
+  const listReadable = ins !== null && (ins.ok || ins.code === 'EXISTING_INSTALLATION');
+  if (i.installRc === 'NO_RC') return { outcome: O.INCOMPLETE, code: 'INSTALL_COMMAND_DID_NOT_FINISH_STATE_UNCERTAIN' };
+  if (String(i.installRc) !== '0') {
+    if (listReadable && ins.ok) return { outcome: O.FAILED, code: 'INSTALL_COMMAND_FAILED_NO_INSTALLATION_PRESENT' };
+    return { outcome: O.INCOMPLETE, code: listReadable ? 'INSTALL_COMMAND_FAILED_BUT_INSTALLATION_PRESENT' : 'INSTALL_COMMAND_FAILED_STATE_UNREADABLE' };
+  }
+  if (!list) return { outcome: O.INCOMPLETE, code: 'POST_LIST_NOT_READ' };
+  const v = evaluateInstalled(list.json, list.rc, i.want ?? INSTALL_FIXED);
+  if (!v.ok) return { outcome: O.INCOMPLETE, code: v.code };
+  const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
+  if (!dep.ok) return { outcome: O.INCOMPLETE, code: 'POST_' + dep.code };
+  if (i.preFingerprint && dep.fingerprint !== i.preFingerprint) return { outcome: O.INCOMPLETE, code: 'POST_DEPLOYMENTS_CHANGED_DURING_INSTALL' };
+  return { outcome: O.VERIFIED, code: 'OK', installationId: v.installationId };
+}
+
 // Authoritative provenance of the deployment being installed: the guarded deploy's own durable claim and receipt records (candidate, signed approval commit, run id, artifact digest, success result).
 export function evaluateProvenance(a, claimRec, receiptRec) {
   if (!claimRec || !receiptRec) return { ok: false, code: 'PROVENANCE_RECORD_MISSING' };

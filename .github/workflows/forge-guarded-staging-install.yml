@@ -47,6 +47,7 @@ env:
   SIGNER_FINGERPRINT: "SHA256:nGAjhLmESjDMqo+7lvXX/DsWlgGSVUXVgeiZFmCrAWo"
   DEV_APP_ID: "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
   SITE: "one-atlas-y8y2x.atlassian.net"
+  INSTALL_MAJOR: "3"
 
 jobs:
   verify:
@@ -147,7 +148,7 @@ jobs:
     needs: [verify, claim]
     if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.verify.outputs.mode == 'dry_run' || needs.claim.result == 'success') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment: firsttry-guarded-deploy
     permissions:
       contents: read
@@ -228,19 +229,20 @@ jobs:
           set -euo pipefail
           node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
           echo "RUN_WINDOW_FILE=$RUNNER_TEMP/run_window.json" >> "$GITHUB_ENV"
-      - name: Pre-install checks - credentials only in this step, read-only, fail closed - no installation of any kind on staging and newest deployed version exactly 3.0.0
+      - name: Pre-install checks - credentials only in this step, read-only, fail closed - no installation on staging and the deployment identity of the approved candidate
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FP_OUT: ${{ runner.temp }}/deploy_fp_pre.txt
         run: |
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/ws"
           C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
-          set +e; forge install list --non-interactive -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
+          set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
           node "$C" noinstall "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
-          set +e; forge deploy list --non-interactive -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
-          node "$C" version "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
+          set +e; forge deploy list -e staging --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
+          node "$C" deploys "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
       - name: Dry run ends here
         if: ${{ env.IN_MODE == 'dry_run' }}
         run: |
@@ -258,37 +260,54 @@ jobs:
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FP_EXPECT: ${{ runner.temp }}/deploy_fp_pre.txt
         run: |
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/ws"
-          set +e; forge install list --non-interactive -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
-          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" noinstall "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
-          set +e; forge deploy list --non-interactive -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
-          REQUIRE_LINK=1 node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" version "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
-      - name: EXECUTE the single fresh install (no upgrade, no major-version flag, no other site or environment)
+          C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
+          set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
+          node "$C" noinstall "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
+          set +e; forge deploy list -e staging --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
+          node "$C" deploys "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
+      - name: EXECUTE the single fresh install, pinned to the approved major version (never retried; its exit code is classified, not trusted)
         if: ${{ env.IN_MODE == 'execute' }}
+        timeout-minutes: 10
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/ws"
-          set +e; forge install --non-interactive --confirm-scopes -e staging -s "$SITE" -p Jira --app-id-override "$DEV_APP_ID" > "$RUNNER_TEMP/install.out" 2>&1; rc=$?; set -e
-          rm -f "$RUNNER_TEMP/install.out"
-          [[ "$rc" == "0" ]] && echo "INSTALL_COMMAND=OK" | tee -a "$GITHUB_STEP_SUMMARY" || { echo "INSTALL_COMMAND=FAILED"; exit 1; }
-      - name: Post-install verification (installation id, site, app, environment, product, version)
-        if: ${{ env.IN_MODE == 'execute' }}
+          echo "ATTEMPTED" > "$RUNNER_TEMP/install.attempt"
+          forge install --non-interactive --confirm-scopes -e staging -s "$SITE" -p Jira --major-version "$INSTALL_MAJOR" --app-id-override "$DEV_APP_ID" > /dev/null 2>&1; rc=$?
+          echo "$rc" > "$RUNNER_TEMP/install.rc"
+          [[ "$rc" == "0" ]] && echo "INSTALL_COMMAND=EXIT_0 (classified in the next step; not trusted alone)" | tee -a "$GITHUB_STEP_SUMMARY" || echo "INSTALL_COMMAND=EXIT_NONZERO (classified in the next step)" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - name: Post-install verification and classification (always runs in execute mode; reads the remote state again; never retries)
+        id: post
+        if: ${{ always() && env.IN_MODE == 'execute' }}
+        timeout-minutes: 5
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
           FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FP_EXPECT: ${{ runner.temp }}/deploy_fp_pre.txt
         run: |
-          set -euo pipefail
+          set -uo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
+          C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
+          export RUN_WINDOW_FILE="$RUNNER_TEMP/run_window.json"
+          if [[ "$(cat "$RUNNER_TEMP/install.attempt" 2>/dev/null)" != "ATTEMPTED" ]]; then
+            node "$C" classify "$RUNNER_TEMP/install.attempt" "$RUNNER_TEMP/install.rc"; exit $?
+          fi
           cd "$RUNNER_TEMP/ws"
-          set +e; forge install list --non-interactive -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
-          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" installed "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
+          set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/post_installs.json" 2> /dev/null; irc=$?
+          forge deploy list -e staging --json > "$RUNNER_TEMP/post_deploys.json" 2> /dev/null; drc=$?; set -e
+          node "$C" classify "$RUNNER_TEMP/install.attempt" "$RUNNER_TEMP/install.rc" "$RUNNER_TEMP/post_installs.json" "$irc" "$RUNNER_TEMP/post_deploys.json" "$drc"; rc=$?
+          rm -f "$RUNNER_TEMP/post_installs.json" "$RUNNER_TEMP/post_deploys.json"; exit $rc
+    outputs:
+      outcome: ${{ steps.post.outputs.outcome }}
 
   receipt:
     name: "record the outcome (create-only receipt after any claim, including failure or cancellation; no secrets)"
@@ -313,7 +332,7 @@ jobs:
           APPROVAL_SHA256: ${{ needs.verify.outputs.approval_sha256 }}
           CANDIDATE_SHA: ${{ needs.verify.outputs.candidate_sha }}
           BUILD_OUTPUTS_SHA256: ${{ needs.verify.outputs.manifest_sha256 }}
-          RESULT: ${{ needs.install.result }}
+          RESULT: ${{ needs.install.outputs.outcome || 'INSTALL_STATE_UNKNOWN_RECONCILE_REQUIRED' }}
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
