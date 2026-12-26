@@ -283,10 +283,14 @@ function mkAt(rel, a, key) {
   return { dir: d, commit: sh(d, 'git', ['rev-parse', 'HEAD']), sha: createHash('sha256').update(text).digest('hex') };
 }
 test('R1 deploy approval file: real signed commit on the guard whose file hash equals the claim hash and names the same approval and candidate verifies; every deviation refuses', () => {
-  const da = { approvalId: 'dev-stg-89d1026a-20261225a', applicationSha: CAND };
+  const MSHA = 'b'.repeat(64);
+  const da = { approvalId: 'dev-stg-89d1026a-20261225a', applicationSha: CAND, licensingEnabled: false, deployedManifestSha256: MSHA };
   const c = mkAt(DREL, da, keyA);
-  const o = { dir: c.dir, commit: c.commit, guardCodeSha: guardSha, allowedSignersFile: signers, signerFingerprint: fp, deployApprovalId: da.approvalId, applicationSha: CAND, claimApprovalSha256: c.sha };
+  const o = { dir: c.dir, commit: c.commit, guardCodeSha: guardSha, allowedSignersFile: signers, signerFingerprint: fp, deployApprovalId: da.approvalId, applicationSha: CAND, claimApprovalSha256: c.sha, candidateManifestSha256: MSHA };
   assert.deepEqual(verifyDeployApprovalFile(o), { ok: true });
+  assert.equal(verifyDeployApprovalFile({ ...o, candidateManifestSha256: 'c'.repeat(64) }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: manifest digest differs');
+  assert.equal(verifyDeployApprovalFile({ ...o, candidateManifestSha256: undefined }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: no candidate digest supplied');
+  { const lic = mkAt(DREL, { ...da, licensingEnabled: true }, keyA); assert.equal(verifyDeployApprovalFile({ ...o, dir: lic.dir, commit: lic.commit, claimApprovalSha256: lic.sha }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: licensingEnabled true'); const nol = mkAt(DREL, { approvalId: da.approvalId, applicationSha: CAND, deployedManifestSha256: MSHA }, keyA); assert.equal(verifyDeployApprovalFile({ ...o, dir: nol.dir, commit: nol.commit, claimApprovalSha256: nol.sha }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: licensingEnabled absent'); }
   assert.equal(verifyDeployApprovalFile({ ...o, claimApprovalSha256: '0'.repeat(64) }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'claim hash differs from the actual file');
   assert.equal(verifyDeployApprovalFile({ ...o, deployApprovalId: 'dev-stg-other-1234567890' }).ok, false);
   assert.equal(verifyDeployApprovalFile({ ...o, applicationSha: 'c'.repeat(40) }).ok, false);

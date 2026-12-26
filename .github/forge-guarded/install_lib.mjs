@@ -271,6 +271,9 @@ export function verifyDeployApprovalFile(o) {
     need(sha256(text) === o.claimApprovalSha256, 'claim approvalSha256 does not equal the hash of the signed deploy approval file');
     const j = JSON.parse(text);
     need(j.approvalId === o.deployApprovalId && j.applicationSha === o.applicationSha, 'signed deploy approval does not name the same approval id and candidate');
+    // D3: the owner-signed deploy approval itself must say licensing is disabled and name the exact manifest bytes being installed.
+    need(j.licensingEnabled === false, 'signed deploy approval does not state licensingEnabled=false');
+    need(HEX64.test(String(o.candidateManifestSha256 ?? '')) && j.deployedManifestSha256 === o.candidateManifestSha256, 'signed deploy approval manifest digest does not equal the candidate manifest.yml');
   } catch (e) { errors.push('deploy approval verification failed: ' + String(e.message).split('\n')[0].slice(0, 100)); }
   return errors.length === 0 ? { ok: true } : { ok: false, code: 'DEPLOY_APPROVAL_FILE_UNVERIFIED', errors };
 }

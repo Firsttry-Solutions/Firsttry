@@ -30,7 +30,7 @@ if (cmd === 'validate') {
   try {
     const [c, r, run] = await Promise.all([tagRecord('ft-claim'), tagRecord('ft-receipt'), gh(`actions/runs/${ap.deployRunId}`)]);
     v = evaluateProvenance(ap, c, r); if (v.ok) v = evaluateRunRecord(run, ap.deployRunId, c);
-    if (v.ok && e.DEPLOY_APPROVAL_DIR) { const f = verifyDeployApprovalFile({ dir: e.DEPLOY_APPROVAL_DIR, commit: ap.deployApprovalCommit, guardCodeSha: e.GUARD_CODE_SHA, allowedSignersFile: e.ALLOWED_SIGNERS_FILE, signerFingerprint: e.SIGNER_FINGERPRINT, deployApprovalId: ap.deployApprovalId, applicationSha: ap.applicationSha, claimApprovalSha256: c.approvalSha256 }); v = f.ok ? { ...v } : f; }
+    if (v.ok && e.DEPLOY_APPROVAL_DIR) { const f = verifyDeployApprovalFile({ dir: e.DEPLOY_APPROVAL_DIR, commit: ap.deployApprovalCommit, guardCodeSha: e.GUARD_CODE_SHA, allowedSignersFile: e.ALLOWED_SIGNERS_FILE, signerFingerprint: e.SIGNER_FINGERPRINT, deployApprovalId: ap.deployApprovalId, applicationSha: ap.applicationSha, claimApprovalSha256: c.approvalSha256, candidateManifestSha256: e.CANDIDATE_MANIFEST_SHA256 || e.RV_MANIFEST_SHA256 }); v = f.ok ? { ...v } : f; }
     else if (v.ok) v = { ok: false, code: 'DEPLOY_APPROVAL_FILE_NOT_CHECKED' };
   } catch { v = { ok: false, code: 'PROVENANCE_READ_FAILED' }; }
   out(v.ok ? 'provenance_check=PASS (claim, receipt and run record bind candidate, approval commit, run id, attempt 1, artifact digest and success)' : `provenance_check=FAIL code=${v.code}`);

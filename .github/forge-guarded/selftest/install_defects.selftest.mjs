@@ -81,3 +81,17 @@ test('D4 the install CLI publishes build_tag_bound for the deploy identity check
   const src = readFileSync(new URL('../install_cli.mjs', import.meta.url), 'utf8');
   assert.match(src, /deploy_identity_check=PASS build_tag_bound=/); assert.match(src, /' build_tag_bound=' \+ \(r\.buildTagBound === true\)/);
 });
+
+// D6: fixed diagnostic line from real CLI 16.2.0 error shapes; nothing else is copied.
+import { diagnose, sanitize } from '../sanitize.mjs';
+test('D6 diagnose publishes only the error code (or NONE) and a UUID/32-hex request id (or NONE)', () => {
+  const U = '123e4567-e89b-12d3-a456-426614174000', H = 'a'.repeat(32);
+  assert.equal(diagnose('Error: [INSTALL_REJECTED] Installation error: no (requestId: ' + U + ')'), 'FORGE_DIAG code=INSTALL_REJECTED request_id=' + U);
+  assert.equal(diagnose('Error: [INSTALL_FAILED] failed\nlater text\nfollowing request ID: ' + H), 'FORGE_DIAG code=INSTALL_FAILED request_id=' + H, 'text spanning lines');
+  assert.equal(diagnose('Error: HTTP 403 forbidden requestId=' + U), 'FORGE_DIAG code=NONE request_id=' + U, 'bare error: no code');
+  assert.equal(diagnose('Error: [INSTALL_REJECTED] x (requestId: not-an-id-SECRET-TOKEN)'), 'FORGE_DIAG code=INSTALL_REJECTED request_id=NONE', 'a non-UUID id is not published');
+  assert.equal(diagnose('Error: [INSTALL_REJECTED] x (requestId: ' + U + 'ff)'), 'FORGE_DIAG code=INSTALL_REJECTED request_id=NONE', 'longer than a UUID');
+  assert.equal(diagnose('   \n'), null);
+  assert.doesNotMatch(String(diagnose('Error: [INSTALL_REJECTED] owner@example.invalid SECRET-TOKEN-VALUE (requestId: ' + U + ')')), /owner@|SECRET/);
+  assert.ok(Array.isArray(sanitize('')));
+});
