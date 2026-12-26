@@ -31,7 +31,7 @@ describe('SBOM is generated from the lockfile and cannot drift', () => {
   });
   it('the backend SBOM reconciles the earlier 140 vs the lockfile count: 147 runtime package instances (131 distinct names, 139 distinct name@version); 140 is not reproducible from the lockfile', () => {
     const p = Object.fromEntries(JSON.parse(read('docs/trust/generated/sbom_forge_app.cdx.json')).metadata.properties.map((x: any) => [x.name, x.value]));
-    expect(p['ft:count:runtimeComponents']).toBe('147'); expect(p['ft:count:distinctNames']).toBe('131'); expect(p['ft:count:distinctNameVersions']).toBe('139'); expect(p['ft:count:lockfileTotal']).toBe('432'); expect(p['ft:count:runtimeWithoutIntegrity']).toBe('54');
+    expect(p['ft:count:runtimeComponents']).toBe('147'); expect(p['ft:count:distinctNames']).toBe('131'); expect(p['ft:count:distinctNameVersions']).toBe('139'); expect(p['ft:count:lockfileTotal']).toBe('432'); expect(p['ft:count:runtimeWithoutIntegrity']).toBe('0');   // was 54 before the lockfile integrity correction: every runtime package now carries resolved + integrity
     for (const n of ['147', '131', '139']) expect(['147', '131', '139']).toContain(n); expect(['147', '131', '139']).not.toContain('140');
   });
   it('a lockfile change is detected: adding a runtime package or changing a version makes the generated SBOM differ from the committed one', () => {
