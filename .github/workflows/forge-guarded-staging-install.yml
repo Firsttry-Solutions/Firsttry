@@ -303,8 +303,13 @@ jobs:
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/ws"
           echo "ATTEMPTED" > "$RUNNER_TEMP/install.attempt"
+          # GitHub runs this with `bash -e`: without set +e a non-zero forge exit aborted the step before rc was recorded (S0 run 51915270133).
+          set +e
           forge install --non-interactive --confirm-scopes -e staging -s "$SITE" -p Jira --major-version "$INSTALL_MAJOR" --app-id-override "$DEV_APP_ID" > /dev/null 2> "$RUNNER_TEMP/install.err"; rc=$?
           echo "$rc" > "$RUNNER_TEMP/install.rc"
+          echo "forge_exit_code=$rc" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Only fixed templates are published (an error code such as FORGE_ERROR code=INSTALL_REJECTED); raw stderr stays private and is deleted by the post step.
+          node "$RUNNER_TEMP/val/.github/forge-guarded/sanitize.mjs" < "$RUNNER_TEMP/install.err" 2>/dev/null | head -n 20 | tee -a "$GITHUB_STEP_SUMMARY" || true
           [[ "$rc" == "0" ]] && echo "INSTALL_COMMAND=EXIT_0 (classified in the next step; not trusted alone)" | tee -a "$GITHUB_STEP_SUMMARY" || echo "INSTALL_COMMAND=EXIT_NONZERO (classified in the next step)" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
       - name: Post-install verification and classification (always runs in execute mode; reads the remote state again; never retries)
