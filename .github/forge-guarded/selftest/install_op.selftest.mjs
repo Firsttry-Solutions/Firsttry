@@ -309,7 +309,7 @@ test('R1 approval: reconciledInstallApprovalIds is mandatory (list, <=10, inst- 
 test('R2 prior installs: no claim, safe receipts and reconciled ids pass; missing/UNKNOWN/INCOMPLETE receipts block until the signed approval lists them', () => {
   const cur = 'inst-89d1026a-20261225b', prev = 'inst-89d1026a-20261225a';
   const CAND = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
-  const rc = (r) => ({ approvalId: prev, claim: { approvalId: prev, candidate: CAND, runId: '51915270133', runAttempt: '1' }, receipt: r === null ? null : { approvalId: prev, approvalCommit: 'c'.repeat(40), candidate: CAND, run_id: '51915270133', run_attempt: '1', deploy_job_result: r } });
+  const rc = (r) => ({ approvalId: prev, claim: { approvalId: prev, approvalCommit: 'c'.repeat(40), candidate: CAND, runId: '51915270133', runAttempt: '1' }, receipt: r === null ? null : { approvalId: prev, approvalCommit: 'c'.repeat(40), candidate: CAND, run_id: '51915270133', run_attempt: '1', deploy_job_result: r } });
   assert.ok(evaluatePriorInstalls(cur, [], []).ok);
   for (const r of ['INSTALL_FAILED', 'INSTALL_NOT_ATTEMPTED', 'INSTALL_SUCCEEDED_VERIFIED']) assert.ok(evaluatePriorInstalls(cur, [rc(r)], []).ok, r);
   for (const r of [null, 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED', 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE', 'success', '']) assert.deepEqual(evaluatePriorInstalls(cur, [rc(r)], []), { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: [prev] }, String(r));

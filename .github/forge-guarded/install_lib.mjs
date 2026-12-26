@@ -204,7 +204,7 @@ export function classifyInstall(i) {
   if (!dep.ok) return incomplete('POST_' + dep.code);
   if (!i.preFingerprint) return incomplete('PRE_FINGERPRINT_MISSING');
   if (dep.fingerprint !== i.preFingerprint) return incomplete('POST_DEPLOYMENTS_CHANGED_DURING_INSTALL');
-  return { outcome: O.VERIFIED, code: 'OK', installationId: v.installationId };
+  return { outcome: O.VERIFIED, code: 'OK', installationId: v.installationId, buildTagBound: dep.buildTagBound === true };
 }
 
 // Authoritative provenance of the deployment being installed: the guarded deploy's own durable claim and receipt records (candidate, signed approval commit, run id, artifact digest, success result).
@@ -222,10 +222,13 @@ export function evaluateProvenance(a, claimRec, receiptRec) {
   return { ok: true };
 }
 // Zero cost (machine-checkable part): the candidate manifest must not enable licensing/billing.
-// Fail closed: no YAML spelling may hide the key. Comments are removed; then the word must not appear at all (any case), and YAML constructs that can build or alias a key (escapes inside quoted scalars, anchors, aliases, tags, merge keys, complex keys) are refused outright.
+// Secondary, fail-closed check (the primary binding is the owner-signed approval's manifestSha256, which fixes the exact manifest bytes). No comment stripping: a '#' inside a quoted value must never hide a key.
+// A manifest is refused if any licensing-like KEY can appear (a word starting 'licens', quoted or not, followed by ':'), or if YAML constructs that can build or alias a key are present (escapes in double-quoted scalars, anchors, aliases, tags, merge keys, complex keys).
+// A scope or value that merely contains the word (not as a key) is NOT refused.
 export function manifestHasNoLicensing(manifestText) {
-  const text = String(manifestText).replace(/(^|\s)#.*$/gm, '$1');
-  if (/licens/i.test(text)) return false;
+  const text = String(manifestText);
+  if (/licens[A-Za-z]*["']?\s*:/i.test(text)) return false;                               // key spelled in any case, plain, quoted, block or flow
+  if (/^\s*\?\s+["']?licens/im.test(text)) return false;                               // explicit '? licensing' key
   if (/"[^"\n]*\\/.test(text) || /\\\s*$/m.test(text)) return false;                // escapes in double-quoted scalars (\x73, \u0073, folded lines)
   if (/(^|[\s\[{,:-])[&*][A-Za-z0-9_-]/m.test(text)) return false;                      // anchors and aliases
   if (/(^|[\s\[{,:-])![^\s]*/m.test(text) || /^\s*<<\s*:/m.test(text) || /^\s*\?\s/m.test(text)) return false;   // tags, merge keys, complex keys
@@ -244,7 +247,7 @@ export function evaluatePriorInstalls(currentId, priors, reconciled) {
     if ((reconciled || []).includes(p.approvalId)) continue;
     const r = p.receipt && typeof p.receipt === 'object' ? p.receipt : null, c = p.claim && typeof p.claim === 'object' ? p.claim : null;
     // A safe result counts only from a receipt bound to ITS claim: same approval id, candidate, run and first attempt, with a well-formed approval commit.
-    const bound = r && c && r.approvalId === p.approvalId && c.approvalId === p.approvalId && HEX40.test(String(r.approvalCommit)) && HEX40.test(String(r.candidate)) && r.candidate === c.candidate
+    const bound = r && c && r.approvalId === p.approvalId && c.approvalId === p.approvalId && HEX40.test(String(r.approvalCommit)) && HEX40.test(String(r.candidate)) && r.candidate === c.candidate && r.approvalCommit === c.approvalCommit
       && /^\d{5,20}$/.test(String(r.run_id)) && String(r.run_id) === String(c.runId) && String(r.run_attempt) === '1' && String(c.runAttempt) === '1';
     if (bound && SAFE_PRIOR.has(r.deploy_job_result)) continue;
     blocked.push(p.approvalId);

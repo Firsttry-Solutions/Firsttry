@@ -41,7 +41,9 @@ test('D3 manifest licensing detection survives alternative YAML representations'
     anchorAlias: BASE + '  x: &l {enabled: true}\n  licensing: *l\n',
     tagged: BASE + '  !!str licensing: {enabled: true}\n',
   })) assert.equal(manifestHasNoLicensing(m), false, name);
-  assert.equal(manifestHasNoLicensing(BASE + '  # licensing: disabled by owner\n'), true, 'a comment is not a key');
+  assert.equal(manifestHasNoLicensing('app: {id: "x #", licensing: {enabled: true}}\n'), false, 'a # inside a quoted value must not hide the key');
+  assert.equal(manifestHasNoLicensing(BASE + '  # licensing: disabled by owner\n'), false, 'fail closed: even a commented key is refused (the signed manifest digest is the primary binding)');
+  assert.equal(manifestHasNoLicensing(BASE + 'permissions:\n  scopes:\n    - read:license-info:jira\n'), true, 'a scope that merely contains the word is not a key');
 });
 
 // D4: the observed build tag must be bound to the intended build when one is intended; when none is intended the result says so.
@@ -58,7 +60,7 @@ test('D4 deployment identity binds the observed build tag to the intended one', 
 
 // D5: a prior receipt must be bound to the claim it answers (approval id, candidate, run, attempt).
 const CAND = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01', AC = 'c'.repeat(40), cur = 'inst-89d1026a-20261225b', prev = 'inst-89d1026a-20261225a';
-const claimRec = { approvalId: prev, candidate: CAND, runId: '51915270133', runAttempt: '1' };
+const claimRec = { approvalId: prev, approvalCommit: AC, candidate: CAND, runId: '51915270133', runAttempt: '1' };
 const rcpt = (o = {}) => ({ approvalId: prev, approvalCommit: AC, run_id: '51915270133', run_attempt: '1', candidate: CAND, deploy_job_result: 'INSTALL_SUCCEEDED_VERIFIED', ...o });
 test('D5 prior receipt evaluation requires a receipt bound to its claim', () => {
   assert.ok(evaluatePriorInstalls(cur, [{ approvalId: prev, claim: claimRec, receipt: rcpt() }], []).ok);
@@ -69,6 +71,13 @@ test('D5 prior receipt evaluation requires a receipt bound to its claim', () => 
     wrongRun: rcpt({ run_id: '1' }),
     wrongAttempt: rcpt({ run_attempt: '2' }),
     noApprovalCommit: rcpt({ approvalCommit: undefined }),
+    otherApprovalCommit: rcpt({ approvalCommit: 'e'.repeat(40) }),
   })) assert.equal(evaluatePriorInstalls(cur, [{ approvalId: prev, claim: claimRec, receipt: r }], []).ok, false, n);
   assert.equal(evaluatePriorInstalls(cur, [{ approvalId: prev, receipt: rcpt() }], []).ok, false, 'a receipt without its claim record');
+});
+
+// D4 reporting: the result of the deployment-identity check and of a verified install states whether a build tag was bound.
+test('D4 the install CLI publishes build_tag_bound for the deploy identity check and the verified outcome', () => {
+  const src = readFileSync(new URL('../install_cli.mjs', import.meta.url), 'utf8');
+  assert.match(src, /deploy_identity_check=PASS build_tag_bound=/); assert.match(src, /' build_tag_bound=' \+ \(r\.buildTagBound === true\)/);
 });

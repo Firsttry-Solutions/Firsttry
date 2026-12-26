@@ -29,4 +29,4 @@ jobs:
         working-directory: .github/forge-validation
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: CLI compatibility, install evaluator and real EXECUTE/post-step (bash -e, substitute forge) selftests (real CLI; a missing CLI fails, nothing is skipped)
-        run: node --test .github/forge-guarded/selftest/cli_compat.selftest.mjs .github/forge-guarded/selftest/install_op.selftest.mjs .github/forge-guarded/selftest/install_defects.selftest.mjs .github/forge-guarded/selftest/execute_step.selftest.mjs .github/forge-guarded/selftest/execute_matrix.selftest.mjs
+        run: node --test .github/forge-guarded/selftest/cli_compat.selftest.mjs .github/forge-guarded/selftest/install_op.selftest.mjs .github/forge-guarded/selftest/install_defects.selftest.mjs .github/forge-guarded/selftest/guarded_lib.selftest.mjs .github/forge-guarded/selftest/guarded_workflow_contract.selftest.mjs .github/forge-guarded/selftest/outputs_sanitize_probe.selftest.mjs .github/forge-guarded/selftest/probe_mock.selftest.mjs .github/forge-guarded/selftest/execute_step.selftest.mjs .github/forge-guarded/selftest/execute_matrix.selftest.mjs
