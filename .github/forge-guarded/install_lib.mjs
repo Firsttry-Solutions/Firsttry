@@ -85,6 +85,7 @@ export function parseCliArray(stdout) {
   let r; try { r = JSON.parse(s); } catch { return null; } return Array.isArray(r) && r.every((x) => x && typeof x === 'object' && !Array.isArray(x)) ? r : null;
 }
 const INSTALL_ID = /^[A-Za-z0-9:._\/-]{4,200}$/, CLOUD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const HEALTHY_INSTALL_STATUS = 'Up-to-date';
 const majorOf = (v) => String(v).split('.')[0];
 
 // Fresh install only: any installation of the app on the staging environment refuses (this also refuses upgrades). Empty stdout or a non-array is an error, never "no installation".
@@ -101,7 +102,7 @@ export function evaluateNoInstall(json, rc) {
 export const DEPLOY_TOLERANCE_MS = 120000;
 // The CLI fetches ALL environments' deployments in pages of 100 (filtering by environment afterwards, client side) and silently stops (rc 0) if a later page returns no nodes. The workflow bounds the fetch with `--since <run start - 10 min>`; a result of 100 or more entries is refused as possibly partial (fail closed). This is a bounded mitigation, not proof for the whole environment history.
 export const DEPLOY_PAGE_SIZE = 100;
-export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTALL_FIXED.deployedVersion), envKey = INSTALL_FIXED.environment) {
+export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTALL_FIXED.deployedVersion), envKey = INSTALL_FIXED.environment, wantBuildTag = null) {
   if (String(rc) !== '0') return { ok: false, code: 'DEPLOY_LIST_FAILED' };
   const l = parseCliArray(json); if (!l || l.length === 0) return { ok: false, code: 'DEPLOY_LIST_UNRECOGNISED' };
   if (l.length >= DEPLOY_PAGE_SIZE) return { ok: false, code: 'DEPLOY_LIST_POSSIBLY_PARTIAL' };
@@ -122,7 +123,11 @@ export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTAL
   const one = relevant[0];
   if (one.status !== 'Success') return { ok: false, code: 'DEPLOYMENT_NOT_SUCCESSFUL', fingerprint };
   if (one.majorVersion !== wantMajor) return { ok: false, code: 'DEPLOYED_MAJOR_MISMATCH', fingerprint };
-  return { ok: true, fingerprint, deployedAt: one.createdAt };
+  if (wantBuildTag !== null) {
+    if (typeof wantBuildTag !== 'string' || wantBuildTag.length === 0 || one.buildTag === null) return { ok: false, code: 'DEPLOY_BUILD_TAG_MISSING', fingerprint };
+    if (one.buildTag !== wantBuildTag) return { ok: false, code: 'DEPLOY_BUILD_TAG_MISMATCH', fingerprint };
+  }
+  return { ok: true, fingerprint, deployedAt: one.createdAt, buildTagBound: wantBuildTag !== null };   // buildTagBound false: identity rests on the signed chain and the run window only, NOT on a build tag
 }
 // The guarded deploy run itself: the exact workflow, locked ref, dispatch, attempt 1, completed and successful. Returns its time window.
 export function evaluateRunRecord(run, runId, claim = null) {
@@ -152,6 +157,7 @@ export function evaluateInstalled(json, rc, want = INSTALL_FIXED) {
   if (String(i.site).toLowerCase() !== want.site) return { ok: false, code: 'POST_SITE_MISMATCH' };
   if (i.product === undefined) return { ok: false, code: 'POST_UNVERIFIED_PRODUCT_MISSING' }; if (String(i.product).toLowerCase() !== want.product) return { ok: false, code: 'POST_PRODUCT_MISMATCH' };
   const wantMajor = majorOf(want.deployedVersion);
+  if (i.status !== HEALTHY_INSTALL_STATUS) return { ok: false, code: i.status === undefined ? 'POST_UNVERIFIED_STATUS_MISSING' : 'POST_STATUS_UNRECOGNISED' };   // the only status the pinned CLI prints for a healthy, current installation (fixture install_list_one)
   if (i.appVersion === undefined || i.majorVersion === undefined) return { ok: false, code: 'POST_UNVERIFIED_VERSION_MISSING' };
   if (String(i.appVersion) !== wantMajor || majorOf(String(i.majorVersion).split(' ')[0]) !== wantMajor) return { ok: false, code: 'POST_VERSION_MISMATCH' };
   return { ok: true, installationId: i.id, notEchoed: ['appId', 'minorVersion'] };
@@ -179,7 +185,14 @@ export function classifyInstall(i) {
   const incomplete = (code) => ({ outcome: O.INCOMPLETE, code });
   if (i.installRc === 'NO_RC') return observed ? incomplete('INSTALL_COMMAND_DID_NOT_FINISH_INSTALLATION_OBSERVED') : unknown('INSTALL_COMMAND_DID_NOT_FINISH_NO_INSTALLATION_OBSERVED');
   if (String(i.installRc) !== '0') {
-    if (emptyReadable && DEFINITIVE_FAILURE.has(i.installErrCode)) return { outcome: O.FAILED, code: 'INSTALL_REJECTED_NO_INSTALLATION_PRESENT' };
+    if (emptyReadable && DEFINITIVE_FAILURE.has(i.installErrCode)) {
+      // One empty read is a snapshot: the CLI also raises these codes after acceptance, so the install may still land. FAILED needs a LATER, independent, readable empty read.
+      const later = i.laterInstalls ? evaluateNoInstall(i.laterInstalls.json, i.laterInstalls.rc) : null;
+      const laterParsed = i.laterInstalls ? parseCliArray(i.laterInstalls.json) : null;
+      if (later && later.ok) return { outcome: O.FAILED, code: 'INSTALL_REJECTED_NO_INSTALLATION_PRESENT_CONFIRMED_LATER' };
+      if (String(i.laterInstalls?.rc) === '0' && Array.isArray(laterParsed) && laterParsed.length > 0) return incomplete('INSTALL_COMMAND_FAILED_BUT_INSTALLATION_APPEARED_LATER');
+      return unknown('INSTALL_REJECTED_AMBIGUOUS_NO_CONFIRMING_LATER_READ');
+    }
     if (observed) return incomplete('INSTALL_COMMAND_FAILED_BUT_INSTALLATION_OBSERVED');
     return unknown(emptyReadable ? 'INSTALL_COMMAND_FAILED_NON_DEFINITIVE_NO_INSTALLATION_OBSERVED' : 'INSTALL_COMMAND_FAILED_STATE_UNREADABLE');
   }
@@ -209,8 +222,14 @@ export function evaluateProvenance(a, claimRec, receiptRec) {
   return { ok: true };
 }
 // Zero cost (machine-checkable part): the candidate manifest must not enable licensing/billing.
+// Fail closed: no YAML spelling may hide the key. Comments are removed; then the word must not appear at all (any case), and YAML constructs that can build or alias a key (escapes inside quoted scalars, anchors, aliases, tags, merge keys, complex keys) are refused outright.
 export function manifestHasNoLicensing(manifestText) {
-  return !/^\s*licensing\s*:/m.test(manifestText);
+  const text = String(manifestText).replace(/(^|\s)#.*$/gm, '$1');
+  if (/licens/i.test(text)) return false;
+  if (/"[^"\n]*\\/.test(text) || /\\\s*$/m.test(text)) return false;                // escapes in double-quoted scalars (\x73, \u0073, folded lines)
+  if (/(^|[\s\[{,:-])[&*][A-Za-z0-9_-]/m.test(text)) return false;                      // anchors and aliases
+  if (/(^|[\s\[{,:-])![^\s]*/m.test(text) || /^\s*<<\s*:/m.test(text) || /^\s*\?\s/m.test(text)) return false;   // tags, merge keys, complex keys
+  return true;
 }
 
 // R2 machine enforcement: before ANY new install approval is consumed, every earlier install claim (approval ids starting inst-) must have a receipt that is definitive and safe
@@ -222,8 +241,12 @@ export function evaluatePriorInstalls(currentId, priors, reconciled) {
   for (const p of priors) {
     if (!p || !INST_ID.test(String(p.approvalId))) continue;
     if (p.approvalId === currentId) continue;
-    const res = p.receipt && typeof p.receipt === 'object' ? p.receipt.deploy_job_result : null;
-    if (SAFE_PRIOR.has(res) || (reconciled || []).includes(p.approvalId)) continue;
+    if ((reconciled || []).includes(p.approvalId)) continue;
+    const r = p.receipt && typeof p.receipt === 'object' ? p.receipt : null, c = p.claim && typeof p.claim === 'object' ? p.claim : null;
+    // A safe result counts only from a receipt bound to ITS claim: same approval id, candidate, run and first attempt, with a well-formed approval commit.
+    const bound = r && c && r.approvalId === p.approvalId && c.approvalId === p.approvalId && HEX40.test(String(r.approvalCommit)) && HEX40.test(String(r.candidate)) && r.candidate === c.candidate
+      && /^\d{5,20}$/.test(String(r.run_id)) && String(r.run_id) === String(c.runId) && String(r.run_attempt) === '1' && String(c.runAttempt) === '1';
+    if (bound && SAFE_PRIOR.has(r.deploy_job_result)) continue;
     blocked.push(p.approvalId);
   }
   return blocked.length === 0 ? { ok: true } : { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: blocked.slice(0, 5) };

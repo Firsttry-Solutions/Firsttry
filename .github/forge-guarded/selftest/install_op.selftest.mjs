@@ -85,7 +85,8 @@ const base = (o = {}) => ({ attempted: true, installRc: '0', postInstalls: { jso
 test('outcomes: the five outcomes (NOT_ATTEMPTED, FAILED, VERIFIED, INCOMPLETE, UNKNOWN) are distinct; nothing ambiguous is called verified or failed', () => {
   assert.equal(classifyInstall({ attempted: false }).outcome, OUTCOMES.NOT_ATTEMPTED);
   assert.deepEqual([classifyInstall(base()).outcome, classifyInstall(base()).code], [OUTCOMES.VERIFIED, 'OK']);
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'one empty read after a rejection is ambiguous (defect D2)');
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' }, laterInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED, 'confirmed by a later empty read');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_FAILED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'INSTALL_FAILED can also mean accepted-without-task-id: the install may still land');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: null, postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'unknown failure with nothing listed may still land');
   assert.equal(classifyInstall(base({ preFingerprint: '' })).code, 'PRE_FINGERPRINT_MISSING');
@@ -97,7 +98,8 @@ test('outcomes: the five outcomes (NOT_ATTEMPTED, FAILED, VERIFIED, INCOMPLETE, 
   assert.equal(classifyInstall(base({ postInstalls: { json: out('install_list_host_unresolved'), rc: '0' } })).code, 'POST_UNVERIFIED_SITE_UNRESOLVED');
   assert.equal(classifyInstall(base({ postInstalls: null })).outcome, OUTCOMES.UNKNOWN); assert.equal(classifyInstall(base({ postInstalls: null })).code, 'POST_LIST_NOT_READ');
   assert.equal(classifyInstall({ attempted: true, installRc: 'NO_RC', postInstalls: null }).outcome, OUTCOMES.UNKNOWN);
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'one empty read after a rejection is ambiguous (defect D2)');
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' }, laterInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED, 'confirmed by a later empty read');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED' })).outcome, OUTCOMES.INCOMPLETE, 'rejected but an installation is present: observed, reconcile');
   assert.equal(classifyInstall(base({ postDeploys: null })).code, 'POST_POST_DEPLOY_LIST_NOT_READ');
   assert.equal(classifyInstall(base({ postDeploys: { json: out('deploy_list_two'), rc: '0' } })).code, 'POST_INTERVENING_DEPLOYMENT_AFTER_RUN', 'a deployment during the install is flagged');
@@ -306,7 +308,8 @@ test('R1 approval: reconciledInstallApprovalIds is mandatory (list, <=10, inst- 
 // ---- R2: prior install claims must have a safe receipt or a signed reconciliation ----
 test('R2 prior installs: no claim, safe receipts and reconciled ids pass; missing/UNKNOWN/INCOMPLETE receipts block until the signed approval lists them', () => {
   const cur = 'inst-89d1026a-20261225b', prev = 'inst-89d1026a-20261225a';
-  const rc = (r) => ({ approvalId: prev, receipt: r === null ? null : { deploy_job_result: r } });
+  const CAND = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
+  const rc = (r) => ({ approvalId: prev, claim: { approvalId: prev, candidate: CAND, runId: '51915270133', runAttempt: '1' }, receipt: r === null ? null : { approvalId: prev, approvalCommit: 'c'.repeat(40), candidate: CAND, run_id: '51915270133', run_attempt: '1', deploy_job_result: r } });
   assert.ok(evaluatePriorInstalls(cur, [], []).ok);
   for (const r of ['INSTALL_FAILED', 'INSTALL_NOT_ATTEMPTED', 'INSTALL_SUCCEEDED_VERIFIED']) assert.ok(evaluatePriorInstalls(cur, [rc(r)], []).ok, r);
   for (const r of [null, 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED', 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE', 'success', '']) assert.deepEqual(evaluatePriorInstalls(cur, [rc(r)], []), { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: [prev] }, String(r));

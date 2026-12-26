@@ -50,8 +50,8 @@ const REJ = 'echo "Error: [INSTALL_REJECTED] SECRET-TOKEN-VALUE owner@example.in
 test('verified: exit 0, exactly one matching installation, unchanged deployment => the only success', () => {
   const r = run({ ...GOOD }); assert.equal(r.outcome, OUTCOMES.VERIFIED); assert.equal(r.po.status, 0); assert.equal(r.rcFile, '0');
 });
-test('non-zero exit with a definitive rejection and an empty readable inventory => FAILED (a new approval becomes possible)', () => {
-  const r = run({ ...EMPTY, install: REJ }); assert.equal(r.outcome, OUTCOMES.FAILED); assert.notEqual(r.po.status, 0); assert.equal(r.rcFile, '1');
+test('non-zero exit with INSTALL_REJECTED and ONE empty readable inventory => UNKNOWN (ambiguous; a definitive FAILED needs a later confirming read, defect D2)', () => {
+  const r = run({ ...EMPTY, install: REJ }); assert.equal(r.outcome, OUTCOMES.UNKNOWN); assert.notEqual(r.po.status, 0); assert.equal(r.rcFile, '1');
   assert.match(r.text, /FORGE_ERROR code=INSTALL_REJECTED/); assert.doesNotMatch(r.text.replace(/::add-mask::\S+/g, ''), /SECRET-TOKEN-VALUE|owner@example/);
 });
 test('non-zero exit without a definitive code, or with an unreadable inventory => UNKNOWN, never FAILED', () => {

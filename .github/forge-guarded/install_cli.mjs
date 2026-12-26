@@ -50,7 +50,7 @@ if (cmd === 'validate') {
       if (typeof rec.approvalId !== 'string' || !rec.approvalId.startsWith('inst-')) continue;
       let receipt = null;
       try { receipt = JSON.parse((await gh(`git/tags/${(await gh(`git/ref/tags/ft-receipt/${createHash('sha256').update(rec.approvalId).digest('hex')}`)).object.sha}`)).message); } catch (err) { if (!/http 404/.test(String(err.message))) throw err; receipt = null; }   // only a 404 means 'no receipt'; any other error is a read failure (fail closed)
-      priors.push({ approvalId: rec.approvalId, receipt });
+      priors.push({ approvalId: rec.approvalId, claim: rec, receipt });
     }
     v = evaluatePriorInstalls(req.approval_id, priors, ap.reconciledInstallApprovalIds);
   } catch { v = { ok: false, code: 'PRIOR_INSTALL_READ_FAILED' }; }

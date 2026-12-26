@@ -1,0 +1,74 @@
+// Regression tests for six independently identified defects in the guarded install evaluators. Each was written to FAIL against the evaluators as audited in PR #78 (head 5e77469c) and PASS after correction.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { evaluateInstalled, evaluateDeployments, classifyInstall, evaluatePriorInstalls, manifestHasNoLicensing, INSTALL_FIXED, OUTCOMES } from '../install_lib.mjs';
+
+const FIX = JSON.parse(readFileSync(new URL('./fixtures/cli_16.2.0.json', import.meta.url), 'utf8'));
+const one = JSON.parse(FIX.install_list_one.stdout);
+const withIns = (o) => JSON.stringify([{ ...one[0], ...o }]);
+const dropKey = (k) => { const e = { ...one[0] }; delete e[k]; return JSON.stringify([e]); };
+
+// D1: the installation status must be present and exactly the recognised healthy value.
+test('D1 installation status: missing, empty, unrecognised or unhealthy statuses are refused; the real healthy value passes', () => {
+  assert.ok(evaluateInstalled(withIns({}), 0).ok, 'real fixture value passes');
+  assert.equal(evaluateInstalled(dropKey('status'), 0).ok, false, 'missing status');
+  for (const s of ['', null, 42, 'Unknown', 'Upgrade available', 'Failed', 'up-to-date ']) assert.equal(evaluateInstalled(withIns({ status: s }), 0).ok, false, JSON.stringify(s));
+});
+
+// D2: an INSTALL_REJECTED exit with one empty inventory is ambiguous (the CLI also raises it after acceptance): never a definitive FAILED without a later confirming empty read.
+const emptyList = { json: '[]', rc: 0 };
+const failedInstall = (extra = {}) => ({ attempted: true, installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: emptyList, ...extra });
+test('D2 ambiguous INSTALL_REJECTED + one empty inventory is UNKNOWN, FAILED only with a later confirming empty read', () => {
+  assert.equal(classifyInstall(failedInstall()).outcome, OUTCOMES.UNKNOWN);
+  assert.equal(classifyInstall(failedInstall({ laterInstalls: { json: '[]', rc: 0 } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(failedInstall({ laterInstalls: { json: withIns({}), rc: 0 } })).outcome, OUTCOMES.INCOMPLETE, 'an installation appearing later');
+  assert.equal(classifyInstall(failedInstall({ laterInstalls: { json: 'x', rc: 1 } })).outcome, OUTCOMES.UNKNOWN, 'unreadable later read');
+});
+
+// D3: licensing must be detected through every valid YAML spelling.
+const BASE = 'app:\n  id: ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc\n';
+test('D3 manifest licensing detection survives alternative YAML representations', () => {
+  assert.equal(manifestHasNoLicensing(BASE), true, 'plain manifest has none');
+  for (const [name, m] of Object.entries({
+    block: BASE + '  licensing:\n    enabled: true\n',
+    flowMap: 'app: {id: x, licensing: {enabled: true}}\n',
+    doubleQuotedKey: BASE + '  "licensing":\n    enabled: true\n',
+    singleQuotedKey: BASE + "  'licensing' :\n    enabled: true\n",
+    explicitKey: BASE + '  ? licensing\n  : {enabled: true}\n',
+    escapedKey: BASE + '  "licen\\x73ing":\n    enabled: true\n',
+    upperCase: BASE + '  Licensing:\n    enabled: true\n',
+    anchorAlias: BASE + '  x: &l {enabled: true}\n  licensing: *l\n',
+    tagged: BASE + '  !!str licensing: {enabled: true}\n',
+  })) assert.equal(manifestHasNoLicensing(m), false, name);
+  assert.equal(manifestHasNoLicensing(BASE + '  # licensing: disabled by owner\n'), true, 'a comment is not a key');
+});
+
+// D4: the observed build tag must be bound to the intended build when one is intended; when none is intended the result says so.
+const W = { startMs: Date.parse('2026-12-25T14:00:00Z'), endMs: Date.parse('2026-12-25T14:08:00Z') };
+const dep = (tag) => JSON.stringify([{ createdAt: '2026-12-25T14:04:10Z', environmentKey: 'staging', majorVersion: '3', status: 'Success', ...(tag === undefined ? {} : { buildTag: tag }) }]);
+test('D4 deployment identity binds the observed build tag to the intended one', () => {
+  assert.ok(evaluateDeployments(dep('ft-abc123'), 0, W, undefined, undefined, 'ft-abc123').ok);
+  assert.equal(evaluateDeployments(dep('ft-other'), 0, W, undefined, undefined, 'ft-abc123').code, 'DEPLOY_BUILD_TAG_MISMATCH');
+  assert.equal(evaluateDeployments(dep(undefined), 0, W, undefined, undefined, 'ft-abc123').code, 'DEPLOY_BUILD_TAG_MISSING');
+  const noIntent = evaluateDeployments(dep('ft-abc123'), 0, W);
+  assert.ok(noIntent.ok); assert.equal(noIntent.buildTagBound, false, 'no intended tag: identity by window only, stated explicitly');
+  assert.equal(evaluateDeployments(dep('ft-abc123'), 0, W, undefined, undefined, 'ft-abc123').buildTagBound, true);
+});
+
+// D5: a prior receipt must be bound to the claim it answers (approval id, candidate, run, attempt).
+const CAND = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01', AC = 'c'.repeat(40), cur = 'inst-89d1026a-20261225b', prev = 'inst-89d1026a-20261225a';
+const claimRec = { approvalId: prev, candidate: CAND, runId: '51915270133', runAttempt: '1' };
+const rcpt = (o = {}) => ({ approvalId: prev, approvalCommit: AC, run_id: '51915270133', run_attempt: '1', candidate: CAND, deploy_job_result: 'INSTALL_SUCCEEDED_VERIFIED', ...o });
+test('D5 prior receipt evaluation requires a receipt bound to its claim', () => {
+  assert.ok(evaluatePriorInstalls(cur, [{ approvalId: prev, claim: claimRec, receipt: rcpt() }], []).ok);
+  for (const [n, r] of Object.entries({
+    bareResult: { deploy_job_result: 'INSTALL_SUCCEEDED_VERIFIED' },
+    wrongApprovalId: rcpt({ approvalId: 'inst-89d1026a-2026122500z' }),
+    wrongCandidate: rcpt({ candidate: 'd'.repeat(40) }),
+    wrongRun: rcpt({ run_id: '1' }),
+    wrongAttempt: rcpt({ run_attempt: '2' }),
+    noApprovalCommit: rcpt({ approvalCommit: undefined }),
+  })) assert.equal(evaluatePriorInstalls(cur, [{ approvalId: prev, claim: claimRec, receipt: r }], []).ok, false, n);
+  assert.equal(evaluatePriorInstalls(cur, [{ approvalId: prev, receipt: rcpt() }], []).ok, false, 'a receipt without its claim record');
+});
