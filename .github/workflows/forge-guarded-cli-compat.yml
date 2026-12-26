@@ -28,5 +28,5 @@ jobs:
       - name: Install the pinned Forge CLI from the committed lockfile (no scripts)
         working-directory: .github/forge-validation
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: CLI compatibility and install evaluator selftests (real CLI; a missing CLI fails, nothing is skipped)
-        run: node --test .github/forge-guarded/selftest/cli_compat.selftest.mjs .github/forge-guarded/selftest/install_op.selftest.mjs
+      - name: CLI compatibility, install evaluator and real EXECUTE/post-step (bash -e, substitute forge) selftests (real CLI; a missing CLI fails, nothing is skipped)
+        run: node --test .github/forge-guarded/selftest/cli_compat.selftest.mjs .github/forge-guarded/selftest/install_op.selftest.mjs .github/forge-guarded/selftest/execute_step.selftest.mjs .github/forge-guarded/selftest/execute_matrix.selftest.mjs
