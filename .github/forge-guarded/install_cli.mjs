@@ -30,7 +30,7 @@ if (cmd === 'validate') {
   try {
     const [c, r, run] = await Promise.all([tagRecord('ft-claim'), tagRecord('ft-receipt'), gh(`actions/runs/${ap.deployRunId}`)]);
     v = evaluateProvenance(ap, c, r); if (v.ok) v = evaluateRunRecord(run, ap.deployRunId, c);
-    if (v.ok && e.DEPLOY_APPROVAL_DIR) { const f = verifyDeployApprovalFile({ dir: e.DEPLOY_APPROVAL_DIR, commit: ap.deployApprovalCommit, guardCodeSha: e.GUARD_CODE_SHA, allowedSignersFile: e.ALLOWED_SIGNERS_FILE, signerFingerprint: e.SIGNER_FINGERPRINT, deployApprovalId: ap.deployApprovalId, applicationSha: ap.applicationSha, claimApprovalSha256: c.approvalSha256 }); v = f.ok ? { ...v } : f; }
+    if (v.ok && e.DEPLOY_APPROVAL_DIR) { const f = verifyDeployApprovalFile({ dir: e.DEPLOY_APPROVAL_DIR, commit: ap.deployApprovalCommit, guardCodeSha: e.GUARD_CODE_SHA, allowedSignersFile: e.ALLOWED_SIGNERS_FILE, signerFingerprint: e.SIGNER_FINGERPRINT, deployApprovalId: ap.deployApprovalId, applicationSha: ap.applicationSha, claimApprovalSha256: c.approvalSha256, candidateManifestSha256: e.CANDIDATE_MANIFEST_SHA256 || e.RV_MANIFEST_SHA256 }); v = f.ok ? { ...v } : f; }
     else if (v.ok) v = { ok: false, code: 'DEPLOY_APPROVAL_FILE_NOT_CHECKED' };
   } catch { v = { ok: false, code: 'PROVENANCE_READ_FAILED' }; }
   out(v.ok ? 'provenance_check=PASS (claim, receipt and run record bind candidate, approval commit, run id, attempt 1, artifact digest and success)' : `provenance_check=FAIL code=${v.code}`);
@@ -50,7 +50,7 @@ if (cmd === 'validate') {
       if (typeof rec.approvalId !== 'string' || !rec.approvalId.startsWith('inst-')) continue;
       let receipt = null;
       try { receipt = JSON.parse((await gh(`git/tags/${(await gh(`git/ref/tags/ft-receipt/${createHash('sha256').update(rec.approvalId).digest('hex')}`)).object.sha}`)).message); } catch (err) { if (!/http 404/.test(String(err.message))) throw err; receipt = null; }   // only a 404 means 'no receipt'; any other error is a read failure (fail closed)
-      priors.push({ approvalId: rec.approvalId, receipt });
+      priors.push({ approvalId: rec.approvalId, claim: rec, receipt });
     }
     v = evaluatePriorInstalls(req.approval_id, priors, ap.reconciledInstallApprovalIds);
   } catch { v = { ok: false, code: 'PRIOR_INSTALL_READ_FAILED' }; }
@@ -69,7 +69,7 @@ if (cmd === 'validate') {
   let v = evaluateDeployments(read(a1), a2, window);
   if (v.ok && e.FP_EXPECT && v.fingerprint !== read(e.FP_EXPECT).trim()) v = { ok: false, code: 'DEPLOY_STATE_CHANGED_SINCE_PRECHECK' };
   if (v.ok && e.FP_OUT) writeFileSync(e.FP_OUT, v.fingerprint);
-  out(v.ok ? 'deploy_identity_check=PASS (exactly one successful staging deployment of the approved major inside the recorded deploy run window; none after it)' : `deploy_identity_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
+  out(v.ok ? `deploy_identity_check=PASS build_tag_bound=${v.buildTagBound === true} (exactly one successful staging deployment of the approved major inside the recorded deploy run window; none after it${v.buildTagBound === true ? '' : '; NO build tag is bound: identity rests on the signed chain and the run window only'})` : `deploy_identity_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
 } else if (cmd === 'classify') {
   // classify <attemptFlag> <installRcFile> <postInstallsJson> <postInstallsRc> <postDeploysJson> <postDeploysRc>
   const [flag, rcFile, pij, pir, pdj, pdr, errFile] = process.argv.slice(3);
@@ -77,7 +77,7 @@ if (cmd === 'validate') {
   const window = e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE) || 'null') : null;
   const r = classifyInstall({ attempted, installErrCode: attempted && errFile ? errCodeOf(read(errFile)) : null, installRc: attempted ? (read(rcFile).trim() || 'NO_RC') : null, postInstalls: pir ? { json: read(pij), rc: pir } : null,
     postDeploys: pdr ? { json: read(pdj), rc: pdr } : null, window, preFingerprint: e.FP_EXPECT ? read(e.FP_EXPECT).trim() : null });
-  out(`install_outcome=${r.outcome} code=${r.code}${r.installationId ? ' installation_id=' + r.installationId : ''}${r.outcome === OUTCOMES.VERIFIED ? '' : ' (no retry; the approval stays consumed until the owner reconciles it)'}`);
+  out(`install_outcome=${r.outcome} code=${r.code}${r.installationId ? ' installation_id=' + r.installationId : ''}${r.outcome === OUTCOMES.VERIFIED ? ' build_tag_bound=' + (r.buildTagBound === true) : ''}${r.outcome === OUTCOMES.VERIFIED ? '' : ' (no retry; the approval stays consumed until the owner reconciles it)'}`);
   if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `outcome=${r.outcome}\n`);
   process.exit(r.outcome === OUTCOMES.VERIFIED ? 0 : 1);
 } else { console.error('unknown command'); process.exit(2); }

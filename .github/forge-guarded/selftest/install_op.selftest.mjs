@@ -85,7 +85,8 @@ const base = (o = {}) => ({ attempted: true, installRc: '0', postInstalls: { jso
 test('outcomes: the five outcomes (NOT_ATTEMPTED, FAILED, VERIFIED, INCOMPLETE, UNKNOWN) are distinct; nothing ambiguous is called verified or failed', () => {
   assert.equal(classifyInstall({ attempted: false }).outcome, OUTCOMES.NOT_ATTEMPTED);
   assert.deepEqual([classifyInstall(base()).outcome, classifyInstall(base()).code], [OUTCOMES.VERIFIED, 'OK']);
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'one empty read after a rejection is ambiguous (defect D2)');
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' }, laterInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED, 'confirmed by a later empty read');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_FAILED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'INSTALL_FAILED can also mean accepted-without-task-id: the install may still land');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: null, postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'unknown failure with nothing listed may still land');
   assert.equal(classifyInstall(base({ preFingerprint: '' })).code, 'PRE_FINGERPRINT_MISSING');
@@ -97,7 +98,8 @@ test('outcomes: the five outcomes (NOT_ATTEMPTED, FAILED, VERIFIED, INCOMPLETE, 
   assert.equal(classifyInstall(base({ postInstalls: { json: out('install_list_host_unresolved'), rc: '0' } })).code, 'POST_UNVERIFIED_SITE_UNRESOLVED');
   assert.equal(classifyInstall(base({ postInstalls: null })).outcome, OUTCOMES.UNKNOWN); assert.equal(classifyInstall(base({ postInstalls: null })).code, 'POST_LIST_NOT_READ');
   assert.equal(classifyInstall({ attempted: true, installRc: 'NO_RC', postInstalls: null }).outcome, OUTCOMES.UNKNOWN);
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'one empty read after a rejection is ambiguous (defect D2)');
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' }, laterInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED, 'confirmed by a later empty read');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED' })).outcome, OUTCOMES.INCOMPLETE, 'rejected but an installation is present: observed, reconcile');
   assert.equal(classifyInstall(base({ postDeploys: null })).code, 'POST_POST_DEPLOY_LIST_NOT_READ');
   assert.equal(classifyInstall(base({ postDeploys: { json: out('deploy_list_two'), rc: '0' } })).code, 'POST_INTERVENING_DEPLOYMENT_AFTER_RUN', 'a deployment during the install is flagged');
@@ -281,10 +283,14 @@ function mkAt(rel, a, key) {
   return { dir: d, commit: sh(d, 'git', ['rev-parse', 'HEAD']), sha: createHash('sha256').update(text).digest('hex') };
 }
 test('R1 deploy approval file: real signed commit on the guard whose file hash equals the claim hash and names the same approval and candidate verifies; every deviation refuses', () => {
-  const da = { approvalId: 'dev-stg-89d1026a-20261225a', applicationSha: CAND };
+  const MSHA = 'b'.repeat(64);
+  const da = { approvalId: 'dev-stg-89d1026a-20261225a', applicationSha: CAND, licensingEnabled: false, deployedManifestSha256: MSHA };
   const c = mkAt(DREL, da, keyA);
-  const o = { dir: c.dir, commit: c.commit, guardCodeSha: guardSha, allowedSignersFile: signers, signerFingerprint: fp, deployApprovalId: da.approvalId, applicationSha: CAND, claimApprovalSha256: c.sha };
+  const o = { dir: c.dir, commit: c.commit, guardCodeSha: guardSha, allowedSignersFile: signers, signerFingerprint: fp, deployApprovalId: da.approvalId, applicationSha: CAND, claimApprovalSha256: c.sha, candidateManifestSha256: MSHA };
   assert.deepEqual(verifyDeployApprovalFile(o), { ok: true });
+  assert.equal(verifyDeployApprovalFile({ ...o, candidateManifestSha256: 'c'.repeat(64) }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: manifest digest differs');
+  assert.equal(verifyDeployApprovalFile({ ...o, candidateManifestSha256: undefined }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: no candidate digest supplied');
+  { const lic = mkAt(DREL, { ...da, licensingEnabled: true }, keyA); assert.equal(verifyDeployApprovalFile({ ...o, dir: lic.dir, commit: lic.commit, claimApprovalSha256: lic.sha }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: licensingEnabled true'); const nol = mkAt(DREL, { approvalId: da.approvalId, applicationSha: CAND, deployedManifestSha256: MSHA }, keyA); assert.equal(verifyDeployApprovalFile({ ...o, dir: nol.dir, commit: nol.commit, claimApprovalSha256: nol.sha }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: licensingEnabled absent'); }
   assert.equal(verifyDeployApprovalFile({ ...o, claimApprovalSha256: '0'.repeat(64) }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'claim hash differs from the actual file');
   assert.equal(verifyDeployApprovalFile({ ...o, deployApprovalId: 'dev-stg-other-1234567890' }).ok, false);
   assert.equal(verifyDeployApprovalFile({ ...o, applicationSha: 'c'.repeat(40) }).ok, false);
@@ -306,7 +312,8 @@ test('R1 approval: reconciledInstallApprovalIds is mandatory (list, <=10, inst- 
 // ---- R2: prior install claims must have a safe receipt or a signed reconciliation ----
 test('R2 prior installs: no claim, safe receipts and reconciled ids pass; missing/UNKNOWN/INCOMPLETE receipts block until the signed approval lists them', () => {
   const cur = 'inst-89d1026a-20261225b', prev = 'inst-89d1026a-20261225a';
-  const rc = (r) => ({ approvalId: prev, receipt: r === null ? null : { deploy_job_result: r } });
+  const CAND = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
+  const rc = (r) => ({ approvalId: prev, claim: { approvalId: prev, approvalCommit: 'c'.repeat(40), candidate: CAND, runId: '51915270133', runAttempt: '1' }, receipt: r === null ? null : { approvalId: prev, approvalCommit: 'c'.repeat(40), candidate: CAND, run_id: '51915270133', run_attempt: '1', deploy_job_result: r } });
   assert.ok(evaluatePriorInstalls(cur, [], []).ok);
   for (const r of ['INSTALL_FAILED', 'INSTALL_NOT_ATTEMPTED', 'INSTALL_SUCCEEDED_VERIFIED']) assert.ok(evaluatePriorInstalls(cur, [rc(r)], []).ok, r);
   for (const r of [null, 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED', 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE', 'success', '']) assert.deepEqual(evaluatePriorInstalls(cur, [rc(r)], []), { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: [prev] }, String(r));
