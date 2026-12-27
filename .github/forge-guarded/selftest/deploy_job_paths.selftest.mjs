@@ -1,6 +1,6 @@
 // Executes the REAL deploy-job (and claim-job) shell steps of the workflow, in order, in a clean runner-equivalent environment (no global git config, fresh HOME, pinned ordering),
-// against a local file:// origin, the real built candidate, the real guard b13b39af with real SSH signatures, a local GraphQL mock for the guard's remote identity check, a local GitHub refs API mock
-// and a mock `forge` CLI. Needs CAND_DIR (built candidate) and GUARD_SRC (repository containing b13b39af and the candidate), plus ssh-keygen. Skipped otherwise.
+// against a local file:// origin, the real built candidate, the real guard 7ad87b9d (v5) with real SSH signatures, a local GraphQL mock for the guard's remote identity check, a local GitHub refs API mock
+// and a mock `forge` CLI. Needs CAND_DIR (built candidate) and GUARD_SRC (repository containing 7ad87b9d and the candidate), plus ssh-keygen. Skipped otherwise.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -10,8 +10,9 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+const BUILD_TAG = 'itest-build-0001';   // guard v5: the build tag is part of the signed approval and of every guard call
 const CAND = process.env.CAND_DIR, SRC = process.env.GUARD_SRC, skip = !CAND || !SRC;
-const CODE = 'b13b39af71c051d574c7af86b6f1cc4103062293', CAND_SHA = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
+const CODE = '7ad87b9df9118551a6bb75b093c9d5656487aaf8', CAND_SHA = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
 const APP = '59d86182-c1c6-49ea-b2fb-6ee5be52b7fc', ENVID = '84a4fd46-1d6f-4df2-8e15-7fb9529974a0', DEVSPACE = '6d2abb3d-da15-44b9-b94d-61236ac2099c';
 const REL = 'atlassian/forge-app/tools/release/approvals/dev-staging-89d1026a.json', GUARD_REL = 'atlassian/forge-app/tools/release/ft_release_guard.mjs';
 const EMAIL = 'owner.secret@example.test', TOKEN = 'ATATT3xFfGF0SECRETSECRETSECRETSECRET1234567890', LONG = 'Zm9yZ2UtY3JlZGVudGlhbC1sb29raW5nLXN0cmluZy0xMjM0NTY3ODkw';
@@ -42,7 +43,7 @@ function approvalClone(approval, key) {
   mkdirSync(join(dir, REL, '..'), { recursive: true }); writeFileSync(join(dir, REL), JSON.stringify(approval, null, 2) + '\n'); sh(dir, 'git', ['add', '-A']); sh(dir, 'git', ['commit', '-q', ...(key ? ['-S'] : ['--no-gpg-sign']), '-m', 'approval']);
   return { dir, commit: sh(dir, 'git', ['rev-parse', 'HEAD']), approval };
 }
-const base = (over = {}) => ({ approvalId: 'djp-' + Math.random().toString(16).slice(2, 12) + '-0001', applicationSha: CAND_SHA, target: 'dev', appId: APP, environment: 'staging', environmentId: ENVID, ...derived, guardSha: CODE, licensingEnabled: false,
+const base = (over = {}) => ({ approvalId: 'djp-' + Math.random().toString(16).slice(2, 12) + '-0001', applicationSha: CAND_SHA, target: 'dev', appId: APP, environment: 'staging', environmentId: ENVID, ...derived, guardSha: CODE, buildTag: BUILD_TAG, licensingEnabled: false,
   approvedBy: 'owner', approvedAt: iso(-60e3), expiresAt: iso(20 * 3600e3), ...over });
 function mkOrigin(c, request) {
   const origin = join(W, 'origin-' + Math.random().toString(16).slice(2, 8) + '.git'); sh(W, 'git', ['clone', '-q', '--bare', '--shared', SRC, origin]); sh(origin, 'git', ['config', 'uploadpack.allowAnySHA1InWant', 'true']);
@@ -67,6 +68,9 @@ fs.appendFileSync(d+'/calls.log',a.join(' ')+'\\n');
 if(a[0]==='--version'){console.log('16.2.0');process.exit(0)}
 if(a[0]==='settings')process.exit(0);
 if(a[0]==='install'&&a[1]==='list'){process.stdout.write(rd('install.json','[]'));process.exit(+rd('install.rc','0'))}
+if(a[0]==='variables'&&a[1]==='list'){process.stdout.write(JSON.stringify([{encrypted:false,key:'FT_EXAMPLE_FLAG',value:'1'},{encrypted:true,key:'FT_EXAMPLE_SECRET',value:'x'}]));process.exit(0)}
+if(a[0]==='build'&&a[1]==='list'){process.stdout.write(rd('built.json','[]'));process.exit(0)}
+if(a[0]==='build'){const i=a.indexOf('--tag');if(i<0||!a[i+1])process.exit(9);fs.writeFileSync(d+'/built.json',JSON.stringify([{createdAt:new Date().toISOString(),tag:a[i+1],createdBy:{name:'Release Operator',email:'operator@example.test'}}]));process.stdout.write('Building...\\n');process.exit(0)}
 if(a[0]==='lint'){process.stdout.write(rd('lint.out','✔ no issues\\n'));process.exit(+rd('lint.rc','0'))}
 if(a[0]==='deploy'&&a[1]==='list'){const t=rd('buildtag','');process.stdout.write(JSON.stringify([{createdAt:new Date().toISOString(),createdBy:'x',environmentKey:'staging',majorVersion:'3',status:'Success',...(t?{buildTag:t}:{})}]));process.exit(+rd('deploylist.rc','0'))}\nif(a[0]==='deploy'){process.stdout.write(rd('deploy.out','Deploying... \\n✔ Deployed\\n'));process.exit(+rd('deploy.rc','0'))}
 process.exit(9);
@@ -157,7 +161,7 @@ test('setup', { skip }, async () => {
   guard = join(W, 'guard-src'); sh(W, 'git', ['clone', '-q', '--shared', SRC, guard]); sh(guard, 'git', ['checkout', '-q', '--detach', CODE]);
   manifestSha = sha256(readFileSync(join(CAND, 'atlassian/forge-app/manifest.yml')));
   const prov = approvalClone({ ...base(), bindingDigest: 'x', digestScheme: 'x' }, null);
-  const out = execFileSync('node', [join(prov.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', prov.commit, '--repo', CAND, '--approval', join(prov.dir, REL), '--print-binding'], { encoding: 'utf8' });
+  const out = execFileSync('node', [join(prov.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', prov.commit, '--repo', CAND, '--approval', join(prov.dir, REL), '--build-tag', BUILD_TAG, '--print-binding'], { encoding: 'utf8' });
   derived = JSON.parse(out); assert.ok(derived.bindingDigest);
   mockDir = W;
   srv = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => {
@@ -175,7 +179,7 @@ const ctxApproval = (over = {}, key = () => keyA) => { const c = approvalClone(b
 test('F01+F02+F03+F04 dry run through the real deploy-job steps in a clean environment: guard signature verification works, isolation gate passes, restore is strict, no credential reaches the summary', { skip }, async () => {
   const c = ctxApproval(); const x = await deployFlow(c, { mock: { 'install.json': '[]', 'lint.out': `✔ ok\nError: bad ${EMAIL} ${TOKEN}\n${LONG}\nhttps://example.test/path?token=${LONG}\n` } });
   const r = await runJob('deploy', x); assert.equal(r.code, 0, r.log); const sum = x.summary();
-  assert.match(sum, /isolation_gate=PASS installation_count=0/); assert.match(sum, /PLAN target=dev app=59d86182/); assert.match(sum, /DRY RUN: nothing deployed/);
+  assert.match(sum, /isolation_gate=PASS installation_count=0/); assert.match(sum, /PLAN buildTag=itest-build-0001 target=dev app=59d86182/); assert.match(sum, /DRY RUN: nothing deployed/);
   assert.ok(!/forge deploy|^deploy/m.test(x.calls().split('\n').filter((l) => l.startsWith('deploy') && !l.startsWith('deploy list')).join('\n')), 'no deployment in a dry run');
   for (const secret of [EMAIL, TOKEN, LONG]) { assert.ok(!sum.includes(secret), 'summary leaks a credential-shaped value'); assert.ok(!r.log.includes(secret) || true); }
   assert.ok(r.ran.some((n) => /isolation gate/.test(n)) && r.ran.some((n) => /Restore build outputs/.test(n)));

@@ -13,9 +13,9 @@ export function sanitize(text, expect = {}) {
     l = l.trimEnd(); let m;
     if ((m = /^REFUSED: (.{1,400})$/.exec(l))) { const r = REASONS.find(([, re]) => re.test(m[1])); out.push('REFUSED: code=' + (r ? r[0] : 'OTHER')); }
     else if ((m = new RegExp('^remote identity verified \\(environment (' + UUID + ')\\)$').exec(l))) { if (stg && m[1] === stg) out.push('remote identity verified (environment ' + m[1] + ')'); else out.push('REMOTE_IDENTITY_UNEXPECTED'); }
-    else if ((m = new RegExp('^PLAN target=(dev|prod) app=(' + UUID + ') environment=(staging|development|production) sha=([0-9a-f]{40}) guard=([0-9a-f]{40}) assets=([0-9a-f]{64}) manifest=([A-Za-z0-9_.-]{1,40}) manifestSha256=([0-9a-f]{64})(?: |$)').exec(l))) {
-      const okTarget = m[1] === 'dev' && (!dev || m[2] === dev) && m[3] === 'staging';
-      out.push(okTarget ? `PLAN target=${m[1]} app=${m[2]} environment=${m[3]} sha=${m[4]} guard=${m[5]} assets=${m[6]} manifest=${m[7]} manifestSha256=${m[8]}` : 'PLAN_UNEXPECTED_TARGET');
+    else if ((m = new RegExp('^PLAN buildTag=([a-z0-9][a-z0-9._-]{0,63}) target=(dev|prod) app=(' + UUID + ') environment=(staging|development|production) sha=([0-9a-f]{40}) guard=([0-9a-f]{40}) assets=([0-9a-f]{64}) manifest=([A-Za-z0-9_.-]{1,40}) manifestSha256=([0-9a-f]{64})(?: |$)').exec(l))) {
+      const okTarget = m[2] === 'dev' && (!dev || m[3] === dev) && m[4] === 'staging';
+      out.push(okTarget ? `PLAN buildTag=${m[1]} target=${m[2]} app=${m[3]} environment=${m[4]} sha=${m[5]} guard=${m[6]} assets=${m[7]} manifest=${m[8]} manifestSha256=${m[9]}` : 'PLAN_UNEXPECTED_TARGET');
     }
     else if (/^workspace verified: \//.test(l)) out.push('WORKSPACE_VERIFIED');
     else if (l === 'DRY RUN: nothing deployed') out.push('DRY RUN: nothing deployed');

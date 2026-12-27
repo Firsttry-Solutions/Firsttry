@@ -1,5 +1,5 @@
-// REAL integration test of the verification layer plus the unmodified guard b13b39af: real git repositories, real SSH signatures (ssh-keygen), the real built candidate.
-// Needs: CAND_DIR (a built checkout of the candidate), GUARD_SRC (a repository containing guard commit b13b39af), ssh-keygen. Skipped otherwise.
+// REAL integration test of the verification layer plus the unmodified guard 7ad87b9d (v5): real git repositories, real SSH signatures (ssh-keygen), the real built candidate.
+// Needs: CAND_DIR (a built checkout of the candidate), GUARD_SRC (a repository containing guard commit 7ad87b9d), ssh-keygen. Skipped otherwise.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -9,9 +9,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { verifyApproval } from '../verify_approval.mjs';
 
+const BUILD_TAG = 'itest-build-0001';   // guard v5: the build tag is part of the signed approval and of every guard call
 const CAND = process.env.CAND_DIR, SRC = process.env.GUARD_SRC;
 const skip = !CAND || !SRC;
-const CODE = 'b13b39af71c051d574c7af86b6f1cc4103062293', CAND_SHA = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
+const CODE = '7ad87b9df9118551a6bb75b093c9d5656487aaf8', CAND_SHA = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
 const APP = '59d86182-c1c6-49ea-b2fb-6ee5be52b7fc', ENVID = '84a4fd46-1d6f-4df2-8e15-7fb9529974a0';
 const REL = 'atlassian/forge-app/tools/release/approvals/dev-staging-89d1026a.json', GUARD_REL = 'atlassian/forge-app/tools/release/ft_release_guard.mjs';
 const sh = (cwd, cmd, args, env = {}) => execFileSync(cmd, args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', ...env }, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -20,7 +21,7 @@ let W, guard, keyA, keyB, signers, fpA, derived, manifestSha;
 const iso = (ms) => new Date(Date.now() + ms).toISOString();
 function mkKey(name) { const k = join(W, name); sh(W, 'ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', k, '-C', name]); return k; }
 function cfg(dir, key) { sh(dir, 'git', ['config', 'user.name', 'o']); sh(dir, 'git', ['config', 'user.email', 'o@example.test']); sh(dir, 'git', ['config', 'gpg.format', 'ssh']); sh(dir, 'git', ['config', 'gpg.ssh.program', 'ssh-keygen']); if (key) sh(dir, 'git', ['config', 'user.signingkey', key]); sh(dir, 'git', ['config', 'gpg.ssh.allowedSignersFile', signers]); }
-function base(over = {}) { return { approvalId: 'itest-' + Math.random().toString(16).slice(2, 12) + '-0001', applicationSha: CAND_SHA, target: 'dev', appId: APP, environment: 'staging', environmentId: ENVID, ...derived, guardSha: CODE, licensingEnabled: false, approvedBy: 'integration test', approvedAt: iso(-3600e3), expiresAt: iso(12 * 3600e3), ...over }; }
+function base(over = {}) { return { approvalId: 'itest-' + Math.random().toString(16).slice(2, 12) + '-0001', applicationSha: CAND_SHA, target: 'dev', appId: APP, environment: 'staging', environmentId: ENVID, ...derived, guardSha: CODE, buildTag: BUILD_TAG, licensingEnabled: false, approvedBy: 'integration test', approvedAt: iso(-3600e3), expiresAt: iso(12 * 3600e3), ...over }; }
 // commit an approval on top of the guard code commit as a fresh clone; sign with `key` (or leave unsigned when key is null). Returns { dir, commit, approval }.
 function approvalClone(approval, key, { extraFile = false, parentDepth = 0 } = {}) {
   const dir = mkdtempSync(join(W, 'g-')); sh(W, 'git', ['clone', '-q', '--shared', guard, dir]); sh(dir, 'git', ['checkout', '-q', '--detach', CODE]); cfg(dir, key);
@@ -33,7 +34,7 @@ function approvalClone(approval, key, { extraFile = false, parentDepth = 0 } = {
 }
 const verify = (c, over = {}) => verifyApproval({ guardDir: c.dir, approvalCommit: c.commit, approvalPath: REL, approvalId: c.approval.approvalId, candidateSha: CAND_SHA, candidateManifestSha256: manifestSha, allowedSignersFile: signers, allowedSignersSha256: createHash('sha256').update(readFileSync(signers)).digest('hex'), signerFingerprint: fpA, guardCodeSha: CODE, guardFileSha256: createHash('sha256').update(readFileSync(join(c.dir, GUARD_REL))).digest('hex'), guardFileRel: GUARD_REL, appId: APP, environmentId: ENVID, ...over });
 function runGuard(c, extra = []) {
-  const r = spawnSync('node', [join(c.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', c.commit, '--repo', CAND, '--approval', join(c.dir, REL), '--require-signed-approval', '--ledger-dir', join(W, 'ledger-' + c.approval.approvalId), ...extra], { encoding: 'utf8' });
+  const r = spawnSync('node', [join(c.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', c.commit, '--repo', CAND, '--approval', join(c.dir, REL), '--build-tag', BUILD_TAG, '--require-signed-approval', '--ledger-dir', join(W, 'ledger-' + c.approval.approvalId), ...extra], { encoding: 'utf8' });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 const has = (r, re) => assert.match(r.errors.join(' | '), re);
@@ -46,13 +47,13 @@ test('setup', { skip }, () => {
   manifestSha = createHash('sha256').update(readFileSync(join(CAND, 'atlassian/forge-app/manifest.yml'))).digest('hex');
   // derive the binding fields from the REAL built candidate using the guard itself (provisional, tracked, unsigned file)
   const prov = approvalClone(base({ bindingDigest: 'x', digestScheme: 'x' }), null);
-  const out = spawnSync('node', [join(prov.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', prov.commit, '--repo', CAND, '--approval', join(prov.dir, REL), '--print-binding'], { encoding: 'utf8' });
+  const out = spawnSync('node', [join(prov.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', prov.commit, '--repo', CAND, '--approval', join(prov.dir, REL), '--build-tag', BUILD_TAG, '--print-binding'], { encoding: 'utf8' });
   assert.equal(out.status, 0, out.stdout + out.stderr); derived = JSON.parse(out.stdout);
   assert.ok(derived.assetsSha256 && derived.buildDigest && derived.bindingDigest);
 });
 test('positive: verifier accepts and the unmodified guard dry run PLANs (no consumption)', { skip }, () => {
   const c = approvalClone(base(), keyA); const v = verify(c); assert.deepEqual(v.errors, []); assert.equal(v.ok, true);
-  const g = runGuard(c); assert.equal(g.code, 0, g.out); assert.match(g.out, /PLAN target=dev/);
+  const g = runGuard(c); assert.equal(g.code, 0, g.out); assert.match(g.out, /PLAN buildTag=itest-build-0001 target=dev/);
   const again = runGuard(c); assert.equal(again.code, 0, 'dry runs never consume the approval');
 });
 test('stale approval is refused by verifier and guard', { skip }, () => {
@@ -104,7 +105,7 @@ test('lint acknowledgement is bound by the signature: only exactly MAJOR_VERSION
 });
 test('execute without remote verification is refused by the guard and consumes nothing (the ledger directory stays empty)', { skip }, () => {
   const c = approvalClone(base(), keyA); const led = join(W, 'ledger-exec');
-  const r = spawnSync('node', [join(c.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', c.commit, '--repo', CAND, '--approval', join(c.dir, REL), '--require-signed-approval', '--ledger-dir', led, '--execute'], { encoding: 'utf8' });
+  const r = spawnSync('node', [join(c.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', c.commit, '--repo', CAND, '--approval', join(c.dir, REL), '--build-tag', BUILD_TAG, '--require-signed-approval', '--ledger-dir', led, '--execute'], { encoding: 'utf8' });
   assert.notEqual(r.status, 0); assert.match(r.stdout + r.stderr, /--execute requires --verify-remote/);
   assert.equal(existsSync(led) ? readdirSync(led).length : 0, 0);
 });

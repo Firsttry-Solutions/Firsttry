@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 export const INSTALL_REF = 'refs/heads/forge-guarded/run';
 export const INSTALL_FIXED = Object.freeze({
   operation: 'install', appId: '59d86182-c1c6-49ea-b2fb-6ee5be52b7fc', environment: 'staging', environmentId: '84a4fd46-1d6f-4df2-8e15-7fb9529974a0',
-  site: 'one-atlas-y8y2x.atlassian.net', product: 'jira', deployedVersion: '3.0.0', guardSha: 'b13b39af71c051d574c7af86b6f1cc4103062293',
+  site: 'one-atlas-y8y2x.atlassian.net', product: 'jira', deployedVersion: '3.0.0', guardSha: '7ad87b9df9118551a6bb75b093c9d5656487aaf8',
 });
 const REQ_KEYS = ['mode', 'candidate_sha', 'approval_commit', 'approval_path', 'approval_id'];
 const INST_ID = /^inst-[A-Za-z0-9._-]{11,123}$/;   // 16..128 chars in total, exactly the request validation's id length bounds
