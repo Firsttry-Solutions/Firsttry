@@ -1,16 +1,105 @@
 {
-  "_doc": "Checks that the always-running 'Required release checks' gate demands per pull request to main, by changed paths. Each 'paths' list must be a SUBSET of the path filter of the workflow that produces the check, so a required check always starts. Read from the base branch (pull_request_target): a pull request cannot weaken it. A check that is absent after graceMinutes, or whose latest run is not 'success' (failure, cancelled, skipped, timed out, neutral), fails the gate.",
+  "_doc": "Checks that the always-running 'Required release checks' gate demands per pull request to main, by changed paths. The gate logic and this table are read from the BASE branch commit, never from the pull request. A required check is judged from the RUNS of its workflow file (event pull_request, exact head commit, latest attempt) and the named JOB inside that run, never from a check name alone. 'pending' entries (workflow not yet on the base branch) are required only once the workflow file exists on the base branch.",
   "graceMinutes": 20,
   "maxWaitMinutes": 110,
   "checks": [
-    { "name": "Marketplace Readiness Audit", "workflow": "marketplace-readiness.yml", "always": true },
-    { "name": "Forge App Unit Tests", "workflow": "ci-core.yml", "paths": ["atlassian/forge-app/**", "tools/**", "docs/**", ".github/workflows/**", ".github/scripts/**"] },
-    { "name": "Marketplace Privacy & Security Pack", "workflow": "ci-marketplace-pack.yml", "paths": ["atlassian/forge-app/docs/trust/**", "atlassian/forge-app/docs/ops/**", "atlassian/forge-app/tools/marketplace/**", "atlassian/forge-app/tools/realworld/**", ".github/workflows/ci-marketplace-pack.yml"] },
-    { "name": "validate", "workflow": "pages-validate.yml", "paths": ["atlassian/forge-app/docs/**", "atlassian/forge-app/tools/pages_pack_manifest.json", "atlassian/forge-app/tools/build_*.mjs", "atlassian/forge-app/tools/verify_pages_site_artifact.sh", "atlassian/forge-app/tools/verify_publication.mjs", "tools/build_pages.sh", "tools/pages_source_gates.sh", "tests/pages_publication/**", "atlassian/forge-app/tools/enterprise_docs_gate.sh", "docs/CONTACTS_VERIFIED.json", "site/**", ".github/workflows/**"] },
-    { "name": "reviewer-demo-guard", "workflow": "reviewer_demo_guard.yml", "paths": ["tools/**", "docs/**", "atlassian/forge-app/docs/**", ".github/workflows/reviewer_demo_guard.yml"] },
-    { "name": "cli-compat", "workflow": "forge-guarded-cli-compat.yml", "paths": [".github/forge-guarded/**", ".github/forge-validation/**", ".github/workflows/forge-guarded-*.yml"] },
-    { "name": "gitleaks full history", "workflow": "security-history.yml", "paths": ["tools/security/**", ".gitleaks.toml", ".github/workflows/security-history.yml"] },
-    { "name": "trufflehog verified detectors (history)", "workflow": "security-history.yml", "paths": ["tools/security/**", ".gitleaks.toml", ".github/workflows/security-history.yml"] },
-    { "name": "licences + SBOM (production dependencies)", "workflow": "security-history.yml", "paths": ["tools/security/**", ".gitleaks.toml", ".github/workflows/security-history.yml"] }
+    {
+      "name": "Marketplace Readiness Audit",
+      "workflow": "marketplace-readiness.yml",
+      "always": true
+    },
+    {
+      "name": "Forge App Unit Tests",
+      "workflow": "ci-core.yml",
+      "paths": [
+        ".github/scripts/**",
+        ".github/workflows/**",
+        "atlassian/forge-app/**",
+        "atlassian/forge-app/package-lock.json",
+        "atlassian/forge-app/package.json",
+        "atlassian/forge-app/src/gadget-ui/package-lock.json",
+        "atlassian/forge-app/src/gadget-ui/package.json",
+        "docs/**",
+        "scripts/**",
+        "tests/**",
+        "tools/**"
+      ]
+    },
+    {
+      "name": "Marketplace Privacy & Security Pack",
+      "workflow": "ci-marketplace-pack.yml",
+      "paths": [
+        ".github/workflows/ci-marketplace-pack.yml",
+        "atlassian/forge-app/docs/ops/**",
+        "atlassian/forge-app/docs/trust/**",
+        "atlassian/forge-app/package-lock.json",
+        "atlassian/forge-app/package.json",
+        "atlassian/forge-app/src/gadget-ui/package-lock.json",
+        "atlassian/forge-app/src/gadget-ui/package.json",
+        "atlassian/forge-app/tools/marketplace/**",
+        "atlassian/forge-app/tools/realworld/**"
+      ]
+    },
+    {
+      "name": "validate",
+      "workflow": "pages-validate.yml",
+      "paths": [
+        "atlassian/forge-app/docs/**",
+        "atlassian/forge-app/tools/pages_pack_manifest.json",
+        "atlassian/forge-app/tools/build_*.mjs",
+        "atlassian/forge-app/tools/verify_pages_site_artifact.sh",
+        "atlassian/forge-app/tools/verify_publication.mjs",
+        "tools/build_pages.sh",
+        "tools/pages_source_gates.sh",
+        "tests/pages_publication/**",
+        "atlassian/forge-app/tools/enterprise_docs_gate.sh",
+        "docs/CONTACTS_VERIFIED.json",
+        "site/**",
+        ".github/workflows/**"
+      ]
+    },
+    {
+      "name": "reviewer-demo-guard",
+      "workflow": "reviewer_demo_guard.yml",
+      "paths": [
+        "tools/**",
+        "docs/**",
+        "atlassian/forge-app/docs/**",
+        ".github/workflows/reviewer_demo_guard.yml"
+      ]
+    },
+    {
+      "name": "cli-compat",
+      "workflow": "forge-guarded-cli-compat.yml",
+      "paths": [
+        ".github/forge-guarded/**",
+        ".github/forge-validation/**",
+        ".github/workflows/forge-guarded-*.yml"
+      ]
+    },
+    {
+      "name": "gitleaks full history",
+      "workflow": "security-history.yml",
+      "always": true
+    },
+    {
+      "name": "trufflehog verified detectors (history)",
+      "workflow": "security-history.yml",
+      "always": true
+    },
+    {
+      "name": "licences + SBOM (production dependencies)",
+      "workflow": "security-history.yml",
+      "always": true
+    },
+    {
+      "name": "integration",
+      "workflow": "forge-guarded-integration-selftests.yml",
+      "pending": true,
+      "paths": [
+        ".github/forge-guarded/**",
+        ".github/workflows/forge-guarded-*.yml"
+      ]
+    }
   ]
 }

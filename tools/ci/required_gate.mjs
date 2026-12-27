@@ -16,30 +16,37 @@ export function globToRe(glob) {
 }
 /** Paths whose change makes EVERY check required: the gate, its table, any workflow. A pull request that edits the verification itself is verified as strictly as possible. */
 export const SELF_PATHS = ['.github/required-checks.json', '.github/workflows/**', 'tools/ci/**'];
-/** files: [{ filename, previous_filename? }] or plain strings. A renamed file counts under BOTH its old and new name. A truncated list (>= 3000 files) requires everything. */
-export function requiredFor(files, table, truncated = false) {
+/** files: [{ filename, previous_filename? }] or plain strings. A renamed file counts under BOTH its old and new name. A truncated list (>= 3000 files) requires everything.
+ *  `baseWorkflows`: workflow file names that exist on the BASE branch; a 'pending' table entry is required only once its workflow file exists there. */
+export function requiredFor(files, table, truncated = false, baseWorkflows = null) {
   const names = files.flatMap((f) => (typeof f === 'string' ? [f] : [f.filename, f.previous_filename].filter((x) => typeof x === 'string')));
-  const strict = truncated || SELF_PATHS.some((p) => { const re = globToRe(p); return names.some((f) => re.test(f)); });
-  return table.checks.filter((c) => c.always === true || strict || (c.paths ?? []).some((p) => { const re = globToRe(p); return names.some((f) => re.test(f)); })).map((c) => c.name);
+  const strict = truncated || selfEdit(files);
+  return table.checks.filter((c) => (!c.pending || (baseWorkflows && baseWorkflows.has(c.workflow))) && (c.always === true || strict || (c.paths ?? []).some((p) => { const re = globToRe(p); return names.some((f) => re.test(f)); }))).map((c) => c.name);
 }
-const TRUSTED_APP = 'github-actions';
-const EVENTS = new Set(['pull_request', 'push']);
+/** True when the change touches the gate, its table, its tests or any workflow: the pull request is then flagged and verified as strictly as possible. */
+export function selfEdit(files) {
+  const names = files.flatMap((f) => (typeof f === 'string' ? [f] : [f.filename, f.previous_filename].filter((x) => typeof x === 'string')));
+  return SELF_PATHS.some((p) => { const re = globToRe(p); return names.some((f) => re.test(f)); });
+}
+const EVENT = 'pull_request';
 /**
- * runs: [{ id, name, status, conclusion, appSlug, headSha, workflowPath, event }] for the head commit (workflowPath/event come from the workflow RUN the check run belongs to, not from the check run's own text).
- * A required check passes only when EVERY run carrying its name comes from the GitHub Actions app, from the expected workflow file, for a pull_request or push event on the exact head commit,
- * and the latest of them completed with conclusion "success". A same-named run from another app, another workflow file, another commit or an unknown event makes the check AMBIGUOUS and fails the gate.
+ * runs: workflow RUNS for the head commit, event pull_request only: [{ id, runAttempt, path, event, headSha, status, conclusion, jobs: [{ name, status, conclusion }] | null }].
+ * A required check is judged from the latest run of ITS workflow file (never from a check name alone, so a same-named check from another app or file cannot count) and from the job of that name
+ * inside that run: the run must be completed/success and EVERY job with the check's name must be completed/success (a skipped or missing job fails).
  */
 export function evaluate(table, required, runs, { headSha, elapsedMinutes, graceMinutes, maxWaitMinutes }) {
   const failures = [], waiting = [];
   for (const name of required) {
     const spec = table.checks.find((c) => c.name === name);
-    const mine = runs.filter((r) => r.name === name);
+    const mine = runs.filter((r) => r.path === `.github/workflows/${spec.workflow}` && r.event === EVENT && r.headSha === headSha);
     if (mine.length === 0) { if (elapsedMinutes >= graceMinutes) failures.push(`${name}: never started`); else waiting.push(name); continue; }
-    const bad = mine.find((r) => r.appSlug !== TRUSTED_APP || r.workflowPath !== `.github/workflows/${spec.workflow}` || r.headSha !== headSha || !EVENTS.has(r.event));
-    if (bad) { failures.push(`${name}: ambiguous or untrusted run (app/workflow/commit/event does not match)`); continue; }
-    const latest = mine.slice().sort((a, b) => b.id - a.id)[0];
+    const latest = mine.slice().sort((a, b) => b.id - a.id || b.runAttempt - a.runAttempt)[0];
     if (latest.status !== 'completed') { waiting.push(name); continue; }
-    if (latest.conclusion !== 'success') failures.push(`${name}: ${latest.conclusion}`);
+    if (latest.conclusion !== 'success') { failures.push(`${name}: workflow run ${latest.conclusion}`); continue; }
+    const jobs = (latest.jobs ?? []).filter((j) => j.name === name);
+    if (jobs.length === 0) { failures.push(`${name}: no job of that name in the run`); continue; }
+    const notOk = jobs.find((j) => j.status !== 'completed' || j.conclusion !== 'success');
+    if (notOk) failures.push(`${name}: job ${notOk.status === 'completed' ? notOk.conclusion : notOk.status}`);
   }
   if (failures.length > 0) return { state: 'FAIL', failures, waiting };
   if (waiting.length > 0) return elapsedMinutes >= maxWaitMinutes ? { state: 'FAIL', failures: waiting.map((w) => `${w}: still running after ${maxWaitMinutes} min`), waiting } : { state: 'WAIT', failures, waiting };
@@ -49,29 +56,36 @@ export function evaluate(table, required, runs, { headSha, elapsedMinutes, grace
 export function complete(totalReported, collected) { return Number.isInteger(totalReported) && totalReported === collected; }
 /** Stale-result guard: the pull request must still be the same head, base and merge commit at the end as at the start. */
 export function sameSubject(a, b) { return !!a && !!b && a.head === b.head && a.base === b.base && a.merge === b.merge && /^[0-9a-f]{40}$/.test(a.head) && /^[0-9a-f]{40}$/.test(a.base); }
+/** Retry only transient failures (network error, 5xx, 429); a 4xx is a definite answer. */
+export async function withRetry(fn, { tries = 4, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try { return await fn(); } catch (e) { last = e; const m = /^GH_(\d+)$/.exec(e.message); const transient = !m || Number(m[1]) >= 500 || Number(m[1]) === 429; if (!transient || i === tries - 1) throw e; await sleep(500 * 2 ** i); }
+  }
+  throw last;
+}
 
 async function main() {
   const [tablePath] = process.argv.slice(2); const table = JSON.parse(readFileSync(tablePath, 'utf8'));
-  const { GH_TOKEN, REPO, PR, HEAD_SHA } = process.env;
-  if (!GH_TOKEN || !/^[\w.-]+\/[\w.-]+$/.test(REPO ?? '') || !/^\d+$/.test(PR ?? '') || !/^[0-9a-f]{40}$/.test(HEAD_SHA ?? '')) { console.error('GATE_CONFIG_INVALID'); process.exit(1); }
-  const gh = async (path) => { const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`, { headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'ft-required-gate' } }); if (!r.ok) throw new Error('GH_' + r.status); return r.json(); };
+  const { GH_TOKEN, REPO, PR, HEAD_SHA, BASE_SHA } = process.env;
+  if (!GH_TOKEN || !/^[\w.-]+\/[\w.-]+$/.test(REPO ?? '') || !/^\d+$/.test(PR ?? '') || !/^[0-9a-f]{40}$/.test(HEAD_SHA ?? '') || !/^[0-9a-f]{40}$/.test(BASE_SHA ?? '')) { console.error('GATE_CONFIG_INVALID'); process.exit(1); }
+  const gh = (path) => withRetry(async () => { const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`, { headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'ft-required-gate' } }); if (!r.ok) throw new Error('GH_' + r.status); return r.json(); });
+  const paged = async (path, key) => { const all = []; let total = null; for (let page = 1; page <= 50; page++) { const j = await gh(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`); const arr = Array.isArray(j) ? j : j[key]; if (!Array.isArray(j)) total = j.total_count; all.push(...arr); if (arr.length < 100) break; } if (total !== null && !complete(total, all.length)) throw new Error(`INCOMPLETE_API_RESPONSE ${path} total=${total} collected=${all.length}`); return all; };
   const subject = async () => { const p = await gh(`pulls/${PR}`); return { head: p.head.sha, base: p.base.sha, merge: p.merge_commit_sha ?? null }; };
-  const first = await subject(); if (first.head !== HEAD_SHA) throw new Error('STALE_EVENT: the pull request head moved before the gate started');
-  const files = []; for (let page = 1; page <= 30; page++) { const batch = await gh(`pulls/${PR}/files?per_page=100&page=${page}`); files.push(...batch); if (batch.length < 100) break; }
-  const required = requiredFor(files, table, files.length >= 3000);
+  const first = await subject(); if (first.head !== HEAD_SHA) throw new Error('STALE_EVENT: the pull request head moved before the gate started'); if (first.base !== BASE_SHA) throw new Error('STALE_EVENT: the base moved before the gate started');
+  const files = await paged(`pulls/${PR}/files`, 'x');
+  const baseWf = new Set(); for (const c of table.checks) { try { await gh(`contents/.github/workflows/${c.workflow}?ref=${BASE_SHA}`); baseWf.add(c.workflow); } catch (e) { if (e.message !== 'GH_404') throw e; } }
+  const required = requiredFor(files, table, files.length >= 3000, baseWf);
+  if (selfEdit(files)) console.log('::warning::this pull request changes the gate, its table, its tests or a workflow: every check is required and the gate tests were run from both the base branch and the pull request');
   console.log(`changed_files=${files.length} required=${JSON.stringify(required)}`);
-  const runCache = new Map();
-  const runOf = async (details) => { const m = /\/actions\/runs\/(\d+)\//.exec(details ?? ''); if (!m) return null; if (!runCache.has(m[1])) runCache.set(m[1], await gh(`actions/runs/${m[1]}`)); return runCache.get(m[1]); };
   const t0 = Date.now();
   for (;;) {
-    const collected = []; let total = null;
-    for (let page = 1; page <= 20; page++) { const j = await gh(`commits/${HEAD_SHA}/check-runs?per_page=100&page=${page}`); total = j.total_count; collected.push(...j.check_runs); if (j.check_runs.length < 100) break; }
-    if (!complete(total, collected.length)) throw new Error(`INCOMPLETE_API_RESPONSE total=${total} collected=${collected.length}`);
+    const raw = await paged(`actions/runs?head_sha=${HEAD_SHA}&event=pull_request`, 'workflow_runs');
     const runs = [];
-    for (const r of collected) {
-      if (!required.includes(r.name)) continue;
-      const wr = r.app?.slug === TRUSTED_APP ? await runOf(r.details_url) : null;
-      runs.push({ id: r.id, name: r.name, status: r.status, conclusion: r.conclusion, appSlug: r.app?.slug ?? null, headSha: r.head_sha, workflowPath: wr?.path ?? null, event: wr?.event ?? null });
+    for (const r of raw) {
+      const spec = table.checks.find((c) => required.includes(c.name) && `.github/workflows/${c.workflow}` === r.path); if (!spec) continue;
+      const jobs = await paged(`actions/runs/${r.id}/jobs?filter=latest`, 'jobs');
+      runs.push({ id: r.id, runAttempt: r.run_attempt, path: r.path, event: r.event, headSha: r.head_sha, status: r.status, conclusion: r.conclusion, jobs: jobs.map((j) => ({ name: j.name, status: j.status, conclusion: j.conclusion })) });
     }
     const res = evaluate(table, required, runs, { headSha: HEAD_SHA, elapsedMinutes: (Date.now() - t0) / 60000, graceMinutes: table.graceMinutes, maxWaitMinutes: table.maxWaitMinutes });
     if (res.state === 'WAIT') { console.log(`waiting for: ${res.waiting.join(', ')}`); await new Promise((r) => setTimeout(r, 60000)); continue; }
