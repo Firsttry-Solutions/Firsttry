@@ -12,17 +12,14 @@
       "name": "Forge App Unit Tests",
       "workflow": "ci-core.yml",
       "paths": [
-        ".github/scripts/**",
-        ".github/workflows/**",
         "atlassian/forge-app/**",
-        "atlassian/forge-app/package-lock.json",
-        "atlassian/forge-app/package.json",
-        "atlassian/forge-app/src/gadget-ui/package-lock.json",
-        "atlassian/forge-app/src/gadget-ui/package.json",
+        "tools/**",
         "docs/**",
-        "scripts/**",
         "tests/**",
-        "tools/**"
+        "scripts/**",
+        ".github/workflows/**",
+        ".github/scripts/**",
+        ".github/required-checks.json"
       ]
     },
     {

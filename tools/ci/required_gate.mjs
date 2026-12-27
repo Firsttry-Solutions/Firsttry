@@ -14,13 +14,13 @@ export function globToRe(glob) {
   }
   return new RegExp('^' + re + '$');
 }
-/** Paths whose change makes EVERY check required: the gate, its table, any workflow. A pull request that edits the verification itself is verified as strictly as possible. */
+/** Paths whose change is FLAGGED (a warning, plus the gate tests run from both the base branch and the pull request): the gate, its table, any workflow. It does not add checks that the workflows would not start. */
 export const SELF_PATHS = ['.github/required-checks.json', '.github/workflows/**', 'tools/ci/**'];
 /** files: [{ filename, previous_filename? }] or plain strings. A renamed file counts under BOTH its old and new name. A truncated list (>= 3000 files) requires everything.
  *  `baseWorkflows`: workflow file names that exist on the BASE branch; a 'pending' table entry is required only once its workflow file exists there. */
 export function requiredFor(files, table, truncated = false, baseWorkflows = null) {
   const names = files.flatMap((f) => (typeof f === 'string' ? [f] : [f.filename, f.previous_filename].filter((x) => typeof x === 'string')));
-  const strict = truncated || selfEdit(files);
+  const strict = truncated;   // only an unreadable (truncated) file list requires everything; editing the gate is flagged by selfEdit, not turned into checks that may never start
   return table.checks.filter((c) => (!c.pending || (baseWorkflows && baseWorkflows.has(c.workflow))) && (c.always === true || strict || (c.paths ?? []).some((p) => { const re = globToRe(p); return names.some((f) => re.test(f)); }))).map((c) => c.name);
 }
 /** True when the change touches the gate, its table, its tests or any workflow: the pull request is then flagged and verified as strictly as possible. */
@@ -67,16 +67,16 @@ export async function withRetry(fn, { tries = 4, sleep = (ms) => new Promise((r)
 
 async function main() {
   const [tablePath] = process.argv.slice(2); const table = JSON.parse(readFileSync(tablePath, 'utf8'));
-  const { GH_TOKEN, REPO, PR, HEAD_SHA, BASE_SHA } = process.env;
-  if (!GH_TOKEN || !/^[\w.-]+\/[\w.-]+$/.test(REPO ?? '') || !/^\d+$/.test(PR ?? '') || !/^[0-9a-f]{40}$/.test(HEAD_SHA ?? '') || !/^[0-9a-f]{40}$/.test(BASE_SHA ?? '')) { console.error('GATE_CONFIG_INVALID'); process.exit(1); }
+  const { GH_TOKEN, REPO, PR, HEAD_SHA, BASE_SHA, MERGE_SHA } = process.env;
+  if (!GH_TOKEN || !/^[\w.-]+\/[\w.-]+$/.test(REPO ?? '') || !/^\d+$/.test(PR ?? '') || !/^[0-9a-f]{40}$/.test(HEAD_SHA ?? '') || !/^[0-9a-f]{40}$/.test(BASE_SHA ?? '') || !/^[0-9a-f]{40}$/.test(MERGE_SHA ?? '')) { console.error('GATE_CONFIG_INVALID'); process.exit(1); }
   const gh = (path) => withRetry(async () => { const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`, { headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'ft-required-gate' } }); if (!r.ok) throw new Error('GH_' + r.status); return r.json(); });
   const paged = async (path, key) => { const all = []; let total = null; for (let page = 1; page <= 50; page++) { const j = await gh(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`); const arr = Array.isArray(j) ? j : j[key]; if (!Array.isArray(j)) total = j.total_count; all.push(...arr); if (arr.length < 100) break; } if (total !== null && !complete(total, all.length)) throw new Error(`INCOMPLETE_API_RESPONSE ${path} total=${total} collected=${all.length}`); return all; };
   const subject = async () => { const p = await gh(`pulls/${PR}`); return { head: p.head.sha, base: p.base.sha, merge: p.merge_commit_sha ?? null }; };
-  const first = await subject(); if (first.head !== HEAD_SHA) throw new Error('STALE_EVENT: the pull request head moved before the gate started'); if (first.base !== BASE_SHA) throw new Error('STALE_EVENT: the base moved before the gate started');
+  const first = await subject(); if (first.head !== HEAD_SHA) throw new Error('STALE_EVENT: the pull request head moved before the gate started'); if (first.base !== BASE_SHA) throw new Error('STALE_EVENT: the base moved before the gate started'); if (first.merge !== MERGE_SHA) throw new Error('STALE_EVENT: the merge commit is not the one the event was started for (github.sha)');
   const files = await paged(`pulls/${PR}/files`, 'x');
   const baseWf = new Set(); for (const c of table.checks) { try { await gh(`contents/.github/workflows/${c.workflow}?ref=${BASE_SHA}`); baseWf.add(c.workflow); } catch (e) { if (e.message !== 'GH_404') throw e; } }
   const required = requiredFor(files, table, files.length >= 3000, baseWf);
-  if (selfEdit(files)) console.log('::warning::this pull request changes the gate, its table, its tests or a workflow: every check is required and the gate tests were run from both the base branch and the pull request');
+  if (selfEdit(files)) console.log('::warning::this pull request changes the gate, its table, its tests or a workflow: this change is not covered by a review requirement: the gate tests were run from both the base branch and the pull request, and an owner must read the change');
   console.log(`changed_files=${files.length} required=${JSON.stringify(required)}`);
   const t0 = Date.now();
   for (;;) {

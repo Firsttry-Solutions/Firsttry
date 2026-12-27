@@ -52,11 +52,11 @@ test('the LATEST run of the workflow decides (higher run id, then attempt)', () 
   assert.equal(ev([R('a', { id: 5, runAttempt: 1, conclusion: 'failure' }), R('a', { id: 5, runAttempt: 2 }), R('b')]).state, 'PASS');
 });
 test('a failure is reported at once even while other checks still run', () => { assert.equal(ev([R('a', { conclusion: 'failure' }), R('b', { status: 'in_progress', conclusion: null })]).state, 'FAIL'); });
-test('renamed files count under old and new names; editing the gate, its table, its tests or any workflow requires every check and is flagged', () => {
+test('renamed files count under old and new names; editing the gate, its table, its tests or any workflow is flagged but adds no check', () => {
   const t = { checks: [{ name: 'x', workflow: 'x.yml', paths: ['old/**'] }, { name: 'y', workflow: 'y.yml', paths: ['other/**'] }, { name: 'z', workflow: 'z.yml', always: true }] };
   assert.deepEqual(requiredFor([{ filename: 'new/f.txt', previous_filename: 'old/f.txt' }], t), ['x', 'z']);
   assert.deepEqual(requiredFor([{ filename: 'new/f.txt' }], t), ['z']);
-  for (const f of ['.github/required-checks.json', '.github/workflows/anything.yml', 'tools/ci/required_gate.mjs', 'tools/ci/required_gate.test.mjs']) { assert.equal(requiredFor([f], t).length, 3, f); assert.equal(selfEdit([f]), true, f); }
+  for (const f of ['.github/required-checks.json', '.github/workflows/anything.yml', 'tools/ci/required_gate.mjs', 'tools/ci/required_gate.test.mjs']) { assert.deepEqual(requiredFor([f], t), ['z'], f); assert.equal(selfEdit([f]), true, f); }
   assert.equal(selfEdit([{ filename: 'a/b', previous_filename: '.github/workflows/x.yml' }]), true, 'renaming a workflow away is a self edit');
   assert.equal(selfEdit(['README.md']), false);
 });
@@ -87,4 +87,36 @@ test('the table has an always-on check; every non-pending check names a workflow
 test('the lockfile paths, scripts and tests are watched by the unit-test check', () => {
   assert.ok(requiredFor(['scripts/x.sh'], table).includes('Forge App Unit Tests')); assert.ok(requiredFor(['tests/x.mjs'], table).includes('Forge App Unit Tests'));
   assert.ok(requiredFor(['atlassian/forge-app/src/gadget-ui/package-lock.json'], table).includes('Marketplace Privacy & Security Pack'));
+});
+
+// ---- the table and the workflows must agree: a required check whose workflow would not start would block a pull request for good ----
+import { readFileSync as rf } from 'node:fs';
+/** pull_request `paths:` of a workflow file: an array, or null when the pull_request trigger has no paths filter (the workflow starts on every pull request), or undefined when it has no pull_request trigger. */
+export function pullRequestPaths(text) {
+  const lines = text.split('\n'); let i = lines.findIndex((l) => /^on:\s*$/.test(l)); if (i < 0) return undefined;
+  let j = i + 1; let pr = -1; for (; j < lines.length && (lines[j] === '' || /^\s/.test(lines[j]) || lines[j].startsWith('#')); j++) { if (/^  pull_request:/.test(lines[j])) { pr = j; break; } }
+  if (pr < 0) return undefined;
+  if (/^  pull_request:\s*\{\s*\}\s*$/.test(lines[pr])) return null;
+  let paths = null; for (let k = pr + 1; k < lines.length && (lines[k] === '' || /^\s{3,}/.test(lines[k])); k++) {
+    if (/^    paths:\s*$/.test(lines[k])) { paths = []; for (let m = k + 1; m < lines.length && /^      - /.test(lines[m]); m++) paths.push(lines[m].replace(/^      - /, '').replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '')); break; }
+    if (/^    paths-ignore:/.test(lines[k])) throw new Error('paths-ignore is not supported by the table');
+  }
+  return paths;
+}
+const root = new URL('../../', import.meta.url);
+const realTable = JSON.parse(rf(new URL('.github/required-checks.json', root), 'utf8'));
+for (const c of realTable.checks) {
+  test(`table entry "${c.name}" matches the pull_request trigger of ${c.workflow}`, (t) => {
+    let text; try { text = rf(new URL(`.github/workflows/${c.workflow}`, root), 'utf8'); } catch { if (c.pending) { t.skip?.('workflow not on this branch yet (pending entry)'); return; } throw new Error('workflow file missing'); }
+    const paths = pullRequestPaths(text);
+    assert.notEqual(paths, undefined, `${c.workflow} has no pull_request trigger: the check would never start`);
+    if (c.always === true) assert.equal(paths, null, `${c.workflow} filters pull requests by path, but the table requires "${c.name}" on every pull request`);
+    else assert.deepEqual([...(c.paths ?? [])].sort(), [...(paths ?? [])].sort(), `${c.name}: the table's paths must equal the workflow's pull_request paths`);
+  });
+}
+test('pullRequestPaths reads lists, empty triggers and filters', () => {
+  assert.deepEqual(pullRequestPaths('on:\n  pull_request:\n    branches: [main]\n    paths:\n      - "a/**"\n      - b # c\n  push:\n    paths:\n      - x\n'), ['a/**', 'b']);
+  assert.equal(pullRequestPaths('on:\n  pull_request: {}\n  push:\n'), null);
+  assert.equal(pullRequestPaths('on:\n  pull_request:\n    branches: [main]\n  push:\n    paths:\n      - x\n'), null);
+  assert.equal(pullRequestPaths('on:\n  push:\n'), undefined);
 });
