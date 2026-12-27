@@ -8,6 +8,10 @@ on:
       - "atlassian/forge-app/docs/ops/**"
       - "atlassian/forge-app/tools/marketplace/**"
       - "atlassian/forge-app/tools/realworld/**"
+      - "atlassian/forge-app/package-lock.json"
+      - "atlassian/forge-app/package.json"
+      - "atlassian/forge-app/src/gadget-ui/package-lock.json"
+      - "atlassian/forge-app/src/gadget-ui/package.json"
       - ".github/workflows/ci-marketplace-pack.yml"
   push:
     branches: [main]
@@ -16,6 +20,10 @@ on:
       - "atlassian/forge-app/docs/ops/**"
       - "atlassian/forge-app/tools/marketplace/**"
       - "atlassian/forge-app/tools/realworld/**"
+      - "atlassian/forge-app/package-lock.json"
+      - "atlassian/forge-app/package.json"
+      - "atlassian/forge-app/src/gadget-ui/package-lock.json"
+      - "atlassian/forge-app/src/gadget-ui/package.json"
       - ".github/workflows/ci-marketplace-pack.yml"
   workflow_dispatch:
 
