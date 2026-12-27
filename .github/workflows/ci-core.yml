@@ -7,8 +7,11 @@ on:
       - "atlassian/forge-app/**"
       - "tools/**"
       - "docs/**"
+      - "tests/**"
+      - "scripts/**"
       - ".github/workflows/**"
       - ".github/scripts/**"
+      - ".github/required-checks.json"
   push:
     paths:
       - "atlassian/forge-app/**"
