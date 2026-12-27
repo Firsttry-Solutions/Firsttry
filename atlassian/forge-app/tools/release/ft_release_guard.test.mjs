@@ -250,18 +250,19 @@ test('manifest variant: a variant with two app ids or a non-development id is re
 // ---- R77: licence-configuration derivation and approval binding (all negative controls; forge is a mock, nothing is deployed) ----
 const genPath = (f) => join(f.app, GEN);
 const KEYS = ['deployedManifestSha256', 'licensingEnabled', 'generatedLicenceConfigSha256', 'buildDigest', 'packageLockSha256'];
-function mockForge({ vars = '[]', varsFail = false, buildFail = false, pre = false, noRecord = false, dup = false, listRaw = null, listFail = false } = {}) {
-  const d = mkdtempSync(join(tmpdir(), 'ftg-forge-')), log = join(d, 'calls.log'), built = join(d, 'built.tag');
+function mockForge({ vars = '[]', varsFail = false, buildFail = false, pre = false, noRecord = false, dup = false, listRaw = null, listFail = false, at = null } = {}) {
+  const d = mkdtempSync(join(tmpdir(), 'ftg-forge-')), log = join(d, 'calls.log'), built = join(d, 'built.tag'), builtAt = join(d, 'built.at');
   writeFileSync(join(d, 'vars.txt'), vars);
-  if (pre) writeFileSync(built, 'ft-build-1');
-  const list = listRaw !== null ? `printf '%s' '${listRaw}'` : `if [ -f "${built}" ]; then t=$(cat "${built}"); echo "[{\\"tag\\":\\"$t\\"}${dup ? `,{\\"tag\\":\\"$t\\"}` : ''}]"; else echo '[]'; fi`;
+  if (pre) { writeFileSync(built, 'ft-build-1'); writeFileSync(builtAt, '2020-01-01T00:00:00.000Z'); }
+  const stamp = at === 'old' ? 'echo 2020-01-01T00:00:00.000Z' : at === 'bad' ? 'echo not-a-time' : at === 'none' ? 'echo' : 'date -u +%Y-%m-%dT%H:%M:%S.999Z';
+  const list = listRaw !== null ? `printf '%s' '${listRaw}'` : `if [ -f "${built}" ]; then t=$(cat "${built}"); a=$(cat "${builtAt}"); e="{\\"createdAt\\":\\"$a\\",\\"tag\\":\\"$t\\",\\"createdBy\\":\\"SECRETPERSON\\"}"; echo "[$e${dup ? ',$e' : ''}]"; else echo '[]'; fi`;
   writeFileSync(join(d, 'forge'), `#!/bin/sh
 echo "ARGS $*" >> "${log}"
 case "$1 $2" in
   "variables list") ${varsFail ? 'exit 1' : `cat "${join(d, 'vars.txt')}"; exit 0`};;
   "build list") ${listFail ? 'exit 1' : list}; exit 0;;
 esac
-if [ "$1" = "build" ]; then ${buildFail ? 'exit 1;' : ''} ${noRecord ? '' : `echo "$3" > "${built}";`} exit 0; fi
+if [ "$1" = "build" ]; then ${buildFail ? 'exit 1;' : ''} ${noRecord ? '' : `echo "$3" > "${built}"; ${stamp} > "${builtAt}";`} exit 0; fi
 echo "GEN $(cat src/build/licenceBuild.gen.ts | tr '\\n' ' ')" >> "${log}"
 echo "MANIFEST $(grep -c 'licensing' manifest.yml)" >> "${log}"
 `);
@@ -429,7 +430,7 @@ test('digest: bindingDigest is bound to the environment and the app SHA (staging
 
 // ---------------- v5: build tag and production test-ceiling interlock (forge is a mock; nothing is deployed anywhere) ----------------
 const argsOf = (m) => m.calls().split('\n').filter((l) => l.startsWith('ARGS ')).map((l) => l.slice(5));
-const VARS = 'variables list --environment production --json', BLIST = 'build list --json', BUILD = 'build --tag ft-build-1 --non-interactive', DEPLOY = 'deploy --environment staging --non-interactive --tag ft-build-1';
+const VARS = 'variables list --environment production --json', BLIST = 'build list --limit 1000 --json', BUILD = 'build --tag ft-build-1 --non-interactive', DEPLOY = 'deploy --environment staging --non-interactive --tag ft-build-1';
 test('v5 tag: a missing, malformed, upper-case, over-long or different --build-tag is refused before any workspace exists', async () => {
   const f = appFixture(), g = guardFixture(f);
   await refused(g, f, /--build-tag is required/, [], { noTag: true });
@@ -461,7 +462,7 @@ test('v5 tag: after the build the tag must be present exactly once; absent or du
   }
 });
 test('v5 tag: a build list that cannot be read (failure, empty, not JSON, not a list, unreadable entry) is a refusal', async () => {
-  for (const o of [{ listFail: true }, { listRaw: '' }, { listRaw: 'oops' }, { listRaw: '{}' }, { listRaw: '[1]' }, { listRaw: '[{"tag":5}]' }]) {
+  for (const o of [{ listFail: true }, { listRaw: '' }, { listRaw: 'oops' }, { listRaw: '{}' }, { listRaw: '[1]' }, { listRaw: '[{"tag":5}]' }, { listRaw: '[{"createdAt":"2020-01-01T00:00:00.000Z"}]' }, { listRaw: '[{"createdAt":"2020-01-01T00:00:00.000Z","tag":null}]' }, { listRaw: '[{"createdAt":"2020-01-01T00:00:00.000Z","tag":""}]' }, { listRaw: '[null]' }, { listRaw: '[["ft-build-1"]]' }, { listRaw: `[${Array.from({ length: 1000 }, (_, i) => `{"createdAt":"2020-01-01T00:00:00.000Z","tag":"t${i}"}`).join(',')}]` }]) {
     const f = appFixture(), g = guardFixture(f), m = mockForge(o), ledger = ledgerDir(), r = await exec(g, f, m, { ledger });
     assert.equal(r.code, 2, JSON.stringify(o) + r.out); assert.deepEqual(argsOf(m), [BLIST], JSON.stringify(o)); assert.equal(readdirSync(ledger).length, 0);
   }
@@ -472,7 +473,7 @@ test('v5 tag: a failed build means no deploy', async () => {
 });
 const prodG = (f) => guardFixture(f, { environment: 'production', productionReleaseApproved: true });
 test('v5 interlock: production refuses while either setting is listed by exact name; nothing is built or deployed and the approval is not consumed; values are never printed', async () => {
-  for (const vars of ['["FT_TEST_POINT_CEILING"]', '[{"key":"FT_TEST_CEILING_SITE","value":"24000"}]', '[{"name":"A"},{"key":"FT_TEST_POINT_CEILING","value":"24000"},"FT_TEST_CEILING_SITE"]']) {
+  for (const vars of ['[{"key":"FT_TEST_POINT_CEILING","value":"x","encrypted":false}]', '[{"key":"FT_TEST_CEILING_SITE","value":"24000","encrypted":false}]', '[{"key":"A","encrypted":true},{"key":"FT_TEST_POINT_CEILING","value":"24000"},{"key":"FT_TEST_CEILING_SITE"}]']) {
     const f = appFixture(), m = mockForge({ vars }), ledger = ledgerDir();
     const r = await exec(prodG(f), f, m, { env: 'production', ledger }); assert.equal(r.code, 2, r.out); assert.match(r.out, /authorised-test setting\(s\) present in production/);
     assert.deepEqual(argsOf(m), [VARS]); assert.equal(readdirSync(ledger).length, 0); assert.doesNotMatch(r.out, /24000/);
@@ -491,7 +492,33 @@ test('v5 interlock: names are exact (a similar name is not a match), an empty li
   const f2 = appFixture(), m2 = mockForge({ vars: '[]' }); assert.equal((await exec(prodG(f2), f2, m2, { env: 'production', ledger: ledgerDir() })).code, 0);
 });
 test('v5 interlock: staging keeps the test settings (no variables call), and a production dry run makes no forge call at all', async () => {
-  const f = appFixture(), g = guardFixture(f), m = mockForge({ vars: '["FT_TEST_POINT_CEILING"]' });
+  const f = appFixture(), g = guardFixture(f), m = mockForge({ vars: '[{"key":"FT_TEST_POINT_CEILING"}]' });
   const r = await exec(g, f, m, { ledger: ledgerDir() }); assert.equal(r.code, 0, r.out); assert.ok(!argsOf(m).some((x) => x.startsWith('variables')));
   const f2 = appFixture(), m2 = mockForge(); const r2 = await run(prodG(f2), f2, [], { env: 'production', env2: { PATH: `${m2.dir}:${process.env.PATH}` } }); assert.equal(r2.code, 0, r2.out); assert.equal(m2.calls(), '');
+});
+
+test('v5 build list: asks for the maximum (--limit 1000) and a list that long is refused as possibly truncated; 999 entries are fine', async () => {
+  const f = appFixture(), g = guardFixture(f), m = mockForge({ listRaw: `[${Array.from({ length: 999 }, (_, i) => `{"createdAt":"2020-01-01T00:00:00.000Z","tag":"t${i}"}`).join(',')}]` });
+  const r = await exec(g, f, m, { ledger: ledgerDir() }); assert.equal(argsOf(m)[0], BLIST); assert.equal(r.code, 2); assert.match(r.out, /not present exactly once/);
+  const f2 = appFixture(), g2 = guardFixture(f2), m2 = mockForge({ listRaw: `[${Array.from({ length: 1000 }, (_, i) => `{"createdAt":"2020-01-01T00:00:00.000Z","tag":"t${i}"}`).join(',')}]` });
+  const r2 = await exec(g2, f2, m2, { ledger: ledgerDir() }); assert.equal(r2.code, 2); assert.match(r2.out, /may be truncated/); assert.deepEqual(argsOf(m2), [BLIST]);
+});
+test('v5 build list: the new build must carry a createdAt that does not predate this run (old, invalid or missing createdAt: not deployed)', async () => {
+  for (const at of ['old', 'bad', 'none']) {
+    const f = appFixture(), g = guardFixture(f), m = mockForge({ at }), r = await exec(g, f, m, { ledger: ledgerDir() });
+    assert.equal(r.code, 2, at + r.out); assert.match(r.out, /predates this run|no valid createdAt/, at); assert.deepEqual(argsOf(m), [BLIST, BUILD, BLIST], at);
+  }
+});
+test('v5 build list: the list is never printed (names and creators stay out of the output)', async () => {
+  const f = appFixture(), g = guardFixture(f), m = mockForge(); const r = await exec(g, f, m, { ledger: ledgerDir() });
+  assert.equal(r.code, 0, r.out); assert.doesNotMatch(r.out, /SECRETPERSON|createdBy|createdAt/);
+  const f2 = appFixture(), g2 = guardFixture(f2), m2 = mockForge({ dup: true }); const r2 = await exec(g2, f2, m2, { ledger: ledgerDir() });
+  assert.equal(r2.code, 2); assert.doesNotMatch(r2.out, /SECRETPERSON|createdBy/);
+});
+test('v5 variables: only an object with a non-empty string `key` is read (a plain string or a `name` field is refused, not guessed)', async () => {
+  for (const vars of ['["A"]', '[{"name":"A"}]', '[{"key":"A"},"B"]']) {
+    const f = appFixture(), m = mockForge({ vars }), r = await exec(prodG(f), f, m, { env: 'production', ledger: ledgerDir() });
+    assert.equal(r.code, 2, vars + r.out); assert.match(r.out, /no readable key/); assert.deepEqual(argsOf(m), [VARS]);
+  }
+  const f = appFixture(), m = mockForge({ vars: '[{"key":"A","encrypted":true,"value":"x"}]' }); assert.equal((await exec(prodG(f), f, m, { env: 'production', ledger: ledgerDir() })).code, 0);
 });

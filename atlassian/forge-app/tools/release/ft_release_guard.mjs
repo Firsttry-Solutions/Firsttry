@@ -290,9 +290,9 @@ function forgeJson(cwd, args, what) {
   if (!Array.isArray(v)) throw new Error(`${what}: the answer is not a list`);
   return v;
 }
-/** Exact names in a `forge variables list --json` answer: each entry is a string or an object with a string key/name. Anything else is unreadable (refusal). */
+/** Exact names in a `forge variables list --json` answer (CLI 16.2.0: [{encrypted,key,value}]): ONLY an object with a non-empty string `key` is accepted; a string entry, a `name` field or anything else is unreadable (refusal). Values are never read. */
 function variableNames(list) {
-  return list.map((e) => { const n = typeof e === 'string' ? e : (e && typeof e === 'object' ? (typeof e.key === 'string' ? e.key : e.name) : undefined); if (typeof n !== 'string' || n === '') throw new Error('production variables: an entry has no readable name'); return n; });
+  return list.map((e) => { if (!e || typeof e !== 'object' || Array.isArray(e) || typeof e.key !== 'string' || e.key === '') throw new Error('production variables: an entry has no readable key'); return e.key; });
 }
 function assertNoTestCeilingInProduction(cwd) {
   if (env !== 'production') return;
@@ -300,10 +300,22 @@ function assertNoTestCeilingInProduction(cwd) {
   const present = TEST_CEILING_KEYS.filter((k) => names.includes(k));
   if (present.length > 0) throw new Error(`production deploy refused: authorised-test setting(s) present in production: ${present.join(', ')}`);
 }
-/** Builds known to Forge with exactly this tag: from `forge build list --json` (entries carry a string `tag`; an entry that does not is unreadable and refuses). */
-function tagCount(cwd, tag) {
-  const list = forgeJson(cwd, ['build', 'list', '--json'], 'build list');
-  return list.filter((e) => { if (!e || typeof e !== 'object' || (e.tag !== undefined && e.tag !== null && typeof e.tag !== 'string')) throw new Error('build list: an entry is unreadable'); return typeof e.tag === 'string' && e.tag.toLowerCase() === tag; }).length;
+/** `forge build list` shows 25 entries by default; ask for the maximum and refuse a list that long (it may be cut off, so absence of a tag could not be proven). */
+const BUILD_LIST_LIMIT = 1000;
+/** Builds with exactly this tag (case-insensitive) from `forge build list --limit 1000 --json` (CLI 16.2.0: [{createdAt,tag,createdBy}]). Every entry must be an object with a non-empty string tag, else refusal. The list itself is never printed. */
+function tagEntries(cwd, tag) {
+  const list = forgeJson(cwd, ['build', 'list', '--limit', String(BUILD_LIST_LIMIT), '--json'], 'build list');
+  if (list.length >= BUILD_LIST_LIMIT) throw new Error(`build list: ${BUILD_LIST_LIMIT} or more entries, the list may be truncated`);
+  return list.filter((e) => { if (!e || typeof e !== 'object' || Array.isArray(e) || typeof e.tag !== 'string' || e.tag === '') throw new Error('build list: an entry has no non-empty string tag'); return e.tag.toLowerCase() === tag; });
+}
+const runStartedMs = Date.now();
+/** The new build: exactly one entry with the tag, and its createdAt is a valid time that does not predate this run (an old build carrying the tag cannot be mistaken for this run's). */
+function assertBuiltInThisRun(cwd, tag) {
+  const m = tagEntries(cwd, tag);
+  if (m.length !== 1) throw new Error('after the build the tag is not present exactly once: not deploying');
+  const t = typeof m[0].createdAt === 'string' ? Date.parse(m[0].createdAt) : NaN;
+  if (!Number.isFinite(t)) throw new Error('after the build the tag entry has no valid createdAt: not deploying');
+  if (t < runStartedMs) throw new Error('after the build the tag entry predates this run: not deploying');
 }
 
 // 6. Minimal workspace with the target id, always removed afterwards.
@@ -335,13 +347,13 @@ try {
     if (approveRule !== undefined && approveRule !== 'MAJOR_VERSION_RULE') throw new Error('--approve-rule may only be MAJOR_VERSION_RULE');
     verifyWorkspace();
     assertNoTestCeilingInProduction(tmp);   // before the approval is consumed: a configuration problem must not burn a one-time approval
-    if (tagCount(tmp, buildTag) !== 0) throw new Error('the build tag already exists: a tag names exactly one build, a new approval with a new tag is required');
+    if (tagEntries(tmp, buildTag).length !== 0) throw new Error('the build tag already exists: a tag names exactly one build, a new approval with a new tag is required');
     // One-time use: the approval is consumed (exclusive create) BEFORE forge runs; a failed deploy still needs a fresh approval.
     mkdirSync(ledgerDir, { recursive: true });
     try { writeFileSync(ledgerFile, JSON.stringify({ approvalId: approval.approvalId, buildTag, applicationSha: sha, environment: env, environmentId: approval.environmentId, consumedAt: new Date().toISOString() }) + '\n', { flag: 'wx' }); }
     catch { throw new Error('approval was already consumed by an earlier execute: a new approval record is required'); }
     execFileSync('forge', ['build', '--tag', buildTag, '--non-interactive'], { cwd: tmp, stdio: 'inherit' });
-    if (tagCount(tmp, buildTag) !== 1) throw new Error('after the build the tag is not present exactly once: not deploying');   // absent before and present once after: the build was made in this run
+    assertBuiltInThisRun(tmp, buildTag);   // absent before and present once after: the build was made in this run
     assertNoTestCeilingInProduction(tmp);   // again immediately before deploying: a setting added since the first check still stops the deploy
     const args = ['deploy', '--environment', env, '--non-interactive', '--tag', buildTag];
     if (approveRule) args.push('--approve', approveRule);
