@@ -111,3 +111,22 @@ test('D6 the sanitize CLI prints FORGE_DIAG as the first line even after more th
   const first20 = r.stdout.split('\n').slice(0, 20);
   assert.equal(first20[0], 'FORGE_DIAG code=INSTALL_REJECTED request_id=' + U); assert.ok(first20.includes('FORGE_ERROR code=INSTALL_REJECTED') || r.stdout.includes('FORGE_DIAG'));
 });
+
+// D4: the deploy records the Forge build tag in the receipt; the install requires the SAME tag on the deployment it verifies (before and after the install).
+import { evaluateProvenance, isBuildTag, evaluateDeployments as evalDep, classifyInstall as classify } from '../install_lib.mjs';
+test('D4 build tag: format, receipt carriage, and identity binding', () => {
+  assert.ok(isBuildTag('3.0.0-abc_1.2:x+y')); for (const bad of ['', 'a b', 'x'.repeat(81), null, 12, 'a;b', '$(x)']) assert.equal(isBuildTag(bad), false, String(bad));
+  const H40 = 'a'.repeat(40), H64 = 'b'.repeat(64);
+  const ap = { deployApprovalId: 'dep-1', deployApprovalCommit: H40, applicationSha: H40, deployRunId: '99', deployBuildOutputsSha256: H64 };
+  const claim = { v: 1, approvalId: 'dep-1', approvalCommit: H40, candidate: H40, validationCommit: H40, approvalSha256: H64, buildOutputsSha256: H64, runId: '99', runAttempt: '1' };
+  const rc = (extra) => ({ approvalId: 'dep-1', approvalCommit: H40, candidate: H40, run_id: '99', run_attempt: '1', deploy_job_result: 'success', ...extra });
+  assert.deepEqual(evaluateProvenance(ap, claim, rc({ build_tag: 'tag-1' })), { ok: true, buildTag: 'tag-1' });
+  assert.deepEqual(evaluateProvenance(ap, claim, rc({})), { ok: true, buildTag: null }, 'a receipt written before this check: no tag, reported as not bound');
+  assert.equal(evaluateProvenance(ap, claim, rc({ build_tag: 'bad tag!' })).code, 'PROVENANCE_BUILD_TAG_INVALID');
+  const win = { startMs: Date.parse('2026-12-25T10:00:00Z'), endMs: Date.parse('2026-12-25T10:20:00Z') };
+  const list = (t) => JSON.stringify([{ createdAt: '2026-12-25T10:05:00Z', createdBy: 'x', environmentKey: 'staging', majorVersion: '3', status: 'Success', buildTag: t }]);
+  assert.equal(evalDep(list('tag-1'), 0, win, undefined, undefined, 'tag-1').buildTagBound, true);
+  assert.equal(evalDep(list('tag-2'), 0, win, undefined, undefined, 'tag-1').code, 'DEPLOY_BUILD_TAG_MISMATCH');
+  assert.equal(evalDep(list(undefined), 0, win, undefined, undefined, 'tag-1').code, 'DEPLOY_BUILD_TAG_MISSING');
+  assert.equal(evalDep(list('tag-2'), 0, win).buildTag, 'tag-2', 'the deploy job can read the tag it will record');
+});

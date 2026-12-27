@@ -198,6 +198,8 @@ jobs:
     environment: firsttry-guarded-deploy
     permissions:
       contents: read
+    outputs:
+      build_tag: ${{ steps.bt.outputs.build_tag }}
     env:
       REQUEST_JSON: ${{ toJSON(inputs) }}
       IN_MODE: ${{ needs.verify.outputs.mode }}
@@ -352,6 +354,7 @@ jobs:
           rm -f "$RUNNER_TEMP/installs.json"
 
       - name: "Existing release guard - EXECUTE (execute mode only, after the claim; never re-run; the guard also keeps its own exclusive local consumption)"
+        id: exec
         if: ${{ env.RV_MODE == 'execute' }}
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
@@ -360,6 +363,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "::add-mask::${FORGE_EMAIL}"
+          echo "$(( $(date +%s) * 1000 ))" > "$RUNNER_TEMP/exec_start_ms"   # D4: lower bound of the deployment window read by the build-tag step
           extra=(); [[ "$RV_APPROVE_RULE" == "MAJOR_VERSION_RULE" ]] && extra=(--approve-rule MAJOR_VERSION_RULE)
           set +e
           node "$RUNNER_TEMP/guard/atlassian/forge-app/tools/release/ft_release_guard.mjs" --target dev --env staging \
@@ -369,6 +373,26 @@ jobs:
           rc=$?; set -e
           node "$RUNNER_TEMP/val/.github/forge-guarded/sanitize.mjs" < "$RUNNER_TEMP/guard.out" | tee -a "$GITHUB_STEP_SUMMARY"; rm -f "$RUNNER_TEMP/guard.out"
           exit "$rc"
+
+      - name: "Record the Forge build tag of the new deployment (D4; read-only; never fails the deploy; NONE when it cannot be established)"
+        id: bt
+        if: ${{ always() && env.RV_MODE == 'execute' && steps.exec.outcome == 'success' }}
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/cand/atlassian/forge-app"
+          START="$(cat "$RUNNER_TEMP/exec_start_ms" 2>/dev/null || echo 0)"
+          printf '{"startMs":%s,"endMs":%s}' "$START" "$(( $(date +%s) * 1000 ))" > "$RUNNER_TEMP/exec_window.json"
+          SINCE="$(date -u -d "@$(( START / 1000 - 600 ))" +%Y-%m-%dT%H:%M:%SZ)"
+          set +e; forge deploy list -e staging --since "$SINCE" --json > "$RUNNER_TEMP/bt_deploys.json" 2> /dev/null; rc=$?; set -e
+          LINE="$(RUN_WINDOW_FILE="$RUNNER_TEMP/exec_window.json" node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" buildtag "$RUNNER_TEMP/bt_deploys.json" "$rc" || true)"
+          rm -f "$RUNNER_TEMP/bt_deploys.json"
+          TAG="$(printf '%s' "$LINE" | sed -n 's/^build_tag=\([A-Za-z0-9._:+-]\{1,80\}\).*/\1/p' | head -n 1)"
+          [[ -n "$TAG" && "$TAG" != "NONE" ]] && echo "build_tag=$TAG" >> "$GITHUB_OUTPUT" || echo "build_tag=" >> "$GITHUB_OUTPUT"
+          exit 0
 
   receipt:
     name: "durable execution receipt (create-only; no Forge secrets, no candidate code)"
@@ -395,6 +419,7 @@ jobs:
           BUILD_OUTPUTS_SHA256: ${{ needs.build.outputs.outputs_sha256 }}
           APPROVE_RULE: ${{ needs.verify.outputs.approve_rule }}
           RESULT: ${{ needs.deploy.result }}
+          BUILD_TAG: ${{ needs.deploy.outputs.build_tag }}
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail

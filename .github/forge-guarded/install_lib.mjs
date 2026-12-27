@@ -102,6 +102,9 @@ export function evaluateNoInstall(json, rc) {
 export const DEPLOY_TOLERANCE_MS = 120000;
 // The CLI fetches ALL environments' deployments in pages of 100 (filtering by environment afterwards, client side) and silently stops (rc 0) if a later page returns no nodes. The workflow bounds the fetch with `--since <run start - 10 min>`; a result of 100 or more entries is refused as possibly partial (fail closed). This is a bounded mitigation, not proof for the whole environment history.
 export const DEPLOY_PAGE_SIZE = 100;
+// D4: the Forge deployment build tag (an immutable per-deployment label shown by `forge deploy list`). Its exact format is not documented, so only a conservative character class is accepted; anything else is never recorded or trusted.
+export const BUILD_TAG_RE = /^[A-Za-z0-9._:+-]{1,80}$/;
+export const isBuildTag = (t) => typeof t === 'string' && BUILD_TAG_RE.test(t);
 export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTALL_FIXED.deployedVersion), envKey = INSTALL_FIXED.environment, wantBuildTag = null) {
   if (String(rc) !== '0') return { ok: false, code: 'DEPLOY_LIST_FAILED' };
   const l = parseCliArray(json); if (!l || l.length === 0) return { ok: false, code: 'DEPLOY_LIST_UNRECOGNISED' };
@@ -127,7 +130,7 @@ export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTAL
     if (typeof wantBuildTag !== 'string' || wantBuildTag.length === 0 || one.buildTag === null) return { ok: false, code: 'DEPLOY_BUILD_TAG_MISSING', fingerprint };
     if (one.buildTag !== wantBuildTag) return { ok: false, code: 'DEPLOY_BUILD_TAG_MISMATCH', fingerprint };
   }
-  return { ok: true, fingerprint, deployedAt: one.createdAt, buildTagBound: wantBuildTag !== null };   // buildTagBound false: identity rests on the signed chain and the run window only, NOT on a build tag
+  return { ok: true, fingerprint, deployedAt: one.createdAt, buildTag: one.buildTag, buildTagBound: wantBuildTag !== null };   // buildTagBound false: identity rests on the signed chain and the run window only, NOT on a build tag
 }
 // The guarded deploy run itself: the exact workflow, locked ref, dispatch, attempt 1, completed and successful. Returns its time window.
 export function evaluateRunRecord(run, runId, claim = null) {
@@ -200,7 +203,7 @@ export function classifyInstall(i) {
   if (!observed) return unknown(emptyReadable ? 'EXIT_0_BUT_NO_INSTALLATION_OBSERVED' : 'POST_LIST_UNREADABLE');
   const v = evaluateInstalled(list.json, list.rc, i.want ?? INSTALL_FIXED);
   if (!v.ok) return incomplete(v.code);
-  const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
+  const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window, undefined, undefined, isBuildTag(i.wantBuildTag) ? i.wantBuildTag : null) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
   if (!dep.ok) return incomplete('POST_' + dep.code);
   if (!i.preFingerprint) return incomplete('PRE_FINGERPRINT_MISSING');
   if (dep.fingerprint !== i.preFingerprint) return incomplete('POST_DEPLOYMENTS_CHANGED_DURING_INSTALL');
@@ -219,7 +222,8 @@ export function evaluateProvenance(a, claimRec, receiptRec) {
   if (c.runAttempt !== '1' || String(r.run_attempt) !== '1') return { ok: false, code: 'PROVENANCE_ATTEMPT_MISMATCH' };
   if (c.buildOutputsSha256 !== a.deployBuildOutputsSha256) return { ok: false, code: 'PROVENANCE_BUILD_DIGEST_MISMATCH' };
   if (r.deploy_job_result !== 'success') return { ok: false, code: 'PROVENANCE_DEPLOY_NOT_SUCCESSFUL' };
-  return { ok: true };
+  if (r.build_tag !== undefined && r.build_tag !== null && !isBuildTag(r.build_tag)) return { ok: false, code: 'PROVENANCE_BUILD_TAG_INVALID' };
+  return { ok: true, buildTag: isBuildTag(r.build_tag) ? r.build_tag : null };   // null: the deploy recorded no tag (a receipt written before this check existed)
 }
 // Zero cost (machine-checkable part): the candidate manifest must not enable licensing/billing.
 // Secondary, fail-closed check (the primary binding is the owner-signed approval's manifestSha256, which fixes the exact manifest bytes). No comment stripping: a '#' inside a quoted value must never hide a key.
