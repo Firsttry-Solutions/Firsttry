@@ -13,6 +13,10 @@ on:
     paths:
       - "tools/security/**"
       - ".gitleaks.toml"
+      - "atlassian/forge-app/package-lock.json"
+      - "atlassian/forge-app/package.json"
+      - "atlassian/forge-app/src/gadget-ui/package-lock.json"
+      - "atlassian/forge-app/src/gadget-ui/package.json"
       - ".github/workflows/security-history.yml"
 
 permissions:
