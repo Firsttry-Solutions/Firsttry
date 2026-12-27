@@ -1,4 +1,8 @@
 #!/bin/bash
+# FT-RELEASE-GATE: refused-unguarded (audit round 6, finding 7): this legacy script runs forge deploy/install without the signed-approval guard.
+# It is refused here; the only permitted route is .github/workflows/forge-guarded-staging-deploy.yml (guard + verified owner signature + replay claim).
+echo "REFUSED: ungated forge deploy/install path. Use the guarded workflow (signed owner approval, exact candidate binding, replay claim)." >&2
+return 78 2>/dev/null || exit 78
 # proof_run_authenticated.sh — Hang-proof authenticated marketplace proof run harness
 # 
 # Proves FirstTry is marketplace-ready with hard timeouts and comprehensive diagnostics.
