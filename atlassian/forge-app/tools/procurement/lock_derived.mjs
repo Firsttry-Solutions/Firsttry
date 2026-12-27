@@ -8,13 +8,15 @@ import { INVENTORY_OUT, renderInventory } from './gen_licences.mjs';
 import { sha256 } from './lock_lib.mjs';
 
 export const BASELINE = 'docs/evidence/baselines/package-lock.json.sha256';
+export const SITE_BASELINE = 'site/evidence/baselines/package-lock.json.sha256';   // public copy shown on the evidence pages
 const read = (app, p) => readFileSync(join(app, p), 'utf8');
 
 /** The derived files that should exist for the lockfiles in `app`: path -> expected content. */
 export function expectedDerived(app) {
   const policy = JSON.parse(read(app, 'tools/procurement/licence_policy.json'));
   const out = new Map();
-  out.set(BASELINE, `${sha256(readFileSync(join(app, 'package-lock.json')))}  package-lock.json\n`);
+  const line = `${sha256(readFileSync(join(app, 'package-lock.json')))}  package-lock.json\n`;
+  out.set(BASELINE, line); out.set(SITE_BASELINE, line);
   for (const t of SBOM_TARGETS) out.set(t.out, renderSbom(read(app, t.lock), { note: t.note }));
   out.set(INVENTORY_OUT, renderInventory((l) => read(app, l), policy));
   return out;

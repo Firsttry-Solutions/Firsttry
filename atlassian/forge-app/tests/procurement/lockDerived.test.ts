@@ -9,7 +9,7 @@ import { driftOf, refresh, expectedDerived } from '../../tools/procurement/lock_
 const APP = join(__dirname, '../..');
 function copy() {
   const d = mkdtempSync(join(tmpdir(), 'ft-lockderived-'));
-  for (const f of ['package-lock.json', 'src/gadget-ui/package-lock.json', 'tools/procurement/licence_policy.json', 'docs/evidence/baselines/package-lock.json.sha256', 'docs/trust/generated/sbom_forge_app.cdx.json', 'docs/trust/generated/sbom_gadget_ui.cdx.json', 'docs/trust/generated/licence_inventory.json']) {
+  for (const f of ['package-lock.json', 'src/gadget-ui/package-lock.json', 'tools/procurement/licence_policy.json', 'docs/evidence/baselines/package-lock.json.sha256', 'site/evidence/baselines/package-lock.json.sha256', 'docs/trust/generated/sbom_forge_app.cdx.json', 'docs/trust/generated/sbom_gadget_ui.cdx.json', 'docs/trust/generated/licence_inventory.json']) {
     mkdirSync(join(d, f, '..'), { recursive: true }); cpSync(join(APP, f), join(d, f));
   }
   return d;
@@ -23,10 +23,10 @@ describe('lock-derived artifacts', () => {
     refresh(d); expect(driftOf(d)).toEqual([]);
   });
   it('a hand-edited baseline hash, SBOM or inventory is each detected, and a missing derived file is drift', () => {
-    for (const f of ['docs/evidence/baselines/package-lock.json.sha256', 'docs/trust/generated/sbom_gadget_ui.cdx.json', 'docs/trust/generated/licence_inventory.json']) {
+    for (const f of ['docs/evidence/baselines/package-lock.json.sha256', 'site/evidence/baselines/package-lock.json.sha256', 'docs/trust/generated/sbom_gadget_ui.cdx.json', 'docs/trust/generated/licence_inventory.json']) {
       const d = copy(); writeFileSync(join(d, f), readFileSync(join(d, f), 'utf8') + ' '); expect(driftOf(d), f).toEqual([f]);
     }
     const d = copy(); writeFileSync(join(d, 'docs/trust/generated/licence_inventory.json'), ''); expect(driftOf(d)).toContain('docs/trust/generated/licence_inventory.json');
   });
-  it('the expected set is exactly the four files the pinned gates compare', () => { expect([...expectedDerived(APP).keys()].sort()).toEqual(['docs/evidence/baselines/package-lock.json.sha256', 'docs/trust/generated/licence_inventory.json', 'docs/trust/generated/sbom_forge_app.cdx.json', 'docs/trust/generated/sbom_gadget_ui.cdx.json']); });
+  it('the expected set is exactly the five files the pinned gates compare', () => { expect([...expectedDerived(APP).keys()].sort()).toEqual(['docs/evidence/baselines/package-lock.json.sha256', 'docs/trust/generated/licence_inventory.json', 'docs/trust/generated/sbom_forge_app.cdx.json', 'docs/trust/generated/sbom_gadget_ui.cdx.json', 'site/evidence/baselines/package-lock.json.sha256']); });
 });
