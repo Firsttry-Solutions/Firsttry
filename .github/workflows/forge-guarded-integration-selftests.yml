@@ -62,7 +62,10 @@ jobs:
           export CAND_DIR="$RUNNER_TEMP/cand" GUARD_SRC="$GITHUB_WORKSPACE"
           node --test .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs 2>&1 | tee "$RUNNER_TEMP/int.tap"
           rc=${PIPESTATUS[0]}
-          grep -qE '^# fail 0$' "$RUNNER_TEMP/int.tap" || { echo "::error::integration selftests failed"; exit 1; }
-          grep -qE '^# skipped 0$' "$RUNNER_TEMP/int.tap" || { echo "::error::integration selftests skipped tests: a skip is not evidence"; exit 1; }
-          grep -qE '^# pass ([2-9][0-9]|[1-9][0-9]{2,})$' "$RUNNER_TEMP/int.tap" || { echo "::error::fewer than 20 tests ran"; exit 1; }
+          # Exactly the 29 identified integration tests (20 + 9 across the two files) must run: all passed, none failed, skipped, cancelled, todo or unexpectedly missing.
+          for kv in "tests 29" "suites 0" "pass 29" "fail 0" "cancelled 0" "skipped 0" "todo 0"; do
+            grep -qE "^# ${kv}$" "$RUNNER_TEMP/int.tap" || { echo "::error::expected '# ${kv}' in the test summary"; grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo) ' "$RUNNER_TEMP/int.tap"; exit 1; }
+          done
+          [[ "$(grep -cE '^ok [0-9]+ - ' "$RUNNER_TEMP/int.tap")" == "29" ]] || { echo "::error::expected 29 top-level ok lines"; exit 1; }
+          [[ "$(grep -E '^not ok ' "$RUNNER_TEMP/int.tap" | wc -l)" == "0" ]] || { echo "::error::unexpected failing tests"; exit 1; }
           [[ "$rc" == "0" ]] || { echo "::error::node --test exit $rc"; exit 1; }
