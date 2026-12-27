@@ -116,7 +116,9 @@ const RECEIPT = { approvalId: CLAIM.approvalId, approvalCommit: CLAIM.approvalCo
 const DA = { applicationSha: CAND, deployApprovalId: CLAIM.approvalId, deployApprovalCommit: CLAIM.approvalCommit, deployRunId: '51789334294', deployBuildOutputsSha256: CLAIM.buildOutputsSha256 };
 const RUN = { head_sha: 'a'.repeat(40), id: 51789334294, path: '.github/workflows/forge-guarded-staging-deploy.yml', head_branch: 'forge-guarded/run', event: 'workflow_dispatch', status: 'completed', conclusion: 'success', run_attempt: 1, run_started_at: '2026-12-25T14:00:00Z', updated_at: '2026-12-25T14:08:00Z' };
 test('provenance: claim and receipt of the guarded deploy must bind candidate, approval commit, run id, attempt 1, artifact digest and success', () => {
-  assert.ok(evaluateProvenance(DA, CLAIM, RECEIPT).ok);
+  assert.equal(evaluateProvenance(DA, CLAIM, RECEIPT).code, 'PROVENANCE_BUILD_TAG_UNBOUND', 'a receipt with no build tag is refused unless the signed approval accepts it');
+  assert.ok(evaluateProvenance({ ...DA, acceptUnboundBuildTag: true }, CLAIM, RECEIPT).ok);
+  assert.ok(evaluateProvenance(DA, CLAIM, { ...RECEIPT, build_tag: 'tag-1' }).ok);
   const bad = (a, c, r) => evaluateProvenance({ ...DA, ...a }, { ...CLAIM, ...c }, { ...RECEIPT, ...r }).code;
   assert.equal(evaluateProvenance(DA, null, RECEIPT).code, 'PROVENANCE_RECORD_MISSING');
   assert.equal(evaluateProvenance(DA, CLAIM, null).code, 'PROVENANCE_RECORD_MISSING');

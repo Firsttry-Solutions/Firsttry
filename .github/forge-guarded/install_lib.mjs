@@ -33,6 +33,8 @@ export function validateInstallRequest(text, githubRef, githubSha) {
 }
 
 // deploy* fields bind the approval to the exact guarded deployment of the candidate (its claim and receipt records), so a version number alone is never the evidence.
+// Optional signed field: the owner's explicit acceptance that the deployment carries no Forge build tag (the unchanged guard runs a plain `forge deploy`, which creates none). Without it, an install is refused when no tag is bound.
+const OPTIONAL_KEYS = ['acceptUnboundBuildTag'];
 const KEYS = ['approvalId', 'operation', 'applicationSha', 'appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion', 'manifestSha256', 'guardSha', 'deployApprovalId', 'deployApprovalCommit', 'deployRunId', 'deployBuildOutputsSha256', 'reconciledInstallApprovalIds', 'approvedBy', 'approvedAt', 'expiresAt'];
 
 // o: { guardDir, approvalCommit, approvalPath, approvalId, candidateSha, candidateManifestSha256, allowedSignersFile, allowedSignersSha256, signerFingerprint, guardCodeSha, now?, maxHours? }
@@ -52,7 +54,8 @@ export function verifyInstallApproval(o) {
     a = JSON.parse(git(o.guardDir, 'show', `HEAD:${o.approvalPath}`));
   } catch (e) { errors.push('verification step failed: ' + String(e.message).split('\n')[0].slice(0, 120)); }
   if (!a || typeof a !== 'object' || Array.isArray(a)) { errors.push('approval is not a JSON object'); return { ok: false, errors }; }
-  for (const k of Object.keys(a)) need(KEYS.includes(k), 'unexpected approval field: ' + k.slice(0, 40));
+  for (const k of Object.keys(a)) need(KEYS.includes(k) || OPTIONAL_KEYS.includes(k), 'unexpected approval field: ' + k.slice(0, 40));
+  need(a.acceptUnboundBuildTag === undefined || a.acceptUnboundBuildTag === true, 'acceptUnboundBuildTag, when present, must be exactly true');
   for (const k of KEYS) need(a[k] !== undefined, 'missing approval field: ' + k);
   need(a.operation === 'install', 'approval operation is not install');
   need(a.approvalId === o.approvalId && INST_ID.test(String(a.approvalId)), 'approvalId does not equal the request or is not a valid inst- id');
@@ -223,7 +226,9 @@ export function evaluateProvenance(a, claimRec, receiptRec) {
   if (c.buildOutputsSha256 !== a.deployBuildOutputsSha256) return { ok: false, code: 'PROVENANCE_BUILD_DIGEST_MISMATCH' };
   if (r.deploy_job_result !== 'success') return { ok: false, code: 'PROVENANCE_DEPLOY_NOT_SUCCESSFUL' };
   if (r.build_tag !== undefined && r.build_tag !== null && !isBuildTag(r.build_tag)) return { ok: false, code: 'PROVENANCE_BUILD_TAG_INVALID' };
-  return { ok: true, buildTag: isBuildTag(r.build_tag) ? r.build_tag : null };   // null: the deploy recorded no tag (a receipt written before this check existed)
+  const tag = isBuildTag(r.build_tag) ? r.build_tag : null;
+  if (tag === null && a.acceptUnboundBuildTag !== true) return { ok: false, code: 'PROVENANCE_BUILD_TAG_UNBOUND' };   // no tag recorded by the deploy: identity is not bound; refused unless the signed approval accepts that
+  return { ok: true, buildTag: tag, buildTagBound: tag !== null };
 }
 // Zero cost (machine-checkable part): the candidate manifest must not enable licensing/billing.
 // Secondary, fail-closed check (the primary binding is the owner-signed approval's manifestSha256, which fixes the exact manifest bytes). No comment stripping: a '#' inside a quoted value must never hide a key.

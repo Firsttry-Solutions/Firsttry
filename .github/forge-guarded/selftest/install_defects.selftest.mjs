@@ -103,7 +103,7 @@ test('D3 install_cli passes candidateManifestSha256 from the hosted job environm
   assert.match(call[0], /candidateManifestSha256:\s*e\.CANDIDATE_MANIFEST_SHA256\s*\|\|\s*e\.RV_MANIFEST_SHA256/, 'the digest comes from the job environment');
 });
 // D6 contract: the FORGE_DIAG line is printed FIRST, so the workflow's head -n 20 can never cut it off after progress lines.
-import { spawnSync } from 'node:child_process';
+import { spawnSync as spawnSync } from 'node:child_process';
 test('D6 the sanitize CLI prints FORGE_DIAG as the first line even after more than 20 progress lines', () => {
   const U = '123e4567-e89b-12d3-a456-426614174000';
   const input = Array.from({ length: 30 }, () => 'Deploying app').join('\n') + '\nError: [INSTALL_REJECTED] x (requestId: ' + U + ')\n';
@@ -120,8 +120,10 @@ test('D4 build tag: format, receipt carriage, and identity binding', () => {
   const ap = { deployApprovalId: 'dep-1', deployApprovalCommit: H40, applicationSha: H40, deployRunId: '99', deployBuildOutputsSha256: H64 };
   const claim = { v: 1, approvalId: 'dep-1', approvalCommit: H40, candidate: H40, validationCommit: H40, approvalSha256: H64, buildOutputsSha256: H64, runId: '99', runAttempt: '1' };
   const rc = (extra) => ({ approvalId: 'dep-1', approvalCommit: H40, candidate: H40, run_id: '99', run_attempt: '1', deploy_job_result: 'success', ...extra });
-  assert.deepEqual(evaluateProvenance(ap, claim, rc({ build_tag: 'tag-1' })), { ok: true, buildTag: 'tag-1' });
-  assert.deepEqual(evaluateProvenance(ap, claim, rc({})), { ok: true, buildTag: null }, 'a receipt written before this check: no tag, reported as not bound');
+  assert.deepEqual(evaluateProvenance(ap, claim, rc({ build_tag: 'tag-1' })), { ok: true, buildTag: 'tag-1', buildTagBound: true });
+  assert.equal(evaluateProvenance(ap, claim, rc({})).code, 'PROVENANCE_BUILD_TAG_UNBOUND', 'no tag: the install is refused by default');
+  assert.equal(evaluateProvenance({ ...ap, acceptUnboundBuildTag: false }, claim, rc({})).code, 'PROVENANCE_BUILD_TAG_UNBOUND');
+  assert.deepEqual(evaluateProvenance({ ...ap, acceptUnboundBuildTag: true }, claim, rc({})), { ok: true, buildTag: null, buildTagBound: false }, 'only the signed acceptance lets an unbound deployment through, and it stays reported as not bound');
   assert.equal(evaluateProvenance(ap, claim, rc({ build_tag: 'bad tag!' })).code, 'PROVENANCE_BUILD_TAG_INVALID');
   const win = { startMs: Date.parse('2026-12-25T10:00:00Z'), endMs: Date.parse('2026-12-25T10:20:00Z') };
   const list = (t) => JSON.stringify([{ createdAt: '2026-12-25T10:05:00Z', createdBy: 'x', environmentKey: 'staging', majorVersion: '3', status: 'Success', buildTag: t }]);
@@ -129,4 +131,18 @@ test('D4 build tag: format, receipt carriage, and identity binding', () => {
   assert.equal(evalDep(list('tag-2'), 0, win, undefined, undefined, 'tag-1').code, 'DEPLOY_BUILD_TAG_MISMATCH');
   assert.equal(evalDep(list(undefined), 0, win, undefined, undefined, 'tag-1').code, 'DEPLOY_BUILD_TAG_MISSING');
   assert.equal(evalDep(list('tag-2'), 0, win).buildTag, 'tag-2', 'the deploy job can read the tag it will record');
+});
+
+import { spawnSync as spawnBt } from 'node:child_process';
+import { mkdtempSync, writeFileSync as wf } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as pj } from 'node:path';
+test('D4 buildtag command: prints the tag only when the single in-window deployment carries one; otherwise NONE; never fails the deploy', () => {
+  const d = mkdtempSync(pj(tmpdir(), 'bt-')); const now = Date.now(); const win = pj(d, 'w.json'); wf(win, JSON.stringify({ startMs: now - 60000, endMs: now + 60000 }));
+  const run = (entries) => { const f = pj(d, 'd.json'); wf(f, JSON.stringify(entries)); const r = spawnBt('node', [new URL('../install_cli.mjs', import.meta.url).pathname, 'buildtag', f, '0'], { encoding: 'utf8', env: { ...process.env, RUN_WINDOW_FILE: win, GITHUB_STEP_SUMMARY: '' } }); return { rc: r.status, out: r.stdout.trim() }; };
+  const one = (extra) => [{ createdAt: new Date(now).toISOString(), createdBy: 'x', environmentKey: 'staging', majorVersion: '3', status: 'Success', ...extra }];
+  assert.deepEqual(run(one({ buildTag: 'tag-1' })), { rc: 0, out: 'build_tag=tag-1' });
+  assert.equal(run(one({})).out, 'build_tag=NONE'); assert.equal(run(one({})).rc, 0);
+  assert.match(run([]).out, /^build_tag=NONE/); assert.equal(run([]).rc, 0);
+  assert.match(run(one({ buildTag: 'bad tag!' })).out, /^build_tag=NONE/);
 });

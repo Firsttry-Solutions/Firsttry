@@ -68,7 +68,7 @@ if(a[0]==='--version'){console.log('16.2.0');process.exit(0)}
 if(a[0]==='settings')process.exit(0);
 if(a[0]==='install'&&a[1]==='list'){process.stdout.write(rd('install.json','[]'));process.exit(+rd('install.rc','0'))}
 if(a[0]==='lint'){process.stdout.write(rd('lint.out','✔ no issues\\n'));process.exit(+rd('lint.rc','0'))}
-if(a[0]==='deploy'&&a[1]==='list'){const t=rd('buildtag','tag-itest-1');process.stdout.write(JSON.stringify([{createdAt:new Date().toISOString(),createdBy:'x',environmentKey:'staging',majorVersion:'3',status:'Success',...(t?{buildTag:t}:{})}]));process.exit(+rd('deploylist.rc','0'))}\nif(a[0]==='deploy'){process.stdout.write(rd('deploy.out','Deploying... \\n✔ Deployed\\n'));process.exit(+rd('deploy.rc','0'))}
+if(a[0]==='deploy'&&a[1]==='list'){const t=rd('buildtag','');process.stdout.write(JSON.stringify([{createdAt:new Date().toISOString(),createdBy:'x',environmentKey:'staging',majorVersion:'3',status:'Success',...(t?{buildTag:t}:{})}]));process.exit(+rd('deploylist.rc','0'))}\nif(a[0]==='deploy'){process.stdout.write(rd('deploy.out','Deploying... \\n✔ Deployed\\n'));process.exit(+rd('deploy.rc','0'))}
 process.exit(9);
 `); chmodSync(join(dir, 'forge'), 0o755);
   writeFileSync(join(dir, 'npm'), `#!/bin/bash
@@ -207,7 +207,7 @@ test('F06/F04+execution: execute mode through the real claim and deploy steps: o
   const c = ctxApproval({ acknowledgedLintRules: ['MAJOR_VERSION_RULE'] }); const x = await deployFlow(c, { mode: 'execute', runId: '7001', mock: { 'lint.out': `⚠ 33 warnings\nMAJOR_VERSION_RULE ${EMAIL}\n`, 'deploy.out': `Deploying...\n✔ Deployed ${EMAIL} ${TOKEN}\n` } });
   const cl = await runJob('claim', separateRunner(x)); assert.equal(cl.code, 0, cl.log); x.needs.claim = { result: 'success' };
   const r = await runJob('deploy', x); assert.equal(r.code, 0, '[DEPLOY LOG]\n' + r.log.split('\n').slice(-12).join('\n') + '\n[SUMMARY]\n' + x.summary().slice(-1200));
-  const calls = x.calls().split('\n'); const dep = calls.filter((l) => l.startsWith('deploy') && !l.startsWith('deploy list')); assert.equal(dep.length, 1); assert.match(dep[0], /--approve MAJOR_VERSION_RULE/); assert.equal(calls.filter((l) => l.startsWith('deploy list')).length, 1, 'one read-only deployment listing for the build tag'); assert.equal(x.steps.bt?.build_tag, 'tag-itest-1', 'D4: the deploy job publishes the build tag it read'); assert.match(calls.find((l) => l.startsWith('lint')), /--approve MAJOR_VERSION_RULE/);
+  const calls = x.calls().split('\n'); const dep = calls.filter((l) => l.startsWith('deploy') && !l.startsWith('deploy list')); assert.equal(dep.length, 1); assert.match(dep[0], /--approve MAJOR_VERSION_RULE/); assert.equal(calls.filter((l) => l.startsWith('deploy list')).length, 1, 'one read-only deployment listing for the build tag'); assert.equal(x.steps.bt?.build_tag, '', 'D4: the unchanged guard creates no Forge build tag, so the deploy job records NONE (empty output), never a made-up tag'); assert.match(x.summary(), /build_tag=NONE/); assert.match(calls.find((l) => l.startsWith('lint')), /--approve MAJOR_VERSION_RULE/);
   const sum = x.summary(); for (const s of [EMAIL, TOKEN]) assert.ok(!sum.includes(s)); assert.match(sum, /acknowledged_lint_exit=0/);
   const x2 = await deployFlow(c, { mode: 'execute', runId: '7002' }); const cl2 = await runJob('claim', separateRunner(x2)); assert.notEqual(cl2.code, 0); assert.match(cl2.log, /ALREADY_CLAIMED/);
 });
