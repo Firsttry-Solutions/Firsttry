@@ -25,6 +25,7 @@ export function sanitize(text, expect = {}) {
   }
   return out.slice(0, 60);
 }
+// D6: FORGE_DIAG is printed FIRST: the workflow keeps only the first 20 lines (head -n 20) and progress lines must never push it out.
 // D6: the only diagnostic fields published from a Forge CLI failure: the bracketed error code (or NONE; 401/403/429/5xx carry none) and the request id ONLY when it is a UUID or 32 hex digits.
 // The CLI 16.2.0 never prints an HTTP status. Observed carriers: '(requestId: <id>)', 'following request ID: <id>', 'requestId=<id>'; message text can span lines. No other text is copied.
 const RID = new RegExp('(?:requestId[:=]\\s*|request ID:\\s*)(' + UUID + '|[0-9a-f]{32})(?![0-9a-f-])', 'i');
@@ -34,4 +35,4 @@ export function diagnose(text) {
   const c = /Error: \[([A-Z][A-Z_]{2,40})\]/.exec(t), r = RID.exec(t);
   return `FORGE_DIAG code=${c ? c[1] : 'NONE'} request_id=${r ? r[1].toLowerCase() : 'NONE'}`;
 }
-if (import.meta.url === 'file://' + process.argv[1]) { const raw = readFileSync(0, 'utf8'); const l = sanitize(raw); const d = diagnose(raw); if (d) l.push(d); if (l.length) console.log(l.join('\n')); }
+if (import.meta.url === 'file://' + process.argv[1]) { const raw = readFileSync(0, 'utf8'); const l = sanitize(raw); const d = diagnose(raw); if (d) l.unshift(d); if (l.length) console.log(l.join('\n')); }

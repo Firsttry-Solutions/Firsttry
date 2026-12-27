@@ -95,3 +95,19 @@ test('D6 diagnose publishes only the error code (or NONE) and a UUID/32-hex requ
   assert.doesNotMatch(String(diagnose('Error: [INSTALL_REJECTED] owner@example.invalid SECRET-TOKEN-VALUE (requestId: ' + U + ')')), /owner@|SECRET/);
   assert.ok(Array.isArray(sanitize('')));
 });
+
+// D3 contract: the install CLI must pass the candidate manifest digest to the deploy-approval check (removing it left every other selftest green).
+test('D3 install_cli passes candidateManifestSha256 from the hosted job environment to verifyDeployApprovalFile', () => {
+  const src = readFileSync(new URL('../install_cli.mjs', import.meta.url), 'utf8');
+  const call = /verifyDeployApprovalFile\(\{[^}]*\}\)/.exec(src); assert.ok(call, 'the provenance step calls verifyDeployApprovalFile');
+  assert.match(call[0], /candidateManifestSha256:\s*e\.CANDIDATE_MANIFEST_SHA256\s*\|\|\s*e\.RV_MANIFEST_SHA256/, 'the digest comes from the job environment');
+});
+// D6 contract: the FORGE_DIAG line is printed FIRST, so the workflow's head -n 20 can never cut it off after progress lines.
+import { spawnSync } from 'node:child_process';
+test('D6 the sanitize CLI prints FORGE_DIAG as the first line even after more than 20 progress lines', () => {
+  const U = '123e4567-e89b-12d3-a456-426614174000';
+  const input = Array.from({ length: 30 }, () => 'Deploying app').join('\n') + '\nError: [INSTALL_REJECTED] x (requestId: ' + U + ')\n';
+  const r = spawnSync(process.execPath, [new URL('../sanitize.mjs', import.meta.url).pathname], { input, encoding: 'utf8' });
+  const first20 = r.stdout.split('\n').slice(0, 20);
+  assert.equal(first20[0], 'FORGE_DIAG code=INSTALL_REJECTED request_id=' + U); assert.ok(first20.includes('FORGE_ERROR code=INSTALL_REJECTED') || r.stdout.includes('FORGE_DIAG'));
+});
