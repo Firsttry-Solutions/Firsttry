@@ -16,7 +16,7 @@ test('a README-only change still requires the always-on check; a lockfile change
   assert.deepEqual(requiredFor(['README.md'], table, false, new Set(table.checks.map((c) => c.workflow))), ['Marketplace Readiness Audit', 'gitleaks full history', 'trufflehog verified detectors (history)', 'licences + SBOM (production dependencies)'], 'only the always-on checks');
   assert.ok(requiredFor(['atlassian/forge-app/package-lock.json'], table).includes('Forge App Unit Tests'));
   assert.ok(requiredFor(['.github/forge-guarded/x.mjs'], table).includes('cli-compat'));
-  assert.equal(requiredFor(['README.md'], table, true).length, table.checks.length, 'a truncated file list requires every check');
+  assert.equal(requiredFor(['README.md'], table, true, new Set(table.checks.map((c) => c.workflow))).length, table.checks.length, 'a truncated file list requires every check that exists on the base');
 });
 test('every required check name is unique per workflow and every path list is non-empty unless always', () => {
   for (const c of table.checks) assert.ok(c.always === true || (Array.isArray(c.paths) && c.paths.length > 0), c.name);
