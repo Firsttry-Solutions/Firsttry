@@ -39,8 +39,6 @@ const EXCLUDE_RE = /(^|\/)(\.git|__tests__|\.cache)(\/|$)|(^|\/)src\/gadget-ui\/
 const BUILD_TAG_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 // v5: authorised-test settings that must never exist in production (they raise the per-hour point cap above the approved baseline, for one named test site only).
 const TEST_CEILING_KEYS = ['FT_TEST_POINT_CEILING', 'FT_TEST_CEILING_SITE'];
-/** Names of the test-ceiling settings found anywhere in the output of `forge variables list`. Values are never read or printed; only whether a key name is present. */
-function ceilingKeysPresent(text) { const t = String(text ?? '').toUpperCase(); return TEST_CEILING_KEYS.filter((k) => t.includes(k)); }
 const fail = (msg) => { console.error('REFUSED: ' + msg); process.exit(2); };
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : undefined; };
 const flag = (n) => process.argv.includes('--' + n);
