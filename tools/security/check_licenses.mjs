@@ -27,6 +27,7 @@ for (const [key, p] of Object.entries(lock.packages ?? {})) {
 }
 const counts = rows.reduce((a, r) => ((a[r.licence] = (a[r.licence] ?? 0) + 1), a), {});
 if (reportPath) fs.writeFileSync(reportPath, JSON.stringify({ lockfile: lockPath, production: rows.length, counts, violations, rows }, null, 1));
+if (rows.length === 0) { console.error('LICENCE GATE: 0 production packages were evaluated; an empty result is not a pass (lockfile unreadable, wrong path or filter)'); process.exit(1); }
 console.log(`${lockPath}: ${rows.length} production packages; licences: ${JSON.stringify(counts)}`);
 if (violations.length) { console.error('LICENCE VIOLATIONS:'); for (const v of violations) console.error(`  ${v.status}: ${v.name}@${v.version} ${v.licence}`); process.exit(1); }
 console.log('licence gate: PASS');

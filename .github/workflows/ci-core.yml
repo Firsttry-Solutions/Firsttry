@@ -99,6 +99,13 @@ jobs:
           bash scripts/ci/provision_ripgrep.sh
           # PATH for later steps is exported via GITHUB_PATH by the script (a child process cannot change this shell's PATH); the script already ran the installed rg --version.
 
+      - name: Lockfile-derived files are current (baseline hash, SBOMs, licence inventory; fails in seconds, before the long suite)
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          # Offline, deterministic, needs no install. The pinned gates in the unit suite are unchanged; this only reports the stale files and the exact remedy early.
+          node tools/procurement/lock_derived.mjs
+
       - name: Run cold-install proof (deterministic validation - single source)
         working-directory: atlassian/forge-app
         run: |
