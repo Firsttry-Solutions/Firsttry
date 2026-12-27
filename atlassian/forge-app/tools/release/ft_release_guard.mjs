@@ -10,8 +10,8 @@
 //        [--require-signed-approval] [--approve-rule MAJOR_VERSION_RULE] [--execute] [--keep-workspace]
 //        [--manifest <path relative to atlassian/forge-app>]   non-production only; the approval must bind manifestPath + manifestSha256
 //        --build-tag <tag>   REQUIRED: the approval must carry the same buildTag; the guard builds with it and deploys exactly that build
-//        [--ledger-dir <dir>] [--print-binding]   (R77) one-time-use ledger location; print the derived binding fields an approval must carry
-import { execFileSync } from 'node:child_process';
+//        [--ledger-dir <dir> --claim-proof <file>] [--allowed-signers <file>] [--print-binding]   (R77) one-time-use ledger location; print the derived binding fields an approval must carry
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, lstatSync, existsSync, mkdtempSync, mkdirSync, cpSync, writeFileSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -39,7 +39,15 @@ const EXCLUDE_RE = /(^|\/)(\.git|__tests__|\.cache)(\/|$)|(^|\/)src\/gadget-ui\/
 const BUILD_TAG_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 // v5: authorised-test settings that must never exist in production (they raise the per-hour point cap above the approved baseline, for one named test site only).
 const TEST_CEILING_KEYS = ['FT_TEST_POINT_CEILING', 'FT_TEST_CEILING_SITE'];
+// v6: what this guard trusts is written HERE, as constants, and nowhere else. There is no environment variable, option or file that changes the identity service or the signer:
+//  - the remote identity lookup always goes to GRAPHQL_URL (the former FT_GUARD_TEST_GRAPHQL_URL override is REFUSED when set, so a test endpoint can never answer for a real release);
+//  - a release (--execute) needs the approval commit to be signed by the pinned owner key: the allowed-signers file given with --allowed-signers must hash to PINNED_SIGNERS_SHA256 and the verified signature must be
+//    made by PINNED_SIGNER_FINGERPRINT. Tests exercise the real code by running a COPY of this file whose constants are replaced (see ft_release_guard.test.mjs), never through a runtime switch.
+const GRAPHQL_URL = 'https://api.atlassian.com/graphql';
+const PINNED_SIGNERS_SHA256 = '7b66d06a84449b8037771615f362e5bf95939f4324b02eed38b955fe41d0970d';
+const PINNED_SIGNER_FINGERPRINT = 'SHA256:nGAjhLmESjDMqo+7lvXX/DsWlgGSVUXVgeiZFmCrAWo';
 const fail = (msg) => { console.error('REFUSED: ' + msg); process.exit(2); };
+if (process.env.FT_GUARD_TEST_GRAPHQL_URL !== undefined) fail('FT_GUARD_TEST_GRAPHQL_URL is set: the release guard has no test endpoint (v6); unset it');
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : undefined; };
 const flag = (n) => process.argv.includes('--' + n);
 const git = (repo, ...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim();
@@ -174,9 +182,17 @@ const approvalAbs = resolve(approvalPath);
 const approvalRel = relative(guardRepo, approvalAbs);
 if (approvalRel.startsWith('..')) fail('approval file must live inside the release guard repository');
 try { git(guardRepo, 'ls-files', '--error-unmatch', '--', approvalRel); } catch { fail('approval file is not tracked in the release guard repository'); }
-if (flag('require-signed-approval')) {
-  try { execFileSync('git', ['-C', guardRepo, 'verify-commit', git(guardRepo, 'log', '-1', '--format=%H', '--', approvalRel)], { stdio: 'ignore' }); }
-  catch { fail('approval commit is not signature-verified'); }
+// v6: a release (--execute) ALWAYS needs the pinned-key signature, whether or not --require-signed-approval was also given; the dry run keeps the older optional check.
+if (flag('execute') || flag('require-signed-approval')) {
+  const signersArg = arg('allowed-signers');
+  if (!signersArg || signersArg.startsWith('--')) fail('--allowed-signers <file> is required with --execute or --require-signed-approval (the pinned owner signers file)');
+  let signersBytes; try { signersBytes = readFileSync(resolve(signersArg)); } catch { fail('--allowed-signers file is not readable'); }
+  if (sha256(signersBytes) !== PINNED_SIGNERS_SHA256) fail('--allowed-signers file does not hash to the pinned SHA-256');
+  const approvalCommitSha = git(guardRepo, 'log', '-1', '--format=%H', '--', approvalRel);
+  const v = spawnSync('git', ['-C', guardRepo, '-c', 'gpg.format=ssh', '-c', 'gpg.ssh.program=ssh-keygen', '-c', `gpg.ssh.allowedSignersFile=${resolve(signersArg)}`, 'verify-commit', '--raw', approvalCommitSha], { encoding: 'utf8' });
+  const said = `${v.stderr || ''}${v.stdout || ''}`;
+  if (v.status !== 0 || !/Good "git" signature/.test(said)) fail('approval commit is not signature-verified against the pinned signers file');
+  if (!said.includes(`key ${PINNED_SIGNER_FINGERPRINT}`)) fail('approval commit is not signed by the pinned owner key (fingerprint differs)');
 }
 let approval; try { approval = JSON.parse(readFileSync(approvalAbs, 'utf8')); } catch { fail('approval file is not valid JSON'); }
 for (const [k, v] of Object.entries({ applicationSha: sha, target, appId: t.appId, environment: env })) if (approval[k] !== v) fail(`approval field ${k} does not equal the requested release`);
@@ -196,7 +212,16 @@ if (!/^[0-9a-f]{40}$/.test(approval.guardSha || '')) fail('approval guardSha mus
 if (typeof approval.approvalId !== 'string' || !/^[A-Za-z0-9._-]{16,128}$/.test(approval.approvalId)) fail('approval needs a unique approvalId (16-128 chars of [A-Za-z0-9._-])');
 if (!(Date.parse(approval.expiresAt) > Date.now())) fail('approval has no valid future expiresAt (expired or missing)');
 if (t.envIds[env] ? approval.environmentId !== t.envIds[env] : !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(approval.environmentId || '')) fail('approval environmentId does not equal the environment UUID of the requested release');
-const ledgerDir = resolve(arg('ledger-dir') || join(homedir(), '.ft-release-guard', 'consumed'));
+// v6: a custom ledger directory (the CI runner's temp directory does not survive the run) is accepted ONLY together with a checked durable claim: --claim-proof is the record the workflow's claim gate wrote after it
+// found the one-time claim in the repository (deploy_gate PASS) for exactly this approval and candidate. Without it the default per-user ledger is used.
+const ledgerArg = arg('ledger-dir');
+if (ledgerArg !== undefined) {
+  const proofArg = arg('claim-proof');
+  if (!proofArg || proofArg.startsWith('--')) fail('--ledger-dir needs --claim-proof <file> from the durable claim gate');
+  let proof; try { proof = JSON.parse(readFileSync(resolve(proofArg), 'utf8')); } catch { fail('--claim-proof is not readable JSON'); }
+  if (!proof || proof.deploy_gate !== 'PASS' || proof.approvalId !== approval.approvalId || proof.candidate !== sha) fail('--claim-proof does not show a passed durable claim for this approval and candidate');
+}
+const ledgerDir = resolve(ledgerArg || join(homedir(), '.ft-release-guard', 'consumed'));
 const ledgerFile = join(ledgerDir, sha256(approval.approvalId) + '.json');
 if (existsSync(ledgerFile)) fail('approval was already consumed by an earlier execute: a new approval record is required');
 if (target === 'public' && env === 'production' && approval.productionReleaseApproved !== true) fail('public production needs productionReleaseApproved true in the approval record');
@@ -261,7 +286,7 @@ if (!hay.includes(sha)) fail('built UI does not contain the application SHA as i
 async function verifyRemote() {
   const email = process.env.FORGE_EMAIL, token = process.env.FORGE_API_TOKEN;
   if (!email || !token) fail('--verify-remote needs FORGE_EMAIL and FORGE_API_TOKEN');
-  const url = process.env.FT_GUARD_TEST_GRAPHQL_URL || 'https://api.atlassian.com/graphql';
+  const url = GRAPHQL_URL;
   const q = 'query G($id:ID!){ app(id:$id){ id developerSpaceId marketplaceApp{appKey} environmentsPage(first:10){nodes{id key}} } }';
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64') },
     body: JSON.stringify({ operationName: 'G', query: q, variables: { id: `ari:cloud:ecosystem::app/${t.appId}` } }) });

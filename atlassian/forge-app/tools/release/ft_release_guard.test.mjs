@@ -17,6 +17,22 @@ const STAGING = 'b4f77793-245c-413b-805f-50a3576ecb79';
 const ENVID = { development: '82bbb669-8bf7-4677-980d-1097d82b6c4a', staging: STAGING, production: '1cbac178-8cf3-49cc-aa81-74f7401b96c6' };
 const SPACE = '42bd890c-aab7-448a-8c65-d4d771e54ad1';
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+// v6: the guard trusts constants written in its own source (identity service URL, pinned signers file hash and signer key). The tests run a COPY of the guard whose constants are replaced by those of a throw-away key and a loopback
+// stub; the shipped file has no runtime switch for any of them (asserted below).
+const KEYDIR = mkdtempSync(join(tmpdir(), 'ftg-key-'));
+const mkKey = (name) => { const k = join(KEYDIR, name); execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'owner', '-f', k]); return { key: k, pub: readFileSync(k + '.pub', 'utf8').trim(), fp: execFileSync('ssh-keygen', ['-lf', k + '.pub'], { encoding: 'utf8' }).split(' ')[1] }; };
+const OWNER = mkKey('owner'), OTHER = mkKey('other');
+const SIGNERS_FILE = join(KEYDIR, 'allowed_signers'); writeFileSync(SIGNERS_FILE, `t@example.invalid namespaces="git" ${OWNER.pub}\n`);
+const SIGNERS_SHA = createHash('sha256').update(readFileSync(SIGNERS_FILE)).digest('hex');
+const OTHER_SIGNERS_FILE = join(KEYDIR, 'allowed_signers_other'); writeFileSync(OTHER_SIGNERS_FILE, `t@example.invalid namespaces="git" ${OTHER.pub}\n`);
+const testGuardSource = () => {
+  let t = readFileSync(GUARD_SRC, 'utf8'); const swap = (re, to) => { assert.match(t, re, 'the guard source carries the constant ' + re); t = t.replace(re, to); };
+  swap(/const GRAPHQL_URL = '[^']*';/, 'const GRAPHQL_URL = process.env.FTG_STUB_URL;');
+  swap(/const PINNED_SIGNERS_SHA256 = '[0-9a-f]{64}';/, `const PINNED_SIGNERS_SHA256 = '${SIGNERS_SHA}';`);
+  swap(/const PINNED_SIGNER_FINGERPRINT = '[^']*';/, `const PINNED_SIGNER_FINGERPRINT = '${OWNER.fp}';`);
+  return t;
+};
+const gitSigned = (repo, key, ...a) => execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', '-c', 'gpg.format=ssh', '-c', 'gpg.ssh.program=ssh-keygen', '-c', `user.signingkey=${key}`, '-c', 'commit.gpgsign=true', ...a], { encoding: 'utf8' }).trim();
 const gitIn = (repo, ...a) => execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' }).trim();
 
 function appFixture({ manifestId = DEV, extraId = false, sha = true, variant = false, variantUntracked = false } = {}) {
@@ -63,10 +79,10 @@ function bindingDigestOf(f, d, env, guardCodeSha) {
     guardSha: guardCodeSha, manifestSha256: d.deployedManifestSha256, generatedLicenceConfigSha256: d.generatedLicenceConfigSha256, buildDigest: d.buildDigest, buildDigestKind: KIND, packageLockSha256: d.packageLockSha256, forgeSdk }));
 }
 const future = () => new Date(Date.now() + 3600e3).toISOString();
-function guardFixture(f, over = {}, { approve = true, tamperGuardAfterApproval = false } = {}) {
+function guardFixture(f, over = {}, { approve = true, tamperGuardAfterApproval = false, signWith = OWNER.key } = {}) {
   const g = mkdtempSync(join(tmpdir(), 'ftg-guard-'));
   const dir = join(g, 'tools', 'release'); mkdirSync(dir, { recursive: true });
-  copyFileSync(GUARD_SRC, join(dir, 'ft_release_guard.mjs'));
+  writeFileSync(join(dir, 'ft_release_guard.mjs'), testGuardSource());
   writeFileSync(join(g, 'README'), 'x'); gitIn(g, 'init', '-q'); gitIn(g, 'add', '-A'); gitIn(g, 'commit', '-q', '-m', 'guard code');
   const codeSha = gitIn(g, 'rev-parse', 'HEAD');
   const env = over.environment || 'staging';
@@ -77,7 +93,7 @@ function guardFixture(f, over = {}, { approve = true, tamperGuardAfterApproval =
     buildTag: 'ft-build-1', expiresAt: future(), approvalId: 'appr-' + randomBytes(8).toString('hex'), guardSha: codeSha, assetsSha256: digest, ...d, ...over };
   if (approve) writeFileSync(join(dir, 'approval.json'), JSON.stringify(approval));
   if (tamperGuardAfterApproval) appendFileSync(join(dir, 'ft_release_guard.mjs'), '\n// edited after approval\n');
-  gitIn(g, 'add', '-A'); gitIn(g, 'commit', '-q', '--allow-empty', '-m', 'approval');
+  gitIn(g, 'add', '-A'); if (signWith) gitSigned(g, signWith, 'commit', '-q', '--allow-empty', '-m', 'approval'); else gitIn(g, 'commit', '-q', '--allow-empty', '-m', 'approval');
   return { dir, guardSha: gitIn(g, 'rev-parse', 'HEAD'), codeSha, root: g, approval: join(dir, 'approval.json') };
 }
 function run0(dir, f, env) { // digest helper: the guard computes it itself so tests cannot disagree with it
@@ -88,6 +104,12 @@ function run0(dir, f, env) { // digest helper: the guard computes it itself so t
   return r.trim();
 }
 function run(g, f, extra = [], opts = {}) {
+  extra = [...extra];
+  if ((extra.includes('--execute') || extra.includes('--require-signed-approval')) && !opts.noSigners && !extra.includes('--allowed-signers')) extra.push('--allowed-signers', opts.signersFile || SIGNERS_FILE);
+  if (extra.includes('--ledger-dir') && !opts.noProof && !extra.includes('--claim-proof')) {
+    const proof = join(mkdtempSync(join(tmpdir(), 'ftg-proof-')), 'claim.json'); const id = JSON.parse(readFileSync(g.approval, 'utf8')).approvalId;
+    writeFileSync(proof, JSON.stringify({ deploy_gate: 'PASS', approvalId: id, candidate: opts.sha || f.sha })); extra.push('--claim-proof', proof);
+  }
   const args = [join(g.dir, 'ft_release_guard.mjs'), '--target', opts.target || 'public', '--env', opts.env || 'staging', '--expect-sha', opts.sha || f.sha,
     '--expect-guard-sha', opts.guardSha || g.guardSha, '--repo', f.repo, '--approval', g.approval, ...(opts.noTag ? [] : ['--build-tag', opts.buildTag ?? 'ft-build-1']), ...extra];
   return new Promise((res) => {
@@ -178,7 +200,7 @@ async function remote(nodes, extra, env = 'staging') {
   const s = await stub(nodes, extra); const url = `http://127.0.0.1:${s.address().port}`;
   try {
     const f = appFixture(), g = guardFixture(f, { environment: env, ...(env === 'production' ? { productionReleaseApproved: true } : {}) });
-    return await run(g, f, ['--verify-remote'], { env, env2: { FORGE_EMAIL: 'a@example.invalid', FORGE_API_TOKEN: 'x', FT_GUARD_TEST_GRAPHQL_URL: url } });
+    return await run(g, f, ['--verify-remote'], { env, env2: { FORGE_EMAIL: 'a@example.invalid', FORGE_API_TOKEN: 'x', FTG_STUB_URL: url } });
   } finally { s.close(); }
 }
 test('remote verification: exact environment UUID is verified independently', async () => {
@@ -269,11 +291,11 @@ echo "MANIFEST $(grep -c 'licensing' manifest.yml)" >> "${log}"
   chmodSync(join(d, 'forge'), 0o755);
   return { dir: d, log, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') };
 }
-async function exec(g, f, mf, { env = 'staging', extra = [], ledger } = {}) {
+async function exec(g, f, mf, { env = 'staging', extra = [], ledger, run: runOpts = {} } = {}) {
   const nodes = [{ id: ENVID[env], key: env === 'development' ? 'default' : env }];
   const s = await stub(nodes);
   try {
-    return await run(g, f, ['--verify-remote', '--execute', '--ledger-dir', ledger, ...extra], { env, env2: { PATH: `${mf.dir}:${process.env.PATH}`, FORGE_EMAIL: 'a@example.invalid', FORGE_API_TOKEN: 'x', FT_GUARD_TEST_GRAPHQL_URL: `http://127.0.0.1:${s.address().port}` } });
+    return await run(g, f, ['--verify-remote', '--execute', '--ledger-dir', ledger, ...extra], { env, ...runOpts, env2: { PATH: `${mf.dir}:${process.env.PATH}`, FORGE_EMAIL: 'a@example.invalid', FORGE_API_TOKEN: 'x', FTG_STUB_URL: `http://127.0.0.1:${s.address().port}` } });
   } finally { s.close(); }
 }
 const ledgerDir = () => mkdtempSync(join(tmpdir(), 'ftg-ledger-'));
@@ -521,4 +543,49 @@ test('v5 variables: only an object with a non-empty string `key` is read (a plai
     assert.equal(r.code, 2, vars + r.out); assert.match(r.out, /no readable key/); assert.deepEqual(argsOf(m), [VARS]);
   }
   const f = appFixture(), m = mockForge({ vars: '[{"key":"A","encrypted":true,"value":"x"}]' }); assert.equal((await exec(prodG(f), f, m, { env: 'production', ledger: ledgerDir() })).code, 0);
+});
+
+
+// ---- v6: the guard has no test hooks and a release needs the pinned signer -------------------------------------------------------------------------------------------------------
+test('v6: the shipped guard has no runtime switch for the identity service, the signer or the ledger: only FORGE_EMAIL, FORGE_API_TOKEN and the refused FT_GUARD_TEST_GRAPHQL_URL are read from the environment', () => {
+  const src = readFileSync(GUARD_SRC, 'utf8');
+  const used = [...src.matchAll(/process\.env\.([A-Z0-9_]+)/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(used)], ['FORGE_API_TOKEN', 'FORGE_EMAIL', 'FT_GUARD_TEST_GRAPHQL_URL']);
+  assert.match(src, /const GRAPHQL_URL = 'https:\/\/api\.atlassian\.com\/graphql';/);
+  assert.match(src, /const PINNED_SIGNERS_SHA256 = '7b66d06a84449b8037771615f362e5bf95939f4324b02eed38b955fe41d0970d';/);
+  assert.match(src, /const PINNED_SIGNER_FINGERPRINT = 'SHA256:nGAjhLmESjDMqo\+7lvXX\/DsWlgGSVUXVgeiZFmCrAWo';/);
+});
+test('v6 negative: FT_GUARD_TEST_GRAPHQL_URL is refused, even for a dry run', async () => {
+  const f = appFixture(), g = guardFixture(f); await refused(g, f, /FT_GUARD_TEST_GRAPHQL_URL/, [], { env2: { FT_GUARD_TEST_GRAPHQL_URL: 'http://127.0.0.1:9' } });
+});
+test('v6 negative: --execute without --allowed-signers is refused, whether or not --require-signed-approval is given; nothing is built or deployed', async () => {
+  const f = appFixture(), g = guardFixture(f), m = mockForge();
+  const r = await exec(g, f, m, { ledger: ledgerDir(), run: { noSigners: true } }); assert.equal(r.code, 2, r.out); assert.match(r.out, /--allowed-signers/); assert.equal(m.calls(), '');
+});
+test('v6 negative: --execute with an UNSIGNED approval commit is refused (no --require-signed-approval needed to trigger it)', async () => {
+  const f = appFixture(), g = guardFixture(f, {}, { signWith: null }), m = mockForge();
+  const r = await exec(g, f, m, { ledger: ledgerDir() }); assert.equal(r.code, 2, r.out); assert.match(r.out, /not signature-verified/); assert.equal(m.calls(), '');
+});
+test('v6 negative: --execute with an approval signed by ANOTHER key is refused (the allowed-signers file lists only the pinned owner)', async () => {
+  const f = appFixture(), g = guardFixture(f, {}, { signWith: OTHER.key }), m = mockForge();
+  const r = await exec(g, f, m, { ledger: ledgerDir() }); assert.equal(r.code, 2, r.out); assert.match(r.out, /not signature-verified/); assert.equal(m.calls(), '');
+});
+test('v6 negative: an allowed-signers file that does not hash to the pinned value is refused (a file that trusts another key cannot be substituted)', async () => {
+  const f = appFixture(), g = guardFixture(f, {}, { signWith: OTHER.key }), m = mockForge();
+  const r = await exec(g, f, m, { ledger: ledgerDir(), run: { signersFile: OTHER_SIGNERS_FILE } }); assert.equal(r.code, 2, r.out); assert.match(r.out, /pinned SHA-256/); assert.equal(m.calls(), '');
+});
+test('v6 negative: --ledger-dir without --claim-proof, or with a proof that is not a passed durable claim for this approval and candidate, is refused', async () => {
+  const f = appFixture(), g = guardFixture(f), m = mockForge();
+  let r = await exec(g, f, m, { ledger: ledgerDir(), run: { noProof: true } }); assert.equal(r.code, 2, r.out); assert.match(r.out, /--claim-proof/);
+  const bad = (obj) => { const p = join(mkdtempSync(join(tmpdir(), 'ftg-proof-')), 'c.json'); writeFileSync(p, JSON.stringify(obj)); return p; };
+  const id = JSON.parse(readFileSync(g.approval, 'utf8')).approvalId;
+  for (const proof of [{ deploy_gate: 'FAIL', approvalId: id, candidate: f.sha }, { deploy_gate: 'PASS', approvalId: 'other-approval-0000', candidate: f.sha }, { deploy_gate: 'PASS', approvalId: id, candidate: 'f'.repeat(40) }, {}]) {
+    r = await exec(g, f, m, { ledger: ledgerDir(), extra: ['--claim-proof', bad(proof)] }); assert.equal(r.code, 2, r.out); assert.match(r.out, /claim-proof/);
+  }
+  r = await exec(g, f, m, { ledger: ledgerDir(), extra: ['--claim-proof', join(tmpdir(), 'no-such-proof.json')] }); assert.equal(r.code, 2, r.out); assert.match(r.out, /claim-proof/);
+  assert.equal(m.calls(), '', 'nothing was built or deployed by any refused run');
+});
+test('v6 positive: --execute with the pinned signature and a passed claim proof still deploys exactly as before', async () => {
+  const f = appFixture(), g = guardFixture(f), m = mockForge();
+  const r = await exec(g, f, m, { ledger: ledgerDir() }); assert.equal(r.code, 0, r.out); assert.match(m.calls(), /deploy/);
 });
