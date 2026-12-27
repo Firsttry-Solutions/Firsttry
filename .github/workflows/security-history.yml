@@ -9,15 +9,8 @@ on:
   workflow_dispatch: {}
   schedule:
     - cron: "17 4 * * 1"
-  pull_request:
-    paths:
-      - "tools/security/**"
-      - ".gitleaks.toml"
-      - "atlassian/forge-app/package-lock.json"
-      - "atlassian/forge-app/package.json"
-      - "atlassian/forge-app/src/gadget-ui/package-lock.json"
-      - "atlassian/forge-app/src/gadget-ui/package.json"
-      - ".github/workflows/security-history.yml"
+  # No paths filter: the secret scan, licence gate and SBOM report on EVERY pull request (a path-filtered required check leaves unrelated pull requests waiting or silently unchecked).
+  pull_request: {}
 
 permissions:
   contents: read

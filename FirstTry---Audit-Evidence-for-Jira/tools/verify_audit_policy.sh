@@ -32,6 +32,9 @@ const fs = require("fs");
 const path = process.argv[1];
 try {
   const data = JSON.parse(fs.readFileSync(path, "utf8"));
+  // Fail closed: an audit that did not run (registry down, error object, no metadata) is NOT a clean audit.
+  const mv = data && data.metadata && data.metadata.vulnerabilities;
+  if (!data || data.error || !mv || typeof mv !== "object" || typeof mv.high !== "number" || typeof mv.critical !== "number") { console.error("AUDIT_UNREADABLE"); process.exit(2); }
   let high = 0, critical = 0, moderate = 0;
   if (data.vulnerabilities) {
     Object.values(data.vulnerabilities).forEach(vuln => {
@@ -43,19 +46,20 @@ try {
   }
   console.log(`${high}|${critical}|${moderate}`);
 } catch (e) {
-  console.log("0|0|0");
+  console.error("AUDIT_UNREADABLE");
+  process.exit(2);
 }
 '
 
 # Count vuln severities in prod-only audit
-PROD_COUNTS=$(node -e "$PARSE_SCRIPT" "$AUDIT_TMPDIR/audit_prod.json")
+PROD_COUNTS=$(node -e "$PARSE_SCRIPT" "$AUDIT_TMPDIR/audit_prod.json") || { echo "[AUDIT_POLICY] FAIL: production audit unreadable (npm audit did not produce a valid result)" >&2; exit 2; }
 PROD_HIGH=$(echo $PROD_COUNTS | cut -d'|' -f1)
 PROD_CRIT=$(echo $PROD_COUNTS | cut -d'|' -f2)
 PROD_MOD=$(echo $PROD_COUNTS | cut -d'|' -f3)
 PROD_SEVERE=$(( PROD_HIGH + PROD_CRIT ))
 
 # Count vuln severities in all-deps audit
-ALL_COUNTS=$(node -e "$PARSE_SCRIPT" "$AUDIT_TMPDIR/audit_all.json")
+ALL_COUNTS=$(node -e "$PARSE_SCRIPT" "$AUDIT_TMPDIR/audit_all.json") || { echo "[AUDIT_POLICY] FAIL: full audit unreadable (npm audit did not produce a valid result)" >&2; exit 2; }
 ALL_HIGH=$(echo $ALL_COUNTS | cut -d'|' -f1)
 ALL_CRIT=$(echo $ALL_COUNTS | cut -d'|' -f2)
 ALL_MOD=$(echo $ALL_COUNTS | cut -d'|' -f3)
