@@ -36,8 +36,11 @@ jobs:
       - name: Fetch the guard code commit (history, for the guard source repository)
         run: |
           set -euo pipefail
+          # The selftests `git clone --shared` this workspace; a shallow workspace has no trees for older commits, so make it complete.
+          git fetch -q --no-tags --unshallow origin "$GITHUB_SHA" 2>/dev/null || git fetch -q --no-tags origin
           git fetch -q --no-tags origin "$GUARD_CODE_SHA"
-          git cat-file -e "$GUARD_CODE_SHA^{commit}"
+          [[ "$(git rev-parse --is-shallow-repository)" == "false" ]] || { echo "workspace still shallow"; exit 1; }
+          git cat-file -e "$GUARD_CODE_SHA^{tree}"
       - name: Fetch and build the exact candidate with the recorded procedure
         run: |
           set -euo pipefail
