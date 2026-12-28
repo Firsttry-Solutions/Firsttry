@@ -25,7 +25,7 @@ function run(c) {
   const d = mkdtempSync(join(tmpdir(), 'ft-mx-')); const T = join(d, 'tmp'), bin = join(d, 'bin'), V = join(T, 'val/.github');
   mkdirSync(join(T, 'ws'), { recursive: true }); mkdirSync(V, { recursive: true }); mkdirSync(bin);
   cpSync(FG, join(V, 'forge-guarded'), { recursive: true, filter: (p) => !p.includes('/selftest') });
-  writeFileSync(join(T, 'run_window.json'), JSON.stringify(WIN)); writeFileSync(join(T, 'deploy_fp_pre.txt'), FP);
+  writeFileSync(join(T, 'run_window.json'), JSON.stringify(WIN)); writeFileSync(join(T, 'want_version'), '3.0.0\n'); writeFileSync(join(T, 'deploy_fp_pre.txt'), FP);
   const w = (f, s) => writeFileSync(join(d, f), s);
   w('installs.out', c.installs?.[0] ?? ''); w('deploys.out', c.deploys?.[0] ?? '');
   writeFileSync(join(bin, 'forge'), `#!/bin/bash
@@ -34,7 +34,7 @@ if [[ "$1" == deploy && "$2" == list ]]; then cat "${d}/deploys.out"; exit ${c.d
 if [[ "$1" == install ]]; then ${c.install ?? 'exit 0'}; fi
 exit 99\n`); chmodSync(join(bin, 'forge'), 0o755);
   const summary = join(d, 'summary.txt'), gout = join(d, 'gh_output.txt'); writeFileSync(summary, ''); writeFileSync(gout, '');
-  const env = { PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: T, GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: gout, GITHUB_RUN_ATTEMPT: String(c.attempt ?? 1), FP_EXPECT: join(T, 'deploy_fp_pre.txt'), RUN_WINDOW_FILE: join(T, 'run_window.json'), ...ENV0 };
+  const env = { PATH: `${bin}:${process.env.PATH}`, RUNNER_TEMP: T, GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: gout, GITHUB_RUN_ATTEMPT: String(c.attempt ?? 1), FP_EXPECT: join(T, 'deploy_fp_pre.txt'), RUN_WINDOW_FILE: join(T, 'run_window.json'), WANT_VERSION_FILE: join(T, 'want_version'), ...ENV0 };
   let ex = null;
   if (!c.skipExec) { w('exec.sh', EXEC); ex = spawnSync('bash', ['-e', join(d, 'exec.sh')], { encoding: 'utf8', env, timeout: c.killExec ? 1500 : 30000, killSignal: 'SIGKILL' }); }
   w('post.sh', POST); const po = spawnSync('bash', ['-e', join(d, 'post.sh')], { encoding: 'utf8', env });
