@@ -133,3 +133,14 @@ test('D4 build-tag step: read-only listing after a SUCCESSFUL execute step only,
   assert.match(job('deploy'), /outputs:\n      build_tag: \$\{\{ steps\.bt\.outputs\.build_tag \}\}/); assert.match(job('receipt'), /BUILD_TAG: \$\{\{ needs\.deploy\.outputs\.build_tag \}\}/);
   assert.match(body, /id: exec\n/);
 });
+
+// Each workflow that pins a guard commit also pins the SHA-256 of that commit's guard file: the two values are read from the workflow and compared with the committed file.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+test('the deploy workflow pins the guard file hash of exactly the guard commit it names', () => {
+  const root = new URL('../../../', import.meta.url).pathname;
+  const code = /^  GUARD_CODE_SHA: "([0-9a-f]{40})"$/m.exec(y)?.[1]; const pinned = /^  GUARD_FILE_SHA256: "([0-9a-f]{64})"$/m.exec(y)?.[1];
+  assert.ok(code && pinned, 'both values are present in the workflow');
+  const file = execFileSync('git', ['show', `${code}:atlassian/forge-app/tools/release/ft_release_guard.mjs`], { cwd: root, maxBuffer: 1 << 26 });
+  assert.equal(createHash('sha256').update(file).digest('hex'), pinned, 'GUARD_FILE_SHA256 is the hash of the guard file at GUARD_CODE_SHA');
+});
