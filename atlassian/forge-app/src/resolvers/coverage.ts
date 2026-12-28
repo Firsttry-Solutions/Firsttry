@@ -81,9 +81,9 @@ export const httpFailureCode = (status: number): string => (status === 429 ? 'RA
 export interface DatasetCoverage { state: CoverageState; reason: string | null; basis: string; summary: string; [k: string]: unknown }
 
 export function evaluateAccountCoverage(l: { pages: number; collected: number; anomaly: string | null }): DatasetCoverage {
-  const base = { basis: 'USER_SEARCH_PAGINATION_ENDED_ON_EMPTY_PAGE', pages: l.pages, collected: l.collected, reportedTotal: null as number | null };
+  const base = { basis: 'ALL_PAGES_READ_NO_SHIFT_SEEN', pages: l.pages, collected: l.collected, reportedTotal: null as number | null };
   if (l.anomaly) return { ...base, state: 'UNKNOWN', reason: `ACCOUNT_LISTING_${l.anomaly}`, summary: `${l.collected} accounts returned to the app by Jira's user search; the listing was inconsistent (${l.anomaly}), so completeness of that dataset is not established.` };
-  return { ...base, state: 'COMPLETE', reason: null, summary: `${l.collected} accounts returned to the app by Jira's user search in ${l.pages} page(s); the listing ended on an empty page with no repeated, duplicated or malformed records. This is the dataset visible to the app, not a count of every account on the site.` };
+  return { ...base, state: 'COMPLETE', reason: null, summary: `${l.collected} accounts returned to the app by Jira's user search in ${l.pages} page(s); every page was read up to an empty page and no repeated, duplicated or malformed record and no shift between pages was seen. Accounts added or removed while the pages were read cannot be excluded. This is the dataset visible to the app, not a count of every account on the site.` };
 }
 
 export interface AdminListing { attempted: boolean; listing: Listing | null }

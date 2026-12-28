@@ -7,6 +7,7 @@
  * A caller who holds no grant learns nothing (generic refusal); a holder of an expired/revoked/out-of-scope grant learns only that fact about their own grant.
  * No licence step: reading and exporting EXISTING stored evidence is the free floor in every licence state; the handlers never start collection.
  */
+import { storageReadEnvelope } from './licensedAdminOnly';
 import { evaluateAuditorAccess, type AuditorDecision, type AuditorGrantEntry, type AuditorNeed } from '../../domain/enterprise/auditorGrants';
 import { buildAuthorizationInputs } from '../../domain/enterprise/assurance/authorize';
 import { canonicalJson, sha256Hex } from '../../domain/enterprise/canonical';
@@ -70,7 +71,7 @@ export function createAuditorGuard(o: AuditorGuardOptions) {
       if (d.allow === false) { record('DENIED', d.code, null, 'AUDITOR_ACCESS_DENIED'); return auditorRefusalOf(d); }
       record('ALLOWED', null, d.entry.grantId, 'AUDITOR_ACCESS_USED');
       const auditor: Auditor = { grant: d.entry as AuditorGrantEntry, tenantId, actorRef: actor, recheck: decideNow };
-      try { return await run(auditor); } catch (e) { o.onError?.(key, 'HANDLER', e); return Object.freeze({ ok: false as const, status: 'ERROR' as const, reason: 'Service temporarily unavailable. Please try again.', debugCode: `${key}_ERR` }); }
+      try { return await run(auditor); } catch (e) { o.onError?.(key, 'HANDLER', e); return storageReadEnvelope(key, e) ?? Object.freeze({ ok: false as const, status: 'ERROR' as const, reason: 'Service temporarily unavailable. Please try again.', debugCode: `${key}_ERR` }); }
     } catch (e) {
       o.onError?.(key, 'AUTHORIZE', e);   // a failing check is an explicit retryable denial value, never an allow
       return AUDITOR_UNAVAILABLE;

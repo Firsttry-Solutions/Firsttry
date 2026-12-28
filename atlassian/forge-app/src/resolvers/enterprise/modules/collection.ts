@@ -35,6 +35,7 @@ import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from
 import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/enterprise/collectionRuntime';
 import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
 import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
+import { attempt } from '../../../shared/outcome';
 import { isStoredSchemaIncompatible } from '../../../infra/enterprise/jobEntityStore';
 import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
@@ -130,7 +131,12 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const first = records.map((r) => Date.parse((r.payload as unknown as RunLedgerPayload).slotStartUtc)).sort((a, b) => a - b)[0];
     const health = flags.scheduleEnabled ? analyzeRunLedger({ records, config: { ...DEFAULT_SCHEDULE_CONFIG, enabled: true }, assignment, nowMs, enabledSinceMs: first ?? latestSlotStart(nowMs, assignment), entitlement, killSwitch: { collectionEnabled: flags.collectionEnabled, scheduleEnabled: flags.scheduleEnabled }, startedStaleAfterMs: 78 * 3_600_000 }) : null;
     const activeJobs = await rt.store.listActiveJobs(20);
-    const view = collectionStatusView({ records: lastRunId ? await coverageRecordsOfRun(ports.kv, lastRunId) : [], rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs, scheduler: health, control, quotaWaitResumeAfterMs: activeJobs.filter((j) => j.state === 'WAITING_QUOTA' && j.resumeAfterMs !== null).map((j) => j.resumeAfterMs as number) });
+    let firstReadMs: number | null = null;
+    if (lastRunId) {
+      const done = await attempt('FIRST_READ_JOB', () => rt.store.getJob(lastRunId));
+      if (done.ok && done.value) { const t = Object.values(done.value.checkpoint.datasets).map((d) => d.firstReadAtMs).filter((n): n is number => typeof n === 'number'); firstReadMs = t.length > 0 ? Math.min(...t) : null; }
+    }
+    const view = collectionStatusView({ firstReadMs, records: lastRunId ? await coverageRecordsOfRun(ports.kv, lastRunId) : [], rules: defaultStalenessRules(DAY_MS, 7 * DAY_MS), nowMs, scheduler: health, control, quotaWaitResumeAfterMs: activeJobs.filter((j) => j.state === 'WAITING_QUOTA' && j.resumeAfterMs !== null).map((j) => j.resumeAfterMs as number) });
     const active = activeJobs.map((j) => toJobStatus(j, nowMs));
     const pumpStatus = await readPumpStatus(ports.kv);
     // R76f: the explicit health state (never "healthy" while any condition is unresolved). "Ever opted in" is inferred from stored evidence (a recorded run or a non-essential pump step), as the flags record has no opt-in history.

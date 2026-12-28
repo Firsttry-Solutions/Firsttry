@@ -77,6 +77,15 @@ export function renderEvidenceSummary(state: any): HTMLElement {
     }
     root.appendChild(note);
   }
+  // The basis, the read times and what a paged read cannot exclude are shown for EVERY dataset, complete or not (the same statements are in coverage.csv, report.pdf and the sharded summary)
+  if (cov && !cov.legacy) {
+    const basisBox = el('div', 'margin-top:8px;font-size:12px;color:var(--ft-text-muted);');
+    basisBox.setAttribute('data-ft', 'coverage-basis');
+    basisBox.appendChild(el('div', 'font-weight:700;', 'Coverage basis and read times'));
+    const bl = el('ul', 'margin:4px 0 0 0;padding-left:18px;line-height:1.5;');
+    COVERAGE_DATASETS.filter(k => cov[k]).forEach(k => bl.appendChild(el('li', '', `${COVERAGE_NAME[k]}: ${cov[k].summary}`)));
+    basisBox.appendChild(bl); root.appendChild(basisBox);
+  }
 
   // 2. readiness (replaces a numeric score: a number would imply an assurance measure that is not supported)
   const ready = el('div', 'margin-top:12px;');

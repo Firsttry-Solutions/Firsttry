@@ -11,20 +11,35 @@ export type ExportOutcome = { ok: true; bytes: Uint8Array; filename: string; sha
 export const webHasher = (subtle: SubtleCrypto): Hasher => ({ sha256Hex: async (b: Uint8Array) => Array.from(new Uint8Array(await subtle.digest('SHA-256', b as unknown as ArrayBuffer))).map((x) => x.toString(16).padStart(2, '0')).join('') });
 const say = (r: any, fallback: string): string => String((r && (r.nextStep ? `${String(r.reason ?? fallback)} ${String(r.nextStep)}` : r.reason ?? r.message)) || fallback).slice(0, 300);
 
+/** Item 7: a named storage-read pause (code KV_READ_BUDGET, with the time to resume) is retried by the gadget itself, BOUNDED (at most MAX_PAUSES pauses per export, each wait at most MAX_WAIT_MS) and VISIBLE (every wait is announced with its number and the time it ends). Past the bound the export ends with a plain message and retryable=true; nothing is hidden or retried silently. The same function is used by the test rig. */
+export const MAX_PAUSES = 40; export const MAX_WAIT_MS = 70_000;
+export interface PauseEnv { sleep?: (ms: number) => Promise<void>; now?: () => number; onProgress?: (text: string) => void; state?: { pauses: number } }
+export async function invokeWithPause(invoke: InvokeFn, key: string, payload: Record<string, unknown>, env: PauseEnv = {}): Promise<any> {
+  const sleep = env.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))); const now = env.now ?? (() => Date.now()); const state = env.state ?? { pauses: 0 };
+  for (;;) {
+    const r = await invoke(key, payload);
+    if (!(r && r.ok === false && r.code === 'KV_READ_BUDGET' && typeof r.resumeAfterMs === 'number')) return r;
+    if (state.pauses >= MAX_PAUSES) return { ...r, retryable: true, reason: `The export waited ${MAX_PAUSES} times for FirstTry's own storage read allowance (KV_READ_BUDGET) and stopped. Nothing was downloaded; try again later.` };
+    state.pauses++; const wait = Math.min(MAX_WAIT_MS, Math.max(1_000, r.resumeAfterMs - now() + 1_000));
+    env.onProgress?.(`Waiting ${Math.ceil(wait / 1000)} s for FirstTry's storage read allowance to renew (pause ${state.pauses} of at most ${MAX_PAUSES}, KV_READ_BUDGET).`);
+    await sleep(wait);
+  }
+}
+
 /** `keys` (G20): the resolver keys of the paged export; default the administrator keys. The delegated auditor passes its own two keys (ft_auditorExportOpen_v1 / ft_auditorExportPage_v1): same protocol, same assembler, same verification. */
 export const ADMIN_EXPORT_KEYS = Object.freeze({ open: 'ft_exportOpen_v1', page: 'ft_exportPage_v1' });
-export async function runExport(i: { invoke: InvokeFn; runRef: string; hasher: Hasher; onProgress?: (text: string) => void; keys?: { open: string; page: string } }): Promise<ExportOutcome> {
-  const keys = i.keys ?? ADMIN_EXPORT_KEYS;
+export async function runExport(i: { invoke: InvokeFn; runRef: string; hasher: Hasher; onProgress?: (text: string) => void; keys?: { open: string; page: string }; sleep?: (ms: number) => Promise<void>; now?: () => number }): Promise<ExportOutcome> {
+  const keys = i.keys ?? ADMIN_EXPORT_KEYS; const pauseEnv: PauseEnv = { sleep: i.sleep, now: i.now, onProgress: i.onProgress, state: { pauses: 0 } };
   if (typeof i.runRef !== 'string' || !/^[A-Za-z0-9._-]{8,64}$/.test(i.runRef)) return { ok: false, message: 'There is no committed collection to export.', retryable: false };
   i.onProgress?.('Preparing the export plan...');
-  const open = await i.invoke(keys.open, { runRef: i.runRef });
+  const open = await invokeWithPause(i.invoke, keys.open, { runRef: i.runRef }, pauseEnv);
   if (!open || !open.ok) return { ok: false, message: say(open, 'The export could not be opened.'), retryable: !!(open && open.retryable) };
   const plan = open.data.plan ?? open.data;
   const out = await assembleExport({
     plan, hasher: i.hasher, maxAttemptsPerPage: 3,
     onProgress: (p) => i.onProgress?.(`Fetched and verified page ${p.fetchedPages} of ${p.totalPages}.`),
     fetchPage: async (q): Promise<PageFetchResult> => {
-      const r = await i.invoke(keys.page, { runRef: i.runRef, planHash: q.planHash, pageIndex: q.pageIndex });
+      const r = await invokeWithPause(i.invoke, keys.page, { runRef: i.runRef, planHash: q.planHash, pageIndex: q.pageIndex }, pauseEnv);
       return r && r.ok ? { ok: true, data: r.data } : { ok: false, code: String((r && (r.code ?? r.status)) ?? 'EXPORT_PAGE_FAILED'), message: r && r.nextStep ? String(r.nextStep) : undefined };
     },
   });

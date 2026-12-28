@@ -39,7 +39,7 @@ export interface DenialEnvelope {
   /** R76d: RETRY (licence status unavailable/unreadable/stale) or CHECK_SUBSCRIPTION (expired/inactive/required). Never an empty success. */
   readonly recoveryCode?: 'RETRY' | 'CHECK_SUBSCRIPTION';
 }
-export interface ErrorEnvelope { readonly ok: false; readonly status: 'ERROR'; readonly reason: string; readonly debugCode: string }
+export interface ErrorEnvelope { readonly ok: false; readonly status: 'ERROR'; readonly reason: string; readonly debugCode: string; readonly code?: string; readonly retryable?: boolean; readonly resumeAfterMs?: number }
 
 export interface GuardDeps {
   /** The central decision (Lane 5 `authorize` bound to the inputs built from this request). May throw: a throw is converted to PERMISSION_CHECK_FAILED. */
@@ -84,6 +84,14 @@ export function denialEnvelope(reason: AuthDenialReason): DenialEnvelope {
 }
 
 const isCapability = (c: unknown): c is Capability => typeof c === 'string' && (CAPABILITIES as readonly string[]).includes(c);
+/** A storage-read pause (this installation's per-minute read budget is used up) or a read refused as too large is a NAMED answer with the time to retry, never the generic error. Nothing was read or changed. */
+export const storageReadEnvelope = (name: string, e: unknown): ErrorEnvelope | null => {
+  const x = e as { code?: unknown; resumeAfterMs?: unknown; retryable?: unknown } | null;
+  if (!x || typeof x !== 'object') return null;
+  if (x.code === 'KV_READ_BUDGET' && typeof x.resumeAfterMs === 'number') return Object.freeze({ ok: false as const, status: 'ERROR' as const, reason: 'This installation has used its storage reads for the current minute. Please try again shortly; nothing was changed.', debugCode: `${name}_KV_READ_BUDGET`, code: 'KV_READ_BUDGET', retryable: true, resumeAfterMs: x.resumeAfterMs });
+  if (typeof x.code === 'string' && /^(READ_UNITS_EXCEED_BUDGET|PRESENTATION_READ_TOO_LARGE|EXPORT_READ_TOO_LARGE|EVALUATION_READ_TOO_LARGE|FINAL_CHECK_TOO_LARGE)$/.test(x.code)) return Object.freeze({ ok: false as const, status: 'ERROR' as const, reason: 'This evidence is larger than one minute of storage reads allows, so it was not read. It is not lost.', debugCode: `${name}_${x.code}`, code: x.code, retryable: false });
+  return null;
+};
 const errorEnvelope = (name: string): ErrorEnvelope => Object.freeze({ ok: false as const, status: 'ERROR' as const, reason: 'Service temporarily unavailable. Please try again.', debugCode: `${name}_ERR` });
 
 /** Effective tier: a feature may only RAISE the tier of its capability (format-5 export, scheduled collection), never lower it. */
@@ -126,7 +134,7 @@ function build(requiredTier: Tier, deps: GuardDeps) {
         return await handler(request, g.authority);
       } catch (e) {
         if (deps.onError) deps.onError(name, 'HANDLER', e);
-        return errorEnvelope(name);
+        return storageReadEnvelope(name, e) ?? errorEnvelope(name);
       }
     };
   };
