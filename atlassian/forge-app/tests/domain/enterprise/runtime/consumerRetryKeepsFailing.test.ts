@@ -1,5 +1,5 @@
 /**
- * Companion to def42QueueRetry.test.ts (20a there is unchanged and stays RED: it is an acceptance failure for the missing product-side delivery limit).
+ * Companion to consumerRetryPlatform.test.ts (20a there is unchanged and stays RED: it is an acceptance failure for the missing product-side delivery limit).
  * Added here, measured on the same documented-retry model (FakeQueue.enablePlatformRetry): (c) how many deliveries WORK (touch Jira or storage) when a consumer keeps failing after real work,
  * (d) what the later ones cost in time, (e)/(f) a worker that hangs BEFORE it takes the job and one that hangs AFTER it took it. Each assertion message carries the measured values.
  * Where the product has no limit yet the assertion is red; none of them is weakened or skipped.
@@ -25,7 +25,7 @@ function measured(rt: Runtime, rows: Row[], around: (n: number, run: () => Promi
 }
 const working = (rows: Row[]) => rows.filter((r) => r.jira > 0 || r.writes > 0);
 
-describe('DEF-42 round 7: a consumer that keeps failing, and workers that hang', () => {
+describe('a consumer that keeps failing, and workers that hang', () => {
   it('20c. a consumer that throws after real work: at most 12 deliveries do any work (Jira call or storage write)', async () => {
     const rt = makeRuntime(); await scheduledJob(rt); const rows: Row[] = [];
     measured(rt, rows, async (_n, run) => { await run(); throw new Error('simulated timeout after work'); });

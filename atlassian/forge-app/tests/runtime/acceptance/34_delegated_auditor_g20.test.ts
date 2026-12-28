@@ -231,7 +231,7 @@ describe('G20 delegated export of an existing run', () => {
     const text = Buffer.from(out.zip).toString('latin1');
     expect(text).toContain('coverage-manifest.json'); expect(text).toContain('scoped-extract.json'); expect(text).not.toContain('verify.mjs'); expect(text).not.toContain('evidence.json');
     expect(text).toMatch(/"section": "remediationHistory"[\s\S]{0,200}"status": "UNKNOWN"/);
-    expect(s.a.rt.world.meter.jira.calls - jira0).toBe(0); expect(s.a.rt.world.meter.queue.pushes - push0).toBe(0); expect(s.a.rt.world.meter.writeOps().filter((o: { keys: string[] }) => !o.keys.every((k) => k.startsWith('ft:gov:v1:rbud:'))).length - w0, 'the delegated export writes nothing except the installation read ledger (audit round 7: it claims its read units)').toBe(0);
+    expect(s.a.rt.world.meter.jira.calls - jira0).toBe(0); expect(s.a.rt.world.meter.queue.pushes - push0).toBe(0); expect(s.a.rt.world.meter.writeOps().filter((o: { keys: string[] }) => !o.keys.every((k) => k.startsWith('ft:gov:v1:rbud:'))).length - w0, 'the delegated export writes nothing except the installation read ledger (it claims its read units)').toBe(0);
   }, 180000);
 
   it('revoked or expired between pages: the next page is refused (every page is reauthorised); another installation\'s run is not exportable', async () => {

@@ -46,7 +46,7 @@ describe('DEF-42 documented platform retry of a failing consumer', () => {
     await scheduledJob(rt);
     await rt.drain();
     const m = rt.world.meter.queue;
-    console.log(`DEF42-21 maxCyclicDepth=${m.maxCyclicDepth} pushes=${m.pushes}`);
+    console.log(`consumer-retry-21 maxCyclicDepth=${m.maxCyclicDepth} pushes=${m.pushes}`);
     expect(m.maxCyclicDepth).toBeLessThan(1000);
   });
   it('22. pump cut at 55 s: no platform retry for a scheduled trigger; the next hourly wake does the work once', async () => {
@@ -89,7 +89,7 @@ async function captured(rt: Runtime) {
 const deliver = (rt: Runtime, body: unknown) => rt.world.runAsync(() => rt.consumer({ payload: body } as any, { cloudId: 'x' }) as any, { limitMs: 300_000 });
 const jobState = async (rt: Runtime, id: string) => (await rt.store.getJob(id))?.state;
 
-describe('DEF-42 batch 2: late and duplicate wakes (21)', () => {
+describe('late and duplicate wakes (21)', () => {
   for (const [label, hours, expectWork] of [['2 h late', 2, true], ['30 h late (after 24 h retention, delivered anyway)', 30, true], ['80 h late (job deadline 72 h passed)', 80, false]] as const) {
     it(`21. ${label}: ${expectWork ? 'job commits once' : 'job expires, no Jira call'}`, async () => {
       const rt = makeRuntime(); const { bodies, id } = await captured(rt);
@@ -97,7 +97,7 @@ describe('DEF-42 batch 2: late and duplicate wakes (21)', () => {
       const c0 = rt.world.meter.jira.calls;
       const res = await deliver(rt, bodies[0]);
       const state = await jobState(rt, id);
-      console.log(`DEF42-21 ${label}: status=${res.status} state=${state} jiraCalls=${rt.world.meter.jira.calls - c0}`);
+      console.log(`consumer-retry-21 ${label}: status=${res.status} state=${state} jiraCalls=${rt.world.meter.jira.calls - c0}`);
       if (expectWork) { expect(state).toBe('COMMITTED'); } else { expect(rt.world.meter.jira.calls - c0, 'Jira calls after job deadline').toBe(0); expect(state).not.toBe('COMMITTED'); }
     });
   }
@@ -106,7 +106,7 @@ describe('DEF-42 batch 2: late and duplicate wakes (21)', () => {
     await rt.world.clock.run(rt.world.clock.sleep(2 * H));
     await deliver(rt, bodies[0]); const c1 = rt.world.meter.jira.calls; const writes1 = rt.writes();
     await deliver(rt, bodies[0]);
-    console.log(`DEF42-21 duplicate: extraJira=${rt.world.meter.jira.calls - c1} extraWrites=${rt.writes() - writes1} state=${await jobState(rt, id)}`);
+    console.log(`consumer-retry-21 duplicate: extraJira=${rt.world.meter.jira.calls - c1} extraWrites=${rt.writes() - writes1} state=${await jobState(rt, id)}`);
     expect(rt.world.meter.jira.calls - c1).toBe(0);
   });
   it('21. licence lost then back while a wake waits: the wake runs only under the original authorisation (no work while lapsed)', async () => {
@@ -117,31 +117,31 @@ describe('DEF-42 batch 2: late and duplicate wakes (21)', () => {
     const lapsedCalls = rt.world.meter.jira.calls - c0; const s1 = await jobState(rt, id);
     rt.state.license = { active: true, isEvaluation: false } as any;
     await deliver(rt, bodies[0]);
-    console.log(`DEF42-21 licence: lapsedJira=${lapsedCalls} stateLapsed=${s1} stateBack=${await jobState(rt, id)}`);
+    console.log(`consumer-retry-21 licence: lapsedJira=${lapsedCalls} stateLapsed=${s1} stateBack=${await jobState(rt, id)}`);
     expect(lapsedCalls).toBe(0);
   });
   it('21. schedule switched off while a wake waits: no Jira call', async () => {
     const rt = makeRuntime(); const { bodies, id } = await captured(rt);
     await rt.call('ft_setCollectionFlags_v1', { expectedVersion: 1, scheduleEnabled: false, collectionEnabled: false });
     const c0 = rt.world.meter.jira.calls; await deliver(rt, bodies[0]);
-    console.log(`DEF42-21 switchoff: jira=${rt.world.meter.jira.calls - c0} state=${await jobState(rt, id)}`);
+    console.log(`consumer-retry-21 switchoff: jira=${rt.world.meter.jira.calls - c0} state=${await jobState(rt, id)}`);
     expect(rt.world.meter.jira.calls - c0).toBe(0);
   });
   it('21. deletion in progress while a wake waits: no Jira call', async () => {
     const rt = makeRuntime(); const { bodies, id } = await captured(rt);
     rt.state.deletion = true;
     const c0 = rt.world.meter.jira.calls; await deliver(rt, bodies[0]);
-    console.log(`DEF42-21 deletion: jira=${rt.world.meter.jira.calls - c0} state=${await jobState(rt, id)}`);
+    console.log(`consumer-retry-21 deletion: jira=${rt.world.meter.jira.calls - c0} state=${await jobState(rt, id)}`);
     expect(rt.world.meter.jira.calls - c0).toBe(0);
   });
 });
 
-describe('DEF-42 batch 2: scheduled trigger (24)', () => {
+describe('scheduled trigger (24)', () => {
   it('24. doubled hourly wake: exactly one job and one run', async () => {
     const rt = makeRuntime();
     await rt.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });
     await Promise.all([rt.pump(), rt.pump()]); await rt.drain();
-    console.log(`DEF42-24 doubled: jobs=${rt.jobKeys().length}`);
+    console.log(`consumer-retry-24 doubled: jobs=${rt.jobKeys().length}`);
     expect(rt.jobKeys().length).toBe(1);
   });
   it('24. pump cut mid-way (5..50 s) at every point: next hourly wake yields at most one committed run, never two', async () => {
@@ -150,13 +150,13 @@ describe('DEF-42 batch 2: scheduled trigger (24)', () => {
       await rt.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });
       const r = await rt.world.runAsync(() => rt.scheduled({}, { cloudId: 'x' }) as any, { limitMs: cut });
       await rt.drain(); await rt.world.clock.run(rt.world.clock.sleep(H)); await rt.pump(); await rt.drain();
-      console.log(`DEF42-24 cut=${cut} first=${r.status} jobs=${rt.jobKeys().length}`);
+      console.log(`consumer-retry-24 cut=${cut} first=${r.status} jobs=${rt.jobKeys().length}`);
       expect(rt.jobKeys().length).toBeLessThanOrEqual(1);
     }
   });
 });
 
-describe('DEF-43 reproduction: one storage 503 at write k of a consumer delivery', () => {
+describe('one storage 503 at write k of a consumer delivery', () => {
   it('sweep k=1..14: report time to COMMITTED, deliveries, state after the app-level retry (measured)', async () => {
     const out: string[] = [];
     for (let k = 1; k <= 14; k++) {
@@ -175,7 +175,7 @@ describe('DEF-43 reproduction: one storage 503 at write k of a consumer delivery
       const mins = Math.round((rt.world.clock.now() - t0) / 60_000);
       out.push(`k=${k} fired=${fired} deliveries=${seen.length} stateAfterRetries=${afterRetry} final=${st} pumpWakesNeeded=${hours} elapsedMin=${mins}`);
     }
-    console.log('DEF43\n' + out.join('\n'));
+    console.log('consumer-retry-3\n' + out.join('\n'));
     expect(out.length).toBe(14);
   });
 });
@@ -200,7 +200,7 @@ describe('DEF-43 reproduction: one storage 503 at write k of a consumer delivery
   return { st, hours, err: job?.lastErrorCode, terminal: job?.terminalReason, attempts: job?.attempts, tally, datasets: job?.checkpoint?.datasets ? Object.fromEntries(Object.entries(job.checkpoint.datasets).map(([n, d]: any) => [n, `${d.status}/chunks=${d.chunksWritten}`])) : null };
 }
 
-describe('DEF-44 reproduction: interruption after a chunk is stored, before the checkpoint, then one account changes in Jira', () => {
+describe('interruption after a chunk is stored, before the checkpoint, then one account changes in Jira', () => {
   it('sweep write position k=1..30 with Jira changed vs unchanged: report every position that ends FAILED/PARTIAL (measured)', async () => {
     const lines: string[] = []; let bad = 0, badUnchanged = 0;
     for (let k = 1; k <= 30; k++) {
@@ -208,23 +208,23 @@ describe('DEF-44 reproduction: interruption after a chunk is stored, before the 
       if (a.st !== 'COMMITTED') bad++; if (b.st !== 'COMMITTED') badUnchanged++;
       if (a.st !== 'COMMITTED' || b.st !== 'COMMITTED') lines.push(`k=${k} changed:${a.st}/${a.err}/${a.terminal}/attempts=${a.attempts}/h=${a.hours}  unchanged:${b.st}/${b.err}/h=${b.hours}`);
     }
-    console.log(`DEF44 positions=30 notCommitted(changed)=${bad} notCommitted(unchanged)=${badUnchanged}\n${lines.join('\n')}`);
+    console.log(`interruption positions=30 notCommitted(changed)=${bad} notCommitted(unchanged)=${badUnchanged}\n${lines.join('\n')}`);
     expect(bad, 'interrupted runs with changed Jira data that did not commit').toBe(0);
   });
 });
 
-describe('DEF-44 by size class and storage state after failure', () => {
+describe('interruption by size class and storage state after failure', () => {
   for (const sc of ['small', 'medium', 'large', 'xl'] as const) {
     it(`size ${sc}: positions 1..30 changed vs unchanged; storage state of the first failing position`, async () => {
       const bad: string[] = []; let first: any = null;
       for (let k = 1; k <= 30; k++) { const a = await trial(k, true, false, sc); const b = await trial(k, false, false, sc); if (a.st !== 'COMMITTED' || b.st !== 'COMMITTED') { bad.push(`k=${k} ch:${a.st} un:${b.st}`); if (!first && a.st !== 'COMMITTED') first = a; } }
-      console.log(`DEF44-SIZE ${sc} notCommitted=[${bad.join('; ')}] state=${JSON.stringify(first && { st: first.st, attempts: first.attempts, tally: first.tally, datasets: first.datasets })}`);
+      console.log(`consumer-retry-size ${sc} notCommitted=[${bad.join('; ')}] state=${JSON.stringify(first && { st: first.st, attempts: first.attempts, tally: first.tally, datasets: first.datasets })}`);
       expect(bad.length).toBe(0);
     });
   }
 });
 
-describe('DEF-46 reproduction (ST-54): an early account leaves the Jira list while it is being read', () => {
+describe('an early account leaves the Jira list while it is being read', () => {
   it('scheduled run: stored accounts vs live list, and the coverage label', async () => {
     const rt = makeRuntime({ tenant: customSpec('medium', { name: 'rt-moving', users: 1200, projects: 20, hiddenFromApp: 0, schemes: 2, shortPageRate: 0 }) });
     const { bodies, id } = await captured(rt);
@@ -237,16 +237,16 @@ describe('DEF-46 reproduction (ST-54): an early account leaves the Jira list whi
     for (let h = 0; h < 6 && (await jobState(rt, id)) !== 'COMMITTED'; h++) { await rt.world.clock.run(rt.world.clock.sleep(H)); await rt.pump(); await rt.drain(); }
     const kv: any = rt.world.kvs; const stored = new Set<string>(); let manifest: any = null;
     for (const k of kv.rawKeys()) { const v = kv.rawGet(k); if (v && Array.isArray(v.items) && v.datasetId?.includes) { for (const it of v.items) if (it && typeof it.accountId === 'string') stored.add(it.accountId); } if (v && Array.isArray(v.datasets) && v.collectionContext) manifest = v; }
-    for (const k of kv.rawKeys()) { const v = kv.rawGet(k); if (v && Array.isArray(v.items) && v.items[0] && v.items[0].projectId === undefined) { console.log('DEF46-SAMPLE', k.slice(0, 60), JSON.stringify(v.items[0]).slice(0, 200)); break; } }
+    for (const k of kv.rawKeys()) { const v = kv.rawGet(k); if (v && Array.isArray(v.items) && v.items[0] && v.items[0].projectId === undefined) { console.log('list-change-sample', k.slice(0, 60), JSON.stringify(v.items[0]).slice(0, 200)); break; } }
     const live = new Set<string>(t.accounts.map((a: any) => a.accountId));
     const missing = [...live].filter((x) => !returned.has(x)); const stale = [...returned].filter((x) => !live.has(x)); let storedCount = 0; for (const k of kv.rawKeys()) { const v = kv.rawGet(k); if (v && Array.isArray(v.items) && v.items[0] && v.items[0].projectId === undefined && v.items[0].accountType) storedCount += v.items.length; }
     const cov = manifest?.datasets?.find((d: any) => d.datasetKind === 'accounts')?.coverageState;
-    console.log(`DEF46 job=${await jobState(rt, id)} liveNow=${live.size} storedCount=${storedCount} returnedIds=${returned.size} missingLive=${missing.length} storedButRemoved=${stale.length}(${stale.includes(removed)}) accountsCoverage=${cov}`);
+    console.log(`list-change job=${await jobState(rt, id)} liveNow=${live.size} storedCount=${storedCount} returnedIds=${returned.size} missingLive=${missing.length} storedButRemoved=${stale.length}(${stale.includes(removed)}) accountsCoverage=${cov}`);
     expect(!(cov === 'COMPLETE' && missing.length > 0), 'list marked COMPLETE although a live account is missing').toBe(true);
   });
 });
 
-describe('DEF-45 fencing: worker 1 stalls at a chosen write; worker 2 starts after the 120 s lease; worker 1 then resumes and must change nothing', () => {
+describe('fencing: worker 1 stalls at a chosen write; worker 2 starts after the 120 s lease; worker 1 then resumes and must change nothing', () => {
   for (const point of ['chunk', 'manifest', 'cas1', 'cas2', 'cas3', 'cas4'] as const) {
     it(`stall at ${point}: the stale worker's later writes are fenced; the run still commits; every stored part matches its manifest hash`, async () => {
       const lines: string[] = []; let broken = 0;
@@ -274,13 +274,13 @@ describe('DEF-45 fencing: worker 1 stalls at a chosen write; worker 2 starts aft
         const bad = st !== 'COMMITTED' || mismatch > 0 || dupManifests > 0 || !stalled; if (bad) broken++;
         lines.push(`point=${point} stall=${stall}s mutate=${mutate} stalled=${stalled} w1=${r1.status} job=${st}/${job?.lastErrorCode ?? '-'} manifests=${manifests.length} hashMismatch=${mismatch} dupManifests=${dupManifests}`);
       }
-      console.log('DEF45F\n' + lines.join('\n'));
+      console.log('consumer-retry-5-fencing\n' + lines.join('\n'));
       expect(broken, 'timings where the stall point was not reached, the run was lost, or stored parts do not match their hashes').toBe(0);
     }, 300000);
   }
 });
 
-describe('DEF-45 reproduction (ST-51): worker 1 stalls while storing a part; a second worker starts after the 120 s lease', () => {
+describe('worker 1 stalls while storing a part; a second worker starts after the 120 s lease', () => {
   it('sweep stall 120..290 s, with and without a Jira change between: runs, second records, hash mismatches', async () => {
     const lines: string[] = []; let broken = 0;
     for (const stall of [120, 130, 150, 180, 210, 240, 270, 290]) for (const mutate of [false, true]) {
@@ -303,12 +303,12 @@ describe('DEF-45 reproduction (ST-51): worker 1 stalls while storing a part; a s
       const bad = st !== 'COMMITTED' || mismatch > 0; if (bad) broken++;
       lines.push(`stall=${stall}s mutate=${mutate} w1=${r1.status} job=${st}/${job?.lastErrorCode ?? '-'}/attempts=${job?.attempts} manifests=${manifests.length} hashMismatch=${mismatch}`);
     }
-    console.log('DEF45\n' + lines.join('\n'));
+    console.log('consumer-retry-5\n' + lines.join('\n'));
     expect(broken, 'timings where the run was lost or stored parts do not match their hashes').toBe(0);
   });
 });
 
-describe('MEASURE: checkpoint and chunk sizes at real volume (DEF-44 design inputs)', () => {
+describe('MEASURE: checkpoint and chunk sizes at real volume (inputs for the storage design)', () => {
   for (const [name, users, projects] of [['medium', 1000, 300], ['large', 10000, 3000], ['xl', 50000, 10000]] as const) {
     it(`${name}: job record bytes, chunk counts and bytes after a scheduled collection`, async () => {
       const rt = makeRuntime({ sizeClass: name, tenant: customSpec(name, { name: `rt-m-${name}`, users, projects, hiddenFromApp: 0, schemes: 10, shortPageRate: 0 }) });

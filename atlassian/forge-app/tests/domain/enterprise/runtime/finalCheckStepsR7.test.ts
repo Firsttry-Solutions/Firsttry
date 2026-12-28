@@ -133,7 +133,7 @@ describe('the final check survives a stop at each save, and a changed piece', ()
   });
 });
 
-describe('audit round 8, item 6: the opening reads of the final check', () => {
+describe('the opening reads of the final check', () => {
   it('claim an upper bound of the REAL manifest size (never less than what is read), not 24 units each', async () => {
     const s = await seedRun(20);
     for (const kind of s.kinds) {

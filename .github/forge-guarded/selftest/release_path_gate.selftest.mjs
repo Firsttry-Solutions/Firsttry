@@ -1,5 +1,5 @@
 /**
- * Audit round 6 (review finding 7). Every release execution path must go through the guard (trusted owner signature, exact candidate binding, replay claim).
+ * Every release execution path must go through the guard (trusted owner signature, exact candidate binding, replay claim).
  * This selftest enumerates the repository's shell scripts and workflows and fails when:
  *   - a shell script runs a mutating `forge deploy` / `forge install` (anything but `list` / `--help`) without the fail-closed refusal marker;
  *   - a workflow other than the guarded ones runs a mutating forge deploy/install;

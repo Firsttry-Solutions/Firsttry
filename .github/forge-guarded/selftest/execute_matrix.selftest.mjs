@@ -82,6 +82,6 @@ test('a re-run (attempt 2+) never records a success or NOT_ATTEMPTED; the receip
   const ev = (attempt, out) => { const github = { run_attempt: attempt }, needs = { install: { outputs: { outcome: out } } }; return Function('github', 'needs', `return ${m[1]};`)(github, needs); };
   assert.equal(ev(1, OUTCOMES.VERIFIED), OUTCOMES.VERIFIED); assert.equal(ev(1, ''), OUTCOMES.UNKNOWN); assert.equal(ev(2, OUTCOMES.VERIFIED), OUTCOMES.UNKNOWN); assert.equal(ev(1, undefined), OUTCOMES.UNKNOWN);
 });
-test('every case yields exactly one of the five outcomes and the private stderr file is gone after the post step', () => {
+test('every case yields exactly one of the five outcomes and the unpublished stderr file is gone after the post step', () => {
   for (const c of [{ ...GOOD }, { ...EMPTY, install: REJ }, { ...EMPTY }, { ...EMPTY, skipExec: true }]) { const r = run(c); assert.ok(Object.values(OUTCOMES).includes(r.outcome)); assert.equal(r.errLeft, false); }
 });

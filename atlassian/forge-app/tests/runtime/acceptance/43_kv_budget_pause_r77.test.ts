@@ -50,7 +50,7 @@ describe('KV_READ_BUDGET pause', () => {
   }, 600_000);
 });
 
-describe('early result skipped for lack of time (audit round 5, item 5)', () => {
+describe('early result skipped for lack of time', () => {
   it('a NO_TIME skip emits an audit event naming the reason; the job still commits; the normal DISABLED/NOTHING_SEALED skips stay silent', async () => {
     forceSkip = 'NO_TIME';
     try {

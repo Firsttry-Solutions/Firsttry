@@ -39,13 +39,13 @@ function appFixture({ manifestId = DEV, extraId = false, sha = true, variant = f
   const repo = mkdtempSync(join(tmpdir(), 'ftg-app-'));
   const app = join(repo, 'atlassian', 'forge-app');
   mkdirSync(join(app, 'src', 'gadget-ui'), { recursive: true });
-  mkdirSync(join(app, 'docs-private'), { recursive: true });
+  mkdirSync(join(app, 'docs-internal'), { recursive: true });
   writeFileSync(join(app, 'manifest.yml'), `app:\n  id: ari:cloud:ecosystem::app/${manifestId}\n` + (extraId ? `  other: ari:cloud:ecosystem::app/${PUB}\n` : ''));
   if (variant) writeFileSync(join(app, 'manifest.nonprod-licence.yml'), `app:\n  id: ari:cloud:ecosystem::app/${manifestId}\n  licensing:\n    enabled: true\n`);
   writeFileSync(join(app, 'package.json'), '{}');
   writeFileSync(join(app, 'package-lock.json'), '{"lockfileVersion":3,"packages":{"node_modules/@forge/api":{"version":"8.5.1"},"node_modules/@forge/bridge":{"version":"5.1.0"}}}\n');
   writeFileSync(join(app, 'src', 'index.js'), 'export const handler = () => 1;\n');
-  writeFileSync(join(app, 'docs-private', 'NOTES.md'), 'internal only\n');
+  writeFileSync(join(app, 'docs-internal', 'NOTES.md'), 'internal only\n');
   writeFileSync(join(repo, '.gitignore'), 'dist/\nlicenceBuild.gen.ts\nother.gen.ts\n');
   gitIn(repo, 'init', '-q'); gitIn(repo, 'add', '-A'); gitIn(repo, 'commit', '-q', '-m', 'fixture');
   const head = gitIn(repo, 'rev-parse', 'HEAD');
@@ -177,7 +177,7 @@ test('workspace is minimal (no docs/tests dirs), overlay is identity-checked, an
   const f = appFixture(), g = guardFixture(f); const r = await ok(g, f, ['--keep-workspace']);
   const dir = /workspace verified: (\S+)/.exec(r.out)[1];
   assert.ok(existsSync(join(dir, 'manifest.yml')) && existsSync(join(dir, 'src', 'index.js')));
-  assert.ok(!existsSync(join(dir, 'docs-private')), 'docs must not be copied');
+  assert.ok(!existsSync(join(dir, 'docs-internal')), 'docs must not be copied');
   assert.match(readFileSync(join(dir, 'manifest.yml'), 'utf8'), new RegExp(PUB)); assert.doesNotMatch(readFileSync(join(dir, 'manifest.yml'), 'utf8'), new RegExp(DEV));
   assert.match(readFileSync(join(f.app, 'manifest.yml'), 'utf8'), new RegExp(DEV), 'checked-in manifest untouched');
   execFileSync('rm', ['-rf', dir]);
