@@ -13,7 +13,7 @@ env:
   NODE_VERSION: "22.23.4"
   NPM_VERSION: "10.9.9"
   CANDIDATE_SHA: 89d1026a69f7f82c545f55cb76c55cbfa4a20b01
-  GUARD_CODE_SHA: 7ad87b9df9118551a6bb75b093c9d5656487aaf8
+  GUARD_CODE_SHA: a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd
 jobs:
   integration:
     runs-on: ubuntu-24.04
