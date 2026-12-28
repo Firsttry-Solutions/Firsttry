@@ -43,7 +43,7 @@ env:
   FORGE_CLI_VERSION: "16.2.0"
   FORGE_PKG_SHA256: "84a9c3fe1bdad105a5c237071945b12c8f88f444e9daac66a56ee4b8a8353783"
   FORGE_LOCK_SHA256: "2985c404e073b3768a7897fe12e7e266ba311da4931e054c52964481b26e6eec"
-  GUARD_CODE_SHA: "b13b39af71c051d574c7af86b6f1cc4103062293"
+  GUARD_CODE_SHA: "a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd"
   ALLOWED_SIGNERS_SHA256: "7b66d06a84449b8037771615f362e5bf95939f4324b02eed38b955fe41d0970d"
   SIGNER_FINGERPRINT: "SHA256:nGAjhLmESjDMqo+7lvXX/DsWlgGSVUXVgeiZFmCrAWo"
   DEV_APP_ID: "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
@@ -242,8 +242,9 @@ jobs:
           rm -rf "$RUNNER_TEMP/dguard" && mkdir -p "$RUNNER_TEMP/dguard" && git -C "$RUNNER_TEMP/dguard" init -q . && git -C "$RUNNER_TEMP/dguard" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git -C "$RUNNER_TEMP/dguard" fetch -q --depth 3 origin "$DAC" && git -C "$RUNNER_TEMP/dguard" checkout -q --detach FETCH_HEAD
           export DEPLOY_APPROVAL_DIR="$RUNNER_TEMP/dguard" ALLOWED_SIGNERS_FILE="$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt"
-          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
+          WANT_BUILD_TAG_FILE="$RUNNER_TEMP/want_build_tag" node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
           echo "RUN_WINDOW_FILE=$RUNNER_TEMP/run_window.json" >> "$GITHUB_ENV"
+          echo "WANT_BUILD_TAG_FILE=$RUNNER_TEMP/want_build_tag" >> "$GITHUB_ENV"
       - name: Pre-install checks - credentials only in this step, read-only, fail closed - no installation on staging and the deployment identity of the approved candidate
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
@@ -303,8 +304,13 @@ jobs:
           echo "::add-mask::${FORGE_EMAIL}"
           cd "$RUNNER_TEMP/ws"
           echo "ATTEMPTED" > "$RUNNER_TEMP/install.attempt"
+          # GitHub runs this with `bash -e`: without set +e a non-zero forge exit aborted the step before rc was recorded (S0 run 51915270133).
+          set +e
           forge install --non-interactive --confirm-scopes -e staging -s "$SITE" -p Jira --major-version "$INSTALL_MAJOR" --app-id-override "$DEV_APP_ID" > /dev/null 2> "$RUNNER_TEMP/install.err"; rc=$?
           echo "$rc" > "$RUNNER_TEMP/install.rc"
+          echo "forge_exit_code=$rc" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Only fixed templates are published (an error code such as FORGE_ERROR code=INSTALL_REJECTED); raw stderr stays private and is deleted by the post step.
+          node "$RUNNER_TEMP/val/.github/forge-guarded/sanitize.mjs" < "$RUNNER_TEMP/install.err" 2>/dev/null | head -n 20 | tee -a "$GITHUB_STEP_SUMMARY" || true
           [[ "$rc" == "0" ]] && echo "INSTALL_COMMAND=EXIT_0 (classified in the next step; not trusted alone)" | tee -a "$GITHUB_STEP_SUMMARY" || echo "INSTALL_COMMAND=EXIT_NONZERO (classified in the next step)" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 0
       - name: Post-install verification and classification (always runs in execute mode; reads the remote state again; never retries)
