@@ -7,8 +7,22 @@
 import { assembleExport, type Hasher, type PageFetchResult } from '../../../domain/enterprise/reporting/exportAssembler';
 
 export type InvokeFn = (key: string, payload: Record<string, unknown>) => Promise<any>;
-export type ExportOutcome = { ok: true; bytes: Uint8Array; filename: string; sha256: string; fileCount: number } | { ok: false; message: string; retryable: boolean };
+export type Omission = { id: string; status: string; reason: string };
+export type ExportOutcome = { ok: true; bytes: Uint8Array; filename: string; sha256: string; fileCount: number; omitted: Omission[] } | { ok: false; message: string; retryable: boolean };
 export const webHasher = (subtle: SubtleCrypto): Hasher => ({ sha256Hex: async (b: Uint8Array) => Array.from(new Uint8Array(await subtle.digest('SHA-256', b as unknown as ArrayBuffer))).map((x) => x.toString(16).padStart(2, '0')).join('') });
+/** Sections the pack's own coverage manifest declares ABSENT or UNKNOWN. A manifest that is missing or unreadable is itself reported (UNKNOWN), never treated as complete. */
+export function omissionsOf(manifest: Uint8Array | null): Omission[] {
+  try {
+    if (manifest === null) throw new Error('none');
+    const cm = JSON.parse(new TextDecoder().decode(manifest));
+    if (!cm || !Array.isArray(cm.sections)) throw new Error('shape');
+    return cm.sections.filter((x: any) => x && (x.status === 'ABSENT' || x.status === 'UNKNOWN')).map((x: any) => ({ id: String(x.id), status: String(x.status), reason: String(x.reason ?? '') }));
+  } catch { return [{ id: 'coverage-manifest', status: 'UNKNOWN', reason: 'COVERAGE_MANIFEST_MISSING_OR_UNREADABLE' }]; }
+}
+/** The sentence shown after a download when the pack leaves something out; empty when nothing is declared absent or unknown. */
+export function omissionNotice(o: readonly Omission[]): string {
+  return o.length === 0 ? '' : ` This pack is NOT complete: ${o.map((x) => `${x.id} (${x.reason || x.status})`).join(', ')} ${o.length === 1 ? 'is' : 'are'} not included, and the pack says so itself in its coverage manifest. Do not treat it as complete evidence for ${o.length === 1 ? 'that section' : 'those sections'}.`;
+}
 const say = (r: any, fallback: string): string => String((r && (r.nextStep ? `${String(r.reason ?? fallback)} ${String(r.nextStep)}` : r.reason ?? r.message)) || fallback).slice(0, 300);
 
 /** Item 7: a named storage-read pause (code KV_READ_BUDGET, with the time to resume) is retried by the gadget itself, BOUNDED (at most MAX_PAUSES pauses per export, each wait at most MAX_WAIT_MS) and VISIBLE (every wait is announced with its number and the time it ends). Past the bound the export ends with a plain message and retryable=true; nothing is hidden or retried silently. The same function is used by the test rig. */
@@ -45,5 +59,5 @@ export async function runExport(i: { invoke: InvokeFn; runRef: string; hasher: H
   });
   if (out.status === 'REFUSED') return { ok: false, message: 'The export plan failed its integrity check. Nothing was downloaded.', retryable: false };
   if (out.status === 'INCOMPLETE') return { ok: false, message: `The export stopped at page ${out.failedPage + 1} (${out.code}). Nothing was downloaded; you can try again.`, retryable: out.retryable };
-  return { ok: true, bytes: out.zip, filename: `firsttry-evidence-${i.runRef.slice(0, 16)}.zip`, sha256: await i.hasher.sha256Hex(out.zip), fileCount: out.fileCount };
+  return { ok: true, bytes: out.zip, filename: `firsttry-evidence-${i.runRef.slice(0, 16)}.zip`, sha256: await i.hasher.sha256Hex(out.zip), fileCount: out.fileCount, omitted: omissionsOf(out.coverageManifest) };
 }

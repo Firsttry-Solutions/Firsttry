@@ -391,7 +391,7 @@ import { mountGovernanceWorkflows } from './governance/workflows';
 import { mountGovernanceAdmin } from './governance';
 import { downloadJson, receiptFingerprintText } from './receiptDisplay';
 import { renderFirstRun } from './components/FirstRunPanel';
-import { runExport, webHasher } from './components/ExportAction';
+import { runExport, webHasher, omissionNotice } from './components/ExportAction';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -3489,7 +3489,7 @@ async function proceedWithBoot() {
                             if (!out.ok) { if (_frStatus) _frStatus.textContent = out.message; return; }
                             const url = URL.createObjectURL(new Blob([out.bytes as unknown as BlobPart], { type: 'application/zip' }));
                             const a = document.createElement('a'); a.href = url; a.download = out.filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-                            if (_frStatus) _frStatus.textContent = `Evidence pack downloaded (${out.filename}, ${out.fileCount} files). SHA-256 ${out.sha256.slice(0, 16)}... Verify it offline with the FirstTry verifier.`;
+                            if (_frStatus) _frStatus.textContent = `Evidence pack downloaded (${out.filename}, ${out.fileCount} files). SHA-256 ${out.sha256.slice(0, 16)}... Verify it offline with the FirstTry verifier.${omissionNotice(out.omitted)}`;
                         })().catch(() => { if (_frStatus) _frStatus.textContent = 'The export could not be completed. Nothing was downloaded.'; }); },
                     }) : null;
                     _frStatus = guide ? guide.status : null;

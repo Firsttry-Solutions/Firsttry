@@ -20,7 +20,7 @@ export interface VerifiedPart { path: string; offset: number; bytes: Uint8Array 
 export interface AssemblerState { planHash: string; pages: Record<number, VerifiedPart[]> }
 export interface AssembleProgress { fetchedPages: number; totalPages: number; verifiedBytes: number }
 export type AssembleOutcome =
-  | { status: 'COMPLETE'; zip: Uint8Array; fileCount: number; totalBytes: number; fetchCalls: number; stateDiscarded: boolean }
+  | { status: 'COMPLETE'; zip: Uint8Array; /** The pack's own coverage manifest (null when the plan has none): the caller states every section declared absent or unknown. */ coverageManifest: Uint8Array | null; fileCount: number; totalBytes: number; fetchCalls: number; stateDiscarded: boolean }
   | { status: 'INCOMPLETE'; state: AssemblerState; failedPage: number; code: string; detail: string | null; retryable: boolean; fetchCalls: number }
   | { status: 'REFUSED'; code: 'PLAN_INVALID'; errors: string[] };
 
@@ -105,5 +105,5 @@ export async function assembleExport(o: AssembleOptions): Promise<AssembleOutcom
   }
   if (await hasher.sha256Hex(utf8(packDescriptor(plan.files.map((f, i) => ({ path: f.path, bytes: (bodies.get(f.path) as Uint8Array).length, sha256: hashes[i] }))))) !== plan.packFilesHash) return { status: 'REFUSED', code: 'PLAN_INVALID', errors: ['PACK_HASH_MISMATCH'] };
   const zip = makeDeterministicZip(plan.files.map(f => ({ path: f.path, bytes: bodies.get(f.path) as Uint8Array })));
-  return { status: 'COMPLETE', zip, fileCount: plan.files.length, totalBytes: plan.totalBytes, fetchCalls: calls, stateDiscarded: discarded };
+  return { status: 'COMPLETE', zip, coverageManifest: bodies.get('coverage-manifest.json') ?? null, fileCount: plan.files.length, totalBytes: plan.totalBytes, fetchCalls: calls, stateDiscarded: discarded };
 }

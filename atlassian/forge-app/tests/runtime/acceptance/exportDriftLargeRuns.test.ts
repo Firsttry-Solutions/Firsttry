@@ -49,6 +49,10 @@ describe('drift evidence in an export of large runs', () => {
     const cm = JSON.parse(Buffer.from(mod.readZip(Buffer.from(out.zip)).entries.get('coverage-manifest.json')).toString());
     const d = cm.sections.find((s: any) => s.id === 'driftEvidence'); expect(d, 'the chosen section is declared').toBeDefined();
     if (mb >= 4.3) expect(d, 'at 4.3 MB per run the section is named, not retried').toMatchObject({ status: 'ABSENT', reason: 'EXPORT_READ_TOO_LARGE' }); else if (d.status === 'ABSENT') expect(d.reason).toBe('EXPORT_READ_TOO_LARGE'); else expect(d.status).toBe('PRESENT');
+    // The omission is stated to the person too: the outcome of the export carries it and the screen text says the pack is NOT complete.
+    const { omissionsOf, omissionNotice } = await import('../../../src/gadget-ui/src/components/ExportAction');
+    const om = omissionsOf(out.coverageManifest); const notice = omissionNotice(om);
+    if (d.status === 'PRESENT') { expect(om.find((x: any) => x.id === 'driftEvidence')).toBeUndefined(); } else { expect(om.find((x: any) => x.id === 'driftEvidence'), JSON.stringify(om)).toMatchObject({ status: 'ABSENT', reason: 'EXPORT_READ_TOO_LARGE' }); expect(notice).toMatch(/NOT complete/); expect(notice).toMatch(/driftEvidence/); expect(notice).toMatch(/EXPORT_READ_TOO_LARGE/); }
     expect(a.rt.world.meter.kvs.refusedReads, 'the platform refused no read').toBe(0);
     expect(mod.verifyPack(Buffer.from(out.zip)).ok).toBe(true);
   }, 900_000);
