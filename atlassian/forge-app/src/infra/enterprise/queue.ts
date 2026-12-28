@@ -90,27 +90,34 @@ export function isTransientPlatformFault(e: unknown): boolean {
   return x.code === 'RATE_LIMITED' || status === 429 || (status !== null && status >= 500 && status <= 599);
 }
 
+/** The retry counter of a delivery (the platform's `retryContext.retryCount`; its property name is UNVERIFIED against the platform), or null when the delivery carries none. */
+export function deliveryCounter(event: ConsumerEvent | undefined | null): number | null {
+  return Number.isInteger(event?.retryContext?.retryCount) ? (event!.retryContext as { retryCount: number }).retryCount : Number.isInteger(event?.retryCount) ? (event!.retryCount as number) : null;
+}
+/**
+ * The delivery limit, decided from the event alone (no storage, port or module is touched): true = this delivery is the last one allowed, do nothing and end it (one log line through `report`).
+ * A delivery without a counter is let through (and says so): the limit cannot be applied to it.
+ */
+export function deliveryRefused(event: ConsumerEvent | undefined | null, limit: number | undefined, report?: (line: string) => void): boolean {
+  if (limit === undefined) return false;
+  const counter = deliveryCounter(event);
+  if (counter === null) { report?.('CONSUMER_RETRY_COUNTER_MISSING: the delivery carries no retry counter; the delivery limit cannot be applied to this message'); return false; }
+  if (counter + 1 >= limit) { report?.(`CONSUMER_DELIVERY_LIMIT: delivery ${counter + 1} of one wake message reached the limit of ${limit}; no work was done and the message is not retried again; the next scheduled wake continues from the durable job record`); return true; }
+  return false;
+}
+
 export function createConsumerHandler(d: ConsumerDeps): (event: ConsumerEvent, context?: unknown) => Promise<unknown> {
   if (!d || typeof d.handle !== 'function') throw new Error('CONSUMER_DEPS_INVALID');
   const maxRetries = d.maxPlatformRetries ?? 5;
   return async (event) => {
-    const counter = Number.isInteger(event?.retryContext?.retryCount) ? (event.retryContext as { retryCount: number }).retryCount : Number.isInteger(event?.retryCount) ? (event.retryCount as number) : null;
-    if (d.deliveryLimit !== undefined) {
-      if (counter === null) {
-        // The counter is missing (its property name is UNVERIFIED against the platform): go on as before (count 0) and say so (one line for this delivery).
-        d.report?.('CONSUMER_RETRY_COUNTER_MISSING: the delivery carries no retry counter; the delivery limit cannot be applied to this message');
-      } else if (counter + 1 >= d.deliveryLimit) {
-        d.report?.(`CONSUMER_DELIVERY_LIMIT: delivery ${counter + 1} of one wake message reached the limit of ${d.deliveryLimit}; no work was done and the message is not retried again; the next scheduled wake continues from the durable job record`);
-        return undefined;
-      }
-    }
+    if (deliveryRefused(event, d.deliveryLimit, d.report)) return undefined;
     const body = event === null || typeof event !== 'object' ? undefined : (event.payload !== undefined ? event.payload : event.body);
     try {
       await d.handle(body);
       return undefined;
     } catch (e) {
-      const count = Number.isInteger(event?.retryContext?.retryCount) ? (event.retryContext as { retryCount: number }).retryCount : Number.isInteger(event?.retryCount) ? (event.retryCount as number) : 0;
-      if (d.invocationError && isTransientPlatformFault(e) && count < maxRetries) {
+      const count = deliveryCounter(event);   // without a counter every delivery would look like the first and ask for a new try after 30 s for ever: no quick retry is asked for then, the error goes through
+      if (d.invocationError && isTransientPlatformFault(e) && count !== null && count < maxRetries) {
         return d.invocationError.retry({ retryAfterSeconds: Math.min(PLATFORM_LIMITS.queueRetryMaxAfterSeconds, 30 * 2 ** count) });
       }
       throw e;

@@ -8,6 +8,8 @@ import { describe, it, expect } from 'vitest';
 import { makeRuntime, type Runtime } from './support/runtimeRig.mts';
 import { COLLECTION_POLICY } from '../../../../src/domain/enterprise/collection/policy';
 import { KvsError } from '../../../support/scale/fakeKvs.mts';
+import { createConsumerHandler } from '../../../../src/infra/enterprise/queue';
+import { buildCollectionRuntime, handleWakeDelivery } from '../../../../src/infra/enterprise/collectionRuntime';
 
 const H = 3_600_000;
 const LIMIT = COLLECTION_POLICY.maxJobAttempts;
@@ -25,7 +27,7 @@ const FAULTS: Array<[string, Fault]> = [
   ['permanent store error on every write', (rt) => { rt.world.faults.failWritesFrom(nextWrite(rt), { error: new KvsError('PERMANENT', 'permanent store error', 400) }); }],
   ['store answers 503 on every write', (rt) => { rt.world.faults.failWritesFrom(nextWrite(rt), { error: new KvsError('UNAVAILABLE', 'store unavailable', 503) }); }],
   ['a store call that never answers', (rt) => { rt.world.faults.hangReadsFrom(nextRead(rt)); }],
-  ['an error after the work: the push of the follow-up wake fails after the work of every delivery', (rt) => {
+  ['the follow-up wake cannot be pushed (a bounded-either-way case: it is kept to show that this fault is harmless, it does not prove the limit)', (rt) => {
     const real = rt.ports.queue.push.bind(rt.ports.queue); (rt.ports as any).queue = { push: async () => { throw new Error('follow-up wake push failed after the work'); } }; void real;
   }],
 ];
@@ -89,5 +91,28 @@ describe('the product limits the deliveries of one wake message itself', () => {
     const perMessage = new Map<string, number>(); for (const d of rt.queue.deliveries) perMessage.set(d.eventId, (perMessage.get(d.eventId) ?? 0) + 1);
     const worst = Math.max(0, ...perMessage.values());
     expect(worst, `deliveries=${rt.queue.deliveries.length} messages=${perMessage.size} most deliveries of one message`).toBeLessThanOrEqual(LIMIT);
+  });
+
+  it('an error AFTER the work was done, on every delivery (the case of 20a): at most the limit, one record, the Jira calls of one collection only', async () => {
+    const run = async (limit: number | undefined) => {
+      const rt = makeRuntime(); await scheduledJob(rt);
+      const handler = createConsumerHandler({ handle: async (e) => { const r = buildCollectionRuntime(rt.ports, { budgetKind: 'QUEUE_CONSUMER', contextKind: 'SCHEDULED_APP' }); await handleWakeDelivery(r, e as never); throw new Error('the invocation failed after the work was done'); }, deliveryLimit: limit, report: () => undefined });
+      rt.queue.setConsumer(async ({ body, attempt }) => handler({ payload: body, retryContext: { retryCount: attempt - 1 } }) as never);
+      const before = rt.world.meter.jira.calls; await rt.drain();
+      return { deliveries: rt.queue.deliveries.length, jobs: rt.jobKeys().length, jira: rt.world.meter.jira.calls - before };
+    };
+    const once = makeRuntime(); await scheduledJob(once); const b0 = once.world.meter.jira.calls; await once.drain(); const oneCollection = once.world.meter.jira.calls - b0;
+    const without = await run(undefined), withLimit = await run(LIMIT);
+    console.log(`DELIVERY-LIMIT error-after-work without=${JSON.stringify(without)} with=${JSON.stringify(withLimit)} oneCollection=${oneCollection}`);
+    expect(without.deliveries, 'without the limit the platform keeps redelivering').toBeGreaterThan(LIMIT * 3);
+    expect(withLimit.deliveries).toBeLessThanOrEqual(LIMIT); expect(withLimit.jobs, 'one record').toBe(1);
+    expect(withLimit.jira, 'Jira calls of one collection only').toBeLessThanOrEqual(oneCollection);
+  });
+
+  it('without a retry counter a transient fault is NOT answered with a quick retry (every delivery would look like the first): the error goes through; with a counter the quick retry is still asked for', async () => {
+    const asked: unknown[] = []; const fault = Object.assign(new Error('storage unavailable'), { status: 503 });
+    const mk = () => createConsumerHandler({ handle: async () => { throw fault; }, invocationError: { retry: (o) => { asked.push(o); return new Error('retry'); } }, deliveryLimit: LIMIT, report: () => undefined });
+    await expect(mk()({ payload: { jobId: 'job_x', seq: 1 } } as never)).rejects.toBe(fault); expect(asked).toEqual([]);
+    const withCounter = await mk()({ payload: { jobId: 'job_x', seq: 1 }, retryContext: { retryCount: 1 } } as never); expect(asked.length).toBe(1); expect(withCounter).toBeInstanceOf(Error);
   });
 });
