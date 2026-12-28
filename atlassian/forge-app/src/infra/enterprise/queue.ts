@@ -72,6 +72,12 @@ export interface ConsumerDeps {
   handle(event: unknown): Promise<unknown>;
   readonly invocationError?: InvocationErrorFactory;
   readonly maxPlatformRetries?: number;
+  /**
+   * The product's own limit on the deliveries of ONE wake message (the platform redelivers a run that throws, is killed or times out for up to 24 h). The delivery whose number
+   * (retry counter + 1) reaches the limit does no work, leaves one visible reason (a log line) and returns normally, so the platform stops redelivering that message; the next
+   * scheduled wake starts a new message and the durable job record decides what is left to do. Absent: no limit (as before).
+   */
+  readonly deliveryLimit?: number;
 }
 
 /** A storage call refused with a rate limit or a 5xx: the only faults worth a platform retry. An invocation kill, a validation failure or a bug is NEVER retried (it propagates). */
@@ -86,6 +92,16 @@ export function createConsumerHandler(d: ConsumerDeps): (event: ConsumerEvent, c
   if (!d || typeof d.handle !== 'function') throw new Error('CONSUMER_DEPS_INVALID');
   const maxRetries = d.maxPlatformRetries ?? 5;
   return async (event) => {
+    const counter = Number.isInteger(event?.retryContext?.retryCount) ? (event.retryContext as { retryCount: number }).retryCount : Number.isInteger(event?.retryCount) ? (event.retryCount as number) : null;
+    if (d.deliveryLimit !== undefined) {
+      if (counter === null) {
+        // The counter is missing (its property name is UNVERIFIED against the platform): go on as before (count 0) and say so (one line for this delivery).
+        console.warn('CONSUMER_RETRY_COUNTER_MISSING: the delivery carries no retry counter; the delivery limit cannot be applied to this message');
+      } else if (counter + 1 >= d.deliveryLimit) {
+        console.warn(`CONSUMER_DELIVERY_LIMIT: delivery ${counter + 1} of one wake message reached the limit of ${d.deliveryLimit}; no work was done and the message is not retried again; the next scheduled wake continues from the durable job record`);
+        return undefined;
+      }
+    }
     const body = event === null || typeof event !== 'object' ? undefined : (event.payload !== undefined ? event.payload : event.body);
     try {
       await d.handle(body);

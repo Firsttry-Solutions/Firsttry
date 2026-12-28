@@ -4,12 +4,13 @@
  */
 import '../infra/storageWriteGuard.install';   // R77: persistent-write guard
 import { buildCollectionRuntime, handleWakeDelivery, type CollectionPorts } from '../infra/enterprise/collectionRuntime';
+import { COLLECTION_POLICY } from '../domain/enterprise/collection/policy';
 import { createConsumerHandler, type InvocationErrorFactory } from '../infra/enterprise/queue';
 
 export function createConsumerEntry(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, invocationError?: InvocationErrorFactory) {
   return async (event: Parameters<ReturnType<typeof createConsumerHandler>>[0], context: unknown) => {
     const rt = buildCollectionRuntime(await portsFor(context), { budgetKind: 'QUEUE_CONSUMER', contextKind: 'SCHEDULED_APP' });
-    return createConsumerHandler({ handle: (e) => handleWakeDelivery(rt, e), invocationError })(event, context);
+    return createConsumerHandler({ handle: (e) => handleWakeDelivery(rt, e), invocationError, deliveryLimit: COLLECTION_POLICY.maxJobAttempts })(event, context);
   };
 }
 

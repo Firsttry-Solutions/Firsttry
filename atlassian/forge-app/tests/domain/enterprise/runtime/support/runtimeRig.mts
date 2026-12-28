@@ -74,6 +74,6 @@ export function makeRuntime(o: RigOptions = {}) {
   const jobs = async () => store.listActiveJobs(50);
   /** Job entity keys (the harness rawKeys lists plain keys only). */
   const jobKeys = (): string[] => [...(((world.kvs as any).entities.get('ftjob') as Map<string, unknown> | undefined)?.keys() ?? [])].filter((k) => k.startsWith('ft:gov:v1:ejob:')).sort();
-  return { world, kv, entity, store, queue, ports, state, audit, pump, call, resolverDefs, drain, writes, jobs, jobKeys, consumer, scheduled };
+  return { world, kv, entity, store, queue, ports, state, audit, pump, call, resolverDefs, drain, writes, jobs, jobKeys, consumer, consumerEntry: consumer, scheduled };
 }
 export type Runtime = ReturnType<typeof makeRuntime>;
