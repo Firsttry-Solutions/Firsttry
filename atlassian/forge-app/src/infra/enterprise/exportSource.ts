@@ -19,31 +19,27 @@ import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { manifestKey } from '../../domain/enterprise/storageKeys';
-import { validateChunkManifest, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
+import { validateChunkManifest, readVerifiedItems, ChunkIntegrityError, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
 import { chunkReaderOver } from '../../domain/enterprise/publication';
 import { classifyRetention, resolveRetentionPolicy } from '../../domain/enterprise/retention';
 import type { ExportSource, MissingWhy, SourceLoad } from '../../domain/enterprise/reporting/exportProtocol';
 import type { EnterpriseInputs } from '../../domain/enterprise/reporting/packFormat5';
 import type { GovernanceExportReader } from '../../domain/enterprise/reporting/readerPorts';
 import type { RemediationHistoryInput } from '../../domain/enterprise/reporting/remediationHistoryExport';
-import { presentChunkIndexes, probeCommittedRun, newestCommittedRuns } from './reportingReaders';
+import { probeCommittedRun, newestCommittedRuns } from './reportingReaders';
 import { deepDescriptor } from './inventoryService';
-import { StorageReadBudgetWait, StorageReadTooLarge } from './readBudgetLedger';
 import { signPackCoverage } from '../../domain/enterprise/signingPurpose';
 import { signingKeyInfo, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
 import { canonicalJson } from '../../domain/enterprise/canonical';
 import type { SigningEnvironment } from '../../domain/enterprise/signingEnvironment';
-import type { ChainSegmentInput, PackCoverageInput, PendingCounts, PinnedHead, ScopeDeclaration, SectionOverride } from '../../domain/enterprise/reporting/packCoverage';
+import { COMPARISON_NOT_INCLUDED, type ChainSegmentInput, type PackCoverageInput, type PendingCounts, type PinnedHead, type ScopeDeclaration, type SectionOverride } from '../../domain/enterprise/reporting/packCoverage';
 
 const LEGACY_RUN = /^ft:snapshot:governance:\d+$/;
 const RUN_ID = /^[A-Za-z0-9._-]{8,64}$/;
 
 
-/** When the minute ran out and this reader itself had used at least this share of it, a retry in the next minute reads the same again and runs out at the same place: the section is declared too large instead of waiting for ever. */
-const OWN_SHARE_THAT_REPEATS = 0.8;
-/** Real storage-read units per counted stored unit for the drift section (measured in tests/runtime/acceptance/exportDriftLargeRuns.test.ts: 8.5 at 1 MB per run; rounded up). */
-const DRIFT_MEASURED_READ_FACTOR = 10;
-const DRIFT_SHARE_OF_MINUTE = 0.5;
+/** Of one minute's read allowance, the share the two runs of the comparison may need together (each stored piece is read ONCE per load; the pages of the pack and other readers need the rest). */
+const COMPARISON_SHARE_OF_MINUTE = 0.5;
 
 export const NO_GOVERNANCE_STATEMENT = 'No governance records were collected for this run. The empty sections below mean nothing was recorded, not that nothing was found.';
 
@@ -110,14 +106,6 @@ function whyChunkMissing(manifest: ChunkManifest, missingIndexes: readonly numbe
 }
 
 export function createExportSource(deps: ExportSourceDeps): ExportSource {
-  const source = createExportSourceCore(deps);
-  return { ...source, load: async (runRef: string) => {
-    // A pause that this load's OWN reads caused repeats exactly in every following minute (the whole load starts again): it is refused by name, once, instead of 40 pauses.
-    try { return await source.load(runRef); }
-    catch (e) { if (e instanceof StorageReadBudgetWait && e.ownUnits >= COLLECTION_POLICY.kvReadBudgetPerMinute * OWN_SHARE_THAT_REPEATS) throw new StorageReadTooLarge('EXPORT_READ_TOO_LARGE', e.ownUnits, COLLECTION_POLICY.kvReadBudgetPerMinute); throw e; }
-  } };
-}
-function createExportSourceCore(deps: ExportSourceDeps): ExportSource {
   if (!deps || !deps.kv || !deps.clock || !deps.evidence || !deps.governance || !deps.build || typeof deps.build.appVersion !== 'string' || typeof deps.build.buildSha !== 'string') throw new Error('EXPORT_SOURCE_DEPS_INVALID');
   const reader = chunkReaderOver(deps.kv);
   return {
@@ -130,7 +118,7 @@ function createExportSourceCore(deps: ExportSourceDeps): ExportSource {
       return whyChunkMissing(v.value, [index], deps.clock.nowMs());
     },
 
-    async load(runRef: string): Promise<SourceLoad> {
+    async load(runRef: string, opts?: { readonly presence?: boolean }): Promise<SourceLoad> {
       if (typeof runRef === 'string' && LEGACY_RUN.test(runRef)) return { ok: false, code: 'EXPORT_LEGACY_RUN' };
       if (typeof runRef !== 'string' || !RUN_ID.test(runRef)) return unavailable('RUN_NOT_FOUND');
       const p = await probeCommittedRun(deps.kv, runRef);
@@ -138,11 +126,25 @@ function createExportSourceCore(deps: ExportSourceDeps): ExportSource {
       if (p.status === 'NOT_COMMITTED') return { ok: false, code: 'EXPORT_NOT_COMMITTED' };
       if (p.status === 'MANIFESTS_MISSING') return unavailable('DATASET_MANIFEST_MISSING');
       if (p.status === 'RUN_MANIFEST_INVALID') return unavailable('RUN_MANIFEST_INVALID');
-      // Every listed chunk must still be stored: otherwise no plan is offered (no partial pack).
+      // Every listed chunk must still be stored: otherwise no plan is offered (no partial pack). Each stored piece is read ONCE in this load, checked against its manifest on that read (size, hash,
+      // envelope, count) and kept in a memory that lives only until this load ends; every later reader of this load (the descriptors of the comparison) takes it from there. A piece that is
+      // missing is classified by retention; a piece that differs is left for the page reader, which checks it before it leaves the server.
+      const memory = new Map<string, unknown>();
+      const kv: KvStore = { get: async (k) => (memory.has(k) ? memory.get(k) : deps.kv.get(k)), list: (pre, cur, lim) => deps.kv.list(pre, cur, lim),
+        set: async () => { throw new Error('EXPORT_SOURCE_IS_READ_ONLY'); }, delete: async () => { throw new Error('EXPORT_SOURCE_IS_READ_ONLY'); } };
+      const readOnce = async (m: ChunkManifest): Promise<number[]> => {
+        const missing: number[] = [];
+        for (let i = 0; i < m.chunks.length; i++) {
+          const seen: Array<[string, unknown]> = [];
+          try { await readVerifiedItems(async (k) => { const v = await deps.kv.get(k); if (v !== undefined) seen.push([k, v]); return v; }, m, i); for (const [k, v] of seen) memory.set(k, v); }
+          catch (e) { if (e instanceof ChunkIntegrityError) { if (e.code === 'CHUNK_MISSING') missing.push(m.chunks[i].index); } else throw e; }
+        }
+        return missing;
+      };
       let expired = false; let missingWithinWindow = false;
-      for (const m of p.manifests) {
-        const present = await presentChunkIndexes(deps.kv, m.dataset.datasetId);
-        const missing = m.chunks.map((c) => c.index).filter((i) => !present.has(i));
+      const proveAll = opts?.presence !== false;
+      for (const m of proveAll ? p.manifests : []) {
+        const missing = await readOnce(m);
         if (missing.length === 0) continue;
         if (whyChunkMissing(m, missing, deps.clock.nowMs()) === 'RAW_EXPIRED_UNDER_POLICY') expired = true; else missingWithinWindow = true;
       }
@@ -172,18 +174,17 @@ function createExportSourceCore(deps: ExportSourceDeps): ExportSource {
           const ctxOf = (q: { manifests: ReadonlyArray<{ collectionContext: string }> }): string => q.manifests[0]?.collectionContext ?? '';
           const prev = probes.filter((q) => q.rec.runId !== p.rec.runId && q.run.createdAtUtc < p.run.createdAtUtc && ctxOf(q) === ctxOf(p))[0];
           if (!prev) return absent('DRIFT_NO_EARLIER_RUN_OF_SAME_CONTEXT');
-          // both runs' pieces are read for the descriptors: more units than one minute allows can never be read here, so it is named BEFORE any read
+          // Decided from the two manifests alone, before the comparison's pieces are read, and the same for every page: both runs' stored pieces are read once each in this load; when they
+          // together need more than the comparison's share of one minute, the comparison is not included and the pack says so in words.
           const units = [prev, p].reduce((n, q) => n + q.manifests.reduce((a, m) => a + m.chunks.reduce((b, c) => b + unitsOfBytes(c.byteLength), 0), 0), 0);
-          // The pieces counted above are read many times over by the descriptor (MEASURED: 8.5 times for a pair of 1 MB runs through the export's own calls, 13 times at 2 MB, the key listings of each dataset also read the stored values),
-          // and the rest of the export needs the remainder of the same minute: the real need is counted with the measured factor, and a section that cannot fit half of one minute is named, never retried.
-          if (units * DRIFT_MEASURED_READ_FACTOR > COLLECTION_POLICY.kvReadBudgetPerMinute * DRIFT_SHARE_OF_MINUTE) return absent('EXPORT_READ_TOO_LARGE');
+          if (units > COLLECTION_POLICY.kvReadBudgetPerMinute * COMPARISON_SHARE_OF_MINUTE) return absent(COMPARISON_NOT_INCLUDED);
+          // the pieces of both runs, once each (a run already read above is in the memory)
+          for (const m of proveAll ? prev.manifests : [...prev.manifests, ...p.manifests]) if ((await readOnce(m)).length > 0) return absent('DRIFT_PIECES_MISSING');
           const nowIso = new Date(deps.clock.nowMs()).toISOString();
-          // The estimate above counts each stored piece once; the descriptor reads (and the rest of the export in the same minute) use more. A pause caused by this call's OWN reads would repeat for ever, so it is named instead (EXPORT_READ_TOO_LARGE).
-          const [older, newer] = [await deepDescriptor(deps.kv, prev.rec.runId, nowIso), await deepDescriptor(deps.kv, p.rec.runId, nowIso)];
+          const [older, newer] = [await deepDescriptor(kv, prev.rec.runId, nowIso), await deepDescriptor(kv, p.rec.runId, nowIso)];
           if (!older || !newer) return absent('DRIFT_DESCRIPTOR_NOT_READABLE');
           return { ...e, driftEvidence: { older, newer } };
         } catch (err) {
-          if (err instanceof StorageReadBudgetWait && err.ownUnits >= COLLECTION_POLICY.kvReadBudgetPerMinute * OWN_SHARE_THAT_REPEATS) return absent('EXPORT_READ_TOO_LARGE');
           if (isStorageReadStop(err)) throw err;   // a pause is retried by the caller (named), it is not a missing section
           return absent(`DRIFT_READ_${err instanceof Error && err.name ? err.name.toUpperCase().replace(/[^A-Z0-9]/g, '_').slice(0, 40) : 'ERROR'}`);
         }

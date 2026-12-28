@@ -4,6 +4,7 @@
  * assembler a page fetcher over the injected invoke, and returns the verified bytes or a plain message. Nothing is uploaded anywhere; the file stays on the administrator's computer, and its
  * contents can be verified offline with the shipped verifier (tools/verify_evidence_pack.mjs).
  */
+import { COMPARISON_NOT_INCLUDED } from '../../../domain/enterprise/reporting/packCoverage';
 import { assembleExport, type Hasher, type PageFetchResult } from '../../../domain/enterprise/reporting/exportAssembler';
 
 export type InvokeFn = (key: string, payload: Record<string, unknown>) => Promise<any>;
@@ -21,7 +22,10 @@ export function omissionsOf(manifest: Uint8Array | null): Omission[] {
 }
 /** The sentence shown after a download when the pack leaves something out; empty when nothing is declared absent or unknown. */
 export function omissionNotice(o: readonly Omission[]): string {
-  return o.length === 0 ? '' : ` This pack is NOT complete: ${o.map((x) => `${x.id} (${x.reason || x.status})`).join(', ')} ${o.length === 1 ? 'is' : 'are'} not included, and the pack says so itself in its coverage manifest. Do not treat it as complete evidence for ${o.length === 1 ? 'that section' : 'those sections'}.`;
+  if (o.length === 0) return '';
+  const cmp = o.filter((x) => x.reason === COMPARISON_NOT_INCLUDED), rest = o.filter((x) => x.reason !== COMPARISON_NOT_INCLUDED);
+  const list = rest.length === 0 ? '' : ` ${rest.map((x) => `${x.id} (${x.reason || x.status})`).join(', ')} ${rest.length === 1 ? 'is' : 'are'} not included, and the pack says so itself in its coverage manifest. Do not treat it as complete evidence for ${rest.length === 1 ? 'that section' : 'those sections'}.`;
+  return ` This pack is NOT complete.${list}${cmp.length > 0 ? ` ${COMPARISON_NOT_INCLUDED}` : ''}`;
 }
 const say = (r: any, fallback: string): string => String((r && (r.nextStep ? `${String(r.reason ?? fallback)} ${String(r.nextStep)}` : r.reason ?? r.message)) || fallback).slice(0, 300);
 
@@ -59,5 +63,7 @@ export async function runExport(i: { invoke: InvokeFn; runRef: string; hasher: H
   });
   if (out.status === 'REFUSED') return { ok: false, message: 'The export plan failed its integrity check. Nothing was downloaded.', retryable: false };
   if (out.status === 'INCOMPLETE') return { ok: false, message: `The export stopped at page ${out.failedPage + 1} (${out.code}). Nothing was downloaded; you can try again.`, retryable: out.retryable };
-  return { ok: true, bytes: out.zip, filename: `firsttry-evidence-${i.runRef.slice(0, 16)}.zip`, sha256: await i.hasher.sha256Hex(out.zip), fileCount: out.fileCount, omitted: omissionsOf(out.coverageManifest) };
+  const omitted = omissionsOf(out.coverageManifest); const notice = omissionNotice(omitted);
+  if (notice !== '') i.onProgress?.(notice.trim());   // said BEFORE the download starts
+  return { ok: true, bytes: out.zip, filename: `firsttry-evidence-${i.runRef.slice(0, 16)}.zip`, sha256: await i.hasher.sha256Hex(out.zip), fileCount: out.fileCount, omitted };
 }

@@ -51,8 +51,11 @@ export type SourceLoad = { ok: true; input: PackV5Input; /** Non-fatal facts the
 /** Why a chunk the manifest lists is not stored: it passed the raw retention class (not an incident) or it is missing within the window (a fault). */
 export type MissingWhy = 'RAW_EXPIRED_UNDER_POLICY' | 'UNEXPECTED_MISSING_EVIDENCE';
 export interface ExportSource {
-  /** Loads the committed manifests, the format 4 evidence document and the enterprise inputs for `runRef`. No chunk VALUE is read here. */
-  load(runRef: string): Promise<SourceLoad>;
+  /**
+   * Loads the committed manifests, the format 4 evidence document and the enterprise inputs for `runRef`. `presence: false` (a page call): the plan is rebuilt but the stored pieces are not read to prove
+   * they are all still there (the open call did that; each page reads, and checks, its own pieces before they leave the server).
+   */
+  load(runRef: string, o?: { readonly presence?: boolean }): Promise<SourceLoad>;
   chunks: AsyncChunkReader;
   /** Optional: classifies a chunk that is missing at page time. Without it a missing chunk is EXPORT_SOURCE_UNAVAILABLE. */
   whyMissing?(runRef: string, datasetId: string, index: number): Promise<MissingWhy>;
@@ -111,10 +114,10 @@ function derive(d: ExportDeps, input: PackV5Input): { ok: true; value: Derived; 
   return { ok: true, value: { plan, pack, textOf: new Map(Object.entries(pack.files)) } };
 }
 
-async function loadAndDerive(d: ExportDeps, runRef: unknown): Promise<{ ok: true; value: Derived; result?: undefined } | { ok: false; result: ExportResult<never>; value?: undefined }> {
+async function loadAndDerive(d: ExportDeps, runRef: unknown, presence: boolean): Promise<{ ok: true; value: Derived; result?: undefined } | { ok: false; result: ExportResult<never>; value?: undefined }> {
   if (!authorised(d.auth)) return { ok: false, result: err(d, 'NOT_AUTHORISED') };
   if (typeof runRef !== 'string' || !RUN_REF.test(runRef)) return { ok: false, result: err(d, 'EXPORT_REQUEST_INVALID') };
-  const loaded = await d.source.load(runRef);
+  const loaded = await d.source.load(runRef, { presence });
   if (!loaded.ok) return { ok: false, result: err(d, loaded.code, loaded.detail) };
   if (d.disclosure && d.disclosure(loaded.input.manifests as never) !== null) return { ok: false, result: err(d, 'NOT_AUTHORISED') };   // S1b: authority is never a grant; refusal reveals nothing about the run
   const r = derive(d, loaded.input);
@@ -138,7 +141,7 @@ function withAudit<T>(d: ExportDeps, kind: 'EXPORT_OPENED' | 'EXPORT_PAGE_SERVED
 }
 
 export async function exportOpen(d: ExportDeps, req: ExportOpenRequest): Promise<ExportResult<ExportPlan>> {
-  const r = await loadAndDerive(d, req?.runRef);
+  const r = await loadAndDerive(d, req?.runRef, true);
   const res = r.ok ? ok(d, r.value.plan) : r.result;
   return withAudit(d, 'EXPORT_OPENED', req?.runRef, res, res.ok ? res.data.runContentSha256 : null);
 }
@@ -152,7 +155,7 @@ export async function exportPage(d: ExportDeps, req: ExportPageRequest): Promise
 async function servePage(d: ExportDeps, req: ExportPageRequest): Promise<ExportResult<ExportPageResponse>> {
   if (!authorised(d.auth)) return err(d, 'NOT_AUTHORISED');
   if (!req || typeof req.planHash !== 'string' || !/^[0-9a-f]{64}$/.test(req.planHash) || !Number.isInteger(req.pageIndex) || req.pageIndex < 0) return err(d, 'EXPORT_REQUEST_INVALID');
-  const r = await loadAndDerive(d, req.runRef);
+  const r = await loadAndDerive(d, req.runRef, false);
   if (!r.ok) return r.result;
   const { plan, pack } = r.value;
   if (plan.planHash !== req.planHash) return err(d, 'EXPORT_PLAN_CHANGED');
