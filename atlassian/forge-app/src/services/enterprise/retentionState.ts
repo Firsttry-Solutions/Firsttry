@@ -9,7 +9,8 @@ import { validateChunkManifest, verifyManifestAsync, deriveDatasetId, type Datas
 import { canonicalJson, parseUtcIso } from '../../domain/enterprise/canonical';
 import { readJobRecord } from '../../domain/enterprise/jobRecord';
 import { RECORD_KINDS } from '../../domain/enterprise/governanceRecord';
-import { KEY_FAMILIES, MAX_KVS_TTL_DAYS, chunkKey, manifestKey } from '../../domain/enterprise/storageKeys';
+import { getChunkValue } from '../../domain/enterprise/chunkAddress';
+import { KEY_FAMILIES, MAX_KVS_TTL_DAYS, manifestKey } from '../../domain/enterprise/storageKeys';
 import { LIST_PAGE_SIZE, type KvStore } from '../../domain/enterprise/kvPort';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 
@@ -67,7 +68,7 @@ export async function readRunRetentionState(runId: string, deps: { kv: KvStore; 
       else {
         const created = parseUtcIso(v.value.createdAtUtc) ?? nowMs;
         const rawExpired = Math.floor((nowMs - created) / DAY) >= win.value.rawDays;
-        const reader = { readChunk: async (datasetId: string, index: number): Promise<string | null> => { if (rawExpired) return null; const c = await liveGet(kv, chunkKey(datasetId, index), nowMs); return c === undefined ? null : canonicalJson(c); } };
+        const reader = { readChunk: async (datasetId: string, index: number, sha256?: string): Promise<string | null> => { if (rawExpired) return null; const c = await getChunkValue((k) => liveGet(kv, k, nowMs), datasetId, index, sha256); return c === undefined ? null : canonicalJson(c as never); } };
         const ver = await verifyManifestAsync(v.value, reader);
         const inp = retentionInputsFromVerify(ver, v.value.chunks.length);
         a = classifyRetention({ manifest: raw, chunkPresence: inp.chunkPresence, hashVerification: inp.hashVerification, nowMs, policy: win.value, retainedMetadataPresent: cites.cited, evidenceCreatedAtUtc: v.value.createdAtUtc });

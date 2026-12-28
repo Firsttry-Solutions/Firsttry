@@ -515,7 +515,7 @@ export function buildPackV5(input: PackV5Input, reader: ChunkReader): Validation
   if (bad.length > 0) return fail(...bad);
   const plan = planFromGate(input, g.manifests);
   if (!plan.ok) return fail(...plan.errors);
-  const asm = assemblePackV5(plan.value, c => reader.readChunk(c.datasetId, c.index));
+  const asm = assemblePackV5(plan.value, c => reader.readChunk(c.datasetId, c.index, c.sha256));
   if (!asm.ok) return fail(...asm.errors);
   return { ok: true, value: { ...asm.value, plan: plan.value } };
 }
@@ -530,7 +530,7 @@ export async function buildPackV5Async(input: PackV5Input, reader: AsyncChunkRea
   const plan = planFromGate(input, g.manifests);
   if (!plan.ok) return fail(...plan.errors);
   const texts = new Map<string, string | null>();
-  for (const c of plan.value.chunkFiles) texts.set(c.path, await reader.readChunk(c.datasetId, c.index));
+  for (const c of plan.value.chunkFiles) texts.set(c.path, await reader.readChunk(c.datasetId, c.index, c.sha256));
   const asm = assemblePackV5(plan.value, c => texts.get(c.path) ?? null);
   if (!asm.ok) return fail(...asm.errors);
   return { ok: true, value: { ...asm.value, plan: plan.value } };

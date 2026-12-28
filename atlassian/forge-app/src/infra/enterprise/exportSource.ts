@@ -14,6 +14,8 @@
  * The chunk values are read LAZILY, one at a time, by the protocol's page handler through `chunks` (hash-checked against the manifest before they leave the server);
  * a chunk that expires between open and page is classified by `whyMissing`.
  */
+import { unitsOfBytes, isStorageReadStop } from '../../domain/enterprise/chunkAddress';
+import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { manifestKey } from '../../domain/enterprise/storageKeys';
@@ -136,27 +138,38 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       if (evidence === null || evidence === undefined) return unavailable('EVIDENCE_DOCUMENT_UNAVAILABLE');
       let auditGap = false;
       // P08: the committed runs of the review period. A truncated listing could show gaps that do not exist, so then NO statement is made (the section is omitted), never a partial one.
+      // A section the owner CHOSE that cannot be built is never silently left out: it is declared ABSENT with a reason in the signed manifest (or the export is refused by name when there is no manifest)
+      let lost: Record<string, SectionOverride> = {};
       const withPeriodCoverage = async (e: EnterpriseInputs): Promise<EnterpriseInputs> => {
         if (!deps.periodCoverage) return e;
         const { probes, truncated } = await newestCommittedRuns(deps.kv, 500, { exhaustive: true });
-        if (truncated) return e;
+        if (truncated) { lost.periodCoverage = { status: 'ABSENT', reason: 'PERIOD_RUN_LISTING_TRUNCATED' }; return e; }
         let scheduled: { readFailure?: string; observedFromUtc: string | null; slots: Array<{ slotStartUtc: string; status: string }> } | undefined;
         if (deps.periodCoverage.scheduled) { try { const sc = await deps.periodCoverage.scheduled(); if (sc) scheduled = { observedFromUtc: sc.observedFromUtc, slots: [...sc.slots] }; } catch (err) { scheduled = { readFailure: err instanceof Error && err.name ? `READ_${err.name.toUpperCase()}` : 'READ_ERROR', observedFromUtc: null, slots: [] }; } }
         return { ...e, periodCoverage: { periodStartUtc: e.reviewScope.periodStartUtc, periodEndUtc: e.reviewScope.periodEndUtc, expectedCadenceHours: deps.periodCoverage.expectedCadenceHours, failuresRecorded: false, ...(scheduled ? { scheduled } : {}), runs: probes.map((q) => ({ atUtc: q.run.createdAtUtc, state: 'COMMITTED' as const })) } };
       };
       const withDriftEvidence = async (e: EnterpriseInputs): Promise<EnterpriseInputs> => {
         if (deps.driftEvidence !== true) return e;
+        const absent = (reason: string): EnterpriseInputs => { lost.driftEvidence = { status: 'ABSENT', reason }; return e; };
         try {
           const { probes } = await newestCommittedRuns(deps.kv, 50);
           const ctxOf = (q: { manifests: ReadonlyArray<{ collectionContext: string }> }): string => q.manifests[0]?.collectionContext ?? '';
           const prev = probes.filter((q) => q.rec.runId !== p.rec.runId && q.run.createdAtUtc < p.run.createdAtUtc && ctxOf(q) === ctxOf(p))[0];
-          if (!prev) return e;
+          if (!prev) return absent('DRIFT_NO_EARLIER_RUN_OF_SAME_CONTEXT');
+          // both runs' pieces are read for the descriptors: more units than one minute allows can never be read here, so it is named BEFORE any read
+          const units = [prev, p].reduce((n, q) => n + q.manifests.reduce((a, m) => a + m.chunks.reduce((b, c) => b + unitsOfBytes(c.byteLength), 0), 0), 0);
+          if (units > COLLECTION_POLICY.kvReadBudgetPerMinute) return absent('EXPORT_READ_TOO_LARGE');
           const nowIso = new Date(deps.clock.nowMs()).toISOString();
           const [older, newer] = [await deepDescriptor(deps.kv, prev.rec.runId, nowIso), await deepDescriptor(deps.kv, p.rec.runId, nowIso)];
-          return older && newer ? { ...e, driftEvidence: { older, newer } } : e;
-        } catch { return e; }
+          if (!older || !newer) return absent('DRIFT_DESCRIPTOR_NOT_READABLE');
+          return { ...e, driftEvidence: { older, newer } };
+        } catch (err) {
+          if (isStorageReadStop(err)) throw err;   // a pause is retried by the caller (named), it is not a missing section
+          return absent(`DRIFT_READ_${err instanceof Error && err.name ? err.name.toUpperCase().replace(/[^A-Z0-9]/g, '_').slice(0, 40) : 'ERROR'}`);
+        }
       };
       const readSet = async (): Promise<EnterpriseInputs> => {
+        lost = {};
         const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
         const empty: EnterpriseInputs = {
         reviewScope: { periodStartUtc: p.run.createdAtUtc, periodEndUtc: decidedAtUtc, campaignRecordIds: [], statement: NO_GOVERNANCE_STATEMENT },
@@ -175,11 +188,11 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
         const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
         const withCoverage: EnterpriseInputs = await withDriftEvidence(await withPeriodCoverage(withHistory));
-        const enterprise: EnterpriseInputs = withCoverage.chainLink !== null ? withHistory : { ...withCoverage, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
+        const enterprise: EnterpriseInputs = withCoverage.chainLink !== null ? withCoverage : { ...withCoverage, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
         return enterprise;
       };
       const cov = deps.coverage;
-      if (!cov) return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: await readSet(), ...(deps.listDecisionsInReport === true ? { listDecisionsInReport: true } : {}) } };
+      if (!cov) { const ent = await readSet(); const first = Object.entries(lost)[0]; if (first) return unavailable(`SECTION_NOT_BUILT:${first[0]}:${first[1].reason}`.slice(0, 120)); return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: ent, ...(deps.listDecisionsInReport === true ? { listDecisionsInReport: true } : {}) } }; }
       if (typeof cov.installationDigest !== 'string' || !/^[0-9a-f]{64}$/.test(cov.installationDigest) || !cov.scope) return unavailable('COVERAGE_DEPS_INVALID');
       // Pinned heads before and after the single read of the build set: equal => nothing changed while it was read.
       let enterprise: EnterpriseInputs | null = null; let snapshot: { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts; unknown?: readonly string[] } = { pinnedHeads: [], pending: { auditPending: null, migrationPending: null } };
@@ -190,7 +203,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         if (canonicalJson(pre) === canonicalJson(post)) { enterprise = set; snapshot = pre; }
       }
       if (enterprise === null) return unavailable('CONCURRENT_CHANGE_DURING_EXPORT');
-      const overrides: Record<string, SectionOverride> = { ...(cov.overrides ?? {}) };
+      const overrides: Record<string, SectionOverride> = { ...lost, ...(cov.overrides ?? {}) };
       let withSeg = enterprise;
       if (enterprise.chainLink && cov.chainSegment && !overrides.chainSegment) { const seg = await cov.chainSegment(enterprise.chainLink); if (seg && 'unavailable' in seg) overrides.chainSegment = { status: 'ABSENT', reason: (seg as { unavailable: string }).unavailable }; else if (seg) withSeg = { ...enterprise, chainSegment: seg as ChainSegmentInput }; else overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' }; }
       else if (!withSeg.chainSegment && !overrides.chainSegment) overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' };

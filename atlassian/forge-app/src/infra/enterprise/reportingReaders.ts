@@ -31,7 +31,7 @@ import { LEGACY_SNAPSHOT_PREFIX } from '../../domain/enterprise/runKeys';
 import { KEY_FAMILIES, chunkKey, controlRecordKey } from '../../domain/enterprise/storageKeys';
 import { readJobRecord, readManifests, type PublicationJobRecord } from '../../domain/enterprise/jobRecord';
 import { runManifestKey, validateRunManifest, type RunManifest } from '../../domain/enterprise/runManifest';
-import { verifyManifestAsync, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
+import { verifyManifestAsync, readVerifiedItems, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
 import { chunkReaderOver } from '../../domain/enterprise/publication';
 import { classifyRetention, resolveRetentionPolicy, retentionInputsFromVerify, type RetentionState } from '../../domain/enterprise/retention';
 import { validateJobRecord, type JobRecord } from '../../domain/enterprise/collection/jobModel';
@@ -111,7 +111,7 @@ export async function presentChunkIndexes(kv: KvStore, datasetId: string): Promi
   const out = new Set<number>(); let cursor: string | null = null;
   do {
     const p = await kv.list(prefix, cursor, 50);
-    for (const k of p.keys) { const n = Number(k.slice(prefix.length)); if (Number.isInteger(n) && n >= 0) out.add(n); }
+    for (const k of p.keys) { const n = Number(k.slice(prefix.length).split(':')[0]); if (Number.isInteger(n) && n >= 0) out.add(n); }
     cursor = p.nextCursor;
   } while (cursor);
   return out;
@@ -206,9 +206,8 @@ async function projectIdentityPresent(kv: KvStore, manifests: readonly ChunkMani
   const projects = manifests.find(m => m.dataset.datasetKind === 'projects');
   if (!projects || projects.chunkCount > MAX_IDENTITY_CHUNKS) return false;
   for (const ref of projects.chunks) {
-    const env = await kv.get(chunkKey(projects.dataset.datasetId, ref.index));
-    if (!isObj(env) || !Array.isArray(env.items)) return false;
-    if (!env.items.every(x => isObj(x) && typeof x.projectId === 'string' && x.projectId !== '')) return false;
+    const its = await readVerifiedItems((k) => kv.get(k), projects, ref.index);   // Compared with the manifest (a damaged piece throws ChunkIntegrityError; a pause propagates)
+    if (!its.every(x => isObj(x) && typeof x.projectId === 'string' && x.projectId !== '')) return false;
   }
   return true;
 }

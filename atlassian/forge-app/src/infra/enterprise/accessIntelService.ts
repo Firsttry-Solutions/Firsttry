@@ -7,9 +7,8 @@
  */
 import { authorityNotice, authorityOfRunManifests, parseAuthority, type CollectionAuthority } from '../../domain/enterprise/collection/authority';
 import type { KvStore } from '../../domain/enterprise/kvPort';
-import { chunkKey } from '../../domain/enterprise/storageKeys';
-import { verifyManifestAsync, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
-import { chunkReaderOver } from '../../domain/enterprise/publication';
+import { isStorageReadStop } from '../../domain/enterprise/chunkAddress';
+import { readVerifiedItems, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
 import { computeDrift } from '../../domain/enterprise/drift/driftEngine';
 import { newestCommittedRuns, type RunProbe } from './reportingReaders';
 import { materializeShardedSnapshot } from './shardedSnapshot';
@@ -139,14 +138,14 @@ const UNREADABLE_RUN = { unreadable: 'RUN_NOT_READABLE' as const };
 async function accountCountsOf(kv: KvStore, p: OkProbe): Promise<{ state: RunPoint['state']; counts: AccountCounts } | { unreadable: 'RUN_NOT_READABLE' }> {
   const m = p.manifests.find((x) => x.dataset.datasetKind === 'accounts') as ChunkManifest | undefined; if (!m) return UNREADABLE_RUN;
   try {
-    const v = await verifyManifestAsync(m, chunkReaderOver(kv)); if (v.status !== 'VERIFIED') return UNREADABLE_RUN;
     const byType = { atlassian: 0, customer: 0, app: 0, other: 0 }, activeByType = { atlassian: 0, customer: 0, app: 0, other: 0 }; let total = 0, active = 0;
     for (let i = 0; i < m.chunkCount; i++) {
-      const env = await kv.get(chunkKey(m.dataset.datasetId, i)) as { items?: Array<{ accountType?: string; active?: boolean }> } | undefined; if (!env || !Array.isArray(env.items)) return UNREADABLE_RUN;
-      for (const a of env.items) { const t = a.accountType === 'atlassian' || a.accountType === 'customer' || a.accountType === 'app' ? a.accountType : 'other'; byType[t]++; total++; if (a.active === true) { activeByType[t]++; active++; } }
+      const items = await readVerifiedItems((k) => kv.get(k), m, i) as Array<{ accountType?: string; active?: boolean }>;   // Each piece is read ONCE and compared with the manifest as it is read
+      for (const a of items) { const t = a.accountType === 'atlassian' || a.accountType === 'customer' || a.accountType === 'app' ? a.accountType : 'other'; byType[t]++; total++; if (a.active === true) { activeByType[t]++; active++; } }
     }
     const st = String(m.coverage.state); return { state: st === 'COMPLETE' ? 'COMPLETE' : st === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN', counts: { total, active, inactive: total - active, byType, activeByType } };
-  } catch {
+  } catch (e) {
+    if (isStorageReadStop(e)) throw e;   // A pause is not damage
     // an unreadable run is a typed UNREADABLE answer: counted in the unreadable total and reported by the caller, never silently dropped
     return UNREADABLE_RUN;
   }

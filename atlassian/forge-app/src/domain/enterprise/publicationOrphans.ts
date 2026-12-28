@@ -2,7 +2,8 @@
  * Declared-versus-stored analysis over the whole ft:gov namespace (see publication.ts for the declaration rule). Kept apart from publication.ts so the deletion
  * proof (runKeys.ts) can use it without a dependency cycle.
  */
-import { analyzeOrphans, declaredKeysForJob, type OrphanReport } from './orphanAnalysis';
+import { validateChunkManifest } from './shardedEvidence';
+import { analyzeOrphans, declaredKeysForJob, resolveChunkKeys, type OrphanReport } from './orphanAnalysis';
 import { validateHistoryIndex, declaredKeysOfHistoryIndex } from './historyPages';
 import { listAllKeys, type KvStore } from './kvPort';
 import { parseJobRecord, readManifests, type PublicationJobRecord } from './jobRecord';
@@ -25,7 +26,7 @@ export async function analyzePublicationOrphans(kv: KvStore, maxKeys = 100_000):
       const rec: PublicationJobRecord | null = parseJobRecord(await kv.get(k), k.slice(KEY_FAMILIES.JOB_STATE.prefix.length));
       if (rec) {
         jobs.add(rec.runId);
-        if (rec.job.state === 'COMMITTED') { const { manifests } = await readManifests(kv, rec); declaredKeysForJob(rec.job, manifests).forEach(x => declared.add(x)); declared.add(runManifestKey(rec.runId)); }
+        if (rec.job.state === 'COMMITTED') { const { manifests } = await readManifests(kv, rec); { const dk = declaredKeysForJob(rec.job, manifests); dk.forEach(x => declared.add(x)); const sset = new Set(stored); for (const raw of manifests) { const v = validateChunkManifest(raw); if (!v.ok) continue; const r = resolveChunkKeys(v.value, sset); r.declare.forEach(x => declared.add(x)); r.drop.forEach(x => { if (!sset.has(x)) declared.delete(x); }); } } declared.add(runManifestKey(rec.runId)); }
       }
     } else if (fam && SELF_DECLARING.has(fam)) declared.add(k);
     if (fam === 'HISTORY_INDEX') { const idx = validateHistoryIndex(await kv.get(k)); if (idx.ok) declaredKeysOfHistoryIndex(idx.value).forEach(x => declared.add(x)); }

@@ -42,7 +42,7 @@ export interface BatchExecutor {
   /** Perform exactly one batch from `ctx.checkpoint`. Re-executing from the same checkpoint after a crash must be safe (idempotent writes). */
   runBatch(ctx: BatchContext): Promise<BatchOutcome>;
   /** Seal the run and commit it through the Lane 1 writer under the fence. Idempotent: a second call after a crash is a no-op that reports COMMITTED. */
-  commitRun(ctx: { job: JobRecord; holder: HolderRef }): Promise<{ readonly kind: 'COMMITTED' } | { readonly kind: 'FAIL'; readonly code: string }>;
+  commitRun(ctx: { job: JobRecord; holder: HolderRef }): Promise<{ readonly kind: 'COMMITTED' } | { readonly kind: 'FAIL'; readonly code: string } | { readonly kind: 'WAIT'; readonly resumeAfterMs: number; readonly reason: string }>;
   /**
    * R77 TTV (optional, default absent): called while the job still holds its lease and is about to park for a quota wait. May publish the datasets already SEALED as their own, separately
    * identified, coverage-labelled run, so that the administrator has something verified to read during a wait that can last most of an hour. It never changes the job: the job continues and still
@@ -63,7 +63,9 @@ export interface RunnerDeps {
   flags(): Promise<ControlFlags>;
   deletionInProgress(): Promise<boolean>;
   /** A governor bound to the installation's persisted quota state. */
-  makeGovernor(initial: InstallationControl['quota'], hourlyPointCap: number): QuotaGovernor;
+  makeGovernor(initial: InstallationControl['quota'], hourlyPointCap: number, baselineCap?: number): QuotaGovernor;
+  /** AUTHORISED TEST only (testCeiling.ts): the configured ceiling above the production cap, already validated, or null. Absent = production behaviour. */
+  testPointCeiling?(): number | null;
   /** Optional sink for audit events (also returned in the report). Emission after the state write is at-least-once by deterministic event id. */
   emitAudit?(e: AuditEvent): Promise<void>;
   estimator?: BatchLatencyEstimator;
@@ -193,8 +195,17 @@ export class CollectionRunner {
     const budget = TimeBudget.of(this.d.clock, this.d.budgetKind ?? 'QUEUE_CONSUMER');
     const classCap = SIZE_CLASS_POLICY[this.d.sizeClass()].hourlyPointCap;
     const adminCap = (await this.d.flags()).maxPointsPerHour;
-    const cap = typeof adminCap === 'number' && Number.isFinite(adminCap) && adminCap > 0 ? Math.min(classCap, adminCap) : classCap;   // the configured limit lowers, never exceeds, the safety cap; points already charged in the window (control.quota) are kept
-    const governor = this.d.makeGovernor(quotaAt(control.quota, now), cap);
+    const lowered = typeof adminCap === 'number' && Number.isFinite(adminCap) && adminCap > 0 ? adminCap : Infinity;
+    const baseline = Math.min(classCap, lowered);
+    const tc = this.d.testPointCeiling?.() ?? null;
+    const cap = tc !== null && tc > baseline ? Math.min(tc, lowered) : baseline;   // a test ceiling raises only above the production cap and is still lowered by the administrator's limit   // the configured limit lowers, never exceeds, the safety cap; points already charged in the window (control.quota) are kept
+    const governor = this.d.makeGovernor(quotaAt(control.quota, now), cap, baseline);
+    if (cap > baseline) {
+      // Evidence: a run that used the authorised-test ceiling says so (one event per job and cap, deterministic id: at-least-once emission is idempotent).
+      const ce: AuditEvent = { eventId: `evt_${sha256Hex(`${job.jobId}|test-ceiling|${baseline}|${cap}`).slice(0, 32)}`, occurredAtUtc: new Date(now).toISOString(), kind: 'TEST_CEILING_APPLIED', actor: NO_ACTOR, capability: null, outcome: 'ALLOWED', subjectRef: job.jobId, evidenceContentHash: null, reasonCode: `baseline=${baseline};effective=${cap}` };
+      audit.push(ce);
+      if (this.d.emitAudit) await this.d.emitAudit(ce);
+    }
     let batches = 0;
     let pointsBefore = governor.stats.pointsCharged;
 
@@ -253,7 +264,7 @@ export class CollectionRunner {
         continue;
       }
       if (out.kind === 'WAIT_QUOTA') {
-        await this.publishInterim(job, out.checkpoint, holder, budget, audit);
+        if (out.reason !== 'KV_READ_BUDGET') await this.publishInterim(job, out.checkpoint, holder, budget, audit);   // our own storage-read pause is not a Jira quota wait: it starts no early result (the early result itself costs storage reads)
         const a = await this.applyTransition(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: out.resumeAfterMs, reasonCode: out.reason, checkpoint: out.checkpoint, points: spent, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
         if (!a.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
         return this.afterParked(a.job, execGeneration, batches, audit, 'WAITING_QUOTA');
@@ -276,8 +287,14 @@ export class CollectionRunner {
     if (!ex || budget.remainingHardMs() < 6_000) return;
     let r: Awaited<ReturnType<NonNullable<BatchExecutor['commitInterim']>>>;
     try { r = await ex.call(this.d.executor, { job, checkpoint, holder, budget }); } catch (e) { r = { kind: 'FAILED', code: String((e as { code?: unknown })?.code ?? 'INTERIM_ERROR').slice(0, 60) }; }
-    if (r.kind === 'SKIPPED') return;
+    if (r.kind === 'SKIPPED' && r.code !== 'NO_TIME') return;   // disabled / nothing sealed are the normal states; only a skip because the time ran short is something the administrator should be able to see
     const now = msOf(this.d.clock);
+    if (r.kind === 'SKIPPED') {
+      const sk: AuditEvent = { eventId: `evt_${sha256Hex(`${job.jobId}|first-slice|skipped|${r.code}|${checkpoint.checkpointHash}`).slice(0, 32)}`, occurredAtUtc: new Date(now).toISOString(), kind: 'FIRST_SLICE_SKIPPED', actor: NO_ACTOR, capability: 'COLLECT', outcome: 'FAILED', subjectRef: job.jobId, evidenceContentHash: null, reasonCode: 'NO_TIME' };   // the early result was NOT produced (outcome FAILED, reason NO_TIME); the job itself is unaffected
+      audit.push(sk);
+      if (this.d.emitAudit) await this.d.emitAudit(sk);
+      return;
+    }
     const e: AuditEvent = { eventId: `evt_${sha256Hex(`${job.jobId}|first-slice|${r.runId ?? r.code ?? ''}|${r.kind}`).slice(0, 32)}`, occurredAtUtc: new Date(now).toISOString(), kind: r.kind === 'COMMITTED' ? 'FIRST_SLICE_PUBLISHED' : 'FIRST_SLICE_FAILED', actor: NO_ACTOR, capability: 'COLLECT', outcome: r.kind === 'COMMITTED' ? 'ALLOWED' : 'FAILED', subjectRef: r.runId ?? job.jobId, evidenceContentHash: null, reasonCode: r.kind === 'COMMITTED' ? (r.datasets ?? []).join(',').slice(0, 100) : (r.code ?? null) };
     audit.push(e);
     if (this.d.emitAudit) await this.d.emitAudit(e);
@@ -294,6 +311,12 @@ export class CollectionRunner {
   private async commitStep(job: JobRecord, holder: HolderRef, execGeneration: number, batches: number, audit: AuditEvent[]): Promise<RunReport> {
     const completeness = deriveRunCompleteness(job);
     const done = await this.d.executor.commitRun({ job, holder });
+    if (done.kind === 'WAIT') {
+      // the final check is resumable: it ran out of this minute's storage units, kept its position in the store and continues from there (our own pause, not a Jira quota wait)
+      const w = await this.applyTransition(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: done.resumeAfterMs, reasonCode: done.reason, checkpoint: job.checkpoint, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
+      if (!w.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
+      return this.afterParked(w.job, execGeneration, batches, audit, 'WAITING_QUOTA');
+    }
     if (done.kind === 'FAIL') {
       const f = await this.applyTransition(job, { type: 'FAIL', holder, errorCode: done.code, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
       if (!f.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };

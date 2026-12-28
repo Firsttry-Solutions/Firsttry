@@ -13,6 +13,7 @@ import { GRANT_LIMITATIONS } from '../../domain/enterprise/grantAnalysis';
 import { newestCommittedRuns } from './reportingReaders';
 import { materializeShardedSnapshot } from './shardedSnapshot';
 import { FIELD_PAGE_SIZE, MAX_FIELD_PAGES, PAGES_PER_STEP, normaliseField, normaliseGroup, normaliseIssueType, normaliseTrashed, type AccountSection, type FieldEntry, type GroupEntry, type IssueTypeEntry, type SchemeEntry } from '../../domain/enterprise/inventory/inventory';
+import { isStorageReadStop } from '../../domain/enterprise/chunkAddress';
 import { appendBatch, type DraftSide } from './inventoryStore';
 
 export interface AdminInventoryPort { fields(startAt: number, max: number): Promise<HttpResponseLike>; trashedFields(startAt: number, max: number): Promise<HttpResponseLike>; groups(startAt: number, max: number): Promise<HttpResponseLike>; issueTypes(): Promise<HttpResponseLike>; filters(startAt: number, max: number): Promise<HttpResponseLike>; dashboards(startAt: number, max: number): Promise<HttpResponseLike> }
@@ -24,16 +25,20 @@ export const REVIEW_LIMITATIONS: readonly string[] = Object.freeze([
 
 type Snap = Extract<Awaited<ReturnType<typeof materializeShardedSnapshot>>, { status: 'OK' }>;
 /** The newest committed run that has accounts and projects; with `needGrants` the newest one that also holds the three deep datasets. */
-export async function latestRun(kv: KvStore, needGrants: boolean): Promise<{ status: 'OK'; snap: Snap; runCount: number } | { status: 'NONE'; reason: string }> {
+/** `newerRunsSkipped` names every NEWER committed run that was passed over (no deep datasets / not readable, with the reason), so a screen never presents an older run as the latest without saying so. */
+export interface SkippedRun { readonly runId: string; readonly reason: string }
+export async function latestRun(kv: KvStore, needGrants: boolean): Promise<{ status: 'OK'; snap: Snap; runCount: number; newerRunsSkipped: readonly SkippedRun[] } | { status: 'NONE'; reason: string; newerRunsSkipped: readonly SkippedRun[] }> {
   const { probes } = await newestCommittedRuns(kv, 8);
-  if (probes.length === 0) return { status: 'NONE', reason: 'NO_COMMITTED_RUN' };
+  if (probes.length === 0) return { status: 'NONE', reason: 'NO_COMMITTED_RUN', newerRunsSkipped: [] };
+  const skipped: SkippedRun[] = [];
   for (const p of probes) {
     const kinds = new Set(p.manifests.map((m) => m.dataset.datasetKind));
-    if (needGrants && !(kinds.has('permissionSchemes') && kinds.has('projectSchemeMapping') && kinds.has('projectRoles'))) continue;
-    const s = await materializeShardedSnapshot(kv, p.rec.runId);
-    if (s.status === 'OK') return { status: 'OK', snap: s, runCount: probes.length };
+    if (needGrants && !(kinds.has('permissionSchemes') && kinds.has('projectSchemeMapping') && kinds.has('projectRoles'))) { skipped.push({ runId: p.rec.runId, reason: 'NO_DEEP_DATASETS' }); continue; }
+    const s = await materializeShardedSnapshot(kv, p.rec.runId);   // a storage-read pause propagates from here (named by the caller), it is never read as "this run is unreadable"
+    if (s.status === 'OK') return { status: 'OK', snap: s, runCount: probes.length, newerRunsSkipped: skipped };
+    skipped.push({ runId: p.rec.runId, reason: s.reason });
   }
-  return { status: 'NONE', reason: needGrants ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'NO_READABLE_COMMITTED_RUN' };
+  return { status: 'NONE', reason: needGrants ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'NO_READABLE_COMMITTED_RUN', newerRunsSkipped: skipped };
 }
 
 export const MAX_REVIEW_FINDINGS = 200;
@@ -160,12 +165,12 @@ export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; na
 export type DeepDescriptorOutcome = { status: 'OK'; descriptor: CommittedEvidenceDescriptor } | { status: 'UNREADABLE'; code: 'RUN_NOT_READABLE' };
 /** A run whose chunks expired, no longer verify or are missing is UNREADABLE (typed, so the caller reports it and never compares it). */
 export async function deepDescriptorOutcome(kv: KvStore, runId: string, nowIso: string): Promise<DeepDescriptorOutcome> {
-  try { const d = await deepDescriptor(kv, runId, nowIso); return d ? { status: 'OK', descriptor: d } : { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; } catch { return { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; }
+  try { const d = await deepDescriptor(kv, runId, nowIso); return d ? { status: 'OK', descriptor: d } : { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; } catch (e) { if (isStorageReadStop(e)) throw e;  return { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; }
 }
 /** `schemeIds`: fill each project's permission scheme id from the stored grant analysis of the SAME run (policy enforcement only: it must name the exact scheme of a grant). Default OFF so every comparison keeps its existing subset and hash. */
 /** D07/D09: a descriptor read whose failure is a NAMED outcome (never a silently discarded error): `descriptor` is null with `failure` set when the read threw. */
 export async function deepDescriptorChecked(read: () => Promise<CommittedEvidenceDescriptor | null>): Promise<{ readonly descriptor: CommittedEvidenceDescriptor | null; readonly failure: string | null }> {
-  try { return { descriptor: await read(), failure: null }; } catch (e) { return { descriptor: null, failure: e instanceof Error && e.name ? `READ_${e.name.toUpperCase()}` : 'READ_ERROR' }; }
+  try { return { descriptor: await read(), failure: null }; } catch (e) { return { descriptor: null, failure: isStorageReadStop(e) ? String((e as { code: string }).code) : e instanceof Error && e.name ? `READ_${e.name.toUpperCase()}` : 'READ_ERROR' }; }
 }
 export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string, opts: { readonly schemeIds?: boolean } = {}): Promise<CommittedEvidenceDescriptor | null> {
   const base = await descriptorOfRun(kv, runId, nowIso); if (!base) return null;

@@ -54,8 +54,8 @@ const cls = (c: RetentionClassPolicy): RetentionClassPolicy => Object.freeze({ .
 const DELETE_WITH_INSTALLATION = 'Removed when an administrator runs the deletion tool ("delete all stored evidence"): its enterprise stage covers this family (DELETION_COVERAGE). The receipt lists what remains; not verified on a hosted installation.';
 
 export const RETENTION_POLICY: Readonly<Record<RetentionClassId, RetentionClassPolicy>> = Object.freeze({
-  LICENCE_CACHE: cls({ id: 'LICENCE_CACHE', description: 'R76: the licence fallback cache (four entitlement fields, a fetch time and an outcome; no identifier). Short-lived: 1-day storage TTL, 90-minute logical expiry in the adapter.', defaultDays: 1, maxDays: 1, configurableWithinAuditPeriod: false,
-    keyFamilies: ['LICENCE_CACHE'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
+  LICENCE_CACHE: cls({ id: 'LICENCE_CACHE', description: 'R76: the licence fallback cache (four entitlement fields, a fetch time and an outcome; no identifier). Short-lived: 1-day storage TTL, 90-minute logical expiry in the adapter. Also the per-minute storage-read budget claim keys (READ_BUDGET: no data, 1-day TTL).', defaultDays: 1, maxDays: 1, configurableWithinAuditPeriod: false,
+    keyFamilies: ['LICENCE_CACHE', 'READ_BUDGET'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   RAW_EVIDENCE_CHUNKS: cls({ id: 'RAW_EVIDENCE_CHUNKS', description: 'Raw evidence: dataset chunks, collection checkpoints and legacy single-value snapshots.', defaultDays: 90, maxDays: 90, configurableWithinAuditPeriod: false,
     keyFamilies: ['DATASET_CHUNK', 'RUN_CHECKPOINT', 'EXTENDED_DATASET', 'CONFIG_SNAPSHOT', 'IMPORTED_SOURCE'], personalData: 'NONE', extendsPersonalDataRetention: false, deletion: DELETE_WITH_INSTALLATION }),
   MANIFESTS: cls({ id: 'MANIFESTS', description: 'Chunk manifests, run manifests, evidence references and the publication job record (the derivation anchor of a run, so it lives as long as the run manifest): the inventory and hashes that outlive the raw chunks.', defaultDays: MAX_KVS_TTL_DAYS, maxDays: MAX_KVS_TTL_DAYS, configurableWithinAuditPeriod: true,
@@ -81,7 +81,7 @@ export const RETENTION_CLASS_OF_FAMILY: Readonly<Record<KeyFamilyId, RetentionCl
   CAMPAIGN: 'GOVERNANCE_RECORDS', REVIEW_ITEM: 'GOVERNANCE_RECORDS', TEMPLATE: 'GOVERNANCE_RECORDS', DECISION: 'GOVERNANCE_RECORDS', APPROVAL: 'GOVERNANCE_RECORDS', EXCEPTION: 'GOVERNANCE_RECORDS',
   REMEDIATION: 'GOVERNANCE_RECORDS', VERIFICATION: 'GOVERNANCE_RECORDS', POLICY_VERSION: 'GOVERNANCE_RECORDS', POLICY_EVAL: 'GOVERNANCE_RECORDS', LINEAGE_HEAD: 'GOVERNANCE_RECORDS',
   SCHEDULE_RUN: 'AUDIT_EVENTS', HISTORY_PAGE: 'AUDIT_EVENTS', HISTORY_INDEX: 'AUDIT_EVENTS', ENTITLEMENT_OBSERVATION: 'AUDIT_EVENTS', AUDIT_RECORD: 'AUDIT_EVENTS', EXTENDED_DATASET: 'RAW_EVIDENCE_CHUNKS', ALERTING: 'WORKING_STATE', CONFIG_SNAPSHOT: 'RAW_EVIDENCE_CHUNKS', IMPORTED_SOURCE: 'RAW_EVIDENCE_CHUNKS', WRITE_CHANGE: 'GOVERNANCE_RECORDS',
-  JOB_ENTITY: 'WORKING_STATE', CONTROL_RECORD: 'CONTROL_DATA', ACTOR_LINK: 'ACTOR_REFERENCES', TRANSFORM_CERT: 'GOVERNANCE_RECORDS', ERASURE_JOB: 'ERASURE_CONTROL', EXCEPTION_LEDGER: 'GOVERNANCE_RECORDS', REMEDIATION_LINK: 'GOVERNANCE_RECORDS', CAMPAIGN_PRIORITY_INDEX: 'GOVERNANCE_RECORDS', LICENCE_CACHE: 'LICENCE_CACHE', AUDIT_EVENT: 'AUDIT_EVENTS',
+  READ_BUDGET: 'LICENCE_CACHE', JOB_ENTITY: 'WORKING_STATE', CONTROL_RECORD: 'CONTROL_DATA', ACTOR_LINK: 'ACTOR_REFERENCES', TRANSFORM_CERT: 'GOVERNANCE_RECORDS', ERASURE_JOB: 'ERASURE_CONTROL', EXCEPTION_LEDGER: 'GOVERNANCE_RECORDS', REMEDIATION_LINK: 'GOVERNANCE_RECORDS', CAMPAIGN_PRIORITY_INDEX: 'GOVERNANCE_RECORDS', LICENCE_CACHE: 'LICENCE_CACHE', AUDIT_EVENT: 'AUDIT_EVENTS',
 });
 
 /** The windows the classifier needs (`runKeys.RetentionPolicy` is the unrelated sweep input). `auditDays` is the configured audit period (<= 365, the KVS TTL ceiling). */

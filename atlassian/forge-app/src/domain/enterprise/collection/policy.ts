@@ -42,8 +42,16 @@ export const COLLECTION_POLICY = Object.freeze({
   manualMaxAgeMs: 24 * HOUR_MS,
   /** R68: an administrator FULL collection of a large site is paced by the hourly point cap (about 3,000 points per hour) and needs days, not hours: it keeps its checkpoint and continues whenever the administrator calls again; it ends PARTIAL (DEADLINE_EXCEEDED) honestly when this limit passes. Other manual jobs keep 24 hours. */
   manualFullMaxAgeMs: 7 * DAY_MS,
+  /** An administrator FULL job has NO fixed total age: it ends on completion, on an administrator's stop, or after this long WITHOUT progress. Every committed progress (a changed checkpoint) moves its deadline to progress time + this value; the 3 h wrap-up reserve then commits what is sealed as PARTIAL when the job has gone quiet. */
+  fullNoProgressMs: 24 * HOUR_MS,
+  /** An administrator FULL job has a FIXED longest total time from its creation, however much progress it makes (ASSUMPTION 14 days, to be approved: about twice the 183 h simulated for xl). At this limit the 3 h wrap-up reserve closes unfinished datasets as FAILED(DEADLINE_RESERVE) and the sealed ones are committed as a PARTIAL run of their own; earlier committed runs are not touched. */
+  fullMaxTotalMs: 14 * DAY_MS,
+  /** Storage reads one executor may issue per UTC minute while running a batch (ASSUMPTION 2,500 = 62.5% of the documented 4,000 reads per installation per minute: the rest stays for administrator pages, the pump and the other invocations). Near it the batch WAITS for the next minute (KV_READ_BUDGET), it does not fail. */
+  kvReadBudgetPerMinute: 2_500,
+  /** How many times one unsealed accounts/projects listing may be restarted from the beginning after the overlap read found that it moved (ASSUMPTION 2, provisional). Beyond it the dataset is sealed with LISTING_MOVED, never COMPLETE. */
+  listingRestartsMax: 2,
   /** Waits allowed for such a FULL job (one per quota window; 7 days is 168 windows). */
-  maxWaitsFull: 200,
+  maxWaitsFull: 1_000,
   /** R68: an administrator FULL job that is still unfinished this long before its deadline closes its unfinished datasets as FAILED(DEADLINE_RESERVE) and commits what is sealed as a PARTIAL run. Longer than the longest quota wait (one hour) so a wake always falls inside it. */
   fullWrapUpReserveMs: 3 * HOUR_MS,
   scheduledMaxAgeMs: 72 * HOUR_MS,

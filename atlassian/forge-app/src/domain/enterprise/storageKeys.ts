@@ -31,7 +31,7 @@ export const TTL_CLASSES = Object.freeze({
 export const NO_EXPIRY_CLASS = 'CONTROL_NO_EXPIRY' as const;
 export type TtlClass = keyof typeof TTL_CLASSES | typeof NO_EXPIRY_CLASS;
 
-export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'HISTORY_PAGE' | 'HISTORY_INDEX'
+export type KeyFamilyId = RecordKind | 'POLICY_VERSION' | 'EVIDENCE_REF' | 'LINEAGE_HEAD' | 'RUN_CHECKPOINT' | 'DATASET_CHUNK' | 'DATASET_MANIFEST' | 'RUN_MANIFEST' | 'JOB_STATE' | 'READ_BUDGET' | 'HISTORY_PAGE' | 'HISTORY_INDEX'
   | 'TEMPLATE' | 'ENTITLEMENT_OBSERVATION' | 'JOB_ENTITY' | 'CONTROL_RECORD' | 'ACTOR_LINK' | 'EXCEPTION_LEDGER' | 'ALERTING' | 'REMEDIATION_LINK' | 'CAMPAIGN_PRIORITY_INDEX' | 'LICENCE_CACHE' | 'ERASURE_JOB' | 'TRANSFORM_CERT' | 'AUDIT_EVENT' | 'AUDIT_RECORD' | 'EXTENDED_DATASET' | 'WRITE_CHANGE' | 'CONFIG_SNAPSHOT' | 'IMPORTED_SOURCE';
 export interface KeyFamily { prefix: string; ttlClass: TtlClass; recordKind: RecordKind | null; description: string }
 
@@ -55,6 +55,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyId, KeyFamily>> = Object.fre
   JOB_STATE: { prefix: `${KEY_NAMESPACE}job:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Collection job draft record naming the datasets a snapshot job must complete before it can be presented as evidence.' },
   HISTORY_PAGE: { prefix: `${KEY_NAMESPACE}hpage:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Immutable history page holding a bounded number of entries under the page byte budget.' },
   HISTORY_INDEX: { prefix: `${KEY_NAMESPACE}hindex:`, ttlClass: 'AUDIT_PERIOD_MAX_365D', recordKind: null, description: 'Bounded index of history pages (page refs with hashes); full indexes roll over to a new history segment.' },
+  READ_BUDGET: { prefix: `${KEY_NAMESPACE}rbud:`, ttlClass: 'SHORT_1D', recordKind: null, description: 'R77 round 6: installation-wide storage-read budget. One create-only claim key per (UTC minute, block of reads); every executor of the installation claims blocks here before it reads, so the sum over all executors in a minute never exceeds the per-minute budget. Holds no customer data.' },
   RUN_CHECKPOINT: { prefix: `${KEY_NAMESPACE}ckpt:`, ttlClass: 'RAW_90D', recordKind: null, description: 'Transient collection checkpoints for a chunked run; discarded with raw evidence retention.' },
   // ---- R66 additions (integration owner). The two entity families are LOGICAL keys: the Forge KvStore adapter routes `ejob:` / `ectl:` to the `ftjob` Custom Entity, so the
   // pure deletion planner, the retention sweep and the orphan analysis see them through the same port as every other family.
@@ -152,6 +153,19 @@ export const policyVersionKey = (policyId: string, version: number): string => f
 export const evidenceRefKey = (snapshotId: string): string => finish(`${KEY_FAMILIES.EVIDENCE_REF.prefix}${part(snapshotId)}`);
 export const lineageHeadKey = (kind: RecordKind, rootRecordId: string): string => finish(`${KEY_FAMILIES.LINEAGE_HEAD.prefix}${familyOfKind(kind).toLowerCase()}:${part(rootRecordId)}`);
 export const chunkKey = (datasetId: string, index: number): string => finish(`${KEY_FAMILIES.DATASET_CHUNK.prefix}${part(datasetId)}:${String(idx(index)).padStart(10, '0')}`);
+/** Content-addressed chunk key: the canonical index key plus the first 8 hex of the chunk's sha256. Two different bodies for the same index never share a key. */
+export const chunkKeyAddr = (datasetId: string, index: number, sha8: string): string => { if (!/^[0-9a-f]{8}$/.test(sha8)) throw new Error('KEY_PART_INVALID'); return finish(`${chunkKey(datasetId, index)}:${sha8}`); };
+/**
+ * Bookkeeping records that live in the chunk family under the dataset id (or run id) so retention, per-run deletion and the TTL already cover them. They are NOT evidence: they only let a long run be sealed and checked in steps.
+ *  - chunkMetaKey: the sizes and hashes of the pieces one batch wrote (named by the END index and the address of the last piece, so a restarted pass can never collide with the first pass);
+ *  - verifyMarkKey: "the final check has verified pieces up to this position" for one run (written only while the writer still holds the job's lease).
+ */
+export const chunkMetaKey = (datasetId: string, end: number, sha8: string): string => { if (!/^[0-9a-f]{8}$/.test(sha8)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.DATASET_CHUNK.prefix}${part(datasetId)}:m${String(idx(end)).padStart(10, '0')}:${sha8}`); };
+export const verifyMarkKey = (runId: string, set8: string, position: number): string => { if (!/^[0-9a-f]{8}$/.test(set8)) throw new Error('KEY_PART_INVALID'); return finish(`${KEY_FAMILIES.DATASET_CHUNK.prefix}${part(runId)}:v${String(idx(position)).padStart(10, '0')}:${set8}`); };
+export const verifyMarkPrefix = (runId: string): string => finish(`${KEY_FAMILIES.DATASET_CHUNK.prefix}${part(runId)}:v`);
+/** True for a bookkeeping key of the chunk family (never part of a result). */
+export const isChunkBookkeepingKey = (key: string): boolean => typeof key === 'string' && key.startsWith(KEY_FAMILIES.DATASET_CHUNK.prefix) && /:[mv][0-9]{10}:[0-9a-f]{8}$/.test(key);
+export const readBudgetKey = (minute: number, block: number): string => finish(`${KEY_FAMILIES.READ_BUDGET.prefix}${idx(minute)}:${String(idx(block)).padStart(4, '0')}`);
 export const manifestKey = (datasetId: string): string => finish(`${KEY_FAMILIES.DATASET_MANIFEST.prefix}${part(datasetId)}`);
 export const jobKey = (jobId: string): string => finish(`${KEY_FAMILIES.JOB_STATE.prefix}${part(jobId)}`);
 export const historyPageKey = (historyId: string, pageIndex: number): string => finish(`${KEY_FAMILIES.HISTORY_PAGE.prefix}${part(historyId)}:${String(idx(pageIndex)).padStart(10, '0')}`);

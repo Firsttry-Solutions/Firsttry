@@ -22,6 +22,8 @@ export interface QuotaState {
   readonly stopUntilMs: number;
   readonly concurrency: number;
   readonly lastStopReason: string | null;
+  /** Test ceiling only: the UTC hour in which a near-limit signal or a quota/burst 429 was seen; for the rest of that hour the governor falls back to its baseline cap. Absent = none. */
+  readonly nearLimitWindowKey?: string;
 }
 export interface InstallationControl {
   readonly schemaVersion: 1;
@@ -42,7 +44,7 @@ const schema = {
     active: { type: 'object', additionalProperties: false, required: ['ADMIN_INITIATED', 'SCHEDULED_APP'], properties: { ADMIN_INITIATED: JOBID, SCHEDULED_APP: JOBID } },
     exec: { anyOf: [{ type: 'null' }, { type: 'object', additionalProperties: false, required: ['jobId', 'holderId', 'generation', 'expiresAtMs'], properties: { jobId: { type: 'string', pattern: '^[A-Za-z0-9._-]{8,64}$' }, holderId: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, generation: { type: 'integer', minimum: 1 }, expiresAtMs: MS } }] },
     execGeneration: MS,
-    quota: { type: 'object', additionalProperties: false, required: ['windowKey', 'pointsSpent', 'stopUntilMs', 'concurrency', 'lastStopReason'], properties: { windowKey: { type: 'string', maxLength: 16 }, pointsSpent: MS, stopUntilMs: MS, concurrency: { type: 'integer', minimum: 1, maximum: 64 }, lastStopReason: { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^[A-Za-z0-9_:-]{1,100}$' }] } } },
+    quota: { type: 'object', additionalProperties: false, required: ['windowKey', 'pointsSpent', 'stopUntilMs', 'concurrency', 'lastStopReason'], properties: { windowKey: { type: 'string', maxLength: 16 }, pointsSpent: MS, stopUntilMs: MS, concurrency: { type: 'integer', minimum: 1, maximum: 64 }, lastStopReason: { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^[A-Za-z0-9_:-]{1,100}$' }] }, nearLimitWindowKey: { type: 'string', maxLength: 16 } } },
     lastManualFullAtMs: { anyOf: [{ type: 'null' }, MS] },
   },
 };

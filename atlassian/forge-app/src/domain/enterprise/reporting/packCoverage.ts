@@ -24,6 +24,7 @@ export const COVERAGE_SIGNATURE_PATH = 'coverage-signature.json' as const;
 export const GENESIS_PREVIOUS_HASH = '0'.repeat(64);
 /** Sections every format 6 manifest MUST declare (datasets.<kind> entries are added per included dataset). */
 export const REQUIRED_SECTION_IDS = ['evidence', 'reviewScope', 'policyVersions', 'decisions', 'approvals', 'exceptions', 'remediation', 'verificationOutcomes', 'remediationHistory', 'auditExcerpt', 'chainLink', 'chainSegment'] as const;
+export const OPTIONAL_SECTION_IDS = ['periodCoverage', 'driftEvidence'] as const;
 export const SOURCE_COMPLETENESS = 'NOT_ESTABLISHED_BY_SIGNATURE' as const;
 
 export type SectionStatus = 'PRESENT' | 'ABSENT' | 'UNKNOWN';
@@ -75,6 +76,12 @@ export function declareSections(section: any, evidenceHash: string, overrides: P
     if (ov) { out.push({ id, status: ov.status, reason: ov.reason, count: 0, digest: null }); continue; }
     if (v === undefined || v === null) out.push({ id, status: 'ABSENT', reason: id === 'remediationHistory' ? 'NOT_INCLUDED_IN_THIS_EXPORT' : 'NOT_RECORDED_FOR_THIS_RUN', count: 0, digest: null });
     else out.push({ id, status: 'PRESENT', reason: /^[A-Z0-9_]{1,80}$/.test(reasons[id] ?? '') ? (reasons[id] as string) : 'PRESENT', count: countOf(id, v), digest: contentHashOf(v) });
+  }
+  // Sections the owner can CHOOSE (period coverage, drift evidence) are declared when they are in the pack AND when they were chosen but could not be built (ABSENT with the reason): never silently missing
+  for (const id of OPTIONAL_SECTION_IDS) {
+    const v = section[id]; const ov = overrides[id];
+    if (ov) out.push({ id, status: ov.status, reason: ov.reason, count: 0, digest: null });
+    else if (v !== undefined && v !== null) out.push({ id, status: 'PRESENT', reason: 'PRESENT', count: countOf(id, v), digest: contentHashOf(v) });
   }
   for (const d of [...(section.datasets ?? [])].sort((a: any, b: any) => (a.kind < b.kind ? -1 : 1))) out.push({ id: `datasets.${d.kind}`, status: 'PRESENT', reason: 'PRESENT', count: d.totalCount, digest: d.datasetHash });
   return out;

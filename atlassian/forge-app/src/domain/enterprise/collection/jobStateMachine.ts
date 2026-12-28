@@ -76,9 +76,28 @@ export function deriveRunCompleteness(job: JobRecord): 'COMPLETE' | 'PARTIAL' {
 
 const finishReason = (job: JobRecord): { state: JobStateName; reason: string } => (sealedCount(job) > 0 ? { state: 'PARTIAL', reason: '' } : { state: 'FAILED', reason: '' });
 
+
+/**
+ * The ABSOLUTE deadline of a job, computed from its creation time and the policy alone (never from the stored, movable `deadlineAtMs`): an administrator FULL job can never run past
+ * createdAt + fullMaxTotalMs, whatever its stored rolling deadline says. Every deadline decision below uses `deadlineOf` = the earlier of the two.
+ */
+export const absoluteDeadlineMs = (job: JobRecord): number => (job.collectionKind === 'FULL' && job.contextKind === 'ADMIN_INITIATED' ? job.createdAtMs + COLLECTION_POLICY.fullMaxTotalMs : job.deadlineAtMs);
+export const deadlineOf = (job: JobRecord): number => Math.min(job.deadlineAtMs, absoluteDeadlineMs(job));
+/**
+ * MEANINGFUL progress for the rolling deadline: more records or more saved pieces or more sealed datasets than before. A checkpoint that only moves a counter or the batch number (an empty page, a
+ * wait, a listing restart that resets the dataset) does NOT extend the deadline. Failed datasets count as ended work (a dataset reaching FAILED is a decision, not progress), so they are excluded.
+ */
+export function progressMeasure(cp: { datasets: Record<string, { status: string; recordsCollected: number; chunksWritten: number }> }): number {
+  let m = 0;
+  for (const d of Object.values(cp.datasets)) m += (d.status === 'FAILED' ? 0 : d.recordsCollected + d.chunksWritten) + (d.status === 'SEALED' ? 1_000_000 : 0);
+  return m;
+}
+
 function build(job: JobRecord, cmd: JobCommand, effNow: number, patch: Partial<JobRecord>, auditKind: string, reasonCode: string | null, capability: AuditEvent['capability'] = null): TransitionResult {
   const ring = [...job.appliedCommands, commandIdOf(job, cmd)].slice(-COLLECTION_POLICY.appliedCommandRing);
-  const next = { ...job, ...patch, seq: job.seq + 1, updatedAtMs: effNow, appliedCommands: ring };
+  // Administrator FULL jobs have a rolling deadline: progress moves it forward (see COLLECTION_POLICY.fullNoProgressMs). Never moved backwards.
+  const rolling = job.collectionKind === 'FULL' && job.contextKind === 'ADMIN_INITIATED' && typeof patch.lastProgressAtMs === 'number' && patch.lastProgressAtMs > job.lastProgressAtMs && patch.checkpoint !== undefined && progressMeasure(patch.checkpoint) > progressMeasure(job.checkpoint);
+  const next = { ...job, ...patch, ...(rolling ? { deadlineAtMs: Math.min(absoluteDeadlineMs(job), Math.max(job.deadlineAtMs, (patch.lastProgressAtMs as number) + COLLECTION_POLICY.fullNoProgressMs)) } : {}), seq: job.seq + 1, updatedAtMs: effNow, appliedCommands: ring };
   const v = validateJobRecord(next);
   if (!v.ok) return refuse('JOB_INVALID', (v.errors ?? [])[0]);
   const eventId = `evt_${sha256Hex(`${job.jobId}|${next.seq}|${auditKind}`).slice(0, 32)}`;
@@ -165,7 +184,7 @@ function acquire(job: JobRecord, cmd: Extract<JobCommand, { type: 'ACQUIRE' }>, 
     // QUEUED may carry a start time (hashed start jitter of a scheduled job); WAITING_QUOTA and RETRYING always do.
     if (job.resumeAfterMs !== null && effNow < job.resumeAfterMs) return refuse('NOT_DUE');
   } else if (job.state !== 'CHECKPOINTED') return refuse('ILLEGAL_TRANSITION', job.state);
-  if (effNow >= job.deadlineAtMs) return escalate(job, cmd, effNow, 'DEADLINE_EXCEEDED');
+  if (effNow >= deadlineOf(job)) return escalate(job, cmd, effNow, 'DEADLINE_EXCEEDED');
   // An interrupted holder (takeover) counts as a failed attempt: a batch that always kills its invocation must exhaust the attempt budget, not loop forever.
   const attempts = job.attempts + (takeover ? 1 : 0);
   if (attempts > COLLECTION_POLICY.maxJobAttempts) return escalate(job, cmd, effNow, 'ATTEMPTS_EXHAUSTED', { attempts, takeovers: job.takeovers + 1 });
@@ -200,9 +219,11 @@ function waitQuota(job: JobRecord, cmd: Extract<JobCommand, { type: 'WAIT_QUOTA'
   if (bad) return refuse(bad.code, bad.detail);
   const withCp: JobRecord = cmd.checkpoint ? { ...job, checkpoint: cloneJson(cmd.checkpoint), ...pointsPatch(job, cmd.points, effNow) } : { ...job, ...pointsPatch(job, cmd.points, effNow) };
   const patchBase: Partial<JobRecord> = { checkpoint: withCp.checkpoint, pointsByWindow: withCp.pointsByWindow, lastProgressAtMs: cmd.checkpoint && cmd.checkpoint.checkpointHash !== job.checkpoint.checkpointHash ? effNow : job.lastProgressAtMs };
-  if (effNow >= job.deadlineAtMs || cmd.resumeAfterMs >= job.deadlineAtMs) return escalate(withCp, cmd, effNow, 'DEADLINE_EXCEEDED', patchBase);
-  if (job.waits + 1 > (job.collectionKind === 'FULL' && job.contextKind === 'ADMIN_INITIATED' ? COLLECTION_POLICY.maxWaitsFull : COLLECTION_POLICY.maxWaits)) return escalate(withCp, cmd, effNow, 'MAX_WAITS_EXCEEDED', patchBase);
-  return build(job, cmd, effNow, { ...patchBase, state: 'WAITING_QUOTA', lease: null, resumeAfterMs: cmd.resumeAfterMs, waits: job.waits + 1, lastErrorCode: cmd.reasonCode, chainPushes: job.chainPushes + 1 }, 'JOB_WAIT_QUOTA', cmd.reasonCode, 'COLLECT');
+  if (effNow >= deadlineOf(job) || cmd.resumeAfterMs >= deadlineOf(job)) return escalate(withCp, cmd, effNow, 'DEADLINE_EXCEEDED', patchBase);
+  // A pause for OUR storage read budget (KV_READ_BUDGET) is not a quota wait: it never uses up the job's allowed waits (the deadline and the no-progress limit still end the job).
+  const ownBudgetPause = cmd.reasonCode === 'KV_READ_BUDGET';
+  if (!ownBudgetPause && job.waits + 1 > (job.collectionKind === 'FULL' && job.contextKind === 'ADMIN_INITIATED' ? COLLECTION_POLICY.maxWaitsFull : COLLECTION_POLICY.maxWaits)) return escalate(withCp, cmd, effNow, 'MAX_WAITS_EXCEEDED', patchBase);
+  return build(job, cmd, effNow, { ...patchBase, state: 'WAITING_QUOTA', lease: null, resumeAfterMs: cmd.resumeAfterMs, waits: ownBudgetPause ? job.waits : job.waits + 1, lastErrorCode: cmd.reasonCode, chainPushes: job.chainPushes + 1 }, 'JOB_WAIT_QUOTA', cmd.reasonCode, 'COLLECT');
 }
 
 function retry(job: JobRecord, cmd: Extract<JobCommand, { type: 'RETRY' }>, effNow: number): TransitionResult {
@@ -215,7 +236,7 @@ function retry(job: JobRecord, cmd: Extract<JobCommand, { type: 'RETRY' }>, effN
   const withCp: JobRecord = cmd.checkpoint ? { ...job, checkpoint: cloneJson(cmd.checkpoint), ...pointsPatch(job, cmd.points, effNow) } : { ...job, ...pointsPatch(job, cmd.points, effNow) };
   const patchBase: Partial<JobRecord> = { checkpoint: withCp.checkpoint, pointsByWindow: withCp.pointsByWindow, attempts: job.attempts + 1, lastProgressAtMs: cmd.checkpoint && cmd.checkpoint.checkpointHash !== job.checkpoint.checkpointHash ? effNow : job.lastProgressAtMs };
   if (job.attempts + 1 > COLLECTION_POLICY.maxJobAttempts) return escalate(withCp, cmd, effNow, 'ATTEMPTS_EXHAUSTED', patchBase);
-  if (effNow >= job.deadlineAtMs || cmd.resumeAfterMs >= job.deadlineAtMs) return escalate(withCp, cmd, effNow, 'DEADLINE_EXCEEDED', patchBase);
+  if (effNow >= deadlineOf(job) || cmd.resumeAfterMs >= deadlineOf(job)) return escalate(withCp, cmd, effNow, 'DEADLINE_EXCEEDED', patchBase);
   return build(job, cmd, effNow, { ...patchBase, state: 'RETRYING', lease: null, resumeAfterMs: cmd.resumeAfterMs, lastErrorCode: cmd.errorCode, chainPushes: job.chainPushes + 1 }, 'JOB_RETRY', cmd.errorCode, 'COLLECT');
 }
 
@@ -249,7 +270,7 @@ function abandon(job: JobRecord, cmd: Extract<JobCommand, { type: 'ABANDON' }>, 
 }
 
 function expire(job: JobRecord, cmd: Extract<JobCommand, { type: 'EXPIRE' }>, effNow: number): TransitionResult {
-  if (effNow < job.deadlineAtMs) return refuse('NOT_EXPIRED');
+  if (effNow < deadlineOf(job)) return refuse('NOT_EXPIRED');
   if (job.state === 'RUNNING' && job.lease && effNow <= job.lease.expiresAtMs) return refuse('LEASE_HELD');
   if (sealedCount(job) === 0 && job.state === 'QUEUED') return build(job, cmd, effNow, { state: 'ABANDONED', lease: null, resumeAfterMs: null, terminalReason: 'EXPIRED' }, 'JOB_ABANDONED', 'EXPIRED');
   return escalate(job, cmd, effNow, 'DEADLINE_EXCEEDED');

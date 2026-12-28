@@ -22,6 +22,7 @@ export type DatasetStatus = 'PENDING' | 'IN_PROGRESS' | 'SEALED' | 'FAILED' | 'N
 export const DATASET_STATUSES: readonly DatasetStatus[] = ['PENDING', 'IN_PROGRESS', 'SEALED', 'FAILED', 'NOT_ATTEMPTED'];
 export type ProgressCursor = { readonly kind: 'OFFSET'; readonly startAt: number } | { readonly kind: 'AFTER_ID'; readonly after: string };
 
+import { COLLECTION_POLICY } from './policy';
 export interface DatasetProgress {
   readonly status: DatasetStatus;
   readonly cursor: ProgressCursor | null;
@@ -34,6 +35,16 @@ export interface DatasetProgress {
   readonly sealedManifestHash: string | null;
   readonly coverageState: CoverageState | null;
   readonly coverageReason: string | null;
+  /** Concatenated 8-hex sha of each chunk written so far, in index order ('00000000' = a legacy chunk under the index key). Absent on checkpoints written before content addressing. */
+  readonly chunkShas?: string;
+  /** One base-36 digit per chunk written (units of 10 KB of its size, 1..24), parallel to chunkShas. Absent on older checkpoints: a piece of unknown size counts as the maximum. */
+  readonly chunkUnits?: string;
+  /** Keyed HMAC of the LAST record identity read so far (accounts): the overlap read compares the first record of the next page against it. No account id is stored. */
+  readonly boundaryFp?: string;
+  /** How many times the listing was restarted from the beginning after the overlap read found it had moved (bounded; see MAX_LISTING_RESTARTS). Absent = 0. */
+  readonly listingRestarts?: number;
+  /** Clock time (ms) of the FIRST accepted read of the current pass of this dataset (a restart clears it). The result's first read time is the earliest of these; the manifest's own time is the SEAL time. */
+  readonly firstReadAtMs?: number;
 }
 export interface CheckpointCounters { readonly jiraCalls: number; readonly pointsEstimated: number; readonly retries: number; readonly http429: number; readonly batches: number }
 export interface Checkpoint {
@@ -62,6 +73,11 @@ const progressSchema = {
     chunksWritten: { type: 'integer', minimum: 0, maximum: 1_000_000 }, recordsCollected: { type: 'integer', minimum: 0, maximum: 1_000_000_000 },
     lastChunkSha256: FP_OR_NULL, anomaly: CODE, failureCode: CODE, sealedManifestHash: HASH_OR_NULL,
     coverageState: { anyOf: [{ type: 'null' }, { enum: ['COMPLETE', 'PARTIAL', 'UNKNOWN', 'FAILED'] }] }, coverageReason: CODE,
+    chunkShas: { type: 'string', pattern: '^([0-9a-f]{8})*$', maxLength: 16_000 },
+    chunkUnits: { type: 'string', pattern: '^[1-9a-o]*$', maxLength: 2_000 },
+    boundaryFp: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+    listingRestarts: { type: 'integer', minimum: 0, maximum: 10 },
+    firstReadAtMs: { type: 'integer', minimum: 0, maximum: 9_007_199_254_740_991 },
   },
 };
 const schema = {
@@ -114,6 +130,8 @@ export function validateCheckpoint(input: unknown): Validation<Checkpoint> {
     if (p.status !== 'SEALED' && p.sealedManifestHash !== null) bad.push(`MANIFEST_ON_UNSEALED_DATASET:${k}`);
     if (p.status === 'SEALED' && p.anomaly !== null && p.coverageState === 'COMPLETE') bad.push(`COMPLETE_WITH_ANOMALY:${k}`);
     if (p.status === 'FAILED' && p.failureCode === null) bad.push(`FAILED_WITHOUT_CODE:${k}`);
+    if (p.chunkShas !== undefined && p.chunkShas.length !== p.chunksWritten * 8) bad.push(`CHUNK_SHAS_LENGTH_MISMATCH:${k}`);
+    if (p.chunkUnits !== undefined && p.chunkUnits.length !== p.chunksWritten) bad.push(`CHUNK_UNITS_LENGTH_MISMATCH:${k}`);
     if (p.status === 'PENDING' && (p.chunksWritten !== 0 || p.recordsCollected !== 0 || p.cursor !== null)) bad.push(`PENDING_WITH_PROGRESS:${k}`);
   }
   if (c.counters.batches > c.batchIndex) bad.push('BATCH_COUNTER_AHEAD_OF_INDEX');
@@ -121,6 +139,18 @@ export function validateCheckpoint(input: unknown): Validation<Checkpoint> {
   if (c.checkpointHash !== checkpointHashOf(c)) return fail('CHECKPOINT_HASH_MISMATCH');
   if (byteLength(canonicalJson(c)) > 12 * 1024) return fail('CHECKPOINT_TOO_LARGE');
   return { ok: true, value: deepFreeze(c) };
+}
+
+/**
+ * THE NAMED RESTART STEP (). A listing that moved under the read is read again from the beginning. This is the ONLY way a dataset's chunk count, record count or cursor may go back, and only when
+ * ALL hold: the dataset is unsealed (PENDING or IN_PROGRESS before, IN_PROGRESS after), its `listingRestarts` rises by exactly one and stays within the maximum, and everything the first pass produced is reset
+ * (cursor 0, no chunks, no records, no fingerprint, no anomaly, no boundary, no manifest, no failure). Every other dataset must be byte-for-byte unchanged (checked by the caller).
+ */
+export function isListingRestartStep(a: DatasetProgress, b: DatasetProgress): boolean {
+  const ra = a.listingRestarts ?? 0, rb = b.listingRestarts ?? 0;
+  return (a.status === 'IN_PROGRESS' || a.status === 'PENDING') && b.status === 'IN_PROGRESS' && rb === ra + 1 && rb <= COLLECTION_POLICY.listingRestartsMax
+    && b.cursor !== null && b.cursor.kind === 'OFFSET' && b.cursor.startAt === 0 && b.chunksWritten === 0 && b.recordsCollected === 0 && b.lastChunkSha256 === null && b.anomaly === null
+    && b.boundaryFp === undefined && b.firstReadAtMs === undefined && b.sealedManifestHash === null && b.failureCode === null && b.coverageState === null && (b.chunkShas === undefined || b.chunkShas === '') && (b.chunkUnits === undefined || b.chunkUnits === '');
 }
 
 const cursorKey = (c: ProgressCursor | null): number => (c === null ? -1 : c.kind === 'OFFSET' ? c.startAt : Number.NaN);
@@ -132,9 +162,15 @@ export function checkProgression(prev: Checkpoint | null, next: Checkpoint): str
   if (prev.jobId !== next.jobId) problems.push('JOB_ID_CHANGED');
   if (prev.planHash !== next.planHash) problems.push('PLAN_CHANGED');
   if (next.batchIndex !== prev.batchIndex + 1) problems.push('BATCH_INDEX_NOT_ADJACENT');
+  const restarted = Object.keys(prev.datasets).filter((k) => next.datasets[k] && JSON.stringify(prev.datasets[k]) !== JSON.stringify(next.datasets[k]) && isListingRestartStep(prev.datasets[k], next.datasets[k]) && (prev.datasets[k].chunksWritten > 0 || prev.datasets[k].recordsCollected > 0 || (prev.datasets[k].cursor !== null && cursorKey(prev.datasets[k].cursor) > 0)));
+  if (restarted.length > 1) problems.push('RESTART_OF_MORE_THAN_ONE_DATASET');
+  if (restarted.length === 1) for (const k of Object.keys(prev.datasets)) if (k !== restarted[0] && next.datasets[k] && JSON.stringify(prev.datasets[k]) !== JSON.stringify(next.datasets[k])) problems.push(`RESTART_WITH_OTHER_CHANGE:${k}`);
   for (const k of Object.keys(prev.datasets)) {
     const a = prev.datasets[k], b = next.datasets[k];
     if (!b) { problems.push(`DATASET_DISAPPEARED:${k}`); continue; }
+    if ((b.listingRestarts ?? 0) < (a.listingRestarts ?? 0)) problems.push(`LISTING_RESTARTS_DECREASED:${k}`);
+    if ((b.listingRestarts ?? 0) > (a.listingRestarts ?? 0) && !isListingRestartStep(a, b)) problems.push(`LISTING_RESTART_INVALID_STEP:${k}`);
+    if (restarted.length === 1 && restarted[0] === k) continue;   // the named restart step: the regressions below are the restart itself
     if (a.status === 'SEALED' && JSON.stringify(a) !== JSON.stringify(b)) problems.push(`SEALED_DATASET_CHANGED:${k}`);
     if (a.status === 'FAILED' && b.status !== 'FAILED') problems.push(`FAILED_DATASET_REVIVED:${k}`);
     if (a.status === 'NOT_ATTEMPTED' && b.status !== 'NOT_ATTEMPTED') problems.push(`NOT_ATTEMPTED_CHANGED:${k}`);

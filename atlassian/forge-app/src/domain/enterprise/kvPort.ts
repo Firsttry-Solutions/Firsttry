@@ -33,7 +33,11 @@ export interface ChainPort {
   listRegistrations(): Promise<ChainRegistration[]>;
 }
 
-export interface PublicationDeps { kv: KvStore; fence: Fence; chain: ChainPort; clock: Clock; actor?: ActorRef }
+export interface PublicationDeps {
+  kv: KvStore; fence: Fence; chain: ChainPort; clock: Clock; actor?: ActorRef;
+  /** The stepwise piece check of a caller that publishes with `chunksVerifiedByCaller` (resumable, paced in storage units). It may throw to park the publication; nothing is marked until it returns. */
+  verifyChunks?: (manifests: readonly import('./shardedEvidence').ChunkManifest[]) => Promise<import('./shardedEvidence').VerifyResult[]>;
+}
 
 /** Page size used for every prefix listing (the product's existing queries use 50; the platform maximum is not documented). */
 export const LIST_PAGE_SIZE = 50;

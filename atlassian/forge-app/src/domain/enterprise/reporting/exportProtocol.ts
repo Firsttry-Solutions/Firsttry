@@ -166,7 +166,7 @@ async function servePage(d: ExportDeps, req: ExportPageRequest): Promise<ExportR
     if (!whole) {
       const c = chunkByPath.get(s.path) as NonNullable<ReturnType<typeof chunkByPath.get>>;
       if (!cache.has(s.path)) {
-        const text = await d.source.chunks.readChunk(c.datasetId, c.index);
+        const text = await d.source.chunks.readChunk(c.datasetId, c.index, c.sha256);
         if (text === null || text === undefined) {
           const why: MissingWhy = d.source.whyMissing ? await d.source.whyMissing(req.runRef, c.datasetId, c.index) : 'UNEXPECTED_MISSING_EVIDENCE';
           return why === 'RAW_EXPIRED_UNDER_POLICY' ? err(d, 'RAW_EXPIRED_UNDER_POLICY') : err(d, 'EXPORT_SOURCE_UNAVAILABLE', ['UNEXPECTED_MISSING_EVIDENCE']);

@@ -49,6 +49,8 @@ export interface GovernorDeps {
   /** Opaque per-installation label for the hashed jitter. */
   installationKey: string;
   hourlyPointCap: number;
+  /** Optional production baseline. When set and smaller than hourlyPointCap (an authorised-test ceiling), the cap falls back to it for the rest of any hour in which a near-limit signal or a 429 was seen: interactive workload and the shared pool are protected first. */
+  baselineCap?: number;
   initialState?: QuotaState;
   config?: Partial<{ defaultConcurrency: number; maxRequestsPerSecondPerEndpoint: number; maxRequestRetries: number; maxRetriesPerWindow: number; /** R77 TTV: jitter ceiling for resuming after the installation's OWN hourly cap only (never after a Jira quota 429, which keeps the full jitter). Absent: the policy value. */ localCapJitterMaxMs: number }>;
 }
@@ -119,10 +121,15 @@ export class QuotaGovernor implements RequestBudget {
   }
 
   // ---- state ---------------------------------------------------------------------------------------------------------------------------------------
-  exportState(): QuotaState { return { ...this.rolled() }; }
+  /** The persisted record. `nearLimitWindowKey` exists ONLY while an authorised-test ceiling is active AND it names the current hour: in production (no test ceiling) and after the hour has passed the record has exactly the fields of 89d1026a, so a rollback to that version still parses it. */
+  exportState(): QuotaState {
+    const s = this.rolled(); const { nearLimitWindowKey, ...rest } = s;
+    return this.testCeilingActive() && nearLimitWindowKey === s.windowKey ? { ...rest, nearLimitWindowKey } : { ...rest };
+  }
+  private testCeilingActive(): boolean { const b = this.deps.baselineCap; return typeof b === 'number' && b > 0 && b < this.deps.hourlyPointCap; }
   private rolled(): QuotaState {
     const key = utcHourKey(msOf(this.deps.clock));
-    if (this.state.windowKey !== key) this.state = { ...this.state, windowKey: key, pointsSpent: 0 };
+    if (this.state.windowKey !== key) { const { nearLimitWindowKey: _dropped, ...rest } = this.state; this.state = { ...rest, windowKey: key, pointsSpent: 0 }; }
     return this.state;
   }
   concurrency(): number { return this.sem.capacity; }
@@ -137,6 +144,13 @@ export class QuotaGovernor implements RequestBudget {
   }
   private stopAll(resumeAfterMs: number, reason: string): void {
     this.state = { ...this.rolled(), stopUntilMs: Math.max(this.state.stopUntilMs, resumeAfterMs), lastStopReason: reason };
+    this.markPressure();
+  }
+  private markPressure(): void { if (!this.testCeilingActive()) return; const s = this.rolled(); this.state = { ...s, nearLimitWindowKey: s.windowKey }; }
+  /** The cap in force now: the configured cap, or the baseline for the rest of an hour in which pressure was seen. */
+  effectiveCap(): number {
+    const b = this.deps.baselineCap; const s = this.rolled();
+    return typeof b === 'number' && b > 0 && b < this.deps.hourlyPointCap && s.nearLimitWindowKey === s.windowKey ? b : this.deps.hourlyPointCap;
   }
 
   /**
@@ -148,7 +162,7 @@ export class QuotaGovernor implements RequestBudget {
     const now = msOf(this.deps.clock);
     if (now < this.state.stopUntilMs) return { granted: false, retryAfterSeconds: Math.ceil((this.state.stopUntilMs - now) / 1000) };
     const s = this.rolled();
-    if (s.pointsSpent + points > this.deps.hourlyPointCap) return { granted: false, retryAfterSeconds: Math.ceil((nextUtcHour(now) - now) / 1000) };
+    if (s.pointsSpent + points > this.effectiveCap()) return { granted: false, retryAfterSeconds: Math.ceil((nextUtcHour(now) - now) / 1000) };
     this.state = { ...s, pointsSpent: s.pointsSpent + points };
     return { granted: true };
   }
@@ -158,7 +172,7 @@ export class QuotaGovernor implements RequestBudget {
   admission(): { open: true } | { open: false; resumeAfterMs: number; reason: WaitReason } {
     const now = msOf(this.deps.clock);
     if (now < this.state.stopUntilMs) return { open: false, resumeAfterMs: this.state.stopUntilMs, reason: this.activeStopReason() };
-    if (this.rolled().pointsSpent >= this.deps.hourlyPointCap) return { open: false, resumeAfterMs: this.resumeTime(null, this.localCapJitterMaxMs), reason: 'LOCAL_HOURLY_CAP' };
+    if (this.rolled().pointsSpent >= this.effectiveCap()) return { open: false, resumeAfterMs: this.resumeTime(null, this.localCapJitterMaxMs), reason: 'LOCAL_HOURLY_CAP' };
     return { open: true };
   }
 
@@ -251,7 +265,7 @@ export class QuotaGovernor implements RequestBudget {
         return { kind: 'WAIT_QUOTA', resumeAfterMs: resume, reason: reason === 'jira-quota-tenant-based' ? 'TENANT_QUOTA' : quota ? 'GLOBAL_QUOTA' : 'UNKNOWN_REASON_LONG_RETRY_AFTER' };
       }
       // burst (or an unknown reason with a short or unusable Retry-After): bounded retries, full jitter, concurrency to 1
-      this.stats.burst429++;
+      this.stats.burst429++; this.markPressure();
       this.stepDown(COLLECTION_POLICY.burstConcurrency);
       if (attempt >= this.maxRetries) return { kind: 'RETRY_LATER', code: 'BURST_RETRIES_EXHAUSTED', delayMs: COLLECTION_POLICY.burstJobRetryDelayMs };
       if (this.retriesUsed >= this.maxRetriesPerWindow) return { kind: 'RETRY_LATER', code: 'RETRY_STORM_CAP', delayMs: COLLECTION_POLICY.burstJobRetryDelayMs };
@@ -281,7 +295,7 @@ export class QuotaGovernor implements RequestBudget {
     const delta = points - estimate;
     if (delta > 0) { const s = this.rolled(); this.state = { ...s, pointsSpent: s.pointsSpent + delta }; } else if (delta < 0) this.refund(-delta);
     this.stats.pointsCharged += points;
-    if (near) this.stepDown(COLLECTION_POLICY.nearLimitConcurrency); else this.noteSuccess();
+    if (near) { this.markPressure(); this.stepDown(COLLECTION_POLICY.nearLimitConcurrency); } else this.noteSuccess();
     return { kind: 'OK', status: resp.status, body, points };
   }
 }

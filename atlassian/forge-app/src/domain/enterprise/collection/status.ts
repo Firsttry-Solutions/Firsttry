@@ -55,8 +55,10 @@ export function toJobStatus(job: JobRecord, nowMs: number): JobStatusDto {
 
 export type Indicator = 'STALE' | 'CARRIED_FORWARD' | 'NOT_COLLECTED' | 'COVERAGE_DEGRADED' | 'SCHEDULE_OVERDUE' | 'SCHEDULE_FAILING' | 'SCHEDULE_PARTIAL' | 'SCHEDULE_BREAKER_OPEN' | 'SCHEDULE_LEDGER_INVALID' | 'BLOCKED_UNLICENSED' | 'BLOCKED_KILL_SWITCH' | 'BLOCKED_DISABLED' | 'WAITING_FOR_QUOTA';
 export interface CollectionStatusView {
-  readonly datasets: ReadonlyArray<{ kind: string; state: string; freshness: string; readAtUtc: string | null; ageMs: number | null; reason: string | null; contributesComplete: boolean; contextKind: string; /** R77 D3: typed reason and next step; null only when the dataset is COMPLETE. */ degradation: Degradation | null }>;
+  readonly datasets: ReadonlyArray<{ kind: string; state: string; freshness: string; readAtUtc: string | null; /** What the stored read established, in the stored words (e.g. ALL_PAGES_READ_NO_SHIFT_SEEN;first_read=…;last_read=…); never a claim about every account. */ basis: string | null; ageMs: number | null; reason: string | null; contributesComplete: boolean; contextKind: string; /** D3: typed reason and next step; null only when the dataset is COMPLETE. */ degradation: Degradation | null }>;
   readonly runCompleteness: 'COMPLETE' | 'PARTIAL';
+  /** The earliest and the latest time any dataset of the result was read (each dataset carries its own read time; a long collection spans days). null when nothing was read. Never a single "as of" time. */
+  readonly readSpan: { readonly firstReadAtUtc: string | null; readonly lastReadAtUtc: string } | null;
   readonly scheduler: { state: string; blockedBy: string; lastSuccessAtUtc: string | null; lastCompleteSuccessAtUtc: string | null; nextExpectedSlotUtc: string | null; consecutiveFailures: number } | null;
   readonly waitingForQuotaUntilMs: number | null;
   /** R77 A5: rate-limit state with the retry window; never implies completeness. */
@@ -64,17 +66,26 @@ export interface CollectionStatusView {
   readonly indicators: readonly Indicator[];
 }
 
-export function collectionStatusView(i: { records: readonly DatasetCoverageRecord[]; rules: StalenessRules; nowMs: number; scheduler: SchedulerHealth | null; control: InstallationControl | null; quotaWaitResumeAfterMs?: readonly number[] }): CollectionStatusView {
+/** firstReadAtUtc = the earliest FIRST ACCEPTED READ of any dataset of the result (saved in the job checkpoint, `firstReadMs`), else the earliest seal time; lastReadAtUtc = the latest dataset SEAL time (each dataset's seal follows its last accepted read within one batch). */
+function readSpanOf(ds: ReadonlyArray<{ readAtUtc: string | null; firstReadAtMs?: number | null }>, firstReadMs: number | null | undefined): { firstReadAtUtc: string | null; lastReadAtUtc: string } | null {
+  const t = ds.map((d) => (d.readAtUtc === null ? NaN : Date.parse(d.readAtUtc))).filter((n) => Number.isFinite(n));
+  if (t.length === 0) return null;
+  // The first read is what was STORED (with the evidence, else in the job record); when neither is there it is null, never the seal time of a dataset
+  const stored = [...ds.map((d) => d.firstReadAtMs), firstReadMs].filter((n): n is number => typeof n === 'number' && Number.isFinite(n));
+  return { firstReadAtUtc: stored.length > 0 ? new Date(Math.min(...stored)).toISOString() : null, lastReadAtUtc: new Date(Math.max(...t)).toISOString() };
+}
+
+export function collectionStatusView(i: { records: readonly DatasetCoverageRecord[]; rules: StalenessRules; nowMs: number; scheduler: SchedulerHealth | null; control: InstallationControl | null; quotaWaitResumeAfterMs?: readonly number[]; firstReadMs?: number | null }): CollectionStatusView {
   const assessed = COVERAGE_DATASETS.map(k => i.records.find(r => r.kind === k)).map((r, idx) => (r ? withFreshness(r, i.nowMs, i.rules) : null));
   const indicators = new Set<Indicator>();
   const datasets0 = COVERAGE_DATASETS.map((k, idx) => {
     const r = assessed[idx];
-    if (!r) { indicators.add('NOT_COLLECTED'); return { kind: k, state: 'UNKNOWN', freshness: 'UNAVAILABLE', readAtUtc: null, ageMs: null, reason: 'NOT_COLLECTED', contributesComplete: false, contextKind: 'NONE', degradation: null }; }
+    if (!r) { indicators.add('NOT_COLLECTED'); return { kind: k, state: 'UNKNOWN', freshness: 'UNAVAILABLE', readAtUtc: null, basis: null, ageMs: null, reason: 'NOT_COLLECTED', contributesComplete: false, contextKind: 'NONE', degradation: null }; }
     if (r.freshness === 'STALE') indicators.add('STALE');
     if (r.freshness === 'CARRIED_FORWARD') indicators.add('CARRIED_FORWARD');
     if (r.freshness === 'UNAVAILABLE') indicators.add('NOT_COLLECTED');
     if (r.state !== 'COMPLETE') indicators.add('COVERAGE_DEGRADED');
-    return { kind: k, state: r.state, freshness: r.freshness, readAtUtc: r.readAtMs === null ? null : new Date(r.readAtMs).toISOString(), ageMs: r.readAtMs === null ? null : Math.max(0, i.nowMs - r.readAtMs), reason: r.reason, contributesComplete: contributesComplete(r), contextKind: r.contextKind, degradation: null };
+    return { kind: k, state: r.state, freshness: r.freshness, readAtUtc: r.readAtMs === null ? null : new Date(r.readAtMs).toISOString(), basis: typeof r.basis === 'string' ? r.basis.slice(0, 300) : null, ageMs: r.readAtMs === null ? null : Math.max(0, i.nowMs - r.readAtMs), reason: r.reason, contributesComplete: contributesComplete(r), contextKind: r.contextKind, degradation: null };
   });
   const s = i.scheduler;
   if (s) {
@@ -92,7 +103,7 @@ export function collectionStatusView(i: { records: readonly DatasetCoverageRecor
   const datasets = datasets0.map(d => ({ ...d, degradation: classifyDegradation({ state: d.state, reason: d.reason, retryAtUtc: rateLimit.retryAtUtc }) }));
   if (waiting !== null || rateLimit.state === 'PAUSED') indicators.add('WAITING_FOR_QUOTA');
   return Object.freeze({
-    datasets, runCompleteness: runCompleteness(assessed.filter((r): r is DatasetCoverageRecord => r !== null)),
+    datasets, readSpan: readSpanOf(datasets0.map((d) => ({ readAtUtc: d.readAtUtc, firstReadAtMs: i.records.find((r) => r.kind === d.kind)?.firstReadAtMs ?? null })), i.firstReadMs), runCompleteness: runCompleteness(assessed.filter((r): r is DatasetCoverageRecord => r !== null)),
     scheduler: s ? { state: s.state, blockedBy: s.blockedBy, lastSuccessAtUtc: s.lastSuccessAtUtc, lastCompleteSuccessAtUtc: s.lastCompleteSuccessAtUtc, nextExpectedSlotUtc: s.nextExpectedSlotUtc, consecutiveFailures: s.consecutiveFailures } : null,
     waitingForQuotaUntilMs: waiting, rateLimit, indicators: [...indicators].sort(),
   });

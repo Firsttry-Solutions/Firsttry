@@ -13,9 +13,13 @@ import { authorityOfRef, deriveAuthority, identityOfSealedDataset } from '../../
 import { type JsonValue } from '../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../domain/enterprise/actorRef';
 import { createGovernanceRecord, deriveIdempotencyKey, type GovernanceRecord } from '../../domain/enterprise/governanceRecord';
-import { chunkKey, recordKey, ttlFor } from '../../domain/enterprise/storageKeys';
+import { firstReadOfBasis } from '../../domain/enterprise/collection/planner';
+import { unitsOfBytes } from '../../domain/enterprise/chunkAddress';
+import { assertFitsOneMinute, StorageReadBudgetWait, StorageReadTooLarge, unitClaimingReads } from './readBudgetLedger';
+import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
+import { recordKey, ttlFor } from '../../domain/enterprise/storageKeys';
 import { validateRunManifest, runManifestKey, type RunManifest } from '../../domain/enterprise/runManifest';
-import { validateChunkManifest, deriveDatasetId, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
+import { validateChunkManifest, deriveDatasetId, readVerifiedItems, ChunkIntegrityError, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
 import { validateEvidenceRef } from '../../domain/enterprise/evidenceRef';
 import { COVERAGE_DATASETS, overallState, type CoverageState } from '../../resolvers/coverage';
 import type { KvStore } from '../../domain/enterprise/kvPort';
@@ -29,9 +33,11 @@ import { isAlreadyExists } from '../kvlock';
 export const EVALUATION_POLICY_ID = DEFAULT_EVALUATION_POLICY_ID;
 export const MAX_DRIFT_ITEMS_RECORDED = 40;
 
+const unitsOfManifest = (m: ChunkManifest | undefined): number => (m ? m.chunks.reduce((n, c) => n + unitsOfBytes(c.byteLength), 0) : 0);
+
 async function readChunks(kv: KvStore, m: ChunkManifest): Promise<unknown[]> {
   const items: unknown[] = [];
-  for (let i = 0; i < m.chunkCount; i++) { const v = (await kv.get(chunkKey(m.dataset.datasetId, i))) as { items?: unknown[] } | undefined; if (!v || !Array.isArray(v.items)) throw new Error('EVALUATION_CHUNK_MISSING'); items.push(...v.items); }
+  for (let i = 0; i < m.chunkCount; i++) items.push(...(await readVerifiedItems((k) => kv.get(k), m, i)));   // Every piece is compared with its manifest before any of it is used
   return items;
 }
 
@@ -47,6 +53,8 @@ export async function descriptorOfRun(kv: KvStore, runId: string, nowIso: string
     manifests.set(d.datasetKind, m.value);
   }
   const projectsM = manifests.get('projects'), accountsM = manifests.get('accounts');
+  // The evaluation reads the whole projects and accounts datasets; more units than one minute allows are refused BEFORE the first piece is read (named), never half read
+  assertFitsOneMinute(unitsOfManifest(projectsM) + unitsOfManifest(accountsM), COLLECTION_POLICY.kvReadBudgetPerMinute, 'EVALUATION_READ_TOO_LARGE');
   const projects = projectsM ? (await readChunks(kv, projectsM)) as Array<{ projectId: string; key: string | null; name: string | null; style: string | null }> : [];
   const accounts = accountsM ? (await readChunks(kv, accountsM)) as Array<{ accountType: string }> : null;
   const byType: { [t: string]: number } = {};
@@ -83,7 +91,8 @@ async function putOnce(kv: KvStore, rec: GovernanceRecord): Promise<'WRITTEN' | 
 }
 
 export interface EvaluationResult {
-  readonly status: 'EVALUATED' | 'RUN_NOT_COMMITTED';
+  /** NOT_EVALUATED_READ_TOO_LARGE / NOT_EVALUATED_READ_BUDGET: the evaluation's own reads did not fit into the installation's storage budget; nothing was written, the run itself is unaffected. */
+  readonly status: 'EVALUATED' | 'RUN_NOT_COMMITTED' | 'NOT_EVALUATED_READ_TOO_LARGE' | 'NOT_EVALUATED_READ_BUDGET' | 'NOT_EVALUATED_INTEGRITY';
   readonly policyRecord: 'WRITTEN' | 'REPLAY' | null;
   readonly driftRecord: 'WRITTEN' | 'REPLAY' | null;
   readonly drift: 'COMPARED' | 'NOT_COMPARABLE' | 'NO_PREVIOUS_RUN' | null;
@@ -93,6 +102,16 @@ export interface EvaluationResult {
 
 /** Evaluate policy and drift for a committed run. `previousRunId` is the previous COMMITTED run of the SAME context (the caller picks it from its own history; a different context is refused here). */
 export async function evaluateCommittedRun(i: { kv: KvStore; clock: Clock; runId: string; previousRunId: string | null }): Promise<EvaluationResult> {
+  try { return await evaluateCommittedRunCore({ ...i, kv: unitClaimingReads(i.kv, { nowMs: () => i.clock.nowMs(), budget: COLLECTION_POLICY.kvReadBudgetPerMinute, tag: 'evaluation' }) }); }
+  catch (e) {
+    const none = { policyRecord: null, driftRecord: null, drift: null, rulesNotEvaluated: 0, findings: 0 } as const;
+    if (e instanceof StorageReadTooLarge) return { status: 'NOT_EVALUATED_READ_TOO_LARGE', ...none };
+    if (e instanceof StorageReadBudgetWait) return { status: 'NOT_EVALUATED_READ_BUDGET', ...none };
+    if (e instanceof ChunkIntegrityError) return { status: 'NOT_EVALUATED_INTEGRITY', ...none };   // a piece differs from its manifest: nothing is evaluated or written
+    throw e;
+  }
+}
+async function evaluateCommittedRunCore(i: { kv: KvStore; clock: Clock; runId: string; previousRunId: string | null }): Promise<EvaluationResult> {
   const nowIso = new Date(i.clock.nowMs()).toISOString();
   const cur = await descriptorOfRun(i.kv, i.runId, nowIso);
   if (!cur) return { status: 'RUN_NOT_COMMITTED', policyRecord: null, driftRecord: null, drift: null, rulesNotEvaluated: 0, findings: 0 };
@@ -128,7 +147,7 @@ export async function coverageRecordsOfRun(kv: KvStore, runId: string): Promise<
   for (const d of rm.value.datasets) {
     const m = validateChunkManifest(await kv.get(`ft:gov:v1:manifest:${d.datasetId}`));
     if (!m.ok) continue;
-    out.push({ kind: d.datasetKind, state: m.value.coverage.state, freshness: 'FRESH', readAtMs: Date.parse(m.value.createdAtUtc), identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), authority: deriveAuthority({ contextKind: rm.value.collectionContext, identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), adminGateVerified: false })   /* a stored context is not an attestation of the executing principal: deep datasets stay INVOKING_USER_UNVERIFIED until a later slice records one */, basis: m.value.coverage.basis, reason: m.value.coverage.reason, contextKind: rm.value.collectionContext, carriedFromRunId: null, derivedFrom: null });
+    out.push({ kind: d.datasetKind, state: m.value.coverage.state, freshness: 'FRESH', readAtMs: Date.parse(m.value.createdAtUtc), identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), authority: deriveAuthority({ contextKind: rm.value.collectionContext, identity: identityOfSealedDataset(rm.value.collectionContext, d.datasetKind), adminGateVerified: false })   /* a stored context is not an attestation of the executing principal: deep datasets stay INVOKING_USER_UNVERIFIED until a later slice records one */, firstReadAtMs: firstReadOfBasis(m.value.coverage.basis), basis: m.value.coverage.basis, reason: m.value.coverage.reason, contextKind: rm.value.collectionContext, carriedFromRunId: null, derivedFrom: null });
   }
   return out;
 }
