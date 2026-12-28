@@ -146,3 +146,22 @@ test('D4 buildtag command: prints the tag only when the single in-window deploym
   assert.match(run([]).out, /^build_tag=NONE/); assert.equal(run([]).rc, 0);
   assert.match(run(one({ buildTag: 'bad tag!' })).out, /^build_tag=NONE/);
 });
+
+// INS-02 follow-up: a missing or malformed want_version file must refuse; it never falls back to the constant version 3.0.0.
+test('INS-02 deploys/classify refuse (never fall back to 3.0.0) when the want_version file is missing or malformed', () => {
+  const d = mkdtempSync(pj(tmpdir(), 'wv-')); const now = Date.now(); const win = pj(d, 'w.json'); wf(win, JSON.stringify({ startMs: now - 60000, endMs: now + 60000 }));
+  const dep = pj(d, 'd.json'); wf(dep, JSON.stringify([{ createdAt: new Date(now).toISOString(), createdBy: 'x', environmentKey: 'staging', majorVersion: '3', status: 'Success' }]));
+  const cli = new URL('../install_cli.mjs', import.meta.url).pathname;
+  const run = (args, vf) => { const env = { ...process.env, RUN_WINDOW_FILE: win }; delete env.WANT_VERSION_FILE; if (vf !== undefined) env.WANT_VERSION_FILE = vf; const r = spawnBt('node', [cli, ...args], { encoding: 'utf8', env }); return { rc: r.status, out: String(r.stdout) + String(r.stderr) }; };
+  const good = pj(d, 'good'); wf(good, '3.0.0'); const bad = pj(d, 'bad'); wf(bad, '3.1'); const empty = pj(d, 'empty'); wf(empty, '');
+  assert.equal(run(['deploys', dep, '0'], good).rc, 0, 'a well-formed file is accepted');
+  for (const vf of [undefined, pj(d, 'absent'), bad, empty]) {
+    const r = run(['deploys', dep, '0'], vf);
+    assert.notEqual(r.rc, 0, `deploys must refuse (${vf}) `); assert.match(r.out, /WANT_VERSION_MISSING/);
+  }
+  const flag = pj(d, 'flag'); wf(flag, 'ATTEMPTED'); const rcf = pj(d, 'rc'); wf(rcf, '0');
+  for (const vf of [undefined, bad]) {
+    const r = run(['classify', flag, rcf, dep, '0', dep, '0'], vf);
+    assert.notEqual(r.rc, 0); assert.match(r.out, /WANT_VERSION_MISSING/); assert.doesNotMatch(r.out, /install_outcome=INSTALL_SUCCEEDED_VERIFIED/);
+  }
+});

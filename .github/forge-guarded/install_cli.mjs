@@ -76,7 +76,9 @@ if (cmd === 'validate') {
   // Deployment identity from the real `forge deploy list --json`: exactly one Success deployment of the approved major inside the recorded run window and nothing after it.
   // FP_OUT: write the fingerprint; FP_EXPECT: it must equal the fingerprint recorded earlier (an intervening deployment changes it).
   const window = e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE) || 'null') : null;
-  let v = evaluateDeployments(read(a1), a2, window, wantVersion() === null ? undefined : wantVersion().split('.')[0], undefined, wantTag());
+  // The approved version comes only from the signed approval (written by the provenance step): a missing or malformed file refuses; there is no fallback to a constant.
+  if (wantVersion() === null) { out('deploy_identity_check=FAIL code=WANT_VERSION_MISSING'); process.exit(1); }
+  let v = evaluateDeployments(read(a1), a2, window, wantVersion().split('.')[0], undefined, wantTag());
   if (v.ok && e.FP_EXPECT && v.fingerprint !== read(e.FP_EXPECT).trim()) v = { ok: false, code: 'DEPLOY_STATE_CHANGED_SINCE_PRECHECK' };
   if (v.ok && e.FP_OUT) writeFileSync(e.FP_OUT, v.fingerprint);
   out(v.ok ? `deploy_identity_check=PASS build_tag_bound=${v.buildTagBound === true} (exactly one successful staging deployment of the approved major inside the recorded deploy run window; none after it${v.buildTagBound === true ? '' : '; NO build tag is bound: identity rests on the signed chain and the run window only'})` : `deploy_identity_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
@@ -84,9 +86,10 @@ if (cmd === 'validate') {
   // classify <attemptFlag> <installRcFile> <postInstallsJson> <postInstallsRc> <postDeploysJson> <postDeploysRc>
   const [flag, rcFile, pij, pir, pdj, pdr, errFile] = process.argv.slice(3);
   const attempted = read(flag).trim() === 'ATTEMPTED';
+  if (wantVersion() === null) { out(`install_outcome=${attempted ? OUTCOMES.UNKNOWN : OUTCOMES.NOT_ATTEMPTED} code=WANT_VERSION_MISSING (the approved version file is missing or malformed: no outcome can be verified; no retry)`); process.exit(1); }
   const window = e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE) || 'null') : null;
   const r = classifyInstall({ attempted, installErrCode: attempted && errFile ? errCodeOf(read(errFile)) : null, installRc: attempted ? (read(rcFile).trim() || 'NO_RC') : null, postInstalls: pir ? { json: read(pij), rc: pir } : null,
-    postDeploys: pdr ? { json: read(pdj), rc: pdr } : null, window, preFingerprint: e.FP_EXPECT ? read(e.FP_EXPECT).trim() : null, wantBuildTag: wantTag(), ...(wantVersion() === null ? {} : { want: { ...INSTALL_FIXED, deployedVersion: wantVersion() } }) });
+    postDeploys: pdr ? { json: read(pdj), rc: pdr } : null, window, preFingerprint: e.FP_EXPECT ? read(e.FP_EXPECT).trim() : null, wantBuildTag: wantTag(), want: { ...INSTALL_FIXED, deployedVersion: wantVersion() } });
   out(`install_outcome=${r.outcome} code=${r.code}${r.installationId ? ' installation_id=' + r.installationId : ''}${r.outcome === OUTCOMES.VERIFIED ? ' build_tag_bound=' + (r.buildTagBound === true) : ''}${r.outcome === OUTCOMES.VERIFIED ? '' : ' (no retry; the approval stays consumed until the owner reconciles it)'}`);
   if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `outcome=${r.outcome}\n`);
   process.exit(r.outcome === OUTCOMES.VERIFIED ? 0 : 1);
