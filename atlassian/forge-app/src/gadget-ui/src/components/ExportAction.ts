@@ -4,7 +4,7 @@
  * assembler a page fetcher over the injected invoke, and returns the verified bytes or a plain message. Nothing is uploaded anywhere; the file stays on the administrator's computer, and its
  * contents can be verified offline with the shipped verifier (tools/verify_evidence_pack.mjs).
  */
-import { COMPARISON_NOT_INCLUDED } from '../../../domain/enterprise/reporting/packCoverage';
+import { COMPARISON_NOT_INCLUDED } from '../../../domain/enterprise/reporting/comparisonNotice';
 import { assembleExport, type Hasher, type PageFetchResult } from '../../../domain/enterprise/reporting/exportAssembler';
 
 export type InvokeFn = (key: string, payload: Record<string, unknown>) => Promise<any>;

@@ -24,8 +24,8 @@ export const COVERAGE_SIGNATURE_PATH = 'coverage-signature.json' as const;
 export const GENESIS_PREVIOUS_HASH = '0'.repeat(64);
 /** Sections every format 6 manifest MUST declare (datasets.<kind> entries are added per included dataset). */
 export const REQUIRED_SECTION_IDS = ['evidence', 'reviewScope', 'policyVersions', 'decisions', 'approvals', 'exceptions', 'remediation', 'verificationOutcomes', 'remediationHistory', 'auditExcerpt', 'chainLink', 'chainSegment'] as const;
-/** The sentence a pack carries (coverage manifest reason, README, report) and the screen shows when the comparison with the previous run was chosen but the two runs are too large to compare in one export. */
-export const COMPARISON_NOT_INCLUDED = 'Comparison with the previous run: not included. The two runs are too large to compare in one export. This does not mean that nothing changed.' as const;
+import { COMPARISON_NOT_INCLUDED } from './comparisonNotice';
+export { COMPARISON_NOT_INCLUDED };
 export const OPTIONAL_SECTION_IDS = ['periodCoverage', 'driftEvidence'] as const;
 export const SOURCE_COMPLETENESS = 'NOT_ESTABLISHED_BY_SIGNATURE' as const;
 

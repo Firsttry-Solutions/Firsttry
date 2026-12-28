@@ -1,0 +1,2 @@
+/** The sentence a pack carries (coverage manifest reason, README, report) and the screen shows when the comparison with the previous run was chosen but the two runs are too large to compare in one export. No imports: the gadget bundle uses it too. */
+export const COMPARISON_NOT_INCLUDED = 'Comparison with the previous run: not included. The two runs are too large to compare in one export. This does not mean that nothing changed.' as const;
