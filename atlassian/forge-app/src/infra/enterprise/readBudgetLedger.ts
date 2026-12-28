@@ -35,7 +35,8 @@ export async function claimReadBlock(kv: BudgetKv, minute: number, budget: numbe
 // The platform meters a read in 10 KB units. A reader that cannot know a piece's size claims the largest (24 units = the 240 KiB value limit); one that knows it (a manifest ref) claims exactly its units.
 
 /** The minute's units are used up: retry after `resumeAfterMs` (a named, retryable state; nothing was read). */
-export class StorageReadBudgetWait extends Error { readonly code = 'KV_READ_BUDGET'; readonly retryable = true; constructor(readonly resumeAfterMs: number) { super('KV_READ_BUDGET'); this.name = 'StorageReadBudgetWait'; } }
+/** `ownUnits`: the units THIS reader has itself used in the minute that ran out (net of refunds): when it is most of the budget, a retry after the wait would read the same again and run out the same way. */
+export class StorageReadBudgetWait extends Error { readonly code = 'KV_READ_BUDGET'; readonly retryable = true; constructor(readonly resumeAfterMs: number, readonly ownUnits: number = 0) { super('KV_READ_BUDGET'); this.name = 'StorageReadBudgetWait'; } }
 /** The read needs more units than one minute allows: refused BEFORE any read, with the name of the caller's ceiling. */
 export class StorageReadTooLarge extends Error { readonly retryable = false; constructor(readonly code: string, readonly units: number, readonly budget: number) { super(code); this.name = 'StorageReadTooLarge'; } }
 
@@ -44,21 +45,21 @@ export function assertFitsOneMinute(units: number, budget: number, code: string)
 
 /** Claims storage units from the shared ledger (blocks of 100), for one reader. Not module state: every wrapper owns its own allowance. */
 export class ReadUnitClaimer {
-  private minute = -1; private left = 0; private block: number | undefined;
+  private minute = -1; private left = 0; private block: number | undefined; private used = 0;
   constructor(private readonly kv: BudgetKv, private readonly nowMs: () => number, private readonly budget: number, private readonly tag: string) {}
   async claim(units: number): Promise<void> {
     if (units > this.budget) throw new StorageReadTooLarge('READ_UNITS_EXCEED_BUDGET', units, this.budget);
     const minute = Math.floor(this.nowMs() / 60_000);
-    if (minute !== this.minute) { this.minute = minute; this.left = 0; this.block = undefined; }
+    if (minute !== this.minute) { this.minute = minute; this.left = 0; this.block = undefined; this.used = 0; }
     while (this.left < units) {
       const c = await claimReadBlock(this.kv, minute, this.budget, this.tag, this.block);
-      if (c.granted === 0) throw new StorageReadBudgetWait((minute + 1) * 60_000 + 1_000);
+      if (c.granted === 0) throw new StorageReadBudgetWait((minute + 1) * 60_000 + 1_000, this.used);
       this.left += c.granted; this.block = (c.block + 1) % Math.max(1, Math.floor(this.budget / c.granted));
     }
-    this.left -= units;
+    this.left -= units; this.used += units;
   }
   /** After a read whose size turned out smaller than the claim: the difference goes back to THIS claimer's allowance for the same minute (the ledger itself is never credited, so the installation budget can only be over-, never under-counted). */
-  refund(units: number): void { if (units > 0) this.left += units; }
+  refund(units: number): void { if (units > 0) { this.left += units; this.used = Math.max(0, this.used - units); } }
 }
 
 /** The key of a dataset piece (content-addressed or legacy index): the only reads this wrapper meters (pieces are 99% of the units; manifests and records are small and counted by the collection path). */

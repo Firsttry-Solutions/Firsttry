@@ -28,6 +28,7 @@ import type { GovernanceExportReader } from '../../domain/enterprise/reporting/r
 import type { RemediationHistoryInput } from '../../domain/enterprise/reporting/remediationHistoryExport';
 import { presentChunkIndexes, probeCommittedRun, newestCommittedRuns } from './reportingReaders';
 import { deepDescriptor } from './inventoryService';
+import { StorageReadBudgetWait, StorageReadTooLarge } from './readBudgetLedger';
 import { signPackCoverage } from '../../domain/enterprise/signingPurpose';
 import { signingKeyInfo, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
 import { canonicalJson } from '../../domain/enterprise/canonical';
@@ -36,6 +37,13 @@ import type { ChainSegmentInput, PackCoverageInput, PendingCounts, PinnedHead, S
 
 const LEGACY_RUN = /^ft:snapshot:governance:\d+$/;
 const RUN_ID = /^[A-Za-z0-9._-]{8,64}$/;
+
+
+/** When the minute ran out and this reader itself had used at least this share of it, a retry in the next minute reads the same again and runs out at the same place: the section is declared too large instead of waiting for ever. */
+const OWN_SHARE_THAT_REPEATS = 0.8;
+/** Real storage-read units per counted stored unit for the drift section (measured in tests/runtime/acceptance/exportDriftLargeRuns.test.ts: 8.5 at 1 MB per run; rounded up). */
+const DRIFT_MEASURED_READ_FACTOR = 10;
+const DRIFT_SHARE_OF_MINUTE = 0.5;
 
 export const NO_GOVERNANCE_STATEMENT = 'No governance records were collected for this run. The empty sections below mean nothing was recorded, not that nothing was found.';
 
@@ -102,6 +110,14 @@ function whyChunkMissing(manifest: ChunkManifest, missingIndexes: readonly numbe
 }
 
 export function createExportSource(deps: ExportSourceDeps): ExportSource {
+  const source = createExportSourceCore(deps);
+  return { ...source, load: async (runRef: string) => {
+    // A pause that this load's OWN reads caused repeats exactly in every following minute (the whole load starts again): it is refused by name, once, instead of 40 pauses.
+    try { return await source.load(runRef); }
+    catch (e) { if (e instanceof StorageReadBudgetWait && e.ownUnits >= COLLECTION_POLICY.kvReadBudgetPerMinute * OWN_SHARE_THAT_REPEATS) throw new StorageReadTooLarge('EXPORT_READ_TOO_LARGE', e.ownUnits, COLLECTION_POLICY.kvReadBudgetPerMinute); throw e; }
+  } };
+}
+function createExportSourceCore(deps: ExportSourceDeps): ExportSource {
   if (!deps || !deps.kv || !deps.clock || !deps.evidence || !deps.governance || !deps.build || typeof deps.build.appVersion !== 'string' || typeof deps.build.buildSha !== 'string') throw new Error('EXPORT_SOURCE_DEPS_INVALID');
   const reader = chunkReaderOver(deps.kv);
   return {
@@ -158,12 +174,16 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
           if (!prev) return absent('DRIFT_NO_EARLIER_RUN_OF_SAME_CONTEXT');
           // both runs' pieces are read for the descriptors: more units than one minute allows can never be read here, so it is named BEFORE any read
           const units = [prev, p].reduce((n, q) => n + q.manifests.reduce((a, m) => a + m.chunks.reduce((b, c) => b + unitsOfBytes(c.byteLength), 0), 0), 0);
-          if (units > COLLECTION_POLICY.kvReadBudgetPerMinute) return absent('EXPORT_READ_TOO_LARGE');
+          // The pieces counted above are read many times over by the descriptor (MEASURED: 8.5 times for a pair of 1 MB runs through the export's own calls, 13 times at 2 MB, the key listings of each dataset also read the stored values),
+          // and the rest of the export needs the remainder of the same minute: the real need is counted with the measured factor, and a section that cannot fit half of one minute is named, never retried.
+          if (units * DRIFT_MEASURED_READ_FACTOR > COLLECTION_POLICY.kvReadBudgetPerMinute * DRIFT_SHARE_OF_MINUTE) return absent('EXPORT_READ_TOO_LARGE');
           const nowIso = new Date(deps.clock.nowMs()).toISOString();
+          // The estimate above counts each stored piece once; the descriptor reads (and the rest of the export in the same minute) use more. A pause caused by this call's OWN reads would repeat for ever, so it is named instead (EXPORT_READ_TOO_LARGE).
           const [older, newer] = [await deepDescriptor(deps.kv, prev.rec.runId, nowIso), await deepDescriptor(deps.kv, p.rec.runId, nowIso)];
           if (!older || !newer) return absent('DRIFT_DESCRIPTOR_NOT_READABLE');
           return { ...e, driftEvidence: { older, newer } };
         } catch (err) {
+          if (err instanceof StorageReadBudgetWait && err.ownUnits >= COLLECTION_POLICY.kvReadBudgetPerMinute * OWN_SHARE_THAT_REPEATS) return absent('EXPORT_READ_TOO_LARGE');
           if (isStorageReadStop(err)) throw err;   // a pause is retried by the caller (named), it is not a missing section
           return absent(`DRIFT_READ_${err instanceof Error && err.name ? err.name.toUpperCase().replace(/[^A-Z0-9]/g, '_').slice(0, 40) : 'ERROR'}`);
         }
