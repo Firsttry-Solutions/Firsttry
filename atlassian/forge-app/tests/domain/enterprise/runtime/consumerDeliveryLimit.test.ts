@@ -81,4 +81,13 @@ describe('the product limits the deliveries of one wake message itself', () => {
     expect(lines.filter((l) => l.includes('CONSUMER_RETRY_COUNTER_MISSING')).length).toBe(1);
     expect(lines.filter((l) => l.includes('CONSUMER_DELIVERY_LIMIT')).length).toBe(0);
   });
+  it('an invocation ended after every applied write: no ONE message is delivered more than the limit (many messages are allowed to make progress)', async () => {
+    const rt = makeRuntime();
+    await scheduledJob(rt);
+    rt.world.faults.killAfterWritesFrom(nextWrite(rt));
+    await rt.drain();
+    const perMessage = new Map<string, number>(); for (const d of rt.queue.deliveries) perMessage.set(d.eventId, (perMessage.get(d.eventId) ?? 0) + 1);
+    const worst = Math.max(0, ...perMessage.values());
+    expect(worst, `deliveries=${rt.queue.deliveries.length} messages=${perMessage.size} most deliveries of one message`).toBeLessThanOrEqual(LIMIT);
+  });
 });
