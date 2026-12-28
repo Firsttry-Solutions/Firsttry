@@ -861,10 +861,10 @@
     "pumpOptInHasGadgetCaller": true,
     "manifestDeclaresLicensing": false,
     "portability": {
-      "srcDomainFiles": 312,
+      "srcDomainFiles": 313,
       "srcDomainForgeImports": 0
     },
-    "bundleSize": 637,
+    "bundleSize": 638,
     "capabilityTier": {
       "VIEW_PUBLIC_STATUS": "FREE",
       "VIEW_EVIDENCE": "FREE",
