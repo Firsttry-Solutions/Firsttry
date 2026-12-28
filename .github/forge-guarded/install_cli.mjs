@@ -2,11 +2,12 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployments, isBuildTag, evaluateInstalled, evaluateProvenance, evaluateRunRecord, evaluatePriorInstalls, verifyDeployApprovalFile, classifyInstall, errCodeOf, OUTCOMES, manifestHasNoLicensing, INSTALL_FIXED } from './install_lib.mjs';
+import { validateInstallRequest, verifyInstallApproval, evaluateNoInstall, evaluateDeployments, isBuildTag, evaluateInstalled, evaluateProvenance, evaluateRunRecord, evaluatePriorInstalls, verifyDeployApprovalFile, classifyInstall, errCodeOf, OUTCOMES, manifestHasNoLicensing, INSTALL_FIXED, VERSION_RE } from './install_lib.mjs';
 const e = process.env, [cmd, a1, a2] = process.argv.slice(2);
 const out = (s) => { console.log(s); if (e.GITHUB_STEP_SUMMARY) appendFileSync(e.GITHUB_STEP_SUMMARY, s + '\n'); };
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
 // D4: the build tag recorded in the deploy receipt (written by the provenance step); absent or invalid -> null (identity then rests on the signed chain and the run window only, and is reported as NOT bound).
+const wantVersion = () => { try { const v = e.WANT_VERSION_FILE ? readFileSync(e.WANT_VERSION_FILE, 'utf8').trim() : ''; return VERSION_RE.test(v) ? v : null; } catch { return null; } };
 const wantTag = () => { try { const t = e.WANT_BUILD_TAG_FILE ? readFileSync(e.WANT_BUILD_TAG_FILE, 'utf8').trim() : ''; return isBuildTag(t) ? t : null; } catch { return null; } };
 if (cmd === 'validate') {
   const v = validateInstallRequest(e.REQUEST_JSON, e.GITHUB_REF, e.GITHUB_SHA);
@@ -36,6 +37,7 @@ if (cmd === 'validate') {
     else if (v.ok) v = { ok: false, code: 'DEPLOY_APPROVAL_FILE_NOT_CHECKED' };
   } catch { v = { ok: false, code: 'PROVENANCE_READ_FAILED' }; }
   if (v.ok && e.WANT_BUILD_TAG_FILE) writeFileSync(e.WANT_BUILD_TAG_FILE, buildTag ?? '');
+  if (v.ok && e.WANT_VERSION_FILE) writeFileSync(e.WANT_VERSION_FILE, VERSION_RE.test(String(ap.deployedVersion)) ? ap.deployedVersion : '');   // the version of the SIGNED approval, compared later with what Forge lists
   out(v.ok ? `provenance_check=PASS build_tag_in_receipt=${buildTag !== null} (claim, receipt and run record bind candidate, approval commit, run id, attempt 1, artifact digest and success)` : `provenance_check=FAIL code=${v.code}`);
   if (!v.ok) process.exit(1);
   writeFileSync(a2, JSON.stringify(v.window));
@@ -74,7 +76,7 @@ if (cmd === 'validate') {
   // Deployment identity from the real `forge deploy list --json`: exactly one Success deployment of the approved major inside the recorded run window and nothing after it.
   // FP_OUT: write the fingerprint; FP_EXPECT: it must equal the fingerprint recorded earlier (an intervening deployment changes it).
   const window = e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE) || 'null') : null;
-  let v = evaluateDeployments(read(a1), a2, window, undefined, undefined, wantTag());
+  let v = evaluateDeployments(read(a1), a2, window, wantVersion() === null ? undefined : wantVersion().split('.')[0], undefined, wantTag());
   if (v.ok && e.FP_EXPECT && v.fingerprint !== read(e.FP_EXPECT).trim()) v = { ok: false, code: 'DEPLOY_STATE_CHANGED_SINCE_PRECHECK' };
   if (v.ok && e.FP_OUT) writeFileSync(e.FP_OUT, v.fingerprint);
   out(v.ok ? `deploy_identity_check=PASS build_tag_bound=${v.buildTagBound === true} (exactly one successful staging deployment of the approved major inside the recorded deploy run window; none after it${v.buildTagBound === true ? '' : '; NO build tag is bound: identity rests on the signed chain and the run window only'})` : `deploy_identity_check=FAIL code=${v.code}`); process.exit(v.ok ? 0 : 1);
@@ -84,7 +86,7 @@ if (cmd === 'validate') {
   const attempted = read(flag).trim() === 'ATTEMPTED';
   const window = e.RUN_WINDOW_FILE ? JSON.parse(read(e.RUN_WINDOW_FILE) || 'null') : null;
   const r = classifyInstall({ attempted, installErrCode: attempted && errFile ? errCodeOf(read(errFile)) : null, installRc: attempted ? (read(rcFile).trim() || 'NO_RC') : null, postInstalls: pir ? { json: read(pij), rc: pir } : null,
-    postDeploys: pdr ? { json: read(pdj), rc: pdr } : null, window, preFingerprint: e.FP_EXPECT ? read(e.FP_EXPECT).trim() : null, wantBuildTag: wantTag() });
+    postDeploys: pdr ? { json: read(pdj), rc: pdr } : null, window, preFingerprint: e.FP_EXPECT ? read(e.FP_EXPECT).trim() : null, wantBuildTag: wantTag(), ...(wantVersion() === null ? {} : { want: { ...INSTALL_FIXED, deployedVersion: wantVersion() } }) });
   out(`install_outcome=${r.outcome} code=${r.code}${r.installationId ? ' installation_id=' + r.installationId : ''}${r.outcome === OUTCOMES.VERIFIED ? ' build_tag_bound=' + (r.buildTagBound === true) : ''}${r.outcome === OUTCOMES.VERIFIED ? '' : ' (no retry; the approval stays consumed until the owner reconciles it)'}`);
   if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `outcome=${r.outcome}\n`);
   process.exit(r.outcome === OUTCOMES.VERIFIED ? 0 : 1);

@@ -60,7 +60,8 @@ export function verifyInstallApproval(o) {
   need(a.operation === 'install', 'approval operation is not install');
   need(a.approvalId === o.approvalId && INST_ID.test(String(a.approvalId)), 'approvalId does not equal the request or is not a valid inst- id');
   need(a.applicationSha === o.candidateSha, 'applicationSha does not equal the requested candidate');
-  for (const k of ['appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion']) need(a[k] === INSTALL_FIXED[k], `approval ${k} is not the approved install target`);
+  for (const k of ['appId', 'environment', 'environmentId', 'site', 'product']) need(a[k] === INSTALL_FIXED[k], `approval ${k} is not the approved install target`);
+  need(typeof a.deployedVersion === 'string' && VERSION_RE.test(a.deployedVersion), 'approval deployedVersion is not a plain MAJOR.MINOR.PATCH version');
   need(a.guardSha === o.guardCodeSha, 'approval guardSha is not the approved guard code commit');
   need(typeof a.deployApprovalId === 'string' && /^[A-Za-z0-9._-]{16,128}$/.test(a.deployApprovalId) && a.deployApprovalId !== a.approvalId, 'deployApprovalId invalid or equal to the install approval id');
   need(HEX40.test(a.deployApprovalCommit || ''), 'deployApprovalCommit invalid');
@@ -73,7 +74,7 @@ export function verifyInstallApproval(o) {
   need(ex > now, 'approval expired');
   need(ap <= now + 5 * 60 * 1000, 'approvedAt is in the future');
   need(ex - ap <= maxMs && ex - now <= maxMs, `approval lifetime exceeds ${o.maxHours ?? 24} hours`);
-  return { ok: errors.length === 0, errors, approvalSha256: sha256(git(o.guardDir, 'show', `HEAD:${o.approvalPath}`)) };
+  return { ok: errors.length === 0, errors, approvalSha256: sha256(git(o.guardDir, 'show', `HEAD:${o.approvalPath}`)), deployedVersion: typeof a.deployedVersion === 'string' && VERSION_RE.test(a.deployedVersion) ? a.deployedVersion : null };
 }
 
 // ---- evaluators over the REAL output of the pinned @forge/cli 16.2.0 (see selftest/fixtures/cli_16.2.0.json, captured from the real CLI). Anything unrecognised fails closed. ----
@@ -90,6 +91,7 @@ export function parseCliArray(stdout) {
 const INSTALL_ID = /^[A-Za-z0-9:._\/-]{4,200}$/, CLOUD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const HEALTHY_INSTALL_STATUS = 'Up-to-date';
 const majorOf = (v) => String(v).split('.')[0];
+export const VERSION_RE = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 
 // Fresh install only: any installation of the app on the staging environment refuses (this also refuses upgrades). Empty stdout or a non-array is an error, never "no installation".
 export function evaluateNoInstall(json, rc) {
@@ -206,7 +208,7 @@ export function classifyInstall(i) {
   if (!observed) return unknown(emptyReadable ? 'EXIT_0_BUT_NO_INSTALLATION_OBSERVED' : 'POST_LIST_UNREADABLE');
   const v = evaluateInstalled(list.json, list.rc, i.want ?? INSTALL_FIXED);
   if (!v.ok) return incomplete(v.code);
-  const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window, undefined, undefined, isBuildTag(i.wantBuildTag) ? i.wantBuildTag : null) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
+  const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window, majorOf((i.want ?? INSTALL_FIXED).deployedVersion), undefined, isBuildTag(i.wantBuildTag) ? i.wantBuildTag : null) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
   if (!dep.ok) return incomplete('POST_' + dep.code);
   if (!i.preFingerprint) return incomplete('PRE_FINGERPRINT_MISSING');
   if (dep.fingerprint !== i.preFingerprint) return incomplete('POST_DEPLOYMENTS_CHANGED_DURING_INSTALL');

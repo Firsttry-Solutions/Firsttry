@@ -242,9 +242,10 @@ jobs:
           rm -rf "$RUNNER_TEMP/dguard" && mkdir -p "$RUNNER_TEMP/dguard" && git -C "$RUNNER_TEMP/dguard" init -q . && git -C "$RUNNER_TEMP/dguard" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git -C "$RUNNER_TEMP/dguard" fetch -q --depth 3 origin "$DAC" && git -C "$RUNNER_TEMP/dguard" checkout -q --detach FETCH_HEAD
           export DEPLOY_APPROVAL_DIR="$RUNNER_TEMP/dguard" ALLOWED_SIGNERS_FILE="$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt"
-          WANT_BUILD_TAG_FILE="$RUNNER_TEMP/want_build_tag" node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
+          WANT_BUILD_TAG_FILE="$RUNNER_TEMP/want_build_tag" WANT_VERSION_FILE="$RUNNER_TEMP/want_version" node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
           echo "RUN_WINDOW_FILE=$RUNNER_TEMP/run_window.json" >> "$GITHUB_ENV"
           echo "WANT_BUILD_TAG_FILE=$RUNNER_TEMP/want_build_tag" >> "$GITHUB_ENV"
+          echo "WANT_VERSION_FILE=$RUNNER_TEMP/want_version" >> "$GITHUB_ENV"
       - name: Pre-install checks - credentials only in this step, read-only, fail closed - no installation on staging and the deployment identity of the approved candidate
         env:
           FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}

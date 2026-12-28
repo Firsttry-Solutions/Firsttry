@@ -175,8 +175,9 @@ test('setup', () => {
   fp = sh(W, 'ssh-keygen', ['-lf', keyA + '.pub']).split(' ')[1];
 });
 test('approval: a correctly signed install approval verifies', () => { const r = ver(mk(approval(), keyA)); assert.deepEqual(r.errors, []); assert.ok(r.ok); });
+// CHANGED CASE (version): the approval's version is now its own (checked against what Forge lists, see the version tests at the end); the case that a well-formed other version is refused by the code is replaced by a malformed version being refused.
 test('approval: wrong site, wrong environment, wrong app, wrong version, wrong product, wrong candidate, wrong manifest are refused', () => {
-  const cases = [['deployApprovalId', 'inst-89d1026a-20261225a', /deployApprovalId/], ['deployApprovalCommit', 'zz', /deployApprovalCommit/], ['deployRunId', 'abc', /deployRunId/], ['deployBuildOutputsSha256', 'short', /deployBuildOutputsSha256/], ['site', 'other.atlassian.net', /site is not the approved/], ['environment', 'production', /environment is not/], ['environmentId', 'b4f77793-245c-413b-805f-50a3576ecb79', /environmentId is not/], ['appId', '21f0bae2-05f4-49ab-96a6-cc4f245bde86', /appId is not/], ['deployedVersion', '3.1.0', /deployedVersion is not/], ['product', 'confluence', /product is not/], ['applicationSha', 'd'.repeat(40), /applicationSha/], ['manifestSha256', 'e'.repeat(64), /manifest digest/]];
+  const cases = [['deployApprovalId', 'inst-89d1026a-20261225a', /deployApprovalId/], ['deployApprovalCommit', 'zz', /deployApprovalCommit/], ['deployRunId', 'abc', /deployRunId/], ['deployBuildOutputsSha256', 'short', /deployBuildOutputsSha256/], ['site', 'other.atlassian.net', /site is not the approved/], ['environment', 'production', /environment is not/], ['environmentId', 'b4f77793-245c-413b-805f-50a3576ecb79', /environmentId is not/], ['appId', '21f0bae2-05f4-49ab-96a6-cc4f245bde86', /appId is not/], ['deployedVersion', '3.1', /deployedVersion is not a plain/], ['product', 'confluence', /product is not/], ['applicationSha', 'd'.repeat(40), /applicationSha/], ['manifestSha256', 'e'.repeat(64), /manifest digest/]];
   for (const [k, val, re] of cases) { const r = ver(mk(approval({ [k]: val }), keyA)); assert.equal(r.ok, false, k); assert.match(r.errors.join('|'), re, k); }
 });
 test('approval: wrong operation, deploy-shaped approval, unknown field, missing field are refused (mutual exclusivity)', () => {
@@ -337,6 +338,23 @@ test('R1 workflow: re-run attempt 2+ can never record NOT_ATTEMPTED; receipt rec
   const verifyJob = y.slice(y.indexOf('  verify:'), y.indexOf('  claim:'));
   assert.match(verifyJob, /install_cli\.mjs" prior /); assert.ok(y.indexOf('install_cli.mjs" prior') < y.indexOf('  claim:'));
   assert.equal((y.match(/DEPLOY_APPROVAL_DIR=/g) || []).length, 2);
+});
+
+
+// The deployed version is the SIGNED APPROVAL's, compared with what Forge lists; it is not a constant of the code.
+const asMajor = (json, n) => json.replace(/"(majorVersion)": "3( \(Latest\))?"/g, `"$1": "${n}$2"`).replace(/"appVersion": "3"/g, `"appVersion": "${n}"`);
+test('version: an approval for another version of the app verifies and carries its version; a malformed version is refused', () => {
+  const ok = ver(mk(approval({ deployedVersion: '4.1.0' }), keyA)); assert.deepEqual(ok.errors, []); assert.equal(ok.ok, true); assert.equal(ok.deployedVersion, '4.1.0');
+  for (const bad of ['3.0', 'v3.0.0', '', '3.0.0-beta', 7]) { const r = ver(mk(approval({ deployedVersion: bad }), keyA)); assert.equal(r.ok, false, String(bad)); assert.match(r.errors.join('|'), /deployedVersion/, String(bad)); }
+});
+test('version: the listing of the installation and the deployment are compared with the approved version (major 4 verifies for an approval of 4.1.0, major 3 does not, and the reverse)', () => {
+  const four = { ...INSTALL_FIXED, deployedVersion: '4.1.0' };
+  const fp4 = evaluateDeployments(asMajor(out('deploy_list_one'), 4), 0, WIN, '4').fingerprint;
+  const b4 = base({ want: four, preFingerprint: fp4, postInstalls: { json: asMajor(out('install_list_one'), 4), rc: '0' }, postDeploys: { json: asMajor(out('deploy_list_one'), 4), rc: '0' } });
+  assert.deepEqual([classifyInstall(b4).outcome, classifyInstall(b4).code], [OUTCOMES.VERIFIED, 'OK']);
+  assert.equal(classifyInstall(base({ want: four })).code, 'POST_VERSION_MISMATCH', 'Forge lists major 3 but the approval is for 4.1.0');
+  assert.equal(classifyInstall(base({ postInstalls: { json: asMajor(out('install_list_one'), 4), rc: '0' }, postDeploys: { json: asMajor(out('deploy_list_one'), 4), rc: '0' } })).code, 'POST_VERSION_MISMATCH', 'the default approval version is 3.0.0: major 4 listed is a mismatch');
+  assert.equal(evaluateDeployments(asMajor(out('deploy_list_one'), 4), 0, WIN, '4').ok, true);
 });
 
 test('cleanup', () => rmSync(W, { recursive: true, force: true }));
