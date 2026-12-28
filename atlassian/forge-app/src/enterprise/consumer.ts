@@ -10,7 +10,7 @@ import { createConsumerHandler, type InvocationErrorFactory } from '../infra/ent
 export function createConsumerEntry(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, invocationError?: InvocationErrorFactory) {
   return async (event: Parameters<ReturnType<typeof createConsumerHandler>>[0], context: unknown) => {
     const rt = buildCollectionRuntime(await portsFor(context), { budgetKind: 'QUEUE_CONSUMER', contextKind: 'SCHEDULED_APP' });
-    return createConsumerHandler({ handle: (e) => handleWakeDelivery(rt, e), invocationError, deliveryLimit: COLLECTION_POLICY.maxJobAttempts })(event, context);
+    return createConsumerHandler({ handle: (e) => handleWakeDelivery(rt, e), invocationError, deliveryLimit: COLLECTION_POLICY.maxJobAttempts, report: (line) => console.warn(line) })(event, context);
   };
 }
 

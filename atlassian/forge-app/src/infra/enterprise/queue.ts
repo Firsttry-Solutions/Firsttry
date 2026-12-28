@@ -78,6 +78,8 @@ export interface ConsumerDeps {
    * scheduled wake starts a new message and the durable job record decides what is left to do. Absent: no limit (as before).
    */
   readonly deliveryLimit?: number;
+  /** Where the one-line reasons go (the entry passes the platform log; this layer writes no console statements). */
+  readonly report?: (line: string) => void;
 }
 
 /** A storage call refused with a rate limit or a 5xx: the only faults worth a platform retry. An invocation kill, a validation failure or a bug is NEVER retried (it propagates). */
@@ -96,9 +98,9 @@ export function createConsumerHandler(d: ConsumerDeps): (event: ConsumerEvent, c
     if (d.deliveryLimit !== undefined) {
       if (counter === null) {
         // The counter is missing (its property name is UNVERIFIED against the platform): go on as before (count 0) and say so (one line for this delivery).
-        console.warn('CONSUMER_RETRY_COUNTER_MISSING: the delivery carries no retry counter; the delivery limit cannot be applied to this message');
+        d.report?.('CONSUMER_RETRY_COUNTER_MISSING: the delivery carries no retry counter; the delivery limit cannot be applied to this message');
       } else if (counter + 1 >= d.deliveryLimit) {
-        console.warn(`CONSUMER_DELIVERY_LIMIT: delivery ${counter + 1} of one wake message reached the limit of ${d.deliveryLimit}; no work was done and the message is not retried again; the next scheduled wake continues from the durable job record`);
+        d.report?.(`CONSUMER_DELIVERY_LIMIT: delivery ${counter + 1} of one wake message reached the limit of ${d.deliveryLimit}; no work was done and the message is not retried again; the next scheduled wake continues from the durable job record`);
         return undefined;
       }
     }
