@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:3b8a5d00-bd1f-4e45-8ef5-2922c9e6cfce",
+  "serialNumber": "urn:uuid:2d21f2ca-0c17-4161-809e-3138fd17efa2",
   "version": 1,
   "metadata": {
     "component": {
@@ -13,7 +13,7 @@
     "properties": [
       {
         "name": "ft:lockfileSha256",
-        "value": "3b8a5d00bd1f8e457ef52922c9e6cfce0070c89261e53f2860d998a0a743af9d"
+        "value": "2d21f2ca0c17e161809e3138fd17efa2165746099bca410335f84d53a5356f35"
       },
       {
         "name": "ft:lockfileVersion",
@@ -53,7 +53,7 @@
       },
       {
         "name": "ft:count:runtimeWithoutIntegrity",
-        "value": "54"
+        "value": "0"
       },
       {
         "name": "ft:count:runtimeWithoutLicence",
@@ -333,6 +333,12 @@
           "expression": "Apache-2.0"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f94e1a3c4d9d05115405858233dbe4af0246acb01855c2b7d19a448900cda4cd83ecae35db6dd37c48a30bc6b368de15337b6c0a0c122815b09e2968371a986c"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -340,7 +346,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -487,6 +493,12 @@
           "expression": "Apache-2.0"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ff4bb97c5274470da3e0ce70cec5e06873ba132d76a1e90f0834d1be6980229e063bd4f64b06e5f346dabcb00f48e9921cc8474d2baf471889bde6577d0db521"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -494,7 +506,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -865,6 +877,12 @@
           "expression": "Apache-2.0"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8119010d939a41f7c91e0f60fa160580f8d0d07cf85c80da2b9584b6d206ca18b6512b06b2f0ef51e103f258aa710370b2c1ffe54171205a77166130a340e814"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -872,7 +890,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -891,6 +909,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2588229ed70c8d1882bd2f263040b36849fe9b73dfa108b2aae90e30209542da09198270f23ffc2c12448aa9072e47f009cb3be04de96c0505360eddf55349f9"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -898,7 +922,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -917,6 +941,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "94ea154700038fc8637fb6a5f3db6f4366b595fe7767eeed897320a5924bde66903c3c61d0380b30deb607630a50e15ca287411cb31b0cce9601b2a0372e52bb"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -924,7 +954,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -943,6 +973,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f96e9c21291715ad635ec0c475803c1de7af413fc550b871cd1f7da71a6196d65c55aba0a6ce774c709e89603c4a0bb1c694a9de028f8ae61f496a2990b43887"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -950,7 +986,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -969,6 +1005,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a8c952c4a6e946502b89d0c4c64f769d2a1bc837693e28d4ab60d6ea80e752a77488e1b19908f2aa13088a123dfb3bf82cfc997518ded9c6af58f6c26d69b778"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -976,7 +1018,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -995,6 +1037,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a92b3889fc33289495dfdb9c363b2f73a5951ece9bed2d37b0e87639c1c5f541df54fa965802d4b0d515ce1481888b63459a0b1f1ee721aad58ea295bac519d5"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1002,7 +1050,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1021,6 +1069,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4de47dcd6475f01bdb7cf9866cb6a6a4f316fae5b53599c9951bae1eca3c8bced064dab625117d8ba460c51aad12afb0406b12d7d34d4d6af676e867138f667d"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1028,7 +1082,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1047,6 +1101,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d3959091da4bf42388333e0b8d3c46a4f342765a728a62a9a583682790e2e4450e6e27e5f2de2db8bb94041644a682d83a67ef216aeca7d7c29741e83d155374"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1054,7 +1114,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1073,6 +1133,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "600e8c6b62ac09d19bf960ba5290551491972f9f0c0c0ea8c8e35b8f217ffb9b0183163f7709212e881b313d865d7c94f38fc8851c3fd83d4eb3507f822cfe05"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1080,7 +1146,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1099,6 +1165,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7e0597eb6934daab63a9d48d4c01b198a618ffb1522fd5804b5a361eee7e2399bd4f4cb1673af8727adf5d0fcc5f4ac889fb61092b3a14a4e5cd86c970fb4c36"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1106,7 +1178,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1125,6 +1197,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d19aec9175441d2588a9933fb10678115de36495d1922a3f582c5aa8a64fd60fff0845843d27de645726b385de28108753464a9c891d25e53f905f9e469e6506"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1132,7 +1210,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1503,6 +1581,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "da492dffb9e227a32010fc45d1b61d43a7ad65a03e7d0bc370b29c921cb5c8840ecdaa0a8c10634a3eb7fda2d58d8137aa146de5dbccfae5327c283a50a0816c"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1510,7 +1594,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1529,6 +1613,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6d12128022233f6d3fb5b5923d63048b9e1054f45913192e0fd9492fe508c542adc15240f305b54eb6f58ccb354455e8d42053359ff98690bd42f98a59da292b"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1536,7 +1626,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1555,6 +1645,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "71843ddf5d20aeac6e7966e5f96b885086a251a0dc8fb58eab97d58449633558117ce52163d7f2db34ef7e8a96b2779b87c4a5ef45527056c80af2672ca0743a"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1562,7 +1658,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1581,6 +1677,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cf3351f9275048327373c8e869e3fc410a0242bf0db98c76748232b65d507811191c9f6e5ba85e6ecad881bcfc849c1441aa374d608cb667d5f0dbb5b7038b03"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1588,7 +1690,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1863,6 +1965,12 @@
           "expression": "Apache-2.0"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4d74e721c3494042b04e130ca815ec6785460336ba6ef378a5ae35464aa88a8e9004a32fa3ee657b1793312706088c6dce0409cc495cbc896d6a78be69d0b93d"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1870,7 +1978,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1889,6 +1997,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "aa30c946b9af04c893c7e8f22f1bcb7c953b5339c5ba8903bf87f7591bab88728445c715a4553ef173105006c3ce88890ac99ec71444c5078cc3009d6a648a0c"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1896,7 +2010,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -1915,6 +2029,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "fcda769ed94e59dfcd387b36dcc8fb4253449d9e922f4d8059675864b9b845036e903769aa96a07cc01d8a7e45bd00cb9e047c2d67e1fea527631b83991f010a"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -1922,7 +2042,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2037,6 +2157,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "17a6c4c9a995f632860050449a54277ac44f18e42a4b6f94c22d049b5e717a73b11da7f686fe8bf180959f7acf74f24e8897cf8829cb211cafc156aa318dcc23"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2044,7 +2170,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2063,6 +2189,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "722b1dee0c64ce304a5361a0758ad376d431d52391ca65b26801616b140f2bd6d83bda2ddd8e4e8a4411bd8d15610b6fc237909e2cc220d2407a787f57b30adb"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2070,7 +2202,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2217,6 +2349,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "00aa5a6251e7f2de1255b3870b2f9be7e28a82f478bebb03f2f6efadb890269b3b7ca0d3923903af2ea38b4ad42630b49336cd78f2f0cf1abc8b2a68e35a9e58"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2224,7 +2362,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2243,6 +2381,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3c9bc7dbcf0059084ab36bfdcf27d874fce53ea7f96d76c632686650863dc7874050621682898eefbd680503702673104a75085e12aeeac833a414574e5bdbf1"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2250,7 +2394,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2333,6 +2477,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a132a325d4a1983b865bde12cb26a842f0237f7d1d65a1e78c9f2e005faedbfbc626425b24f2404f580388e24fe6fd596fa7fd284c96ff51e9b9a5885ed1873e"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2340,7 +2490,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2359,6 +2509,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dcf7bf085d4d9fde21ca1218a63b622e1742a04a33d03a90fbdf3c13d826784750665a23c6739bef8c1cb45caec16407ceac9ff57ec2ecc1bc8ee529a81253f3"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2366,7 +2522,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2385,6 +2541,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2802c3c84620a58f919686ff8ab894b6357a77912af98d7dd40e60e14a8b022f02c863fd375f857556e47354b129cdabe18018a86f09cced8a18bf808b30fbd1"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2392,7 +2554,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2443,6 +2605,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cf51c629c632db103c00641fc2b9f43c0cbe3c1ed7fc64a3dd45495bda8aca7e37c566be825e675e6538aaa2cc4735952c50bc2aeb145fc4ffd240a2398a4021"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2450,7 +2618,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2469,6 +2637,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "446c305a7c10be455f6af295b76d8518bc3ec5849dcc04709b4aeee83853540dee994e6165cdbc57790ee2cb6062bcab4e52e9baf808f468a28e5b408cd6dca8"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2476,7 +2650,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2495,6 +2669,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "103de33fcb1a6b07854e37865fc1d03e3782d5863266cf7c8c6359c7a22206fc56ec91b9bf8f7691a980401de6db0a29d3b0af53f4509b370aafa6e0702e43fd"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2502,7 +2682,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2745,6 +2925,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7f7a90f68432f63d808417bf1fd542f75c0b98a042094fe00ce9ca340606e61b303bb04b2a3d3d1dce4760dcfd70623efb19690c22200da8ad56cd3701347ce1"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2752,7 +2938,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2803,6 +2989,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b327ad41a75a5040cd77176e8206bd0a911855a408c4ec24ec6970656599d7dfffa96e331396e49ce29e3010d80004b09e96921ca2484d12cc17d9b57e9decea"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2810,7 +3002,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2893,6 +3085,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c40c5990cd5d472195d8ebb96f333104f34ba110a3717fb26bb2925b26d00f62b02e9871b1aa5454aeb1ff4da8edfe1553a18f497721f6f358dbe82453cb5859"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2900,7 +3098,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -2983,6 +3181,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "53c6c2cb07ff1a1d3b3baf515e8e9d5c0cd3b4e0d0af1687187448ecdb788a95ecbaae8433156c38ffe38da3f8dd8b57cff89b1124b4b92543377b0e182cd29b"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -2990,7 +3194,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3009,6 +3213,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6be6ca11c0a3b6e5b9593760797173b304ab76a8b48e4e17944b59971e40f78c02a01a458df1536e8fd3adae52a4d0a5fd81593ef715d5d25cf930187a0e9139"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3016,7 +3226,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3035,6 +3245,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "45d2547e5704ddc5332a232a420b02bb4e853eef5474824ed1b7986cf84737893a6a9809b627dca02b53f5b7313a9601b690f690233a49bce0e026aeb16fcf29"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3042,7 +3258,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3061,6 +3277,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "fec33774ed853b35e3290849ba8d10d7bdf07f628ea3cb7823cbc7cba945f69a14a7b6ca4f4fcd1c4f1f3d7db73f07e19f291faa70b6c51c4e9d5c395ee18868"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3068,7 +3290,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3119,6 +3341,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "307a74dd4226795841ed766d8ddd04e27ebedf1af90eaffdc48ff9169b4693916b6c3477cda80f6b60d2e94f24b3fdc78db2961bd435336b9f3b3c55daa2d849"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3126,7 +3354,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3145,6 +3373,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dd7480d9c47f87fef71339575dd53a60dc9c99823bfa489c4f192ce1e260da0dfd6e21d1f38b25836f9d7acfa9ee21d885b460fee7484b84c3e7759a6dc39493"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3152,7 +3386,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3235,6 +3469,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "972bb13c6aff59f86b95e9b608bfd472751cd7372a280226043cee918ed8e45ff242235d928ebe7d12debe5c351e03324b0edfeb5d54218e34f04b71452a0add"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3242,7 +3482,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3453,6 +3693,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e85973b9b4cb646dc9d9afcd542025784863ceae68c601f268253dc985ef70bb2fa1568726afece715c8ebf5d73fab73ed1f7100eb479d23bfb57b45dd645394"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3460,7 +3706,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3479,6 +3725,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4ef016c62d270ded63febb4c7167088fde3e15f7ba9fbce1a30df7878d122b19ac9a8cece9dcff7be11a8f299fa0570777bb31367f321ccf3cdfdba2c4c395ea"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3486,7 +3738,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3505,6 +3757,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "35473068ac54c56ad92e90c6fb3ff165a0a04084e403f0efe15fd3e9bc3b54e37a9755f3fd59eb06aad88d9435d936a6287cc84d37ce1086148f8f32d8a5c898"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3512,7 +3770,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3563,6 +3821,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "527c05e5f5f2d3c7f4767a788dc84560044e28c35368fa9bff1811f06b42cc872aa139db3aab69ddbc0abcee3af3ca0723abf3104b3c43abeaa849c2e485042f"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3570,7 +3834,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3589,6 +3853,12 @@
           "expression": "ISC"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c5c787dac9e1b5be4cf658aa0ec984c39ea57b7efa993664117fe311bfd1c4d1727a036e97b78db250973fd1438ff2dcbb45fc284c8c71e3f69eda5a1eb0c454"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3596,7 +3866,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -3610,6 +3880,12 @@
       "name": "png-js",
       "version": "1.0.0",
       "purl": "pkg:npm/png-js@1.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "93e62c6e1a40f5ef8415f2a34c21f7556e9aa0a97235823a3587537c32f8088bc59efb2e3bce2db689e6644eeb73ebf6dd22d31fc5d7fb9c3f024f6fd31198e2"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -3617,7 +3893,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -4020,6 +4296,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c12fa1020252851d0a844bcf240adfb8f54dd7e1f3d6dd18ea7e632eb1906e46f8bab80f13fd11bdefb590c075bffa16807826e1621c57e8bb176a53563fb689"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -4027,7 +4309,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -4046,6 +4328,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f8c56cff6e4dadc66e1ab9a555158f392b1b4bccbbd8624e06c47b77af23dffc2a3ab441179d94dbd5c0c38f9749e970d159bab39566187e6609b4c23c654256"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -4053,7 +4341,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -4104,6 +4392,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8127e888e100d153c4e93ba492bafb234441744d2cec7d5e1420c1934e65d4a2104f550828d739259cba8ddc96e9e607dda4778396f73ee2fbeebab486fc2d03"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -4111,7 +4405,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -4194,6 +4488,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a646357e3d5c2876f6b1e583cb4075e87796c9cce5240f7f596deeddce33fcd8960ec3b70ce5390fb9e14cb13d085d325effd064563bb042668f6e1d2be46bab"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -4201,7 +4501,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -4220,6 +4520,12 @@
           "expression": "0BSD"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a0916ef781d06fe29576e49440bef09e99aa9df98bb0e03f9c087a6fa107d30084a0ad3f98f79753a737c0a0d5f373243ae1cf447b525ca294f7d2016b34bfdb"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -4227,7 +4533,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -4246,6 +4552,12 @@
           "expression": "Apache-2.0"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8e5d6f6733c38a72ebf5e52ddc9feded5e8580d130f508ef04f772b33f4a7d00c3e357d0ac2d98e2f290762694a454f86d795bd511e12e9a7cc2d9ba3394e04b"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -4253,7 +4565,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -4304,6 +4616,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "08b8c208b43a52e3315a76c8ca5922b1b463df5ab11cf02eaef7a76bfd22c1255b4361b5558e7f1e357421169b3846c31e5cd9951742ac3e0d841d09b54e343e"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -4311,7 +4629,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",
@@ -4330,6 +4648,12 @@
           "expression": "MIT"
         }
       ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c7b6dcefac746e6e29adfd552e0efdba10332b0f0355ba0295237957126e43e2ca0ce5445bd09d1fe558ed23febd7ef109842acf3810a45ab3d79cde2ef02d65"
+        }
+      ],
       "properties": [
         {
           "name": "ft:lockPath",
@@ -4337,7 +4661,7 @@
         },
         {
           "name": "ft:integrity",
-          "value": "absent-in-lockfile"
+          "value": "present"
         },
         {
           "name": "ft:license",

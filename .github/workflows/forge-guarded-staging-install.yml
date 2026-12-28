@@ -1,0 +1,374 @@
+# FirstTry GUARDED Forge INSTALL-ONLY operation: one fresh installation of the already-deployed DEV app staging version 3.0.0 onto ONE named site (Jira). It is a separate workflow from the deploy workflow, which stays deploy-only and keeps its no-install contract.
+# Same trust model as the guarded deploy: workflow_dispatch only on refs/heads/forge-guarded/run, five inputs, reviewed code identical to main, signed approval commit (parent = release guard b13b39af, exactly one install-*.json file) verified OFFLINE against the pinned owner signer,
+# durable create-only claim before any credential, claim re-derivation in the credential job, one receipt, no rerun (attempt 1 only), protected environments firsttry-guarded-claim / firsttry-guarded-deploy, shared concurrency group with the deploy workflow.
+# An install approval is NOT a deploy approval: it carries operation "install", the site, product and deployed version, and the deploy verifier refuses its unknown fields; this verifier refuses a deploy approval. No deploy, upgrade, uninstall, production, other site/app/environment, licence change or spend is expressible.
+# Only fixed result codes are published; raw Forge CLI output is never printed. Dry run performs the read-only checks and installs nothing.
+name: Forge Guarded Staging Install (DEV app staging, one named site, owner-approved per run)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry_run or execute"
+        required: true
+        type: choice
+        options: [dry_run, execute]
+      candidate_sha:
+        description: "40 lowercase hex candidate commit"
+        required: true
+        type: string
+      approval_commit:
+        description: "40 lowercase hex signed install approval commit"
+        required: true
+        type: string
+      approval_path:
+        description: "install approval file path (install-*.json under atlassian/forge-app/tools/release/approvals/)"
+        required: true
+        type: string
+      approval_id:
+        description: "approval id"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firsttry-forge-guarded
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22.23.4"
+  NPM_VERSION: "10.9.9"
+  FORGE_CLI_VERSION: "16.2.0"
+  FORGE_PKG_SHA256: "84a9c3fe1bdad105a5c237071945b12c8f88f444e9daac66a56ee4b8a8353783"
+  FORGE_LOCK_SHA256: "2985c404e073b3768a7897fe12e7e266ba311da4931e054c52964481b26e6eec"
+  GUARD_CODE_SHA: "b13b39af71c051d574c7af86b6f1cc4103062293"
+  ALLOWED_SIGNERS_SHA256: "7b66d06a84449b8037771615f362e5bf95939f4324b02eed38b955fe41d0970d"
+  SIGNER_FINGERPRINT: "SHA256:nGAjhLmESjDMqo+7lvXX/DsWlgGSVUXVgeiZFmCrAWo"
+  DEV_APP_ID: "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
+  SITE: "one-atlas-y8y2x.atlassian.net"
+  INSTALL_MAJOR: "3"
+
+jobs:
+  verify:
+    name: "verify request, candidate manifest and install approval offline (no environment, no secrets, nothing consumed)"
+    if: github.repository == 'firsttry-solutions/firsttry' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      REQUEST_JSON: ${{ toJSON(inputs) }}
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.v.outputs.mode }}
+      approval_id: ${{ steps.v.outputs.approval_id }}
+      approval_commit: ${{ steps.v.outputs.approval_commit }}
+      candidate_sha: ${{ steps.v.outputs.candidate_sha }}
+      manifest_sha256: ${{ steps.vc.outputs.manifest_sha256 }}
+      approval_sha256: ${{ steps.vc.outputs.approval_sha256 }}
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - name: Fetch the validation commit, require reviewed code identical to main, validate the request
+        id: v
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/forge-guarded/run" ]] || { echo "unexpected ref"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/val" && cd "$RUNNER_TEMP/val"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin main && MAIN="$(git rev-parse FETCH_HEAD)"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "fetched HEAD != pushed sha"; exit 1; }
+          git diff --quiet "$MAIN" -- .github/workflows/forge-guarded-staging-install.yml .github/forge-guarded ':(exclude).github/forge-guarded/request.json' \
+            || { echo "workflow or helper code differs from main: only reviewed, merged code may run"; exit 1; }
+          node .github/forge-guarded/install_cli.mjs validate "$RUNNER_TEMP/request.validated.json"
+          for k in mode approval_id approval_commit candidate_sha; do echo "$k=$(node -p "require('$RUNNER_TEMP/request.validated.json').$k")" >> "$GITHUB_OUTPUT"; done
+      - name: Fetch approval commit and candidate; verify signature, expiry and exact install bindings (offline)
+        id: vc
+        run: |
+          set -euo pipefail
+          read -r APPROVAL_COMMIT CANDIDATE <<<"$(node -p "const r=require('$RUNNER_TEMP/request.validated.json'); r.approval_commit+' '+r.candidate_sha")"
+          mkdir -p "$RUNNER_TEMP/guard" && cd "$RUNNER_TEMP/guard"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 3 origin "$APPROVAL_COMMIT" && git checkout -q --detach FETCH_HEAD
+          mkdir -p "$RUNNER_TEMP/cand" && cd "$RUNNER_TEMP/cand"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$CANDIDATE" && git checkout -q --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE" ]] || { echo "candidate mismatch"; exit 1; }
+          export CANDIDATE_MANIFEST_SHA256="$(sha256sum atlassian/forge-app/manifest.yml | cut -d' ' -f1)"
+          export GUARD_DIR="$RUNNER_TEMP/guard" ALLOWED_SIGNERS_FILE="$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" manifest "$RUNNER_TEMP/cand/atlassian/forge-app/manifest.yml"
+          echo "manifest_sha256=$CANDIDATE_MANIFEST_SHA256" >> "$GITHUB_OUTPUT"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" verify "$RUNNER_TEMP/request.validated.json"
+      - name: Prior install gate - no earlier install claim without a safe receipt or a recorded reconciliation (read-only, nothing consumed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GUARD_DIR: ${{ runner.temp }}/guard
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" prior "$RUNNER_TEMP/request.validated.json"
+
+  claim:
+    name: "durable atomic claim of the install approval (execute mode only; no Forge secrets)"
+    needs: verify
+    if: ${{ needs.verify.outputs.mode == 'execute' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: firsttry-guarded-claim
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - name: Create the claim ref (create-only; any uncertain or failed claim stops the run; never retried)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_ID: ${{ needs.verify.outputs.approval_id }}
+          APPROVAL_COMMIT: ${{ needs.verify.outputs.approval_commit }}
+          APPROVAL_SHA256: ${{ needs.verify.outputs.approval_sha256 }}
+          CANDIDATE_SHA: ${{ needs.verify.outputs.candidate_sha }}
+          BUILD_OUTPUTS_SHA256: ${{ needs.verify.outputs.manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || { echo "reruns can never claim: GITHUB_RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/val" && cd "$RUNNER_TEMP/val"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin main && MAIN="$(git rev-parse FETCH_HEAD)"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "fetched HEAD != pushed sha"; exit 1; }
+          git diff --quiet "$MAIN" -- .github/workflows/forge-guarded-staging-install.yml .github/forge-guarded ':(exclude).github/forge-guarded/request.json' \
+            || { echo "workflow or helper code differs from main: only reviewed, merged code may run"; exit 1; }
+          node .github/forge-guarded/claim_cli.mjs claim | tee -a "$GITHUB_STEP_SUMMARY"
+
+  install:
+    name: "pre-install checks, one fresh install (execute only after a successful claim), post-install verification"
+    needs: [verify, claim]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.verify.outputs.mode == 'dry_run' || needs.claim.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: firsttry-guarded-deploy
+    permissions:
+      contents: read
+      actions: read
+    env:
+      REQUEST_JSON: ${{ toJSON(inputs) }}
+      IN_MODE: ${{ needs.verify.outputs.mode }}
+      IN_APPROVAL_COMMIT: ${{ needs.verify.outputs.approval_commit }}
+      IN_CANDIDATE: ${{ needs.verify.outputs.candidate_sha }}
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - name: Refuse every rerun before anything else
+        run: |
+          [[ "$GITHUB_RUN_ATTEMPT" == "1" ]] || { echo "REFUSED: GITHUB_RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT; an install is only ever attempted by attempt 1 of a run"; exit 1; }
+      - name: Re-derive and re-verify everything (no secrets; the request is validated again from the dispatch inputs)
+        id: rv
+        env:
+          APPROVAL_ID_UPSTREAM: ${{ needs.verify.outputs.approval_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/val" && cd "$RUNNER_TEMP/val"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin main && MAIN="$(git rev-parse FETCH_HEAD)"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "fetched HEAD != pushed sha"; exit 1; }
+          git diff --quiet "$MAIN" -- .github/workflows/forge-guarded-staging-install.yml .github/forge-guarded ':(exclude).github/forge-guarded/request.json' \
+            || { echo "workflow or helper code differs from main: only reviewed, merged code may run"; exit 1; }
+          node .github/forge-guarded/install_cli.mjs validate "$RUNNER_TEMP/request.validated.json"
+          [[ "$(node -p "const r=require('$RUNNER_TEMP/request.validated.json'); r.approval_commit+' '+r.candidate_sha+' '+r.mode+' '+r.approval_id")" == "$IN_APPROVAL_COMMIT $IN_CANDIDATE $IN_MODE $APPROVAL_ID_UPSTREAM" ]] || { echo "request differs from the verified one"; exit 1; }
+          read -r APPROVAL_COMMIT CANDIDATE <<<"$IN_APPROVAL_COMMIT $IN_CANDIDATE"
+          mkdir -p "$RUNNER_TEMP/guard" && cd "$RUNNER_TEMP/guard"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 3 origin "$APPROVAL_COMMIT" && git checkout -q --detach FETCH_HEAD
+          mkdir -p "$RUNNER_TEMP/cand" && cd "$RUNNER_TEMP/cand"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$CANDIDATE" && git checkout -q --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE" ]] || { echo "candidate mismatch"; exit 1; }
+          export CANDIDATE_MANIFEST_SHA256="$(sha256sum atlassian/forge-app/manifest.yml | cut -d' ' -f1)"
+          export GUARD_DIR="$RUNNER_TEMP/guard" ALLOWED_SIGNERS_FILE="$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" manifest "$RUNNER_TEMP/cand/atlassian/forge-app/manifest.yml"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" verify "$RUNNER_TEMP/request.validated.json"
+          # The credential job holds ONLY the candidate manifest: no candidate dependency or script is ever installed or run here.
+          mkdir -p "$RUNNER_TEMP/ws" && cp "$RUNNER_TEMP/cand/atlassian/forge-app/manifest.yml" "$RUNNER_TEMP/ws/manifest.yml"
+          echo "RV_MANIFEST_SHA256=$CANDIDATE_MANIFEST_SHA256" >> "$GITHUB_ENV"
+      - name: Install the pinned Forge CLI from the committed lockfile (no lifecycle scripts, no secrets)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/val/.github/forge-validation"
+          [[ "$(sha256sum package-lock.json | cut -d' ' -f1)" == "$FORGE_LOCK_SHA256" ]] || { echo "lockfile hash differs from the reviewed lockfile"; exit 1; }
+          [[ "$(sha256sum package.json | cut -d' ' -f1)" == "$FORGE_PKG_SHA256" ]] || { echo "package.json differs from the reviewed one"; exit 1; }
+          [[ ! -e .npmrc && ! -e ../../.npmrc ]] || { echo "unexpected .npmrc"; exit 1; }
+          npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+          [[ "$(node_modules/.bin/forge --version)" == "$FORGE_CLI_VERSION" ]] || { echo "unexpected Forge CLI version"; exit 1; }
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/forge settings set usage-analytics false >/dev/null
+      - name: Claim gate before any credential (execute only; the durable claim must name this exact run, attempt, approval and candidate)
+        if: ${{ env.IN_MODE == 'execute' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_ID: ${{ needs.verify.outputs.approval_id }}
+          APPROVAL_COMMIT: ${{ env.IN_APPROVAL_COMMIT }}
+          APPROVAL_SHA256: ${{ steps.rv.outputs.approval_sha256 }}
+          CANDIDATE_SHA: ${{ env.IN_CANDIDATE }}
+          BUILD_OUTPUTS_SHA256: ${{ env.RV_MANIFEST_SHA256 }}
+        run: |
+          set -euo pipefail
+          node "$RUNNER_TEMP/val/.github/forge-guarded/claim_cli.mjs" gate | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Deployment provenance (read-only, no Forge secrets) - the guarded deploy run, claim and receipt must bind candidate, approval commit, run id, attempt 1, artifact digest and success
+        if: ${{ env.IN_MODE == 'execute' || env.IN_MODE == 'dry_run' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GUARD_DIR: ${{ runner.temp }}/guard
+        run: |
+          set -euo pipefail
+          DAC="$(git -C "$GUARD_DIR" show "HEAD:$(node -p "require('$RUNNER_TEMP/request.validated.json').approval_path")" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).deployApprovalCommit")"
+          [[ "$DAC" =~ ^[0-9a-f]{40}$ ]] || { echo "deployApprovalCommit invalid"; exit 1; }
+          rm -rf "$RUNNER_TEMP/dguard" && mkdir -p "$RUNNER_TEMP/dguard" && git -C "$RUNNER_TEMP/dguard" init -q . && git -C "$RUNNER_TEMP/dguard" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$RUNNER_TEMP/dguard" fetch -q --depth 3 origin "$DAC" && git -C "$RUNNER_TEMP/dguard" checkout -q --detach FETCH_HEAD
+          export DEPLOY_APPROVAL_DIR="$RUNNER_TEMP/dguard" ALLOWED_SIGNERS_FILE="$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
+          echo "RUN_WINDOW_FILE=$RUNNER_TEMP/run_window.json" >> "$GITHUB_ENV"
+      - name: Pre-install checks - credentials only in this step, read-only, fail closed - no installation on staging and the deployment identity of the approved candidate
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FP_OUT: ${{ runner.temp }}/deploy_fp_pre.txt
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/ws"
+          C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
+          SINCE="$(node "$C" since)"
+          set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
+          node "$C" noinstall "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
+          set +e; forge deploy list -e staging --since "$SINCE" --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
+          node "$C" deploys "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
+      - name: Dry run ends here
+        if: ${{ env.IN_MODE == 'dry_run' }}
+        run: |
+          echo "DRY RUN - nothing installed" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Deployment provenance re-read immediately before the install gate (read-only, no Forge secrets) - the guarded deploy run, claim and receipt must bind candidate, approval commit, run id, attempt 1, artifact digest and success
+        if: ${{ env.IN_MODE == 'execute' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GUARD_DIR: ${{ runner.temp }}/guard
+        run: |
+          set -euo pipefail
+          DAC="$(node -p "require('child_process').execFileSync('git',['-C',process.env.GUARD_DIR,'show','HEAD:'+require('$RUNNER_TEMP/request.validated.json').approval_path],{encoding:'utf8'}) && JSON.parse(require('child_process').execFileSync('git',['-C',process.env.GUARD_DIR,'show','HEAD:'+require('$RUNNER_TEMP/request.validated.json').approval_path],{encoding:'utf8'})).deployApprovalCommit")"
+          [[ "$DAC" =~ ^[0-9a-f]{40}$ ]] || { echo "deployApprovalCommit invalid"; exit 1; }
+          rm -rf "$RUNNER_TEMP/dguard" && mkdir -p "$RUNNER_TEMP/dguard" && git -C "$RUNNER_TEMP/dguard" init -q . && git -C "$RUNNER_TEMP/dguard" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$RUNNER_TEMP/dguard" fetch -q --depth 3 origin "$DAC" && git -C "$RUNNER_TEMP/dguard" checkout -q --detach FETCH_HEAD
+          export DEPLOY_APPROVAL_DIR="$RUNNER_TEMP/dguard" ALLOWED_SIGNERS_FILE="$RUNNER_TEMP/val/.github/forge-guarded/allowed_signers_owner_release.txt"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs" provenance "$RUNNER_TEMP/request.validated.json" "$RUNNER_TEMP/run_window.json"
+      - name: Repeated no-installation and deployment identity gate immediately before the install (execute only; it must stay the step directly before the install step)
+        if: ${{ env.IN_MODE == 'execute' }}
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FP_EXPECT: ${{ runner.temp }}/deploy_fp_pre.txt
+        run: |
+          set -euo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/ws"
+          C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
+          SINCE="$(node "$C" since)"
+          set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/installs.json" 2> /dev/null; rc=$?; set -e
+          node "$C" noinstall "$RUNNER_TEMP/installs.json" "$rc"; rm -f "$RUNNER_TEMP/installs.json"
+          set +e; forge deploy list -e staging --since "$SINCE" --json > "$RUNNER_TEMP/deploys.json" 2> /dev/null; rc=$?; set -e
+          node "$C" deploys "$RUNNER_TEMP/deploys.json" "$rc"; rm -f "$RUNNER_TEMP/deploys.json"
+      - name: EXECUTE the single fresh install, pinned to the approved major version (never retried; its exit code is classified, not trusted)
+        if: ${{ env.IN_MODE == 'execute' }}
+        timeout-minutes: 10
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          cd "$RUNNER_TEMP/ws"
+          echo "ATTEMPTED" > "$RUNNER_TEMP/install.attempt"
+          forge install --non-interactive --confirm-scopes -e staging -s "$SITE" -p Jira --major-version "$INSTALL_MAJOR" --app-id-override "$DEV_APP_ID" > /dev/null 2> "$RUNNER_TEMP/install.err"; rc=$?
+          echo "$rc" > "$RUNNER_TEMP/install.rc"
+          [[ "$rc" == "0" ]] && echo "INSTALL_COMMAND=EXIT_0 (classified in the next step; not trusted alone)" | tee -a "$GITHUB_STEP_SUMMARY" || echo "INSTALL_COMMAND=EXIT_NONZERO (classified in the next step)" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - name: Post-install verification and classification (always runs in execute mode; reads the remote state again; never retries)
+        id: post
+        if: ${{ always() && env.IN_MODE == 'execute' }}
+        timeout-minutes: 5
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || vars.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+          FP_EXPECT: ${{ runner.temp }}/deploy_fp_pre.txt
+        run: |
+          set -uo pipefail
+          echo "::add-mask::${FORGE_EMAIL}"
+          if [[ "$GITHUB_RUN_ATTEMPT" != "1" ]]; then
+            # A re-run (attempt 2+) never saw the install flag files of attempt 1: it must never record NOT_ATTEMPTED for what may have been a real install.
+            echo "outcome=INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED" >> "$GITHUB_OUTPUT"; echo "install_outcome=INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED code=RERUN_ATTEMPT_NOT_1 (never re-attempted; owner reconciliation required)"; exit 1
+          fi
+          C="$RUNNER_TEMP/val/.github/forge-guarded/install_cli.mjs"
+          SINCE="$(node "$C" since)"
+          export RUN_WINDOW_FILE="$RUNNER_TEMP/run_window.json"
+          if [[ "$(cat "$RUNNER_TEMP/install.attempt" 2>/dev/null)" != "ATTEMPTED" ]]; then
+            node "$C" classify "$RUNNER_TEMP/install.attempt" "$RUNNER_TEMP/install.rc"; exit $?
+          fi
+          cd "$RUNNER_TEMP/ws"
+          set +e; forge install list -e staging --app-id-override "$DEV_APP_ID" --json > "$RUNNER_TEMP/post_installs.json" 2> /dev/null; irc=$?
+          forge deploy list -e staging --since "$SINCE" --json > "$RUNNER_TEMP/post_deploys.json" 2> /dev/null; drc=$?
+          node "$C" classify "$RUNNER_TEMP/install.attempt" "$RUNNER_TEMP/install.rc" "$RUNNER_TEMP/post_installs.json" "$irc" "$RUNNER_TEMP/post_deploys.json" "$drc" "$RUNNER_TEMP/install.err"; rc=$?
+          rm -f "$RUNNER_TEMP/post_installs.json" "$RUNNER_TEMP/post_deploys.json" "$RUNNER_TEMP/install.err"; exit $rc
+    outputs:
+      outcome: ${{ steps.post.outputs.outcome }}
+
+  receipt:
+    name: "record the outcome (create-only receipt after any claim, including failure or cancellation; no secrets)"
+    needs: [verify, claim, install]
+    if: ${{ always() && needs.verify.outputs.mode == 'execute' && needs.claim.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - name: Record the outcome (result only; no logs)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_ID: ${{ needs.verify.outputs.approval_id }}
+          APPROVAL_COMMIT: ${{ needs.verify.outputs.approval_commit }}
+          APPROVAL_SHA256: ${{ needs.verify.outputs.approval_sha256 }}
+          CANDIDATE_SHA: ${{ needs.verify.outputs.candidate_sha }}
+          BUILD_OUTPUTS_SHA256: ${{ needs.verify.outputs.manifest_sha256 }}
+          RESULT: ${{ (github.run_attempt == 1 && needs.install.outputs.outcome) || 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED' }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/val" && cd "$RUNNER_TEMP/val"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin main && MAIN="$(git rev-parse FETCH_HEAD)"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "fetched HEAD != pushed sha"; exit 1; }
+          git diff --quiet "$MAIN" -- .github/workflows/forge-guarded-staging-install.yml .github/forge-guarded ':(exclude).github/forge-guarded/request.json' \
+            || { echo "workflow or helper code differs from main: only reviewed, merged code may run"; exit 1; }
+          node .github/forge-guarded/claim_cli.mjs receipt | tee -a "$GITHUB_STEP_SUMMARY"

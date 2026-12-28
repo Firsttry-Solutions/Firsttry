@@ -1,0 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { evaluateInstalled, evaluateNoInstall, evaluateDeployedVersion, INSTALL_FIXED } from './predecessor_install_lib_5bad9c60.mjs';
+const f = JSON.parse(readFileSync(process.argv[2]));
+const o = (k) => f[k].stdout;
+const row = (name, got) => console.log(name.padEnd(62), JSON.stringify(got));
+console.log('# revision 5bad9c60 evaluators applied to the REAL pinned CLI 16.2.0 outputs');
+row('R1 post-install check on a correct single install (expect ok)', evaluateInstalled(o('install_list_one'), f.install_list_one.rc));
+row('R2 deploy identity: 14:04 deployment, expect pass only in window', evaluateDeployedVersion(o('deploy_list_one'), 0, '3.0.0', { startMs: Date.parse('2026-12-25T09:00:00Z'), endMs: Date.parse('2026-12-25T09:05:00Z') }, true));
+row('R3 deploy identity on a FAILED-status deployment (expect refuse)', evaluateDeployedVersion(o('deploy_list_failed_status'), 0, '3.0.0'));
+row('R4 deploy list with a newer major-4 deployment listed first', evaluateDeployedVersion(o('deploy_list_two'), 0, '3.0.0'));
+row('R5 empty deploy list (error-mapped "[]")', evaluateDeployedVersion(o('deploy_list_missing_nodes'), 0, '3.0.0'));
+row('R6 install list, host unresolved (site is the cloud id)', evaluateInstalled(o('install_list_host_unresolved'), 0));
+row('R7 inventory empty', evaluateNoInstall(o('install_list_empty'), 0));
+for (const k of ['deploy_list_app_id_override_flag', 'install_already_installed_unpinned', 'install_unpinned_single_version']) row(`R8 real CLI: ${k}`, { rc: f[k].rc, stderr: f[k].stderrHead[0]?.slice(0, 120), stdoutHint: f[k].stdout.includes('already installed') ? 'prints "already installed" and exits 0' : undefined });

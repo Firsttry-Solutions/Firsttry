@@ -1,0 +1,452 @@
+{
+ "install_list_empty": {
+  "args": [
+   "install",
+   "list",
+   "--non-interactive",
+   "-e",
+   "staging",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "forge_cli_getEcosystemInstallationsByApp"
+  ],
+  "installVars": null
+ },
+ "install_list_one": {
+  "args": [
+   "install",
+   "list",
+   "--non-interactive",
+   "-e",
+   "staging",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[\n  {\n    \"id\": \"ari:cloud:ecosystem::installation/aaaa-bbbb\",\n    \"environment\": \"staging\",\n    \"site\": \"one-atlas-y8y2x.atlassian.net\",\n    \"product\": \"Jira\",\n    \"majorVersion\": \"3 (Latest)\",\n    \"appVersion\": \"3\",\n    \"status\": \"Up-to-date\"\n  }\n]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "forge_cli_getEcosystemInstallationsByApp",
+   "forge_cli_getHostnameForTenantContextsByCloudIds"
+  ],
+  "installVars": null
+ },
+ "install_list_host_unresolved": {
+  "args": [
+   "install",
+   "list",
+   "--non-interactive",
+   "-e",
+   "staging",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[\n  {\n    \"id\": \"ari:cloud:ecosystem::installation/aaaa-bbbb\",\n    \"environment\": \"staging\",\n    \"site\": \"11111111-2222-3333-4444-555555555555\",\n    \"product\": \"Jira\",\n    \"majorVersion\": \"3 (Latest)\",\n    \"appVersion\": \"3\",\n    \"status\": \"Up-to-date\"\n  }\n]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "forge_cli_getEcosystemInstallationsByApp",
+   "forge_cli_getHostnameForTenantContextsByCloudIds"
+  ],
+  "installVars": null
+ },
+ "install_list_two": {
+  "args": [
+   "install",
+   "list",
+   "--non-interactive",
+   "-e",
+   "staging",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[\n  {\n    \"id\": \"ari:cloud:ecosystem::installation/aaaa-bbbb\",\n    \"environment\": \"staging\",\n    \"site\": \"one-atlas-y8y2x.atlassian.net\",\n    \"product\": \"Jira\",\n    \"majorVersion\": \"3 (Latest)\",\n    \"appVersion\": \"3\",\n    \"status\": \"Up-to-date\"\n  },\n  {\n    \"id\": \"ari:cloud:ecosystem::installation/cccc-dddd\",\n    \"environment\": \"staging\",\n    \"site\": \"one-atlas-y8y2x.atlassian.net\",\n    \"product\": \"Jira\",\n    \"majorVersion\": \"3 (Latest)\",\n    \"appVersion\": \"3\",\n    \"status\": \"Up-to-date\"\n  }\n]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "forge_cli_getEcosystemInstallationsByApp",
+   "forge_cli_getHostnameForTenantContextsByCloudIds"
+  ],
+  "installVars": null
+ },
+ "install_list_missing_nodes": {
+  "args": [
+   "install",
+   "list",
+   "--non-interactive",
+   "-e",
+   "staging",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+   "--json"
+  ],
+  "rc": 1,
+  "stdout": "Rerunning the command with --verbose may give more details.\n",
+  "stderrHead": [
+   "Error: [APP_NOT_FOUND] Your app could not be found. Make sure the app details in the manifest.yml file are correct before trying again."
+  ],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "forge_cli_getEcosystemInstallationsByApp"
+  ],
+  "installVars": null
+ },
+ "install_list_graphql_error": {
+  "args": [
+   "install",
+   "list",
+   "--non-interactive",
+   "-e",
+   "staging",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+   "--json"
+  ],
+  "rc": 1,
+  "stdout": "Rerunning the command with --verbose may give more details.\n",
+  "stderrHead": [
+   "Error: denied"
+  ],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "forge_cli_getEcosystemInstallationsByApp"
+  ],
+  "installVars": null
+ },
+ "deploy_list_one": {
+  "args": [
+   "deploy",
+   "list",
+   "-e",
+   "staging",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[\n  {\n    \"createdAt\": \"2026-12-25T14:04:10.000Z\",\n    \"createdBy\": \"Deployer Person\",\n    \"environmentKey\": \"staging\",\n    \"majorVersion\": \"3\",\n    \"status\": \"Success\",\n    \"buildTag\": \"tag-1\",\n    \"expiry\": \"N/A\",\n    \"expiryStatus\": null,\n    \"expiryTime\": null\n  }\n]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "getAppDeployments"
+  ],
+  "installVars": null
+ },
+ "deploy_list_empty": {
+  "args": [
+   "deploy",
+   "list",
+   "-e",
+   "staging",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "getAppDeployments"
+  ],
+  "installVars": null
+ },
+ "deploy_list_missing_nodes": {
+  "args": [
+   "deploy",
+   "list",
+   "-e",
+   "staging",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "getAppDeployments"
+  ],
+  "installVars": null
+ },
+ "deploy_list_failed_status": {
+  "args": [
+   "deploy",
+   "list",
+   "-e",
+   "staging",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[\n  {\n    \"createdAt\": \"2026-12-25T14:04:10.000Z\",\n    \"createdBy\": \"Deployer Person\",\n    \"environmentKey\": \"staging\",\n    \"majorVersion\": \"3\",\n    \"status\": \"FAILED\",\n    \"buildTag\": \"tag-1\",\n    \"expiry\": \"N/A\",\n    \"expiryStatus\": null,\n    \"expiryTime\": null\n  }\n]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "getAppDeployments"
+  ],
+  "installVars": null
+ },
+ "deploy_list_two": {
+  "args": [
+   "deploy",
+   "list",
+   "-e",
+   "staging",
+   "--json"
+  ],
+  "rc": 0,
+  "stdout": "[\n  {\n    \"createdAt\": \"2026-12-25T14:30:00.000Z\",\n    \"createdBy\": \"Deployer Person\",\n    \"environmentKey\": \"staging\",\n    \"majorVersion\": \"4\",\n    \"status\": \"Success\",\n    \"buildTag\": \"tag-1\",\n    \"expiry\": \"N/A\",\n    \"expiryStatus\": null,\n    \"expiryTime\": null\n  },\n  {\n    \"createdAt\": \"2026-12-25T14:04:10.000Z\",\n    \"createdBy\": \"Deployer Person\",\n    \"environmentKey\": \"staging\",\n    \"majorVersion\": \"3\",\n    \"status\": \"Success\",\n    \"buildTag\": \"tag-1\",\n    \"expiry\": \"N/A\",\n    \"expiryStatus\": null,\n    \"expiryTime\": null\n  }\n]\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "forge_cli_getApplicationEnvironmentDetails",
+   "getAppDeployments"
+  ],
+  "installVars": null
+ },
+ "deploy_list_app_id_override_flag": {
+  "args": [
+   "deploy",
+   "list",
+   "--non-interactive",
+   "-e",
+   "staging",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+   "--json"
+  ],
+  "rc": 1,
+  "stdout": "Rerunning the command with --verbose may give more details.\n",
+  "stderrHead": [
+   "Error: unknown option '--app-id-override'"
+  ],
+  "ops": [
+   "forge_cli_getUserDetails"
+  ],
+  "installVars": null
+ },
+ "install_success_pinned": {
+  "args": [
+   "install",
+   "--non-interactive",
+   "--confirm-scopes",
+   "-e",
+   "staging",
+   "-s",
+   "one-atlas-y8y2x.atlassian.net",
+   "-p",
+   "Jira",
+   "--major-version",
+   "3",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
+  ],
+  "rc": 0,
+  "stdout": "\nInstalling your app onto an Atlassian site.\nPress Ctrl+C to cancel.\n\nInstalling your app in Jira on to staging...\n✔ Install in Jira complete!\n\nYour app in the staging environment is now installed in Jira on one-atlas-y8y2x.atlassian.net. You can install the app into other Atlassian apps by running the forge install command again.\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "getAppEnforcementMetadata",
+   "forge_cli_getApplicationVersionListByMajor",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getTenantContextDetails",
+   "forge_cli_installApplication",
+   "forge_cli_getInstallationTask"
+  ],
+  "installVars": {
+   "input": {
+    "installationContext": "ari:cloud:jira:11111111-2222-3333-4444-555555555555:workspace/act-1",
+    "appId": "ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+    "environmentKey": "staging",
+    "async": true,
+    "versionId": "ver-3"
+   }
+  }
+ },
+ "install_already_installed_pinned": {
+  "args": [
+   "install",
+   "--non-interactive",
+   "--confirm-scopes",
+   "-e",
+   "staging",
+   "-s",
+   "one-atlas-y8y2x.atlassian.net",
+   "-p",
+   "Jira",
+   "--major-version",
+   "3",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
+  ],
+  "rc": 1,
+  "stdout": "\nInstalling your app onto an Atlassian site.\nPress Ctrl+C to cancel.\n\nInstalling your app in Jira on to staging...\nRerunning the command with --verbose may give more details.\n",
+  "stderrHead": [
+   "Error: [APP_ALREADY_INSTALLED] The app in the staging environment is already installed on this site. Uninstall the app before trying again."
+  ],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "getAppEnforcementMetadata",
+   "forge_cli_getApplicationVersionListByMajor",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getTenantContextDetails",
+   "forge_cli_installApplication"
+  ],
+  "installVars": {
+   "input": {
+    "installationContext": "ari:cloud:jira:11111111-2222-3333-4444-555555555555:workspace/act-1",
+    "appId": "ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+    "environmentKey": "staging",
+    "async": true,
+    "versionId": "ver-3"
+   }
+  }
+ },
+ "install_already_installed_unpinned": {
+  "args": [
+   "install",
+   "--non-interactive",
+   "--confirm-scopes",
+   "-e",
+   "staging",
+   "-s",
+   "one-atlas-y8y2x.atlassian.net",
+   "-p",
+   "Jira",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
+  ],
+  "rc": 0,
+  "stdout": "\nInstalling your app onto an Atlassian site.\nPress Ctrl+C to cancel.\n\nInstalling your app in Jira on to staging...\nYour app is already installed in Jira on one-atlas-y8y2x.atlassian.net. If you're trying to upgrade your app, use the forge install --upgrade command.\n",
+  "stderrHead": [],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "getAppEnforcementMetadata",
+   "forge_cli_getApplicationEnvironmentLatestVersions",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getTenantContextDetails",
+   "forge_cli_installApplication"
+  ],
+  "installVars": {
+   "input": {
+    "installationContext": "ari:cloud:jira:11111111-2222-3333-4444-555555555555:workspace/act-1",
+    "appId": "ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+    "environmentKey": "staging",
+    "async": true
+   }
+  }
+ },
+ "install_unpinned_single_version": {
+  "args": [
+   "install",
+   "--non-interactive",
+   "--confirm-scopes",
+   "-e",
+   "staging",
+   "-s",
+   "one-atlas-y8y2x.atlassian.net",
+   "-p",
+   "Jira",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
+  ],
+  "rc": 1,
+  "stdout": "\nInstalling your app onto an Atlassian site.\nPress Ctrl+C to cancel.\n\nRerunning the command with --verbose may give more details.\n",
+  "stderrHead": [
+   "Error: [DEPLOYMENT_NOT_FOUND] Forge apps must be deployed before installation. Deploy your app by running forge deploy -e staging."
+  ],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "getAppEnforcementMetadata",
+   "forge_cli_getApplicationEnvironmentLatestVersions"
+  ],
+  "installVars": null
+ },
+ "install_task_failed": {
+  "args": [
+   "install",
+   "--non-interactive",
+   "--confirm-scopes",
+   "-e",
+   "staging",
+   "-s",
+   "one-atlas-y8y2x.atlassian.net",
+   "-p",
+   "Jira",
+   "--major-version",
+   "3",
+   "--app-id-override",
+   "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
+  ],
+  "rc": 1,
+  "stdout": "\nInstalling your app onto an Atlassian site.\nPress Ctrl+C to cancel.\n\nInstalling your app in Jira on to staging...\nRerunning the command with --verbose may give more details.\n",
+  "stderrHead": [
+   "Error: [INSTALL_FAILED] boom",
+   "Fix:  Try again. If it keeps failing, tell us with forge feedback."
+  ],
+  "ops": [
+   "forge_cli_getUserDetails",
+   "forge_cli_getUserDetails",
+   "getAppEnforcementMetadata",
+   "forge_cli_getApplicationVersionListByMajor",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getEntitlementOffering",
+   "getTenantContextDetails",
+   "forge_cli_installApplication",
+   "forge_cli_getInstallationTask"
+  ],
+  "installVars": {
+   "input": {
+    "installationContext": "ari:cloud:jira:11111111-2222-3333-4444-555555555555:workspace/act-1",
+    "appId": "ari:cloud:ecosystem::app/59d86182-c1c6-49ea-b2fb-6ee5be52b7fc",
+    "environmentKey": "staging",
+    "async": true,
+    "versionId": "ver-3"
+   }
+  }
+ }
+}

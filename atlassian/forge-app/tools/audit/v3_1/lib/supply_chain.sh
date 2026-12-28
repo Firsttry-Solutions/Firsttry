@@ -37,6 +37,12 @@ run_supply_chain() {
 
   npm audit --json > "$audit_json" 2>&1 || audit_exit=$?
 
+  # Fail closed: an audit that did not run (registry unreachable, error object, no metadata) is not a clean audit.
+  if ! jq -e '(.error == null) and ((.metadata.vulnerabilities | type) == "object") and ((.metadata.vulnerabilities.high | type) == "number")' "$audit_json" >/dev/null 2>&1; then
+    echo "FAIL: npm audit result unreadable or npm audit did not run (exit ${audit_exit})." | tee -a "${out_prefix}_npm_audit.txt"
+    phase_fail "01" "npm audit result unreadable: the audit did not run, so supply-chain status is unknown." "$audit_json"
+  fi
+
   # Parse: fail on moderate+
   local vuln_count
   vuln_count=$(jq '

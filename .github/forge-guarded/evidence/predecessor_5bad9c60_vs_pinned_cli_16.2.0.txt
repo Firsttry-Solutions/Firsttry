@@ -1,0 +1,11 @@
+# revision 5bad9c60 evaluators applied to the REAL pinned CLI 16.2.0 outputs
+R1 post-install check on a correct single install (expect ok)  {"ok":false,"code":"POST_NO_INSTALLATION_ID"}
+R2 deploy identity: 14:04 deployment, expect pass only in window {"ok":false,"code":"DEPLOY_TIME_OUTSIDE_RUN_WINDOW"}
+R3 deploy identity on a FAILED-status deployment (expect refuse) {"ok":true,"linked":false}
+R4 deploy list with a newer major-4 deployment listed first    {"ok":false,"code":"DEPLOYED_VERSION_MISMATCH"}
+R5 empty deploy list (error-mapped "[]")                       {"ok":false,"code":"DEPLOY_LIST_UNRECOGNISED"}
+R6 install list, host unresolved (site is the cloud id)        {"ok":false,"code":"POST_NO_INSTALLATION_ID"}
+R7 inventory empty                                             {"ok":true}
+R8 real CLI: deploy_list_app_id_override_flag                  {"rc":1,"stderr":"Error: unknown option '--app-id-override'"}
+R8 real CLI: install_already_installed_unpinned                {"rc":0,"stdoutHint":"prints \"already installed\" and exits 0"}
+R8 real CLI: install_unpinned_single_version                   {"rc":1,"stderr":"Error: [DEPLOYMENT_NOT_FOUND] Forge apps must be deployed before installation. Deploy your app by running forge deploy -"}

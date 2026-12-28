@@ -1,0 +1,54 @@
+name: Required release gate
+# One check that reports on EVERY pull request to main (no paths filter, no condition that can skip it). pull_request_target is NOT used: GitHub blocks it by default on public repositories,
+# so the gate runs as a plain pull_request workflow. The gate logic and table are fetched from the BASE branch commit and run from there (a pull request cannot weaken them); the pull request's own
+# copy of the gate tests is also run, and the pull request is flagged and held to every check when it edits the gate, its table or any workflow.
+# NOTE: this workflow file itself comes from the pull request. A pull request that edits it is detected and flagged, and must be reviewed by a person (rulesets: require review for .github/**).
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  pull-requests: read
+concurrency:
+  group: required-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    name: Required release checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 125
+    steps:
+      - name: Fetch the BASE branch commit (trusted gate logic) and the pull request merge commit
+        env:
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for d in base pr; do mkdir -p "$RUNNER_TEMP/$d" && (cd "$RUNNER_TEMP/$d" && git init -q . && git remote add origin "https://github.com/${REPO}.git"); done
+          (cd "$RUNNER_TEMP/base" && git fetch -q --depth 1 origin "$BASE_SHA" && git checkout -q --detach FETCH_HEAD && [[ "$(git rev-parse HEAD)" == "$BASE_SHA" ]])
+          (cd "$RUNNER_TEMP/pr" && git fetch -q --depth 1 origin "$MERGE_SHA" && git checkout -q --detach FETCH_HEAD)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.23.4"
+      - name: Gate logic tests from the BASE branch (trusted), then the pull request's own copy
+        run: |
+          set -euo pipefail
+          if [ ! -f "$RUNNER_TEMP/base/tools/ci/required_gate.mjs" ] || [ ! -f "$RUNNER_TEMP/base/.github/required-checks.json" ]; then
+            echo "::error::BOOTSTRAP: the gate is not on the base branch yet, so there is no trusted logic to run. This is expected only on the pull request that introduces the gate; it fails closed and is not a pass."
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP/base" && node --test tools/ci/required_gate.test.mjs)
+          if [ -f "$RUNNER_TEMP/pr/tools/ci/required_gate.test.mjs" ]; then (cd "$RUNNER_TEMP/pr" && node --test tools/ci/required_gate.test.mjs); fi
+      - name: Evaluate the required checks (base-branch gate and table; runs of the table's workflow files on the exact head commit)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ github.sha }}
+        run: cd "$RUNNER_TEMP/base" && node tools/ci/required_gate.mjs .github/required-checks.json

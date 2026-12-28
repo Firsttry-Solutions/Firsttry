@@ -1,0 +1,18 @@
+{
+  "_note": "PROPOSAL ONLY - nothing is applied. Two tag rulesets (probe first, production after the probes pass). Same rule set in both so the probe proves the production behaviour. bypass_actors is empty. Existing branch ruleset 'Sec' (id 10098760) is not touched.",
+  "probe": {
+    "name": "ft-guarded-probe", "target": "tag", "enforcement": "active", "bypass_actors": [],
+    "conditions": { "ref_name": { "include": ["refs/tags/ft-probe-claim/*", "refs/tags/ft-probe-receipt/*"], "exclude": [] } },
+    "rules": [ { "type": "deletion" }, { "type": "update" }, { "type": "non_fast_forward" } ]
+  },
+  "production": {
+    "name": "ft-guarded-claims", "target": "tag", "enforcement": "active", "bypass_actors": [],
+    "conditions": { "ref_name": { "include": ["refs/tags/ft-claim/*", "refs/tags/ft-receipt/*"], "exclude": [] } },
+    "rules": [ { "type": "deletion" }, { "type": "update" }, { "type": "non_fast_forward" } ]
+  },
+  "environments": {
+    "firsttry-guarded-claim": { "required_reviewers": "owner", "deployment_branch_policy": "custom: forge-guarded/run only", "can_admins_bypass": false, "secrets": "none", "variables": "none" },
+    "firsttry-guarded-deploy": { "required_reviewers": "owner", "deployment_branch_policy": "custom: forge-guarded/run only", "can_admins_bypass": false, "secrets": "FORGE_EMAIL, FORGE_API_TOKEN - ONLY after the final workflow review and passed probes" }
+  },
+  "branch_protection_for_the_dedicated_branch": "optional second ruleset on refs/heads/forge-guarded/run: restrict creation/update to the owner (bypass actor = owner) so only the owner can push requests; deletion and force-push blocked"
+}
