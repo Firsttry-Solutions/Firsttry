@@ -25,17 +25,17 @@ const listAll = async (kv: KvStore, prefix: string, cap: number): Promise<{ keys
 };
 
 export type CollectOutcome =
-  | { readonly status: 'OBSERVED'; readonly observation: ObservationRecord }
-  | { readonly status: 'ALREADY_OBSERVED'; readonly observation: ObservationRecord }
+  | { readonly status: 'OBSERVED'; readonly observation: ObservationRecord; readonly newerRunsSkipped: ReadonlyArray<{ readonly runId: string; readonly reason: string }> }
+  | { readonly status: 'ALREADY_OBSERVED'; readonly observation: ObservationRecord; readonly newerRunsSkipped: ReadonlyArray<{ readonly runId: string; readonly reason: string }> }
   | { readonly status: 'NO_DEEP_RUN'; readonly reason: string }
   | { readonly status: 'RUN_UNREADABLE' }
   | { readonly status: 'REFUSED'; readonly code: string };
-export interface RunGrants { readonly runId: string; readonly contentHash: string; readonly grants: { readonly status?: unknown; readonly projects?: unknown; readonly projectsFailed?: unknown } | undefined }
+export interface RunGrants { readonly runId: string; readonly contentHash: string; readonly newerRunsSkipped?: ReadonlyArray<{ readonly runId: string; readonly reason: string }>; readonly grants: { readonly status?: unknown; readonly projects?: unknown; readonly projectsFailed?: unknown } | undefined }
 export type RunSource = (kv: KvStore) => Promise<{ readonly status: 'OK'; readonly run: RunGrants } | { readonly status: 'NONE'; readonly reason: string }>;
 /** The shipped source: the newest committed run holding the deep datasets (stored evidence; no Jira call). */
 export const committedDeepRun: RunSource = async (kv) => {
   const r = await latestRun(kv, true); if (r.status === 'NONE') return { status: 'NONE', reason: r.reason };
-  return { status: 'OK', run: { runId: r.snap.probe.rec.runId, contentHash: r.snap.contentHash, grants: r.snap.snapshot.accessGrants as RunGrants['grants'] } };
+  return { status: 'OK', run: { runId: r.snap.probe.rec.runId, contentHash: r.snap.contentHash, newerRunsSkipped: r.newerRunsSkipped, grants: r.snap.snapshot.accessGrants as RunGrants['grants'] } };
 };
 /** Read-only collection: derives ONE observation from the newest committed deep run and stores it once per run. An incomplete grant evaluation is stored as INCOMPLETE (UNKNOWN), never as complete. */
 export async function collectObservation(kv: KvStore, nowUtc: string, source: RunSource = committedDeepRun): Promise<CollectOutcome> {
@@ -45,10 +45,10 @@ export async function collectObservation(kv: KvStore, nowUtc: string, source: Ru
   if (!g || typeof g.status !== 'string' || !Array.isArray(g.projects) || typeof g.projectsFailed !== 'number') return { status: 'RUN_UNREADABLE' };
   const obs = buildObservation({ runId: r.run.runId, runContentHash: r.run.contentHash, observedAtUtc: nowUtc, grantsStatus: g.status, projectsFailed: g.projectsFailed, projects: g.projects as ProjectAccess[] });
   if (!isObservationShape(obs)) return { status: 'REFUSED', code: 'OBSERVATION_SHAPE_INVALID' };
-  try { await kv.set(observationKey(obs.runId), obs, { failIfExists: true, ttl: ttlFor('EXCEPTION_LEDGER') }); return { status: 'OBSERVED', observation: obs }; }
+  try { await kv.set(observationKey(obs.runId), obs, { failIfExists: true, ttl: ttlFor('EXCEPTION_LEDGER') }); return { status: 'OBSERVED', observation: obs, newerRunsSkipped: r.run.newerRunsSkipped ?? [] }; }
   catch (e) {
     if (!isAlreadyExists(e)) throw e;
-    const cur = await kv.get(observationKey(obs.runId)); return isObservationShape(cur) ? { status: 'ALREADY_OBSERVED', observation: cur } : { status: 'REFUSED', code: 'STORED_OBSERVATION_INVALID' };
+    const cur = await kv.get(observationKey(obs.runId)); return isObservationShape(cur) ? { status: 'ALREADY_OBSERVED', observation: cur, newerRunsSkipped: r.run.newerRunsSkipped ?? [] } : { status: 'REFUSED', code: 'STORED_OBSERVATION_INVALID' };
   }
 }
 export async function loadObservations(kv: KvStore): Promise<{ observations: ObservationRecord[]; invalid: number; truncated: boolean }> {

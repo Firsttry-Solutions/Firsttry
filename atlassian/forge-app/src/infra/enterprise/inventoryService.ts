@@ -51,14 +51,14 @@ export async function effectiveAccessReview(kv: KvStore) {
   const sev: Record<string, number> = {}; for (const f of g.findings) sev[f.severity] = (sev[f.severity] ?? 0) + 1;
   return {
     status: g.status as 'EVALUATED' | 'PARTIAL' | 'NOT_EVALUATED', reason: g.reason,
-    evidence: { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc, export: 'ft_exportOpen_v1 exports this committed run as a format 5 evidence pack; it verifies offline.' },
+    evidence: { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc, newerRunsSkipped: r.newerRunsSkipped, export: 'ft_exportOpen_v1 exports this committed run as a format 5 evidence pack; it verifies offline.' },
     coverage: { projectsEvaluated: g.projectsEvaluated, projectsNotEvaluated: g.projectsFailed, notEvaluatedByReason: g.failedByCode, schemesRead: g.schemesRead, datasets: { projects: cov.projects, permissionSchemes: cov.permissionSchemes, projectSchemeMapping: cov.projectSchemeMapping, projectRoles: cov.projectRoles } },
     summary: { findingsBySeverity: sev, findingsTotal: g.findings.length, findingsShown: findings.length, groupProjectGrants: g.groupProjectAccess.length },
     findings, limitations: [...REVIEW_LIMITATIONS, ...GRANT_LIMITATIONS],
   };
 }
 
-export async function accountSectionAndGroups(kv: KvStore): Promise<{ status: 'OK'; runId: string; runContentHash: string; accounts: AccountSection; groupNames: string[] | null } | { status: 'NONE'; reason: string }> {
+export async function accountSectionAndGroups(kv: KvStore): Promise<{ status: 'OK'; runId: string; runContentHash: string; accounts: AccountSection; groupNames: string[] | null; newerRunsSkipped: readonly SkippedRun[] } | { status: 'NONE'; reason: string; newerRunsSkipped: readonly SkippedRun[] }> {
   const r = await latestRun(kv, false);
   if (r.status === 'NONE') return r;
   const s = r.snap.snapshot; const ub = s.userBreakdown as { atlassian: number; customer: number; app: number; other: number; inactive: number };
@@ -66,7 +66,7 @@ export async function accountSectionAndGroups(kv: KvStore): Promise<{ status: 'O
   const accounts: AccountSection = { state: accState === 'COMPLETE' ? 'COMPLETE' : accState === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN', total: s.totals.totalUsers, active: s.totals.activeUsers, inactive: ub.inactive, byType: { atlassian: ub.atlassian, customer: ub.customer, app: ub.app, other: ub.other } };
   const grants = s.accessGrants as { status: string; groupProjectAccess: Array<{ group: string }> };
   const groupNames = grants.status === 'NOT_EVALUATED' ? null : [...new Set(grants.groupProjectAccess.map((x) => x.group))];
-  return { status: 'OK', runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, accounts, groupNames };
+  return { status: 'OK', runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, accounts, groupNames, newerRunsSkipped: r.newerRunsSkipped };
 }
 
 export async function hygieneView(kv: KvStore) {
@@ -146,14 +146,14 @@ export async function deepRun(kv: KvStore) {
   if (r.status === 'NONE') return r;
   const g = r.snap.snapshot.accessGrants as { projects: ProjectAccess[]; projectsFailed: number; findings: Array<{ severity: string }> };
   const cov = r.snap.snapshot.collection.coverage;
-  return { status: 'OK' as const, runId: r.snap.probe.rec.runId, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, contentHash: r.snap.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, findings: g.findings, schemesRead: (g as unknown as { schemesRead: number }).schemesRead,
+  return { status: 'OK' as const, newerRunsSkipped: r.newerRunsSkipped, runId: r.snap.probe.rec.runId, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, contentHash: r.snap.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, findings: g.findings, schemesRead: (g as unknown as { schemesRead: number }).schemesRead,
     datasetStates: Object.fromEntries(['accounts', 'projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) as Record<string, string> };
 }
 
 export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; name: string } | null) {
   const r = await deepRun(kv);
   if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason };
-  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc };
+  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc, newerRunsSkipped: r.newerRunsSkipped };
   const assigned = new Set(r.projects.map((p) => p.schemeId)).size;
   // Schemes read minus schemes assigned to an evaluated project. A candidate only when every project was evaluated: a scheme may be used by a project that could not be read.
   const schemeUse = { read: r.schemesRead, assignedToEvaluatedProjects: assigned, notAssignedCandidates: r.projectsFailed === 0 && r.schemesRead >= assigned ? r.schemesRead - assigned : null, projectsNotEvaluated: r.projectsFailed };
@@ -282,7 +282,7 @@ export async function projectReview(kv: KvStore, key: string) {
   const r = await deepRun(kv);
   if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason };
   const p = r.projects.find((x) => x.key === key);
-  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc };
+  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc, newerRunsSkipped: r.newerRunsSkipped };
   if (!p) return { status: 'PROJECT_NOT_EVALUATED' as const, evidence, key, projectsEvaluated: r.projects.length, projectsNotEvaluated: r.projectsFailed };
   const slim = (a: ProjectAccess['browse']) => ({ anyone: a.anyone, anyLoggedIn: a.anyLoggedIn, applicationRoles: [...a.applicationRoles].sort(), customerPortalOnly: a.customerPortalOnly, groups: a.groups.slice(0, 50), roles: a.roles.slice(0, 50), directUserGrants: a.directUserGrants, dynamicHolders: a.dynamicHolders });
   const findings = r.findings.filter((f: any) => Array.isArray(f.appliesTo) && f.appliesTo.includes(key)).slice(0, 20).map((f: any) => ({ severity: f.severity, title: f.title, detected: f.detected, investigate: f.investigate }));

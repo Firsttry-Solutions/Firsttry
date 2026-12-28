@@ -188,7 +188,7 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const st = await status(request, call) as { ok: boolean; data?: { flags: { collectionEnabled: boolean; scheduleEnabled: boolean; maxPointsPerHour: number | null }; activeJobs: Array<{ state: string; terminalReason: string | null; collectionKind: string; guidance: { title: string }; progress: Array<{ dataset: string; status: string }> }>; lastCommittedRunId: string | null } };
     if (!pf.ok || !pf.data || !st.ok || !st.data) return pf.ok ? st : pf;
     const d = st.data; const snaps = (await listIndex(call.deps.kv)).entries.length; const latest = await latestRun(call.deps.kv, false);
-    const v = buildSupportDetails({ generatedAtUtc: new Date(call.deps.clock.nowMs()).toISOString(), preflight: pf.data, flags: d.flags, lastCommittedRunId: latest.status === 'OK' ? latest.snap.probe.rec.runId : d.lastCommittedRunId, snapshotCount: snaps,
+    const v = buildSupportDetails({ generatedAtUtc: new Date(call.deps.clock.nowMs()).toISOString(), preflight: pf.data, flags: d.flags, lastCommittedRunId: latest.status === 'OK' ? latest.snap.probe.rec.runId : d.lastCommittedRunId, snapshotCount: snaps, newerRunsSkipped: latest.newerRunsSkipped,
       jobs: d.activeJobs.map((j) => ({ state: j.state, terminalReason: j.terminalReason, collectionKind: j.collectionKind, guidanceTitle: j.guidance.title, unfinished: j.progress.filter((p) => p.status !== 'SEALED').map((p) => `${p.dataset} (${p.status})`) })) });
     return good(call, v);
   };

@@ -56,7 +56,7 @@ export async function effectiveAccess(kv: KvStore, q: LensQuery, cursor: unknown
   const g = r.snap.snapshot.accessGrants as { status: string; projects: ProjectAccess[]; projectsEvaluated: number; projectsFailed: number; failedByCode: Record<string, number> };
   const cov = r.snap.snapshot.collection.coverage as Record<string, { state?: string }>;
   const authority = authorityOfRunManifests(r.snap.probe.manifests);
-  const evidence = { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, authority, authorityNotice: authorityNotice(authority) };
+  const evidence = { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, newerRunsSkipped: r.newerRunsSkipped, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, authority, authorityNotice: authorityNotice(authority) };
   const coverage = { projectsEvaluated: g.projectsEvaluated, projectsNotEvaluated: g.projectsFailed, notEvaluatedByReason: g.failedByCode, datasets: Object.fromEntries(['projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) };
   const res = lensRows(g.projects, q);
   const binding = cursorBinding(q, evidence.runContentHash);
