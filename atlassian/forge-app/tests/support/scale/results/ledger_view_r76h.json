@@ -257,7 +257,7 @@
    "unpacedBurst": {
     "code": "RATE_LIMITED",
     "reasons": [
-     "Storage is busy; try again in 10 second(s). Nothing was changed."
+     "Storage is busy; try again in 12 second(s). Nothing was changed."
     ],
     "afterPages": 124,
     "recovered": true
@@ -331,7 +331,7 @@
    "unpacedBurst": {
     "code": "RATE_LIMITED",
     "reasons": [
-     "Storage is busy; try again in 10 second(s). Nothing was changed."
+     "Storage is busy; try again in 12 second(s). Nothing was changed."
     ],
     "afterPages": 124,
     "recovered": true
@@ -403,7 +403,7 @@
    "unpacedBurst": {
     "code": "RATE_LIMITED",
     "reasons": [
-     "Storage is busy; try again in 10 second(s). Nothing was changed."
+     "Storage is busy; try again in 12 second(s). Nothing was changed."
     ],
     "afterPages": 125,
     "recovered": true
@@ -528,7 +528,7 @@
    "unpacedBurst": {
     "code": "RATE_LIMITED",
     "reasons": [
-     "Storage is busy; try again in 10 second(s). Nothing was changed."
+     "Storage is busy; try again in 12 second(s). Nothing was changed."
     ],
     "afterPages": 125,
     "recovered": true

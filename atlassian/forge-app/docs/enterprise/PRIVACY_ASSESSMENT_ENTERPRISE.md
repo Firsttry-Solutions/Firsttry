@@ -24,7 +24,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 
 ## Summary
 
-28 elements. Classification: MCB 18, NON_BLOCKING 10.
+29 elements. Classification: MCB 18, NON_BLOCKING 11.
 
 | ID | Element | Personal data | Classification | Visibility |
 |---|---|---|---|---|
@@ -53,6 +53,7 @@ This is an engineering classification. It is not legal advice and not a data pro
 | DE-23 | Jira audit-record attribution (R77; flag ENTERPRISE_AUDIT_RECORD_SOURCE, default OFF; nothing is written while off) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-26 | Verified configuration snapshots (R77 restoration; flag ENTERPRISE_SNAPSHOT_COLLECTOR, default OFF; nothing is written while off or unwired) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 | DE-28 | Imported source snapshots (R77 OPS-DEPLOY; flag ENTERPRISE_WRITE_TARGET_CHANGE, default OFF; nothing is written while off, unwired or without an owner-configured source tenant and trust policy) | NOT_PERSONAL | MCB | ADMINISTRATOR |
+| DE-29 | Installation-wide storage-read budget claims (audit round 6) | NOT_PERSONAL | NON_BLOCKING | INTERNAL_ONLY |
 | DE-25 | Governed change records of the field restore (R77 WRITE C2; flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF; nothing is written while off or unwired) | UNRESOLVED_PSEUDONYM | MCB | ADMINISTRATOR |
 | DE-24 | Extended inventory datasets (R77; flag ENTERPRISE_EXTENDED_DATASETS, default OFF; nothing is written while off) | NOT_PERSONAL | MCB | ADMINISTRATOR |
 | DE-27 | In-product alert inbox and optional external alert destination (LMR-03; the destination is OFF by default: nothing leaves Forge while the flag ENTERPRISE_ALERT_EGRESS is off or no delivery adapter is wired, which the shipped build does not do) | NOT_PERSONAL | MCB | ADMINISTRATOR |
@@ -405,6 +406,20 @@ This is an engineering classification. It is not legal advice and not a data pro
 - Export: Not exported in this release.
 - Who can read: The deployment workflow for the administrators of the installation.
 - Internal-only versus client-visible: ADMINISTRATOR
+- Leaves Forge: Never.
+
+## DE-29 Installation-wide storage-read budget claims (audit round 6)
+
+- What it is: One tiny create-only key per (UTC minute, block of reads) holding a fixed marker and an executor label. It records how many storage reads the whole installation has already been granted in that minute, so concurrent executors, restarted invocations and stale workers cannot together exceed the per-minute budget. It contains no account, project, site or customer value.
+- Personal data: NOT_PERSONAL
+- Classification: NON_BLOCKING. Condition: Written by the scheduled and admin-initiated collection while it reads stored chunks; at most budget/blockSize keys exist per minute.
+- Key families: READ_BUDGET
+- Where stored: KVS family READ_BUDGET (ft:gov:v1:rbud:<minute>:<block>), create-only, 1-day storage TTL.
+- Retention: Short: 1-day storage TTL. Removed by delete-all.
+- Deletion: An administrator-started deletion (the "delete all stored evidence" tool, R66 integration A) enumerates this family by prefix and deletes it on this development tree; proven with planted keys in tests/domain/enterprise/runtimeA/deletionTool.test.ts, not yet proven on a real hosted installation. Released version 3.0.0 did not enumerate 13 legacy plain-KVS families (see legacyStorageFamilies.ts); the corrected tool is not released. There is no person data to erase by identity.
+- Export: Never exported.
+- Who can read: Server code only.
+- Internal-only versus client-visible: INTERNAL_ONLY
 - Leaves Forge: Never.
 
 ## DE-25 Governed change records of the field restore (R77 WRITE C2; flag ENTERPRISE_WRITE_RESTORE_FIELD, default OFF; nothing is written while off or unwired)

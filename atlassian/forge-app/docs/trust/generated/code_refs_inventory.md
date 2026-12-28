@@ -642,6 +642,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/changes/display.ts`
 
+### src/domain/enterprise/chunkAddress.ts {#chunkaddress-ts}
+
+**Path**: `src/domain/enterprise/chunkAddress.ts`
+
 ### src/domain/enterprise/collection/admission.ts {#admission-ts}
 
 **Path**: `src/domain/enterprise/collection/admission.ts`
@@ -766,6 +770,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/supportDetails.ts`
 
+### src/domain/enterprise/collection/testCeiling.ts {#testceiling-ts}
+
+**Path**: `src/domain/enterprise/collection/testCeiling.ts`
+
 ### src/domain/enterprise/collection/timeBudget.ts {#timebudget-ts}
 
 **Path**: `src/domain/enterprise/collection/timeBudget.ts`
@@ -801,14 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/decisions/justification.ts {#justification-ts}
 
 **Path**: `src/domain/enterprise/decisions/justification.ts`
-
-### src/domain/enterprise/decisions/ledger.ts {#ledger-ts}
-
-**Path**: `src/domain/enterprise/decisions/ledger.ts`
-
-### src/domain/enterprise/decisions/linkEventPayload.ts {#linkeventpayload-ts}
-
-**Path**: `src/domain/enterprise/decisions/linkEventPayload.ts`
 
 
 ## Test Files

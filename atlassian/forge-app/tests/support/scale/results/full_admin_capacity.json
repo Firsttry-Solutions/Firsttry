@@ -5,12 +5,18 @@
   "medium": {
    "state": "COMMITTED",
    "terminalReason": "PARTIAL_COMMITTED",
-   "resolverCalls": 27,
+   "notAttempted": [
+    {
+     "kind": "globalAdminGroups",
+     "reason": "GROUP_LOOKUP_NOT_IN_RUNTIME"
+    }
+   ],
+   "resolverCalls": 9,
    "virtualHours": 4.2,
-   "jiraCalls": 1511,
-   "jiraPoints": 11522,
+   "jiraCalls": 1517,
+   "jiraPoints": 11606,
    "projectSearchCalls": 13,
-   "uiInvocationMaxMs": 16076,
+   "uiInvocationMaxMs": 15606,
    "sealed": [
     "accounts",
     "permissionSchemes",
@@ -18,19 +24,19 @@
     "projectSchemeMapping",
     "projects"
    ],
-   "chunkKeysStored": 31,
+   "chunkKeysStored": 30,
    "byEndpoint": {
     "project/{key}/role/{id}": {
-     "calls": 1182,
-     "points": 8274
+     "calls": 1187,
+     "points": 8309
     },
     "users/search": {
-     "calls": 21,
-     "points": 2021
+     "calls": 22,
+     "points": 2064
     },
     "project/search": {
      "calls": 13,
-     "points": 607
+     "points": 613
     },
     "project/{key}/permissionscheme": {
      "calls": 294,
@@ -46,12 +52,18 @@
   "large": {
    "state": "COMMITTED",
    "terminalReason": "PARTIAL_COMMITTED",
-   "resolverCalls": 314,
-   "virtualHours": 45.3,
-   "jiraCalls": 18103,
-   "jiraPoints": 136204,
+   "notAttempted": [
+    {
+     "kind": "globalAdminGroups",
+     "reason": "GROUP_LOOKUP_NOT_IN_RUNTIME"
+    }
+   ],
+   "resolverCalls": 94,
+   "virtualHours": 45.2,
+   "jiraCalls": 18422,
+   "jiraPoints": 138896,
    "projectSearchCalls": 120,
-   "uiInvocationMaxMs": 15928,
+   "uiInvocationMaxMs": 17820,
    "sealed": [
     "accounts",
     "permissionSchemes",
@@ -59,19 +71,19 @@
     "projectSchemeMapping",
     "projects"
    ],
-   "chunkKeysStored": 373,
+   "chunkKeysStored": 306,
    "byEndpoint": {
     "project/{key}/role/{id}": {
-     "calls": 14837,
-     "points": 103859
+     "calls": 15154,
+     "points": 106078
     },
     "users/search": {
-     "calls": 205,
-     "points": 20205
+     "calls": 207,
+     "points": 20619
     },
     "project/search": {
      "calls": 120,
-     "points": 6060
+     "points": 6119
     },
     "project/{key}/permissionscheme": {
      "calls": 2940,
@@ -87,31 +99,38 @@
   "xl": {
    "state": "COMMITTED",
    "terminalReason": "PARTIAL_COMMITTED",
-   "resolverCalls": 1080,
-   "virtualHours": 165,
-   "jiraCalls": 62046,
-   "jiraPoints": 497251,
+   "notAttempted": [
+    {
+     "kind": "globalAdminGroups",
+     "reason": "GROUP_LOOKUP_NOT_IN_RUNTIME"
+    }
+   ],
+   "resolverCalls": 367,
+   "virtualHours": 183.1,
+   "jiraCalls": 70047,
+   "jiraPoints": 555502,
    "projectSearchCalls": 399,
-   "uiInvocationMaxMs": 16404,
+   "uiInvocationMaxMs": 19564,
    "sealed": [
     "accounts",
     "permissionSchemes",
+    "projectRoles",
     "projectSchemeMapping",
     "projects"
    ],
-   "chunkKeysStored": 1228,
+   "chunkKeysStored": 1284,
    "byEndpoint": {
     "project/{key}/role/{id}": {
-     "calls": 50822,
-     "points": 355754
+     "calls": 58823,
+     "points": 411761
     },
     "users/search": {
      "calls": 1024,
-     "points": 101024
+     "points": 103070
     },
     "project/search": {
      "calls": 399,
-     "points": 20199
+     "points": 20397
     },
     "project/{key}/permissionscheme": {
      "calls": 9800,
@@ -122,9 +141,7 @@
      "points": 674
     }
    },
-   "unfinished": [
-    "projectRoles:FAILED:DEADLINE_RESERVE"
-   ]
+   "unfinished": []
   }
  }
 }
