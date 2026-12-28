@@ -23,17 +23,17 @@ async function seeded() {
 describe('stored-evidence export keys are free floor in every licence state, with no collection', () => {
   it.each(STATES)('licence %s: inventory export and configuration documentation succeed; zero Jira calls, queue pushes, writes', async (st) => {
     const a = await seeded(); a.transport.script = 'ADMIN';
-    const m = a.rt.world.meter; const jira0 = m.jira.calls, push0 = m.queue.pushes, w0 = m.writeOps().length;
+    const m = a.rt.world.meter; const jira0 = m.jira.calls, push0 = m.queue.pushes, w0 = m.workWriteOps().length;
     for (const k of ['ft_exportInventorySnapshot_v1', 'ft_getConfigDocumentation_v1']) {
       const r = await a.call(k, {}, { ...who, license: LICENSE[st] });
       expect(r, `${k}/${st}: ${JSON.stringify(r).slice(0, 200)}`).toMatchObject({ ok: true });
     }
-    expect(m.jira.calls - jira0, 'no Jira call').toBe(0); expect(m.queue.pushes - push0, 'no queue push').toBe(0); expect(m.writeOps().length - w0, 'no storage write').toBe(0);
+    expect(m.jira.calls - jira0, 'no Jira call').toBe(0); expect(m.queue.pushes - push0, 'no queue push').toBe(0); expect(m.workWriteOps().length - w0, 'no storage write').toBe(0);
   }, 120000);
 
   it.each(STATES)('licence %s: the review report is assembled from STORED evidence; the LIVE sharing analysis is generated only for an entitled licence', async (st) => {
     const a = await seeded(); a.transport.script = 'ADMIN';
-    const m = a.rt.world.meter; const jira0 = m.jira.calls, push0 = m.queue.pushes, w0 = m.writeOps().length;
+    const m = a.rt.world.meter; const jira0 = m.jira.calls, push0 = m.queue.pushes, w0 = m.workWriteOps().length;
     const r = await a.call('ft_getReviewReport_v1', {}, { ...who, license: LICENSE[st] });
     expect(r, JSON.stringify(r).slice(0, 200)).toMatchObject({ ok: true });
     const sharing = (r.data.document.sections as Array<{ id: string; status: string; reason: string | null }>).find((s) => s.id === 'sharing');
@@ -43,13 +43,13 @@ describe('stored-evidence export keys are free floor in every licence state, wit
       expect(m.jira.calls - jira0, `licence ${st}: a stored report must not read Jira`).toBe(0);
       expect(sharing, 'the live-analysis section is declared, never silently empty').toMatchObject({ status: 'NOT_AVAILABLE', reason: 'LIVE_ANALYSIS_NOT_PART_OF_STORED_EXPORT' });
     }
-    expect(m.queue.pushes - push0).toBe(0); expect(m.writeOps().length - w0).toBe(0);
+    expect(m.queue.pushes - push0).toBe(0); expect(m.workWriteOps().length - w0).toBe(0);
     for (const id of ['access', 'hygiene', 'inventory']) expect((r.data.document.sections as Array<{ id: string }>).some((x) => x.id === id), `stored section ${id} present in ${st}`).toBe(true);
   }, 120000);
 
   it.each(STATES)('licence %s: a stored briefing download is a pure read (not found here, nothing started)', async (st) => {
     const a = await seeded(); a.transport.script = 'ADMIN';
-    const m = a.rt.world.meter; const jira0 = m.jira.calls, push0 = m.queue.pushes, w0 = m.writeOps().length;
+    const m = a.rt.world.meter; const jira0 = m.jira.calls, push0 = m.queue.pushes, w0 = m.workWriteOps().length;
     registerEnterpriseModules({ define: (k: string, f: unknown) => { a.defs[k] = f as never; } } as never, [declareWiring(governanceViewsModule)], a.deps);
     const r = await a.call('ft_downloadBriefing_v1', { briefingId: 'brf-admin-i000001' }, { ...who, license: LICENSE[st] });
     expect(r.ok === true || r.code === 'REQUEST_INVALID', JSON.stringify(r).slice(0, 200)).toBe(true);

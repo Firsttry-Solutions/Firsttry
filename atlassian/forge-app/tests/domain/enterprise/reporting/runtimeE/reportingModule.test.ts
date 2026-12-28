@@ -77,13 +77,13 @@ describe('dashboard: administrator + licence', () => {
   it('an administrator with an active licence receives the dashboard built from the real readers; nothing is written', async () => {
     const r = build(); seedEvidence(r.world); seedFlags(r.world, true);
     await publishRun(r.world, { jobId: JOB, kinds: [...COVERAGE_DATASETS], withProjectIds: true, items: 5, pad: 200 });
-    const writesBefore = r.world.meter.writeOps().length;
+    const writesBefore = r.world.meter.workWriteOps().length;
     const res = await r.call(GOVERNANCE_RESOLVERS.dashboard, request({ payload: { uiReqId: 'u1', correlationId: 'c1' } }));
     expect(res).toMatchObject({ ok: true, status: 'OK', data: { provenance: { evidence: 'STORED_EVIDENCE', governanceRecords: 'READER_WIRED' }, exportAvailability: { available: true, runRef: JOB } } });
     expect(res.data.viewModel.tiles.map((t: any) => t.id)).toEqual(['DATASET_COVERAGE', 'RISKS', 'CAMPAIGNS', 'REVIEW_PROGRESS', 'EXCEPTIONS', 'REMEDIATION', 'COLLECTION_HEALTH', 'AUDIT_EVIDENCE']);
     expect(res.data.retention).toMatchObject({ runId: JOB, state: 'COMPLETE_EVIDENCE_AVAILABLE', text: RETENTION_STATE_TEXT.COMPLETE_EVIDENCE_AVAILABLE });
     expect(interpretDashboardResponse(res).kind).toBe('READY');
-    expect(r.log.kvWrites).toBe(0); expect(r.world.meter.writeOps().length).toBe(writesBefore);
+    expect(r.log.kvWrites).toBe(0); expect(r.world.meter.workWriteOps().length).toBe(writesBefore);
     expect(r.log.authorizeCalls.map(c => c.capability)).toEqual(['VIEW_EVIDENCE', 'VIEW_CAMPAIGNS', 'VIEW_AUDIT_HISTORY']);
   });
   it('with no governance reader wired every governed section is NOT_AVAILABLE (never zero) and the provenance says so', async () => {
@@ -254,7 +254,7 @@ describe('paged lists: validation, bounds, cursors', () => {
   it('replay: the same request returns the same answer and writes nothing', async () => {
     const r = build({ mem: memoryReaders({ campaigns: 30 }) });
     const a = await r.call('ft_listGovernanceCampaigns_v1', request({ payload: { limit: 10 } })); const b = await r.call('ft_listGovernanceCampaigns_v1', request({ payload: { limit: 10 } }));
-    expect(JSON.stringify({ ...a, generatedAtUtc: 0 })).toBe(JSON.stringify({ ...b, generatedAtUtc: 0 })); expect(r.log.kvWrites).toBe(0); expect(r.world.meter.writeOps().length).toBe(0);
+    expect(JSON.stringify({ ...a, generatedAtUtc: 0 })).toBe(JSON.stringify({ ...b, generatedAtUtc: 0 })); expect(r.log.kvWrites).toBe(0); expect(r.world.meter.workWriteOps().length).toBe(0);
   });
 });
 

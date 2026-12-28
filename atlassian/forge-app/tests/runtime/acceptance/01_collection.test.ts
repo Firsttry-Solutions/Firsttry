@@ -5,6 +5,8 @@ import { isTerminalState } from '../../../src/domain/enterprise/collection/jobMo
 import { KEY_FAMILIES } from '../../../src/domain/enterprise/storageKeys';
 import { validateRunManifest, runManifestKey } from '../../../src/domain/enterprise/runManifest';
 import { classifyRetention, resolveRetentionPolicy } from '../../../src/domain/enterprise/retention';
+import { getChunkValue, chunkSha8 } from '../../../src/domain/enterprise/chunkAddress';
+import { chunkKey, chunkKeyAddr } from '../../../src/domain/enterprise/storageKeys';
 
 const HOUR = 3_600_000;
 const keys = (a: ReturnType<typeof makeAcceptance>, fam: keyof typeof KEY_FAMILIES) => a.rt.world.kvs.rawKeys(KEY_FAMILIES[fam].prefix);
@@ -31,7 +33,14 @@ describe('A1 administrator-initiated collection -> coverage -> committed evidenc
     const manifests = keys(a, 'DATASET_MANIFEST').map((k) => a.rt.world.kvs.rawGet(k) as any);
     const pol = resolveRetentionPolicy(); if (!pol.ok) throw new Error('policy');
     for (const m of manifests) {
-      const presence = m.chunks.map((c: any) => (a.rt.world.kvs.rawGet(`ft:gov:v1:chunk:${m.dataset.datasetId}:${String(c.index).padStart(10, '0')}`) === undefined ? 'MISSING' : 'PRESENT'));
+      // Chunks are content-addressed (): presence is read through the same dual-read the product uses (content-addressed key first, then the legacy index key)
+      // DIRECT check (no fallback can hide a miss): every chunk is stored under its OWN content-addressed key (dataset, index, first 8 hex of its sha256), and no value sits under the legacy index key.
+      expect(m.chunks.length).toBeGreaterThan(0);
+      for (const c of m.chunks) {
+        expect(a.rt.world.kvs.rawGet(chunkKeyAddr(m.dataset.datasetId, c.index, chunkSha8(c.sha256))), `chunk ${c.index} under its content-addressed key`).not.toBeUndefined();
+        expect(a.rt.world.kvs.rawGet(chunkKey(m.dataset.datasetId, c.index)), `chunk ${c.index} must not be stored under the legacy index key`).toBeUndefined();
+      }
+      const presence = await Promise.all(m.chunks.map(async (c: any) => ((await getChunkValue(async (k) => a.rt.world.kvs.rawGet(k), m.dataset.datasetId, c.index, c.sha256)) === undefined ? 'MISSING' : 'PRESENT')));
       expect(classifyRetention({ manifest: m, chunkPresence: presence, hashVerification: 'MATCH', nowMs: a.rt.ports.clock.nowMs(), policy: pol.value, retainedMetadataPresent: false, evidenceCreatedAtUtc: null })).toMatchObject({ ok: true, value: { state: 'COMPLETE_EVIDENCE_AVAILABLE' } });
     }
     void runManifestKey;

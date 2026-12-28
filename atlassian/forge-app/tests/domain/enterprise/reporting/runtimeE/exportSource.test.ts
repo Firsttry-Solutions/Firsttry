@@ -31,7 +31,7 @@ const ALL_KINDS = [...COVERAGE_DATASETS];
 function counting(kv: KvStore) {
   const c = { gets: [] as string[], lists: [] as string[] };
   const s: KvStore = { get: async (k) => { c.gets.push(k); return kv.get(k); }, set: (k, v, o) => kv.set(k, v, o), delete: (k) => kv.delete(k), list: async (p, cur, l) => { c.lists.push(p); return kv.list(p, cur, l); } };
-  return { s, c, chunkGets: () => c.gets.filter(k => k.startsWith('ft:gov:v1:chunk:')).length };
+  return { s, c, chunkGets: () => c.gets.filter(k => /^ft:gov:v1:chunk:.*:\d{10}$/.test(k)).length, addrProbes: () => c.gets.filter(k => /^ft:gov:v1:chunk:.*:\d{10}:[0-9a-f]{8}$/.test(k)).length };  // index-form reads; the content-addressed probe that precedes a legacy-form read is counted separately
 }
 const docOf = (cov: Parameters<typeof coverageObject>[0], ctx: { generatedAtUtc: string; appVersion: string; buildSha: string }) => buildEvidenceDocument(syntheticSnapshot(TENANT, coverageObject(cov)), ctx);
 const evidencePort = (over: { returns?: unknown; coverage?: Parameters<typeof coverageObject>[0] } = {}): EvidenceDocumentPort & { calls: number } => {

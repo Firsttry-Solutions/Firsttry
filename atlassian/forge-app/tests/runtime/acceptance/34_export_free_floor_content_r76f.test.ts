@@ -123,10 +123,10 @@ function arm(w: World) {
   const tx = vi.spyOn(a.governance, 'transact'); restore.push(() => tx.mockRestore());
   // R76 AUDIT3: opening a privileged export is itself a MANDATORY audit event (an audit-family write). The invariant of this test is NO governance RECORD write, so audit-family cells are measured separately (and must show exactly the export-open event).
   const isAud = (k: string) => k.includes(':aud:'); const govState = () => JSON.stringify(Object.fromEntries(Object.entries((a.governance as any).snapshot()).filter(([k]) => !isAud(k)))); const audEvents = () => Object.entries((a.governance as any).snapshot()).filter(([k, v]) => k.includes(':aud:e:')).map(([, v]: any) => JSON.parse(v.value).kind);
-  const snapGov = govState(); const audBefore = audEvents().length; const writes0 = a.rt.world.meter.writeOps().length; const jira0 = a.rt.world.meter.jira.calls; const push0 = a.rt.world.meter.queue.pushes;
+  const snapGov = govState(); const audBefore = audEvents().length; const writes0 = a.rt.world.meter.workWriteOps().length; const jira0 = a.rt.world.meter.jira.calls; const push0 = a.rt.world.meter.queue.pushes;
   return {
     calls,
-    done() { const r = { govTransactCalls: tx.mock.calls.filter((c: any) => !(c[0] as Array<{ key: string }>).every((w) => isAud(w.key))).length, govSnapshotUnchanged: govState() === snapGov, auditEventsAdded: audEvents().slice(audBefore), kvWrites: a.rt.world.meter.writeOps().length - writes0, jiraMeter: a.rt.world.meter.jira.calls - jira0, queueMeter: a.rt.world.meter.queue.pushes - push0, ...calls }; restore.forEach((f) => f()); return r; },
+    done() { const r = { govTransactCalls: tx.mock.calls.filter((c: any) => !(c[0] as Array<{ key: string }>).every((w) => isAud(w.key))).length, govSnapshotUnchanged: govState() === snapGov, auditEventsAdded: audEvents().slice(audBefore), kvWrites: a.rt.world.meter.workWriteOps().length - writes0, jiraMeter: a.rt.world.meter.jira.calls - jira0, queueMeter: a.rt.world.meter.queue.pushes - push0, ...calls }; restore.forEach((f) => f()); return r; },
   };
 }
 

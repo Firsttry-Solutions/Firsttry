@@ -79,6 +79,7 @@ export interface CollectionMeasured {
   jiraCalls: number;
   largestValueBytes: number;
   rejectedWrites: number;
+  rejectedWriteDetail?: ReadonlyArray<{ op: string; keys: readonly string[]; bytes: number; code: string | null }>;
   storedBytesPerCollection: number;
   maxInvocationS429?: number;
 }

@@ -160,10 +160,10 @@ export class FakeKvs {
     const m = Math.floor(now / 60_000), s = Math.floor(now / 1_000);
     const w = this.minute.get(m) ?? { reads: 0, writes: 0 };
     const perMin = kind === 'reads' ? this.ctx.limits.kvsReadsPerMinute : this.ctx.limits.kvsWritesPerMinute;
-    if (w[kind] + units > perMin) { this.ctx.meter.kvs.rejected++; throw new KvsError('RATE_LIMITED', `KVS ${kind} per minute limit (${perMin}) exceeded`, 429, { retryAfterSec: Math.ceil(((m + 1) * 60_000 - now) / 1000) }); }
+    if (w[kind] + units > perMin) { this.ctx.meter.kvs.rejected++; if (kind === 'reads') this.ctx.meter.kvs.refusedReads++; else this.ctx.meter.kvs.refusedWrites++; throw new KvsError('RATE_LIMITED', `KVS ${kind} per minute limit (${perMin}) exceeded`, 429, { retryAfterSec: Math.ceil(((m + 1) * 60_000 - now) / 1000) }); }
     const ops = this.second.get(s) ?? 0;
-    if (ops + 1 > this.ctx.limits.kvsOpsPerSecond) { this.ctx.meter.kvs.rejected++; throw new KvsError('RATE_LIMITED', `KVS requests per second limit (${this.ctx.limits.kvsOpsPerSecond}) exceeded`, 429, { retryAfterSec: 1 }); }
-    w[kind] += units; this.minute.set(m, w); this.second.set(s, ops + 1);
+    if (ops + 1 > this.ctx.limits.kvsOpsPerSecond) { this.ctx.meter.kvs.rejected++; if (kind === 'reads') this.ctx.meter.kvs.refusedReads++; else this.ctx.meter.kvs.refusedWrites++; throw new KvsError('RATE_LIMITED', `KVS requests per second limit (${this.ctx.limits.kvsOpsPerSecond}) exceeded`, 429, { retryAfterSec: 1 }); }
+    w[kind] += units; if (kind === 'reads' && w.reads > this.ctx.meter.kvs.peakReadUnitsPerMinute) this.ctx.meter.kvs.peakReadUnitsPerMinute = w.reads; this.minute.set(m, w); this.second.set(s, ops + 1);
   }
   private expireIso(r: Rec | undefined): string | undefined { return r && r.expireAtMs !== null ? new Date(r.expireAtMs).toISOString() : undefined; }
 

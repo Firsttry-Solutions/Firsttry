@@ -1,4 +1,5 @@
 /** R76G: a seeded installation (collection run, campaign, decision, approval) and the real export path (registered keys -> real ZIP bytes) for the signed-export and cross-feature tests. */
+import { invokeWithPause } from '../../../src/gadget-ui/src/components/ExportAction';
 import { expect } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import { makeAcceptance, CLOUD_A, type Acceptance } from './acceptanceWorld.mts';
@@ -42,9 +43,12 @@ export async function seedExportWorld(tag: string, name: string, opts: { signedE
 
 export async function exportBytes(w: Pick<RigWorld, 'a' | 'runRef'>, who_: { accountId?: string; license?: unknown; key?: [string, string]; onPage?: (i: number) => Promise<void> } = {}) {
   const { a, runRef } = w; const acct = who_.accountId ?? 'SYN_admin_0001'; const [openKey, pageKey] = who_.key ?? ['ft_exportOpen_v1', 'ft_exportPage_v1'];
+  const pauseState = { pauses: 0 };
   const callKey = async (key: string, payload: Record<string, unknown>) => {
     const req = request({ payload, accountId: acct, ...('license' in who_ ? { license: who_.license } : {}) });
-    const r = await a.rt.world.runUi(() => a.defs[key](req), { limitMs: 25_000 }); if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`); return r.value as any;
+    // Item 7: the SAME bounded, visible retry the gadget uses (invokeWithPause), on the virtual clock
+    const pauseEnv = { sleep: async (ms: number) => { await a.rt.world.advance(ms); }, now: () => a.rt.world.clock.now(), state: pauseState };
+    return invokeWithPause(async () => { const r = await a.rt.world.runUi(() => a.defs[key](req), { limitMs: 25_000 }); if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`); return r.value as any; }, key, payload, pauseEnv);
   };
   const open = await callKey(openKey, { runRef });
   if (!open.ok) return { open, out: null as any, zip: null as Buffer | null };

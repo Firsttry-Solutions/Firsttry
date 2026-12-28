@@ -58,7 +58,7 @@ export function makeRig(modules: (deps: EnterpriseDeps) => EnterpriseResolverMod
   const log: CallLog = { probes: 0, authorizeCalls: [], featureCalls: [], kvReads: 0, kvWrites: 0, errors: [], audits: [] };
   const base = kvOfWorld(world);
   const kv: KvStore = {
-    get: async (k) => { log.kvReads++; return base.get(k); }, set: async (k, v, x) => { log.kvWrites++; return base.set(k, v, x); }, delete: async (k) => { log.kvWrites++; return base.delete(k); },
+    get: async (k) => { log.kvReads++; return base.get(k); }, set: async (k, v, x) => { if (!k.startsWith('ft:gov:v1:rbud:')) log.kvWrites++; return base.set(k, v, x); }   /* A claim on the installation read ledger is not a write of evidence */, delete: async (k) => { log.kvWrites++; return base.delete(k); },
     list: async (p, c, l) => { log.kvReads++; return base.list(p, c, l); },
   };
   const now = o.now ?? NOW_MS; const sealer = o.sealer ?? testSealer();
