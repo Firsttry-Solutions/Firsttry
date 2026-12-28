@@ -7,7 +7,7 @@ Nothing here deletes or weakens a test. `tests/ci/weak_check_ratchet.test.ts` pi
 |---|---|---|
 | `expect(true).toBe(true)` | 109 (51 files) | Three kinds seen in a sample: (a) 17 "[FT_TEST_PASS_…] — marker" tests that only print a marker (vacuous by design; the real checks are the other tests in the same file); (b) a trailing no-op after a real guard that already throws or calls `expect.fail` when a violation is found (e.g. `admin/phase5_admin_static_enforcement.ts`): the check is real, the last line is redundant; (c) pure no-ops marked informational or "would be checked via HTML" (`seed_first_snapshot.test.ts:254`, `admin/phase5_admin_page.test.ts:200`): these protect nothing. Per-occurrence classification of the other ~85 is NOT done. |
 | tests with no assertion at all (heuristic) | 71 | Not individually reviewed. |
-| `it/test/describe.skip|todo` | 6 | Not individually reviewed. |
+| `it/test/describe.skip|todo` | unconditional: at most 6 (0 today); conditional: 6 files, 7 markers, each named in the ratchet with the condition under which it runs | Conditional skips are the scale and capacity cases that run only when their switch is set (the complete run sets it); the pin lists each file and its condition. |
 Requirement mapping per item is NOT established (the requirement register is not in this repository).
 
 ## 2. Test files the default suite never runs (vitest include is `tests/**/*.ts`)
