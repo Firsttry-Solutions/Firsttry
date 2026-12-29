@@ -43,30 +43,30 @@ Per-run figures (committed harness run, one scheduled COMMITTED collection): sma
 <!-- R77_TABLE_BEGIN -->
 | Size | Cadence | Option | Runs kept | Stored at rest (MB) | KVS writes/day | KVS reads/day | Written KB/day | Metering vs 90 d | Point-in-time reach (days) | Binding limit |
 |---|---|---|---|---|---|---|---|---|---|---|
-| small | daily | 90 d | 90 | 0.98 | 28 | 83 | 11 | NONE | 90 | TTL |
-| small | daily | 180 d | 180 | 1.96 | 28 | 83 | 11 | NONE | 100 | HISTORY_INDEX_CAP |
-| small | daily | 365 d | 365 | 3.97 | 28 | 83 | 11 | NONE | 100 | HISTORY_INDEX_CAP |
-| small | weekly | 90 d | 13 | 0.14 | 4 | 11.9 | 2 | NONE | 90 | TTL |
-| small | weekly | 180 d | 26 | 0.28 | 4 | 11.9 | 2 | NONE | 180 | TTL |
-| small | weekly | 365 d | 53 | 0.58 | 4 | 11.9 | 2 | NONE | 365 | TTL |
-| medium | daily | 90 d | 90 | 6.48 | 51 | 127 | 74 | NONE | 90 | TTL |
-| medium | daily | 180 d | 180 | 13.0 | 51 | 127 | 74 | NONE | 100 | HISTORY_INDEX_CAP |
-| medium | daily | 365 d | 365 | 26.3 | 51 | 127 | 74 | NONE | 100 | HISTORY_INDEX_CAP |
-| medium | weekly | 90 d | 13 | 0.94 | 7.3 | 18.1 | 11 | NONE | 90 | TTL |
-| medium | weekly | 180 d | 26 | 1.87 | 7.3 | 18.1 | 11 | NONE | 180 | TTL |
-| medium | weekly | 365 d | 53 | 3.81 | 7.3 | 18.1 | 11 | NONE | 365 | TTL |
-| large | daily | 90 d | 90 | 59.9 | 334 | 764 | 682 | NONE | 90 | TTL |
-| large | daily | 180 d | 180 | 119.8 | 334 | 764 | 682 | NONE | 100 | HISTORY_INDEX_CAP |
-| large | daily | 365 d | 365 | 243.0 | 334 | 764 | 682 | NONE | 100 | HISTORY_INDEX_CAP |
-| large | weekly | 90 d | 13 | 8.66 | 47.7 | 109.1 | 97 | NONE | 90 | TTL |
-| large | weekly | 180 d | 26 | 17.3 | 47.7 | 109.1 | 97 | NONE | 180 | TTL |
-| large | weekly | 365 d | 53 | 35.3 | 47.7 | 109.1 | 97 | NONE | 365 | TTL |
-| xl | daily | 90 d | 90 | 260.0 | 1471 | 3312 | 2958 | NONE | 90 | TTL |
-| xl | daily | 180 d | 180 | 520.0 | 1471 | 3312 | 2958 | NONE | 100 | HISTORY_INDEX_CAP |
-| xl | daily | 365 d | 365 | 1054.4 | 1471 | 3312 | 2958 | NONE | 100 | HISTORY_INDEX_CAP |
-| xl | weekly | 90 d | 13 | 37.6 | 210.1 | 473.1 | 423 | NONE | 90 | TTL |
-| xl | weekly | 180 d | 26 | 75.1 | 210.1 | 473.1 | 423 | NONE | 180 | TTL |
-| xl | weekly | 365 d | 53 | 153.1 | 210.1 | 473.1 | 423 | NONE | 365 | TTL |
+| small | daily | 90 d | 90 | 1.02 | 34 | 94 | 12 | NONE | 90 | TTL |
+| small | daily | 180 d | 180 | 2.04 | 34 | 94 | 12 | NONE | 100 | HISTORY_INDEX_CAP |
+| small | daily | 365 d | 365 | 4.14 | 34 | 94 | 12 | NONE | 100 | HISTORY_INDEX_CAP |
+| small | weekly | 90 d | 13 | 0.15 | 4.9 | 13.4 | 2 | NONE | 90 | TTL |
+| small | weekly | 180 d | 26 | 0.29 | 4.9 | 13.4 | 2 | NONE | 180 | TTL |
+| small | weekly | 365 d | 53 | 0.60 | 4.9 | 13.4 | 2 | NONE | 365 | TTL |
+| medium | daily | 90 d | 90 | 6.62 | 64 | 155 | 75 | NONE | 90 | TTL |
+| medium | daily | 180 d | 180 | 13.2 | 64 | 155 | 75 | NONE | 100 | HISTORY_INDEX_CAP |
+| medium | daily | 365 d | 365 | 26.8 | 64 | 155 | 75 | NONE | 100 | HISTORY_INDEX_CAP |
+| medium | weekly | 90 d | 13 | 0.96 | 9.1 | 22.1 | 11 | NONE | 90 | TTL |
+| medium | weekly | 180 d | 26 | 1.91 | 9.1 | 22.1 | 11 | NONE | 180 | TTL |
+| medium | weekly | 365 d | 53 | 3.90 | 9.1 | 22.1 | 11 | NONE | 365 | TTL |
+| large | daily | 90 d | 90 | 60.9 | 412 | 922 | 693 | NONE | 90 | TTL |
+| large | daily | 180 d | 180 | 121.8 | 412 | 922 | 693 | NONE | 100 | HISTORY_INDEX_CAP |
+| large | daily | 365 d | 365 | 247.0 | 412 | 922 | 693 | NONE | 100 | HISTORY_INDEX_CAP |
+| large | weekly | 90 d | 13 | 8.80 | 58.9 | 131.7 | 99 | NONE | 90 | TTL |
+| large | weekly | 180 d | 26 | 17.6 | 58.9 | 131.7 | 99 | NONE | 180 | TTL |
+| large | weekly | 365 d | 53 | 35.9 | 58.9 | 131.7 | 99 | NONE | 365 | TTL |
+| xl | daily | 90 d | 90 | 264.7 | 1841 | 4052 | 3012 | NONE | 90 | TTL |
+| xl | daily | 180 d | 180 | 529.4 | 1841 | 4052 | 3012 | NONE | 100 | HISTORY_INDEX_CAP |
+| xl | daily | 365 d | 365 | 1073.6 | 1841 | 4052 | 3012 | NONE | 100 | HISTORY_INDEX_CAP |
+| xl | weekly | 90 d | 13 | 38.2 | 263 | 578.9 | 430 | NONE | 90 | TTL |
+| xl | weekly | 180 d | 26 | 76.5 | 263 | 578.9 | 430 | NONE | 180 | TTL |
+| xl | weekly | 365 d | 53 | 155.9 | 263 | 578.9 | 430 | NONE | 365 | TTL |
 <!-- R77_TABLE_END -->
 
 Reading: reads and writes per day are identical for 90 / 180 / 365 at a given size and cadence (retention changes how long bytes sit, not how many are written or read), so metering does not change with the option. Storage at rest grows linearly. Forge publishes no stored-GB price (pricing page "Last updated Nov 17, 2026", KVS reads USD 0.055/GB and writes USD 1.090/GB beyond the free 0.1 GB each; storage at rest is not a billed resource: `OPERATING_COST_MEASUREMENTS_R76.md` section 10), and no per-app stored-GB cap was read: UNKNOWN. The xl daily 365-day cell is the largest (about 1.0 GB at rest); a hosted check of any storage limit is open.

@@ -10,6 +10,7 @@
  */
 import type { EnterpriseCall, EnterpriseResolverModule } from '../registry';
 import type { StorageRuntime } from '../../../infra/enterprise/storageRuntime';
+import { COLLECTION_POLICY } from '../../../domain/enterprise/collection/policy';
 import { readPublicationState, type PublicationState } from '../../../domain/enterprise/publication';
 import { readRunRetentionState } from '../../../services/enterprise/retentionState';
 import { reconcileDrafts, deletionOpen } from '../../../services/enterprise/publicationService';
@@ -47,7 +48,14 @@ export function createStorageModule(ports?: StoragePorts): EnterpriseResolverMod
     const p = payloadOf(request);
     if (noExtra(p, ['runId']).length > 0 || !validRunId(p.runId)) return bad(call, 'INVALID_INPUT', 'A valid runId is required.');
     const rt = runtimeOf(call);
-    const state: PublicationState = await readPublicationState(p.runId, rt.kv);
+    let state: PublicationState;
+    try { state = await readPublicationState(p.runId, rt.kv, { maxReadUnits: COLLECTION_POLICY.kvReadBudgetPerMinute }); }
+    catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === 'PRESENTATION_READ_TOO_LARGE') return bad(call, 'PRESENTATION_READ_TOO_LARGE', 'This run is too large to check in one step from this page. Its stored copy is verified when it is published.', { retryable: false });
+      if (code === 'KV_READ_BUDGET') return bad(call, 'KV_READ_BUDGET', 'Storage reads for this installation are used up for this minute. Try again shortly.', { retryable: true });
+      throw e;
+    }
     const retention = await readRunRetentionState(p.runId, { kv: rt.kv, clock: rt.clock });
     const anchor = await readRunAnchor(p.runId, rt.kv, rt.clock);
     return ok(call, { runId: p.runId, phase: state.phase, presentable: state.presentable, verification: state.verification, retention: retention.found ? { state: retention.state, text: retention.text, datasets: retention.datasets, evidenceAsOfUtc: retention.evidenceAsOfUtc, representsCurrentPermissions: false } : { state: null, text: null }, anchor: { state: anchor.state, text: anchor.text, reasons: anchor.reasons, expiresAtUtc: anchor.expiresAtUtc } });

@@ -22,6 +22,8 @@ export const KEY_LAPSE_CLASS: Readonly<Record<string, LicenceWorkClass>> = Objec
   ft_storageReconcileDrafts_v1: 'FREE_FLOOR',
   // collection
   ft_startCollectionJob_v1: 'FREE_FLOOR',
+  ft_resumeCollectionJob_v1: 'FREE_FLOOR',
+  ft_abandonCollectionJob_v1: 'FREE_FLOOR',
   ft_getCollectionJobStatus_v1: 'EVIDENCE_ACCESS',
   ft_getCollectionStatus_v1: 'EVIDENCE_ACCESS',
   ft_getCollectionPreflight_v1: 'EVIDENCE_ACCESS',

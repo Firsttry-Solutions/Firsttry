@@ -62,7 +62,8 @@ describe('truthfulness and hostile cases (flag on)', () => {
     expect(accessDuringWait.status).toBe('NOT_AVAILABLE');   // schemes, mapping and roles are not all present: never EVALUATED/PARTIAL from the interim run
     expect(during.data.steps.find((s: any) => s.id === 'COLLECT').state, 'the guide does not show the full collection as done').not.toBe('DONE');
     const interimKinds = await kindsOf(a, interimRun as unknown as string); const finalKinds = await kindsOf(a, job.jobId);
-    expect(Object.keys(interimKinds).sort()).toEqual(['permissionSchemes', 'projectSchemeMapping', 'projects']);   // roles and accounts were not finished: absent, not guessed
+    expect(Object.keys(interimKinds).sort()).toEqual(['permissionSchemes', 'projectRoles', 'projectSchemeMapping', 'projects']);   // accounts were not finished: absent, not guessed. (projectRoles is sealed by now since project reads run six at a time; the access review is still not claimed from the interim run, as asserted above)
+    expect(interimKinds.accounts, 'an unfinished dataset is never in the interim run').toBeUndefined();
     for (const k of Object.keys(interimKinds)) expect(interimKinds[k]).toEqual(finalKinds[k]);
     expect((await latestCommittedRun(a.rt.kv))?.runId).toBe(job.jobId);
     expect((await a.call('ft_getEffectiveAccessReview_v1', {}, who)).data.status).toMatch(/EVALUATED|PARTIAL/);

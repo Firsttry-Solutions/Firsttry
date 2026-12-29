@@ -17,11 +17,13 @@ async function exportAll(a: any, runRef: string, license: unknown, who: Record<s
   return { open, out };
 }
 
+// Changed assertion, item 1: an export now claims its storage-read units from the installation ledger (READ_BUDGET family), which is a write of that ledger key. Every other write stays forbidden.
+const onlyReadLedger = (o: { keys: string[] }): boolean => o.keys.length > 0 && o.keys.every((k) => k.startsWith('ft:gov:v1:rbud:'));
 describe('export of existing evidence after a lapse', () => {
   it.each(STATES)('%s: the verifiable pack exports (free floor in EVERY state, never-licensed included: R76 final closure), verifies offline, and export performs ZERO Jira calls, queue pushes and writes', async (_n, lic, allowed) => {
     const a = makeAcceptance({ identity: 'ON' });
     const r = await a.call('ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0102' }); const runRef = r.data.job.jobId;   // collected while licensed (free floor anyway)
-    const jira0 = a.rt.world.meter.jira.calls, push0 = a.rt.world.meter.queue.pushes, w0 = a.rt.world.meter.writeOps().length;
+    const jira0 = a.rt.world.meter.jira.calls, push0 = a.rt.world.meter.queue.pushes, w0 = a.rt.world.meter.writeOps().filter((o) => !onlyReadLedger(o)).length;
     const { open, out } = await exportAll(a, runRef, lic);
     if (!allowed) { expect(open).toMatchObject({ ok: false, status: 'LICENSE_REQUIRED', licenceCode: 'LICENSE_REQUIRED' }); }
     else {
@@ -29,7 +31,7 @@ describe('export of existing evidence after a lapse', () => {
       process.env.FT_VERIFY_NO_MAIN = '1'; const mod: any = await import('../../../tools/verify_evidence_pack.mjs'); const v = mod.verifyPack(Buffer.from(out.zip));
       expect(v.ok ?? v.valid ?? v.status, JSON.stringify(v).slice(0, 200)).toBeTruthy();
     }
-    expect(a.rt.world.meter.jira.calls - jira0).toBe(0); expect(a.rt.world.meter.queue.pushes - push0).toBe(0); expect(a.rt.world.meter.writeOps().length - w0).toBe(0);
+    expect(a.rt.world.meter.jira.calls - jira0).toBe(0); expect(a.rt.world.meter.queue.pushes - push0).toBe(0); expect(a.rt.world.meter.writeOps().filter((o) => !onlyReadLedger(o)).length - w0, 'the export writes nothing except the installation read ledger').toBe(0);
   }, 120000);
   it('stale evidence of an active licence: exports (resolver path with a stale freshness port); new paid work in the same state is refused', async () => {
     const a = makeAcceptance({ identity: 'ON' }); const r = await a.call('ft_startCollectionJob_v1', { clientRequestId: 'acc-req-0103' });

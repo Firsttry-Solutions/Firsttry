@@ -14,26 +14,32 @@
  * The chunk values are read LAZILY, one at a time, by the protocol's page handler through `chunks` (hash-checked against the manifest before they leave the server);
  * a chunk that expires between open and page is classified by `whyMissing`.
  */
+import { unitsOfBytes, isStorageReadStop } from '../../domain/enterprise/chunkAddress';
+import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { manifestKey } from '../../domain/enterprise/storageKeys';
-import { validateChunkManifest, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
+import { validateChunkManifest, readVerifiedItems, ChunkIntegrityError, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
 import { chunkReaderOver } from '../../domain/enterprise/publication';
 import { classifyRetention, resolveRetentionPolicy } from '../../domain/enterprise/retention';
 import type { ExportSource, MissingWhy, SourceLoad } from '../../domain/enterprise/reporting/exportProtocol';
 import type { EnterpriseInputs } from '../../domain/enterprise/reporting/packFormat5';
 import type { GovernanceExportReader } from '../../domain/enterprise/reporting/readerPorts';
 import type { RemediationHistoryInput } from '../../domain/enterprise/reporting/remediationHistoryExport';
-import { presentChunkIndexes, probeCommittedRun, newestCommittedRuns } from './reportingReaders';
+import { probeCommittedRun, newestCommittedRuns } from './reportingReaders';
 import { deepDescriptor } from './inventoryService';
 import { signPackCoverage } from '../../domain/enterprise/signingPurpose';
 import { signingKeyInfo, type SigningKeyInfo } from '../../domain/enterprise/receiptSignature';
 import { canonicalJson } from '../../domain/enterprise/canonical';
 import type { SigningEnvironment } from '../../domain/enterprise/signingEnvironment';
-import type { ChainSegmentInput, PackCoverageInput, PendingCounts, PinnedHead, ScopeDeclaration, SectionOverride } from '../../domain/enterprise/reporting/packCoverage';
+import { COMPARISON_NOT_INCLUDED, type ChainSegmentInput, type PackCoverageInput, type PendingCounts, type PinnedHead, type ScopeDeclaration, type SectionOverride } from '../../domain/enterprise/reporting/packCoverage';
 
 const LEGACY_RUN = /^ft:snapshot:governance:\d+$/;
 const RUN_ID = /^[A-Za-z0-9._-]{8,64}$/;
+
+
+/** Of one minute's read allowance, the share the two runs of the comparison may need together (each stored piece is read ONCE per load; the pages of the pack and other readers need the rest). */
+const COMPARISON_SHARE_OF_MINUTE = 0.5;
 
 export const NO_GOVERNANCE_STATEMENT = 'No governance records were collected for this run. The empty sections below mean nothing was recorded, not that nothing was found.';
 
@@ -112,7 +118,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       return whyChunkMissing(v.value, [index], deps.clock.nowMs());
     },
 
-    async load(runRef: string): Promise<SourceLoad> {
+    async load(runRef: string, opts?: { readonly presence?: boolean }): Promise<SourceLoad> {
       if (typeof runRef === 'string' && LEGACY_RUN.test(runRef)) return { ok: false, code: 'EXPORT_LEGACY_RUN' };
       if (typeof runRef !== 'string' || !RUN_ID.test(runRef)) return unavailable('RUN_NOT_FOUND');
       const p = await probeCommittedRun(deps.kv, runRef);
@@ -120,11 +126,25 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       if (p.status === 'NOT_COMMITTED') return { ok: false, code: 'EXPORT_NOT_COMMITTED' };
       if (p.status === 'MANIFESTS_MISSING') return unavailable('DATASET_MANIFEST_MISSING');
       if (p.status === 'RUN_MANIFEST_INVALID') return unavailable('RUN_MANIFEST_INVALID');
-      // Every listed chunk must still be stored: otherwise no plan is offered (no partial pack).
+      // Every listed chunk must still be stored: otherwise no plan is offered (no partial pack). Each stored piece is read ONCE in this load, checked against its manifest on that read (size, hash,
+      // envelope, count) and kept in a memory that lives only until this load ends; every later reader of this load (the descriptors of the comparison) takes it from there. A piece that is
+      // missing is classified by retention; a piece that differs is left for the page reader, which checks it before it leaves the server.
+      const memory = new Map<string, unknown>();
+      const kv: KvStore = { get: async (k) => (memory.has(k) ? memory.get(k) : deps.kv.get(k)), list: (pre, cur, lim) => deps.kv.list(pre, cur, lim),
+        set: async () => { throw new Error('EXPORT_SOURCE_IS_READ_ONLY'); }, delete: async () => { throw new Error('EXPORT_SOURCE_IS_READ_ONLY'); } };
+      const readOnce = async (m: ChunkManifest): Promise<number[]> => {
+        const missing: number[] = [];
+        for (let i = 0; i < m.chunks.length; i++) {
+          const seen: Array<[string, unknown]> = [];
+          try { await readVerifiedItems(async (k) => { const v = await deps.kv.get(k); if (v !== undefined) seen.push([k, v]); return v; }, m, i); for (const [k, v] of seen) memory.set(k, v); }
+          catch (e) { if (e instanceof ChunkIntegrityError) { if (e.code === 'CHUNK_MISSING') missing.push(m.chunks[i].index); } else throw e; }
+        }
+        return missing;
+      };
       let expired = false; let missingWithinWindow = false;
-      for (const m of p.manifests) {
-        const present = await presentChunkIndexes(deps.kv, m.dataset.datasetId);
-        const missing = m.chunks.map((c) => c.index).filter((i) => !present.has(i));
+      const proveAll = opts?.presence !== false;
+      for (const m of proveAll ? p.manifests : []) {
+        const missing = await readOnce(m);
         if (missing.length === 0) continue;
         if (whyChunkMissing(m, missing, deps.clock.nowMs()) === 'RAW_EXPIRED_UNDER_POLICY') expired = true; else missingWithinWindow = true;
       }
@@ -136,27 +156,41 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
       if (evidence === null || evidence === undefined) return unavailable('EVIDENCE_DOCUMENT_UNAVAILABLE');
       let auditGap = false;
       // P08: the committed runs of the review period. A truncated listing could show gaps that do not exist, so then NO statement is made (the section is omitted), never a partial one.
+      // A section the owner CHOSE that cannot be built is never silently left out: it is declared ABSENT with a reason in the signed manifest (or the export is refused by name when there is no manifest)
+      let lost: Record<string, SectionOverride> = {};
       const withPeriodCoverage = async (e: EnterpriseInputs): Promise<EnterpriseInputs> => {
         if (!deps.periodCoverage) return e;
         const { probes, truncated } = await newestCommittedRuns(deps.kv, 500, { exhaustive: true });
-        if (truncated) return e;
+        if (truncated) { lost.periodCoverage = { status: 'ABSENT', reason: 'PERIOD_RUN_LISTING_TRUNCATED' }; return e; }
         let scheduled: { readFailure?: string; observedFromUtc: string | null; slots: Array<{ slotStartUtc: string; status: string }> } | undefined;
         if (deps.periodCoverage.scheduled) { try { const sc = await deps.periodCoverage.scheduled(); if (sc) scheduled = { observedFromUtc: sc.observedFromUtc, slots: [...sc.slots] }; } catch (err) { scheduled = { readFailure: err instanceof Error && err.name ? `READ_${err.name.toUpperCase()}` : 'READ_ERROR', observedFromUtc: null, slots: [] }; } }
         return { ...e, periodCoverage: { periodStartUtc: e.reviewScope.periodStartUtc, periodEndUtc: e.reviewScope.periodEndUtc, expectedCadenceHours: deps.periodCoverage.expectedCadenceHours, failuresRecorded: false, ...(scheduled ? { scheduled } : {}), runs: probes.map((q) => ({ atUtc: q.run.createdAtUtc, state: 'COMMITTED' as const })) } };
       };
       const withDriftEvidence = async (e: EnterpriseInputs): Promise<EnterpriseInputs> => {
         if (deps.driftEvidence !== true) return e;
+        const absent = (reason: string): EnterpriseInputs => { lost.driftEvidence = { status: 'ABSENT', reason }; return e; };
         try {
           const { probes } = await newestCommittedRuns(deps.kv, 50);
           const ctxOf = (q: { manifests: ReadonlyArray<{ collectionContext: string }> }): string => q.manifests[0]?.collectionContext ?? '';
           const prev = probes.filter((q) => q.rec.runId !== p.rec.runId && q.run.createdAtUtc < p.run.createdAtUtc && ctxOf(q) === ctxOf(p))[0];
-          if (!prev) return e;
+          if (!prev) return absent('DRIFT_NO_EARLIER_RUN_OF_SAME_CONTEXT');
+          // Decided from the two manifests alone, before the comparison's pieces are read, and the same for every page: both runs' stored pieces are read once each in this load; when they
+          // together need more than the comparison's share of one minute, the comparison is not included and the pack says so in words.
+          const units = [prev, p].reduce((n, q) => n + q.manifests.reduce((a, m) => a + m.chunks.reduce((b, c) => b + unitsOfBytes(c.byteLength), 0), 0), 0);
+          if (units > COLLECTION_POLICY.kvReadBudgetPerMinute * COMPARISON_SHARE_OF_MINUTE) return absent(COMPARISON_NOT_INCLUDED);
+          // the pieces of both runs, once each (a run already read above is in the memory)
+          for (const m of proveAll ? prev.manifests : [...prev.manifests, ...p.manifests]) if ((await readOnce(m)).length > 0) return absent('DRIFT_PIECES_MISSING');
           const nowIso = new Date(deps.clock.nowMs()).toISOString();
-          const [older, newer] = [await deepDescriptor(deps.kv, prev.rec.runId, nowIso), await deepDescriptor(deps.kv, p.rec.runId, nowIso)];
-          return older && newer ? { ...e, driftEvidence: { older, newer } } : e;
-        } catch { return e; }
+          const [older, newer] = [await deepDescriptor(kv, prev.rec.runId, nowIso), await deepDescriptor(kv, p.rec.runId, nowIso)];
+          if (!older || !newer) return absent('DRIFT_DESCRIPTOR_NOT_READABLE');
+          return { ...e, driftEvidence: { older, newer } };
+        } catch (err) {
+          if (isStorageReadStop(err)) throw err;   // a pause is retried by the caller (named), it is not a missing section
+          return absent(`DRIFT_READ_${err instanceof Error && err.name ? err.name.toUpperCase().replace(/[^A-Z0-9]/g, '_').slice(0, 40) : 'ERROR'}`);
+        }
       };
       const readSet = async (): Promise<EnterpriseInputs> => {
+        lost = {};
         const supplied = await deps.governance.enterpriseInputs(p.rec.runId);
         const empty: EnterpriseInputs = {
         reviewScope: { periodStartUtc: p.run.createdAtUtc, periodEndUtc: decidedAtUtc, campaignRecordIds: [], statement: NO_GOVERNANCE_STATEMENT },
@@ -175,11 +209,11 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         // The chain registration of the run manifest is a stored fact of the committed job: it is the pack's chain link unless the governance reader supplied one.
         const withHistory: EnterpriseInputs = deps.history ? { ...base, remediationHistory: await deps.history.assemble(p.rec.runId) } : base;
         const withCoverage: EnterpriseInputs = await withDriftEvidence(await withPeriodCoverage(withHistory));
-        const enterprise: EnterpriseInputs = withCoverage.chainLink !== null ? withHistory : { ...withCoverage, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
+        const enterprise: EnterpriseInputs = withCoverage.chainLink !== null ? withCoverage : { ...withCoverage, chainLink: { chainIndex: (p.rec.chain as { chainIndex: number }).chainIndex, entryHash: (p.rec.chain as { chainHash: string }).chainHash } };
         return enterprise;
       };
       const cov = deps.coverage;
-      if (!cov) return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: await readSet(), ...(deps.listDecisionsInReport === true ? { listDecisionsInReport: true } : {}) } };
+      if (!cov) { const ent = await readSet(); const first = Object.entries(lost)[0]; if (first) return unavailable(`SECTION_NOT_BUILT:${first[0]}:${first[1].reason}`.slice(0, 120)); return { ok: true, input: { ctx, evidence, job: p.rec.job, manifests: p.manifests, enterprise: ent, ...(deps.listDecisionsInReport === true ? { listDecisionsInReport: true } : {}) } }; }
       if (typeof cov.installationDigest !== 'string' || !/^[0-9a-f]{64}$/.test(cov.installationDigest) || !cov.scope) return unavailable('COVERAGE_DEPS_INVALID');
       // Pinned heads before and after the single read of the build set: equal => nothing changed while it was read.
       let enterprise: EnterpriseInputs | null = null; let snapshot: { pinnedHeads: readonly PinnedHead[]; pending: PendingCounts; unknown?: readonly string[] } = { pinnedHeads: [], pending: { auditPending: null, migrationPending: null } };
@@ -190,7 +224,7 @@ export function createExportSource(deps: ExportSourceDeps): ExportSource {
         if (canonicalJson(pre) === canonicalJson(post)) { enterprise = set; snapshot = pre; }
       }
       if (enterprise === null) return unavailable('CONCURRENT_CHANGE_DURING_EXPORT');
-      const overrides: Record<string, SectionOverride> = { ...(cov.overrides ?? {}) };
+      const overrides: Record<string, SectionOverride> = { ...lost, ...(cov.overrides ?? {}) };
       let withSeg = enterprise;
       if (enterprise.chainLink && cov.chainSegment && !overrides.chainSegment) { const seg = await cov.chainSegment(enterprise.chainLink); if (seg && 'unavailable' in seg) overrides.chainSegment = { status: 'ABSENT', reason: (seg as { unavailable: string }).unavailable }; else if (seg) withSeg = { ...enterprise, chainSegment: seg as ChainSegmentInput }; else overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' }; }
       else if (!withSeg.chainSegment && !overrides.chainSegment) overrides.chainSegment = { status: 'ABSENT', reason: 'CHAIN_SEGMENT_NOT_AVAILABLE' };

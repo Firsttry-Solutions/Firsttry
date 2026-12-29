@@ -8,11 +8,11 @@ export const ASOF = '2026-12-06T12:00:00.000Z';
 export const day = (d: number, h = 0) => new Date(Date.parse('2026-12-06T12:00:00.000Z') + d * 86_400_000 + h * 3_600_000).toISOString();
 const hex = (n: number) => n.toString(16).padStart(64, '0');
 
-export function evRef(o: { id?: string; at?: string; states?: Partial<Record<(typeof COVERAGE_DATASETS)[number], CoverageState>>; context?: 'ADMIN_INITIATED' | 'SCHEDULED_APP'; legacy?: boolean; historyTruncated?: boolean; n?: number } = {}): EvidenceRef {
+export function evRef(o: { id?: string; at?: string; states?: Partial<Record<(typeof COVERAGE_DATASETS)[number], CoverageState>>; context?: 'ADMIN_INITIATED' | 'SCHEDULED_APP'; legacy?: boolean; historyTruncated?: boolean; n?: number; hashKind?: 'CONTENT_HASH' | 'CANONICAL_HASH' } = {}): EvidenceRef {
   const states = Object.fromEntries(COVERAGE_DATASETS.map(d => [d, o.legacy ? 'UNKNOWN' : (o.states?.[d] ?? 'COMPLETE')])) as Record<(typeof COVERAGE_DATASETS)[number], CoverageState>;
   const rank = { COMPLETE: 0, PARTIAL: 1, UNKNOWN: 2, FAILED: 3 } as const;
   const overall = Object.values(states).reduce((w, s) => (rank[s] > rank[w] ? s : w), 'COMPLETE' as CoverageState);
-  return { snapshotId: o.id ?? `snap${o.n ?? 1}`, contentHash: hex(o.n ?? 1), hashKind: 'CANONICAL_HASH', evidenceSchemaVersion: 'ecl.snapshot@2', collectionContext: o.context ?? 'ADMIN_INITIATED', collectedAtUtc: o.at ?? day(-1),
+  return { snapshotId: o.id ?? `snap${o.n ?? 1}`, contentHash: hex(o.n ?? 1), hashKind: o.hashKind ?? 'CANONICAL_HASH', evidenceSchemaVersion: o.hashKind === 'CONTENT_HASH' ? 'ft.evidence@1' : 'ecl.snapshot@2', collectionContext: o.context ?? 'ADMIN_INITIATED', collectedAtUtc: o.at ?? day(-1),
     coverage: { legacy: !!o.legacy, overall, datasets: states, projectsBasis: 'USER_LISTING_COMPARED', historyTruncated: !!o.historyTruncated, projectIdentityPresent: true } } as EvidenceRef;
 }
 export const key = (e: EvidenceRef) => ({ snapshotId: e.snapshotId, contentHash: e.contentHash });
@@ -48,7 +48,7 @@ export const exceptions = (rows = exceptionRows(), more = false): ExceptionsDto 
 
 export const remediationRows = (): RemediationRowDto[] => [
   { remediationId: 'rem_1', findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10001', plannedForUtc: day(3), status: 'PLANNED', verification: null, evidence: key(evRef()) },
-  { remediationId: 'rem_2', findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10002', plannedForUtc: day(-3), status: 'DONE_UNVERIFIED', verification: { state: 'RESOLVED_VERIFIED', evidence: evRef({ n: 7, at: day(-1) }) }, evidence: key(evRef()) },
+  { remediationId: 'rem_2', findingId: 'PUBLIC_PROJECT_ACCESS', projectId: '10002', plannedForUtc: day(-3), status: 'DONE_UNVERIFIED', verification: { state: 'RESOLVED_VERIFIED', evidence: evRef({ n: 7, at: day(-1), context: 'SCHEDULED_APP', hashKind: 'CONTENT_HASH' }) }, evidence: key(evRef()) },
   { remediationId: 'rem_3', findingId: 'ANY_LOGGED_IN_BROWSE', projectId: '10003', plannedForUtc: day(-5), status: 'DONE_UNVERIFIED', verification: { state: 'RESOLVED_VERIFIED', evidence: evRef({ n: 8, at: day(-1), states: { projects: 'PARTIAL' } }) }, evidence: key(evRef()) },
   { remediationId: 'rem_4', findingId: 'DIRECT_USER_GRANTS', projectId: '10004', plannedForUtc: day(-9), status: 'DONE_UNVERIFIED', verification: { state: 'NOT_VISIBLE', evidence: evRef({ n: 9, at: day(-1) }) }, evidence: key(evRef()) },
   { remediationId: 'rem_5', findingId: 'DIRECT_USER_GRANTS', projectId: '10005', plannedForUtc: day(-9), status: 'IN_PROGRESS', verification: { state: 'RISK_REMAINS', evidence: evRef({ n: 10, at: day(-1) }) }, evidence: key(evRef()) },

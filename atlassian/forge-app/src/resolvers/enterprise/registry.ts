@@ -24,6 +24,10 @@ import type { IdentityConsentStore } from '../../infra/enterprise/identityConsen
 import type { AuditorDecision, AuditorGrantEntry, AuditorGrantStore, AuditorNeed } from '../../domain/enterprise/auditorGrants';
 import type { AuthContext, AuthRoleSlot, AuthSealer, AuthVerifier, Capability, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
+import { unitClaimingReads } from '../../infra/enterprise/readBudgetLedger';
+import { newestRunFacts } from '../../infra/enterprise/reportingReaders';
+import { withRunFacts } from '../../domain/enterprise/inventory/display';
+import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
 import type { PermissionProbe, SeparationOutcome } from '../../domain/enterprise/assurance/authorize';
 import type { LicensingConfig } from '../../domain/enterprise/assurance/licensing';
 import type { ActorRef } from '../../domain/enterprise/actorRef';
@@ -258,6 +262,11 @@ export function stripUiEnvelope<T>(request: T): T {
  * (a replay maps to the same event), else the invocation id. The outcome is the handler's: ok -> ALLOWED, a refusal changed nothing (no event, intent cleared); a THROWING handler records FAILED (state unknown). A pending audit is returned as an explicit NON-success
  * envelope (COMPLETED_AUDIT_PENDING, completed: true) so the gadget cannot render it as plain success.
  */
+/** The read screens whose subject is "the most recent usable committed collection" (answers built inside a hash-bound export disclose it in their own module). */
+export const RUN_VIEW_KEYS: ReadonlySet<string> = new Set([
+  'ft_getGovernanceDashboard_v1', 'ft_getFirstRunGuide_v1', 'ft_getFirstResultChecklist_v1', 'ft_getSupportDetails_v1', 'ft_getChangesSinceReview_v1', 'ft_getDriftMonitor_v1',
+  'ft_getUtilisationReview_v1', 'ft_getLicenceReview_v1', 'ft_compareAccessConfig_v1', 'ft_getAccessAsOf_v1', 'ft_getSharingInventory_v1', 'ft_getLicenceCandidates_v1',
+]);
 export async function runWithMandatoryAudit(deps: EnterpriseDeps, key: string, tenantId: string | null, invocationId: string | null, actor: ActorRef | null, request: unknown, run: () => Promise<unknown>): Promise<unknown> {
   const mandatoryKind = MANDATORY_AUDIT_KEYS[key]; const bestKind = BEST_EFFORT_AUDIT_KEYS[key]; const kind = mandatoryKind ?? bestKind;
   if (!kind || !deps.audit || !tenantId) return run();
@@ -294,17 +303,46 @@ export function pendingAuditEnvelope(value: unknown, nextAction: string, now: st
   return { ok: false, code: 'COMPLETED_AUDIT_PENDING', completed: true, assuranceComplete: false, message: 'The change was applied, but its audit record is pending and will be completed automatically. Do not repeat the change. It is not yet complete for assurance.', nextAction, data: marked, generatedAtUtc: now };
 }
 
+
+/**
+ * A LIVE view of the deps whose store claims its storage units. Every member is read through from `given` at the moment it is used (a later change of a port is seen), every own key and descriptor is
+ * reported (a spread or an enumeration carries every member), and only `kv` is replaced by the metered store (re-wrapped when `given.kv` changes). The closure holds the wrapper; nothing is module state.
+ */
+function meteredDeps(given: EnterpriseDeps): EnterpriseDeps {
+  let lastKv: unknown; let wrapped: unknown;
+  const kvNow = (): unknown => { if (given.kv !== lastKv) { lastKv = given.kv; wrapped = unitClaimingReads(given.kv, { nowMs: () => given.clock.nowMs(), budget: COLLECTION_POLICY.kvReadBudgetPerMinute, tag: 'resolver' }); } return wrapped; };
+  return new Proxy({} as EnterpriseDeps, {
+    get: (_t, p) => (p === 'kv' ? kvNow() : Reflect.get(given as object, p, given)),
+    set: (_t, p, v) => Reflect.set(given as object, p, v, given),
+    has: (_t, p) => p in (given as object),
+    deleteProperty: (_t, p) => Reflect.deleteProperty(given as object, p),
+    ownKeys: () => Reflect.ownKeys(given as object),
+    getOwnPropertyDescriptor: (_t, p) => {
+      const d = Reflect.getOwnPropertyDescriptor(given as object, p); if (!d) return undefined;
+      return p === 'kv' ? { value: kvNow(), writable: true, enumerable: true, configurable: true } : { ...d, configurable: true };
+    },
+  });
+}
+
 export function registerEnterpriseModules(resolver: ResolverLike, modules: readonly EnterpriseResolverModule[], depsOrProvider: EnterpriseDeps | (() => EnterpriseDeps), guardHooks: Pick<GuardDeps, 'audit' | 'onError'> = {}): string[] {
   const problems = validateEnterpriseModules(modules);
   if (problems.length > 0) throw new EnterpriseRegistrationError('ENTERPRISE_MODULES_INVALID', problems);
   if (modules.length === 0) return [];
-  const deps = typeof depsOrProvider === 'function' ? depsOrProvider() : depsOrProvider;   // the provider is evaluated ONLY when there is something to register
+  const given = typeof depsOrProvider === 'function' ? depsOrProvider() : depsOrProvider;   // the provider is evaluated ONLY when there is something to register
+  // Every page, export and presentation read of a dataset piece claims its storage units from the installation ledger first (24 units when the size is not known); out of units = a named retryable refusal
+  const deps: EnterpriseDeps = given && given.kv && given.clock ? meteredDeps(given) : given;
   if (!deps || !deps.kv || !deps.clock || typeof deps.sealer !== 'function' || !deps.license || !deps.permissions || !deps.actors || typeof deps.authorize !== 'function') {
     throw new EnterpriseRegistrationError('ENTERPRISE_DEPS_INVALID', ['kv', 'clock', 'sealer', 'license', 'permissions', 'actors', 'authorize']);
   }
   const defined: string[] = [];
   for (const m of modules) for (const key of Object.keys(m.resolvers).sort()) {
-    const c = m.classification[key]; const handler = m.resolvers[key];
+    const c = m.classification[key]; const rawHandler = m.resolvers[key];
+    // A screen that shows "the most recent usable collection" must say when a more recent one was passed over because its own records are missing or invalid (answers that already disclose it themselves are left as they are).
+    const handler: typeof rawHandler = RUN_VIEW_KEYS.has(key) ? (async (request, call) => {
+      const r: any = await rawHandler(request, call);
+      if (!r || r.ok !== true || !r.data || typeof r.data !== 'object') return r;
+      return { ...r, data: withRunFacts(r.data, await newestRunFacts(call.deps.kv), call.deps.clock.nowMs()) };
+    }) : rawHandler;
     const hook = m.separation?.[key];
     const requirementFor = (request: unknown): AuthRequirement => ({
       feature: c.feature, workClass: lapseClassOfKey(key), attribution: c.attribution ?? 'PERSON_ATTRIBUTED_WRITE',

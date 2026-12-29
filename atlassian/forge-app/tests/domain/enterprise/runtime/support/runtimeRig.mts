@@ -11,12 +11,15 @@ import { createCollectionModule } from '../../../../../src/resolvers/enterprise/
 import { registerEnterpriseModules, type EnterpriseDeps } from '../../../../../src/resolvers/enterprise/registry';
 import { EntityJobStore } from '../../../../../src/infra/enterprise/jobEntityStore';
 import type { CollectionPorts } from '../../../../../src/infra/enterprise/collectionRuntime';
+import { createKeyedRefProvider } from '../../../../../src/infra/enterprise/keyedRefProvider';
+import { forgeSecretPort } from '../../../../../src/infra/enterprise/installSecret';
+import { randomBytes } from 'node:crypto';
 import type { AuditEvent } from '../../../../../src/domain/enterprise/sharedContracts';
 
 export const TINY = customSpec('small', { name: 'rt-tiny', users: 120, projects: 25, hiddenFromApp: 3, schemes: 3, shortPageRate: 0 });
 export const LICENSED = { active: true, isEvaluation: false } as const;
 
-export interface RigOptions { tenant?: TenantSpec; startMs?: number; pool?: JiraQuotaPool; license?: unknown; sizeClass?: 'small' | 'medium' | 'large' | 'xl'; firstSlice?: boolean }
+export interface RigOptions { kvReadBudget?: number; testCeiling?: number; tenant?: TenantSpec; startMs?: number; pool?: JiraQuotaPool; license?: unknown; sizeClass?: 'small' | 'medium' | 'large' | 'xl'; firstSlice?: boolean; /** G1: installation id for the keyed fingerprint provider (default one fixed id); `null` = no provider (key absent). */ installationId?: string | null; legacyFingerprintPolicy?: 'REFUSE' | 'COMPARE_ONCE' }
 
 export function makeRuntime(o: RigOptions = {}) {
   const world: World = createWorld({ tenant: o.tenant ?? TINY, startMs: o.startMs, pool: o.pool, autoDrive: true, jira: { burst: false } });
@@ -41,12 +44,16 @@ export function makeRuntime(o: RigOptions = {}) {
     adminListing: { projectSearch: (s, m) => world.jira.asUser().requestJira(`/rest/api/3/project/search?startAt=${s}&maxResults=${m}`) as any },
     adminGrants: { permissionSchemes: () => world.jira.asUser().requestJira('/rest/api/3/permissionscheme?expand=all') as any, projectScheme: (k) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/permissionscheme`) as any, projectRoles: (k) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/role`) as any, projectRole: (k, id) => world.jira.asUser().requestJira(`/rest/api/3/project/${k}/role/${id}`) as any },
     emitAudit: async (e) => { audit.push(e); },
+    ...(o.installationId === null ? {} : { refKeys: createKeyedRefProvider(forgeSecretPort((world.kvs as any).kvs), { bytes: (n: number) => Uint8Array.from(randomBytes(n)) }, o.installationId ?? 'install-rig-a') }),
+    ...(o.legacyFingerprintPolicy ? { legacyFingerprintPolicy: o.legacyFingerprintPolicy } : {}),
     ...(o.sizeClass ? { sizeClass: () => o.sizeClass as any } : {}),
     ...(o.firstSlice ? { firstSlice: true } : {}),
+    ...(o.testCeiling ? { testPointCeiling: () => o.testCeiling as number } : {}),
+    ...(o.kvReadBudget ? { kvReadBudgetPerMinute: o.kvReadBudget } : {}),
   };
   const retry = { retry: (r: { retryAfterSeconds: number }) => ({ retry: { retryAfterSec: r.retryAfterSeconds } }) };
   const consumer = createConsumerEntry(() => ports, retry as any);
-  queue.setConsumer(async ({ body, attempt }) => consumer({ payload: body, retryContext: { retryCount: attempt - 1 } }, { cloudId: 'x' }) as any);
+  queue.setConsumer(async ({ body, attempt }) => consumer(attempt === 1 ? { payload: body } : { payload: body, retryContext: { retryCount: attempt - 1 } }, { cloudId: 'x' }) as any);
   const scheduled = createScheduledHandler(() => ports);
   const pump = () => world.runAsync(() => scheduled({}, { cloudId: 'x' }), { limitMs: 55_000 });
   const resolverDefs: Record<string, (r: unknown) => Promise<any>> = {};
@@ -67,6 +74,6 @@ export function makeRuntime(o: RigOptions = {}) {
   const jobs = async () => store.listActiveJobs(50);
   /** Job entity keys (the harness rawKeys lists plain keys only). */
   const jobKeys = (): string[] => [...(((world.kvs as any).entities.get('ftjob') as Map<string, unknown> | undefined)?.keys() ?? [])].filter((k) => k.startsWith('ft:gov:v1:ejob:')).sort();
-  return { world, kv, entity, store, queue, ports, state, audit, pump, call, resolverDefs, drain, writes, jobs, jobKeys, consumer, scheduled };
+  return { world, kv, entity, store, queue, ports, state, audit, pump, call, resolverDefs, drain, writes, jobs, jobKeys, consumer, consumerEntry: consumer, scheduled };
 }
 export type Runtime = ReturnType<typeof makeRuntime>;

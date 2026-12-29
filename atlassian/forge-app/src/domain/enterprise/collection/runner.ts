@@ -24,6 +24,7 @@ import { checkpointFinished, closeUnfinished, type Checkpoint } from './checkpoi
 import { releaseActiveSlot, type ControlFlags } from './admission';
 import { acquireExec, quotaAt, releaseExec, releaseStale, setQuota, type InstallationControl } from './installationControl';
 import { isTerminalState, sealedCount, type JobRecord } from './jobModel';
+import type { AuthDecision } from '../sharedContracts';
 import { deriveRunCompleteness, transitionJob, type HolderRef, type JobCommand, type TransitionResult } from './jobStateMachine';
 import type { JobStore } from './jobStore';
 import { COLLECTION_POLICY, SIZE_CLASS_POLICY, msOf, type CollectionPlatformLimits, type SizeClassName } from './policy';
@@ -41,7 +42,7 @@ export interface BatchExecutor {
   /** Perform exactly one batch from `ctx.checkpoint`. Re-executing from the same checkpoint after a crash must be safe (idempotent writes). */
   runBatch(ctx: BatchContext): Promise<BatchOutcome>;
   /** Seal the run and commit it through the Lane 1 writer under the fence. Idempotent: a second call after a crash is a no-op that reports COMMITTED. */
-  commitRun(ctx: { job: JobRecord; holder: HolderRef }): Promise<{ readonly kind: 'COMMITTED' } | { readonly kind: 'FAIL'; readonly code: string }>;
+  commitRun(ctx: { job: JobRecord; holder: HolderRef }): Promise<{ readonly kind: 'COMMITTED' } | { readonly kind: 'FAIL'; readonly code: string } | { readonly kind: 'WAIT'; readonly resumeAfterMs: number; readonly reason: string }>;
   /**
    * R77 TTV (optional, default absent): called while the job still holds its lease and is about to park for a quota wait. May publish the datasets already SEALED as their own, separately
    * identified, coverage-labelled run, so that the administrator has something verified to read during a wait that can last most of an hour. It never changes the job: the job continues and still
@@ -62,7 +63,9 @@ export interface RunnerDeps {
   flags(): Promise<ControlFlags>;
   deletionInProgress(): Promise<boolean>;
   /** A governor bound to the installation's persisted quota state. */
-  makeGovernor(initial: InstallationControl['quota'], hourlyPointCap: number): QuotaGovernor;
+  makeGovernor(initial: InstallationControl['quota'], hourlyPointCap: number, baselineCap?: number): QuotaGovernor;
+  /** AUTHORISED TEST only (testCeiling.ts): the configured ceiling above the production cap, already validated, or null. Absent = production behaviour. */
+  testPointCeiling?(): number | null;
   /** Optional sink for audit events (also returned in the report). Emission after the state write is at-least-once by deterministic event id. */
   emitAudit?(e: AuditEvent): Promise<void>;
   estimator?: BatchLatencyEstimator;
@@ -108,6 +111,36 @@ export class CollectionRunner {
     return job.state === 'COMMITTED' ? 'COMMITTED' : job.state === 'PARTIAL' ? 'PARTIAL' : job.state === 'FAILED' ? 'FAILED' : 'ABANDONED';
   }
 
+  /**
+   * CORRECTIVE (stranded administrator job). The administrator's controlled terminal path: ABANDON(ADMINISTRATOR) through the job state machine (it requires an allow decision for COLLECT, which the
+   * central guard has already made for this call). Refused while another execution holds a LIVE lease; committed evidence is never touched (an abandoned job commits nothing); the active slot is released
+   * so a later collection is admitted. Idempotent: a terminal job is reported, not changed.
+   */
+  async abandonByAdministrator(jobId: string, auth: AuthDecision): Promise<{ outcome: 'ABANDONED' | 'ALREADY_TERMINAL' | 'LEASE_LIVE' | 'NOT_FOUND' | 'CORRUPT' | 'LOST_RACE' | 'REFUSED'; jobId: string; code?: string; audit: AuditEvent[] }> {
+    const audit: AuditEvent[] = [];
+    const insp = /^[A-Za-z0-9._-]{8,64}$/.test(jobId) ? await this.d.store.inspectJob(jobId) : { status: 'MISSING' as const };
+    if (insp.status === 'MISSING') return { outcome: 'NOT_FOUND', jobId, audit };
+    if (insp.status === 'CORRUPT') return { outcome: 'CORRUPT', jobId, audit };
+    const job = insp.job as JobRecord; const now = msOf(this.d.clock);
+    if (isTerminalState(job.state)) { await releaseActiveSlot(this.d.store, job); return { outcome: 'ALREADY_TERMINAL', jobId, audit }; }
+    if (job.state === 'RUNNING' && job.lease && now <= job.lease.expiresAtMs) return { outcome: 'LEASE_LIVE', jobId, audit };
+    const a = await this.applyTransition(job, { type: 'ABANDON', reason: 'ADMINISTRATOR', auth, nowMs: now, expectedSeq: job.seq }, audit);
+    if (!a.applied) return a.stale ? { outcome: 'LOST_RACE', jobId, audit } : { outcome: 'REFUSED', jobId, code: a.result.status === 'REFUSED' ? a.result.code : a.result.status, audit };
+    await this.finishTerminal(a.job, null);
+    return { outcome: 'ABANDONED', jobId, audit };
+  }
+
+  /** CORRECTIVE: closes a job whose deadline has passed (EXPIRE: refused while a live lease exists) and releases its slot, so an unfinished job cannot block future collections forever. */
+  async expireIfDue(jobId: string): Promise<{ expired: boolean; audit: AuditEvent[] }> {
+    const audit: AuditEvent[] = [];
+    const job = await this.d.store.getJob(jobId);
+    if (job === null || isTerminalState(job.state)) return { expired: false, audit };
+    const a = await this.applyTransition(job, { type: 'EXPIRE', nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
+    if (!a.applied) return { expired: false, audit };
+    await this.finishTerminal(a.job, null);
+    return { expired: true, audit };
+  }
+
   private async push(event: WakeEvent, delaySeconds: number): Promise<void> {
     await this.d.queue.push([event], delaySeconds > 0 ? { delayInSeconds: delaySeconds } : undefined);
   }
@@ -143,7 +176,10 @@ export class CollectionRunner {
     // Single execution slot.
     const slot = await updateControl(this.d.store, c => acquireExec(c, job.jobId, this.d.holderId, now, COLLECTION_POLICY.leaseMs));
     if (!slot.ok) {
-      await this.push({ ...wakeFor(job), hop: (eventIn as WakeEvent).hop + 1 }, Math.min(this.d.limits.queueMaxDelaySeconds, 120));
+      // a new message is pushed only while the hop count is within the job attempt limit; beyond it the job is left to the scheduled pump (the durable job record continues from there)
+      const hop = (eventIn as WakeEvent).hop + 1;
+      if (hop > COLLECTION_POLICY.maxJobAttempts) return { outcome: 'HANDED_TO_PUMP', jobId: job.jobId, batches: 0, audit, detail: slot.reason };
+      await this.push({ ...wakeFor(job), hop }, Math.min(this.d.limits.queueMaxDelaySeconds, 120));
       return { outcome: 'DEFERRED', jobId: job.jobId, batches: 0, audit, detail: slot.reason };
     }
     let execGeneration = slot.generation as number;
@@ -160,8 +196,19 @@ export class CollectionRunner {
 
     const holder: HolderRef = { holderId: this.d.holderId, generation: (job.lease as { generation: number }).generation };
     const budget = TimeBudget.of(this.d.clock, this.d.budgetKind ?? 'QUEUE_CONSUMER');
-    const cap = SIZE_CLASS_POLICY[this.d.sizeClass()].hourlyPointCap;
-    const governor = this.d.makeGovernor(quotaAt(control.quota, now), cap);
+    const classCap = SIZE_CLASS_POLICY[this.d.sizeClass()].hourlyPointCap;
+    const adminCap = (await this.d.flags()).maxPointsPerHour;
+    const lowered = typeof adminCap === 'number' && Number.isFinite(adminCap) && adminCap > 0 ? adminCap : Infinity;
+    const baseline = Math.min(classCap, lowered);
+    const tc = this.d.testPointCeiling?.() ?? null;
+    const cap = tc !== null && tc > baseline ? Math.min(tc, lowered) : baseline;   // a test ceiling raises only above the production cap and is still lowered by the administrator's limit   // the configured limit lowers, never exceeds, the safety cap; points already charged in the window (control.quota) are kept
+    const governor = this.d.makeGovernor(quotaAt(control.quota, now), cap, baseline);
+    if (cap > baseline) {
+      // Evidence: a run that used the authorised-test ceiling says so (one event per job and cap, deterministic id: at-least-once emission is idempotent).
+      const ce: AuditEvent = { eventId: `evt_${sha256Hex(`${job.jobId}|test-ceiling|${baseline}|${cap}`).slice(0, 32)}`, occurredAtUtc: new Date(now).toISOString(), kind: 'TEST_CEILING_APPLIED', actor: NO_ACTOR, capability: null, outcome: 'ALLOWED', subjectRef: job.jobId, evidenceContentHash: null, reasonCode: `baseline=${baseline};effective=${cap}` };
+      audit.push(ce);
+      if (this.d.emitAudit) await this.d.emitAudit(ce);
+    }
     let batches = 0;
     let pointsBefore = governor.stats.pointsCharged;
 
@@ -220,7 +267,7 @@ export class CollectionRunner {
         continue;
       }
       if (out.kind === 'WAIT_QUOTA') {
-        await this.publishInterim(job, out.checkpoint, holder, budget, audit);
+        if (out.reason !== 'KV_READ_BUDGET') await this.publishInterim(job, out.checkpoint, holder, budget, audit);   // our own storage-read pause is not a Jira quota wait: it starts no early result (the early result itself costs storage reads)
         const a = await this.applyTransition(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: out.resumeAfterMs, reasonCode: out.reason, checkpoint: out.checkpoint, points: spent, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
         if (!a.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
         return this.afterParked(a.job, execGeneration, batches, audit, 'WAITING_QUOTA');
@@ -243,8 +290,14 @@ export class CollectionRunner {
     if (!ex || budget.remainingHardMs() < 6_000) return;
     let r: Awaited<ReturnType<NonNullable<BatchExecutor['commitInterim']>>>;
     try { r = await ex.call(this.d.executor, { job, checkpoint, holder, budget }); } catch (e) { r = { kind: 'FAILED', code: String((e as { code?: unknown })?.code ?? 'INTERIM_ERROR').slice(0, 60) }; }
-    if (r.kind === 'SKIPPED') return;
+    if (r.kind === 'SKIPPED' && r.code !== 'NO_TIME') return;   // disabled / nothing sealed are the normal states; only a skip because the time ran short is something the administrator should be able to see
     const now = msOf(this.d.clock);
+    if (r.kind === 'SKIPPED') {
+      const sk: AuditEvent = { eventId: `evt_${sha256Hex(`${job.jobId}|first-slice|skipped|${r.code}|${checkpoint.checkpointHash}`).slice(0, 32)}`, occurredAtUtc: new Date(now).toISOString(), kind: 'FIRST_SLICE_SKIPPED', actor: NO_ACTOR, capability: 'COLLECT', outcome: 'FAILED', subjectRef: job.jobId, evidenceContentHash: null, reasonCode: 'NO_TIME' };   // the early result was NOT produced (outcome FAILED, reason NO_TIME); the job itself is unaffected
+      audit.push(sk);
+      if (this.d.emitAudit) await this.d.emitAudit(sk);
+      return;
+    }
     const e: AuditEvent = { eventId: `evt_${sha256Hex(`${job.jobId}|first-slice|${r.runId ?? r.code ?? ''}|${r.kind}`).slice(0, 32)}`, occurredAtUtc: new Date(now).toISOString(), kind: r.kind === 'COMMITTED' ? 'FIRST_SLICE_PUBLISHED' : 'FIRST_SLICE_FAILED', actor: NO_ACTOR, capability: 'COLLECT', outcome: r.kind === 'COMMITTED' ? 'ALLOWED' : 'FAILED', subjectRef: r.runId ?? job.jobId, evidenceContentHash: null, reasonCode: r.kind === 'COMMITTED' ? (r.datasets ?? []).join(',').slice(0, 100) : (r.code ?? null) };
     audit.push(e);
     if (this.d.emitAudit) await this.d.emitAudit(e);
@@ -261,6 +314,12 @@ export class CollectionRunner {
   private async commitStep(job: JobRecord, holder: HolderRef, execGeneration: number, batches: number, audit: AuditEvent[]): Promise<RunReport> {
     const completeness = deriveRunCompleteness(job);
     const done = await this.d.executor.commitRun({ job, holder });
+    if (done.kind === 'WAIT') {
+      // the final check is resumable: it ran out of this minute's storage units, kept its position in the store and continues from there (our own pause, not a Jira quota wait)
+      const w = await this.applyTransition(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: done.resumeAfterMs, reasonCode: done.reason, checkpoint: job.checkpoint, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
+      if (!w.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
+      return this.afterParked(w.job, execGeneration, batches, audit, 'WAITING_QUOTA');
+    }
     if (done.kind === 'FAIL') {
       const f = await this.applyTransition(job, { type: 'FAIL', holder, errorCode: done.code, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
       if (!f.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };

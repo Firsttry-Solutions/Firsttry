@@ -2,6 +2,9 @@
  * R75 machine-observed control verification (pump step V, SYSTEM_RECORD_OBSERVED_VERIFICATION; PROPOSED, NOT APPROVED). Harness proof only (FakeKvs, fake clock, simulated Jira): NOT hosted.
  * The world, campaign, review item and remediation plan are those of 22_sharded_regression.
  */
+// S1b test-integrity: ISOLATED DOWNSTREAM-FLOW test. It needs ESTABLISHED evidence authority to exercise the remediation flow after verification; the real production authority
+// path (NOT_VERIFIABLE without an established basis) is exercised by tests/runtime/s1bStep4VerificationAuthority.test.ts and acceptance/s1bStep4ShardedPending.test.ts.
+(globalThis as { __FT_SIMULATE_ESTABLISHED_AUTHORITY__?: boolean }).__FT_SIMULATE_ESTABLISHED_AUTHORITY__ = true;
 import { describe, it, expect } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { makeAcceptance } from '../../support/runtime/acceptanceWorld.mts';

@@ -6,6 +6,7 @@
  */
 import { createHmac } from 'node:crypto';
 import { registerEnterpriseModules, type EnterpriseDeps, type EnterpriseResolverModule } from '../../../src/resolvers/enterprise/registry';
+import { NO_ACTOR } from '../../../src/domain/enterprise/actorRef';
 import { authorize, authorizeFeature, buildAuthorizationInputs, type ProbeOutcome } from '../../../src/domain/enterprise/assurance/authorize';
 import { derivePseudonym } from '../../../src/domain/enterprise/actorRef';
 import { classifyEntitlement } from '../../../src/domain/enterprise/entitlement';
@@ -57,7 +58,7 @@ export function makeRig(modules: (deps: EnterpriseDeps) => EnterpriseResolverMod
   const log: CallLog = { probes: 0, authorizeCalls: [], featureCalls: [], kvReads: 0, kvWrites: 0, errors: [], audits: [] };
   const base = kvOfWorld(world);
   const kv: KvStore = {
-    get: async (k) => { log.kvReads++; return base.get(k); }, set: async (k, v, x) => { log.kvWrites++; return base.set(k, v, x); }, delete: async (k) => { log.kvWrites++; return base.delete(k); },
+    get: async (k) => { log.kvReads++; return base.get(k); }, set: async (k, v, x) => { if (!k.startsWith('ft:gov:v1:rbud:')) log.kvWrites++; return base.set(k, v, x); }   /* A claim on the installation read ledger is not a write of evidence */, delete: async (k) => { log.kvWrites++; return base.delete(k); },
     list: async (p, c, l) => { log.kvReads++; return base.list(p, c, l); },
   };
   const now = o.now ?? NOW_MS; const sealer = o.sealer ?? testSealer();
@@ -67,7 +68,10 @@ export function makeRig(modules: (deps: EnterpriseDeps) => EnterpriseResolverMod
     probe: { administrator: async () => { log.probes++; return typeof probe === 'function' ? probe() : probe; } },
     roleSlots: [], policy: { roleDelegationEnabled: false }, nowMs: now, separation: null, resourceInstallation: null,
   });
-  const central = async (capability: Capability, req: unknown): Promise<AuthDecision> => { log.authorizeCalls.push({ capability }); return authorize(capability, inputs(req)); };
+  // S1b: the production authorise composition returns the sealed authority (context, verifier, attribution, administrator probe result) with every ALLOW; the reader class of the disclosure
+  // boundary is derived from it only. The simulation attaches the same shape, with the administrator probe result of THIS rig, so no double bypasses the check by omitting it.
+  const withSealedAuthority = (d: AuthDecision, capability: Capability, adminCheck: 'VERIFIED_ADMIN' | 'NOT_ADMIN'): AuthDecision => d.allow !== true ? d : ({ ...d, authority: { context: issueSealed({ capabilities: [capability] }), verifier: {} as never, attribution: { state: 'NONE', persistable: false, storedActor: NO_ACTOR }, adminCheck } } as AuthDecision);
+  const central = async (capability: Capability, req: unknown): Promise<AuthDecision> => { log.authorizeCalls.push({ capability }); return withSealedAuthority((await authorize(capability, inputs(req))) as AuthDecision, capability, 'VERIFIED_ADMIN'); };
   /** Sealed style: the central layer verified the administrator and issued a context earlier in THIS invocation; the decision verifies that context only. */
   const sealed = async (capability: Capability, req: unknown): Promise<AuthDecision> => {
     log.authorizeCalls.push({ capability });
@@ -77,7 +81,7 @@ export function makeRig(modules: (deps: EnterpriseDeps) => EnterpriseResolverMod
     try { v = verifyAuthContext(c.sealedAuth, { sealer, tenantId: tenant, invocationId: String(c.invocationId ?? '') }, now); } catch (e) { return { allow: false, capability, reason: 'NO_IDENTITY' }; }
     if (v.valid === false) return { allow: false, capability, reason: v.reason };
     if (!v.context.capabilities.includes(capability)) return { allow: false, capability, reason: CAPABILITY_TIER[capability] === 'PAID' ? 'LICENSE_REQUIRED' : 'ROLE_NOT_ASSIGNED' };
-    return { allow: true, capability };
+    return withSealedAuthority({ allow: true, capability } as AuthDecision, capability, 'VERIFIED_ADMIN');
   };
   const featureGate = async (feature: FeatureId, req: unknown): Promise<AuthDecision> => { log.featureCalls.push(feature); return authorizeFeature(feature, inputs(req)); };
   const deps: EnterpriseDeps = {

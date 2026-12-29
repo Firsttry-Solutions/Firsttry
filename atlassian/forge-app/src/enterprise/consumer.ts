@@ -4,12 +4,13 @@
  */
 import '../infra/storageWriteGuard.install';   // R77: persistent-write guard
 import { buildCollectionRuntime, handleWakeDelivery, type CollectionPorts } from '../infra/enterprise/collectionRuntime';
-import { createConsumerHandler, type InvocationErrorFactory } from '../infra/enterprise/queue';
+import { COLLECTION_POLICY } from '../domain/enterprise/collection/policy';
+import { createConsumerHandler, deliveryRefused, type InvocationErrorFactory } from '../infra/enterprise/queue';
 
 export function createConsumerEntry(portsFor: (context: unknown) => CollectionPorts | Promise<CollectionPorts>, invocationError?: InvocationErrorFactory) {
   return async (event: Parameters<ReturnType<typeof createConsumerHandler>>[0], context: unknown) => {
     const rt = buildCollectionRuntime(await portsFor(context), { budgetKind: 'QUEUE_CONSUMER', contextKind: 'SCHEDULED_APP' });
-    return createConsumerHandler({ handle: (e) => handleWakeDelivery(rt, e), invocationError })(event, context);
+    return createConsumerHandler({ handle: (e) => handleWakeDelivery(rt, e), invocationError, deliveryLimit: COLLECTION_POLICY.maxJobAttempts, report: (line) => console.warn(line) })(event, context);
   };
 }
 
@@ -22,4 +23,8 @@ export const composeConsumerPorts = async (context: unknown): Promise<Collection
 };
 const consumerEntry = createConsumerEntry(composeConsumerPorts, { retry: (o) => (require('../infra/enterprise/queueForge') as typeof import('../infra/enterprise/queueForge')).createForgeInvocationErrorFactory().retry(o) });   // lazy: the platform binding loads only when a retry is needed
 /** R77: the customer's raw-evidence retention is enforced for this whole invocation (default 90 when unset or unreadable). */
-export const handler: typeof consumerEntry = ((...args: Parameters<typeof consumerEntry>) => (require('../infra/enterprise/evidenceRetentionForge') as typeof import('../infra/enterprise/evidenceRetentionForge')).withEnforcedEvidenceRetention(() => Promise.resolve(consumerEntry(...args)))) as typeof consumerEntry;
+/** The delivery limit is checked FIRST, from the event alone: before the retention setting, any port or any storage read (a hanging store must not be able to keep a message alive). */
+export const handler: typeof consumerEntry = ((...args: Parameters<typeof consumerEntry>) => {
+  if (deliveryRefused(args[0] as never, COLLECTION_POLICY.maxJobAttempts, (line) => console.warn(line))) return Promise.resolve(undefined);
+  return (require('../infra/enterprise/evidenceRetentionForge') as typeof import('../infra/enterprise/evidenceRetentionForge')).withEnforcedEvidenceRetention(() => Promise.resolve(consumerEntry(...args)));
+}) as typeof consumerEntry;

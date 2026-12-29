@@ -642,9 +642,25 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/changes/display.ts`
 
+### src/domain/enterprise/chunkAddress.ts {#chunkaddress-ts}
+
+**Path**: `src/domain/enterprise/chunkAddress.ts`
+
 ### src/domain/enterprise/collection/admission.ts {#admission-ts}
 
 **Path**: `src/domain/enterprise/collection/admission.ts`
+
+### src/domain/enterprise/collection/attestationV2.ts {#attestationv2-ts}
+
+**Path**: `src/domain/enterprise/collection/attestationV2.ts`
+
+### src/domain/enterprise/collection/attestationWriterV2.ts {#attestationwriterv2-ts}
+
+**Path**: `src/domain/enterprise/collection/attestationWriterV2.ts`
+
+### src/domain/enterprise/collection/authority.ts {#authority-ts}
+
+**Path**: `src/domain/enterprise/collection/authority.ts`
 
 ### src/domain/enterprise/collection/checkpoint.ts {#checkpoint-ts}
 
@@ -754,6 +770,10 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 **Path**: `src/domain/enterprise/collection/supportDetails.ts`
 
+### src/domain/enterprise/collection/testCeiling.ts {#testceiling-ts}
+
+**Path**: `src/domain/enterprise/collection/testCeiling.ts`
+
 ### src/domain/enterprise/collection/timeBudget.ts {#timebudget-ts}
 
 **Path**: `src/domain/enterprise/collection/timeBudget.ts`
@@ -789,26 +809,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/decisions/justification.ts {#justification-ts}
 
 **Path**: `src/domain/enterprise/decisions/justification.ts`
-
-### src/domain/enterprise/decisions/ledger.ts {#ledger-ts}
-
-**Path**: `src/domain/enterprise/decisions/ledger.ts`
-
-### src/domain/enterprise/decisions/linkEventPayload.ts {#linkeventpayload-ts}
-
-**Path**: `src/domain/enterprise/decisions/linkEventPayload.ts`
-
-### src/domain/enterprise/decisions/memoryStore.ts {#memorystore-ts}
-
-**Path**: `src/domain/enterprise/decisions/memoryStore.ts`
-
-### src/domain/enterprise/decisions/payloads.ts {#payloads-ts}
-
-**Path**: `src/domain/enterprise/decisions/payloads.ts`
-
-### src/domain/enterprise/decisions/ports.ts {#ports-ts}
-
-**Path**: `src/domain/enterprise/decisions/ports.ts`
 
 
 ## Test Files

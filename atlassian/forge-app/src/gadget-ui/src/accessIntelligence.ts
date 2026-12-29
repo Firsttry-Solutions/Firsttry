@@ -92,8 +92,8 @@ export function mountAccessIntelligence(host: HTMLElement, invoke: AiInvoke, dep
     if (ok2.some((r) => r.runId === keep.from) && ok2.some((r) => r.runId === keep.to)) { from.value = keep.from; to.value = keep.to; }
   };
   const compare = (args: Record<string, unknown>): void => { void run('COMPARE', 'ft_compareAccessConfig_v1', args, (d) => { fillRuns(d && d.runs); if (d && Number.isInteger(d.nextOffset)) more.replaceChildren(btn('Next page of changes', () => compare({ ...args, offset: d.nextOffset }))); }); };
-  cmp.append(btn('Compare the two newest collections', () => compare({})), doc.createElement('br'), fromL, from, toL, to, btn('Compare the selected collections', () => {
-    if (!from.value || !to.value || from.value === to.value) { status.textContent = 'Compare the two newest collections first, then choose two different collections (an older one in From).'; return; }
+  cmp.append(btn('Compare the two most recent usable collections', () => compare({})), doc.createElement('br'), fromL, from, toL, to, btn('Compare the selected collections', () => {
+    if (!from.value || !to.value || from.value === to.value) { status.textContent = 'Compare the two most recent usable collections first, then choose two different collections (an older one in From).'; return; }
     compare({ fromRunId: from.value, toRunId: to.value });
   }));
 

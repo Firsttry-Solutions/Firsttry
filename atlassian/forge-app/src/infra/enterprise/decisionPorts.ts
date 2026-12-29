@@ -9,6 +9,8 @@
  *                              (which wraps classifyFindings). Legacy, truncated, partial or missing evidence is never classified as resolved.
  *   nextItemIds                resumable enumeration of review item ids across all campaigns (bounded, opaque cursor).
  */
+import type { AuthorityBasis } from '../../domain/enterprise/collection/authority';
+import { authorityBasisOfLoaded } from './evidenceAuthorityBasis';
 import { evidenceRawDays } from '../../domain/enterprise/evidenceTtl';
 import type { Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
@@ -245,7 +247,7 @@ function evidenceRefOf(key: string, payload: Record<string, any>, entry: Record<
 }
 
 /** A snapshot by id: a legacy governance snapshot key, or the id of a COMMITTED SHARDED run (materialised, R68 B1). null = missing or past retention. */
-async function loadSnapshot(o: OutcomeEvidenceOptions, id: string, now: number): Promise<{ payload: Record<string, any> | 'INACCESSIBLE'; ms: number; context: CollectionContext | null; entry: Record<string, any> | null; sharded: boolean } | null> {
+async function loadSnapshot(o: OutcomeEvidenceOptions, id: string, now: number): Promise<{ payload: Record<string, any> | 'INACCESSIBLE'; ms: number; context: CollectionContext | null; entry: Record<string, any> | null; sharded: boolean; authorityBasis?: AuthorityBasis } | null> {
   if (SNAPSHOT_KEY.test(id)) {
     if (snapshotAgeExpired(id, now)) return null;
     const raw = await o.kv.get(id); if (raw === undefined || raw === null) return null;
@@ -261,7 +263,7 @@ async function loadSnapshot(o: OutcomeEvidenceOptions, id: string, now: number):
   if (m.status !== 'OK') return null;
   const ms = Date.parse(m.probe.run.createdAtUtc);
   if (!Number.isFinite(ms) || now - ms >= evidenceRawDays() * DAY_MS) return null;
-  return { payload: m.snapshot, ms, context: m.probe.run.collectionContext as CollectionContext, entry: null, sharded: true };
+  return { payload: m.snapshot, ms, context: m.probe.run.collectionContext as CollectionContext, entry: null, sharded: true, authorityBasis: authorityBasisOfLoaded(true, m.probe.manifests) };
 }
 
 export function createOutcomeEvidencePort(o: OutcomeEvidenceOptions): OutcomeEvidencePort {
@@ -274,7 +276,9 @@ export function createOutcomeEvidencePort(o: OutcomeEvidenceOptions): OutcomeEvi
       const cand = loaded.payload;
       const ref = evidenceRefOf(i.candidateSnapshotId, cand, loaded.entry, loaded.context ?? 'ADMIN_INITIATED', loaded.ms, loaded.sharded);
       if (!ref) return { availability: 'INACCESSIBLE' };
-      const base = (a: string) => ({ availability: 'AVAILABLE' as const, evidenceRef: ref, lifecycleState: a, findingId: i.findingId, projectId: i.projectId });
+      // S1b: a single-value (legacy) snapshot has no provable collection authority (its context is a schema placeholder); a sharded run is judged per dataset the assertion needs.
+      const authorityBasis: AuthorityBasis = loaded.sharded && loaded.authorityBasis ? loaded.authorityBasis : authorityBasisOfLoaded(false, null);
+      const base = (a: string) => ({ availability: 'AVAILABLE' as const, evidenceRef: ref, lifecycleState: a, findingId: i.findingId, projectId: i.projectId, authorityBasis });
       // The earlier side is read from the COMPLETE stored baseline snapshot, never from the capped history index (C06).
       let basePayload: Record<string, any> | null = null;
       { const b = await loadSnapshot(o, i.baselineSnapshotId, now); if (b && b.payload !== 'INACCESSIBLE') basePayload = b.payload; }

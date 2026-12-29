@@ -5,54 +5,61 @@
  *  - hygieneView: accounts by type and active state (observed) and groups OBSERVED in permission-scheme grants; membership, last activity and use outside grants are UNKNOWN.
  *  - collectFields / buildSnapshot: bounded paged reads of fields and trashed fields; a read that stops early is PARTIAL with its reason.
  */
+import { authorityNotice, authorityOfRunManifests } from '../../domain/enterprise/collection/authority';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES } from '../../domain/enterprise/storageKeys';
 import type { HttpResponseLike } from '../../domain/enterprise/collection/quotaGovernor';
 import { GRANT_LIMITATIONS } from '../../domain/enterprise/grantAnalysis';
-import { newestCommittedRuns } from './reportingReaders';
+import { newestCommittedRuns, passedOver, hasPermissionDatasets } from './reportingReaders';
 import { materializeShardedSnapshot } from './shardedSnapshot';
 import { FIELD_PAGE_SIZE, MAX_FIELD_PAGES, PAGES_PER_STEP, normaliseField, normaliseGroup, normaliseIssueType, normaliseTrashed, type AccountSection, type FieldEntry, type GroupEntry, type IssueTypeEntry, type SchemeEntry } from '../../domain/enterprise/inventory/inventory';
+import { isStorageReadStop } from '../../domain/enterprise/chunkAddress';
 import { appendBatch, type DraftSide } from './inventoryStore';
 
 export interface AdminInventoryPort { fields(startAt: number, max: number): Promise<HttpResponseLike>; trashedFields(startAt: number, max: number): Promise<HttpResponseLike>; groups(startAt: number, max: number): Promise<HttpResponseLike>; issueTypes(): Promise<HttpResponseLike>; filters(startAt: number, max: number): Promise<HttpResponseLike>; dashboards(startAt: number, max: number): Promise<HttpResponseLike> }
 export const REVIEW_LIMITATIONS: readonly string[] = Object.freeze([
-  'Read from the newest committed collection that holds the deep datasets; anything that run could not read is counted and named, never shown as no access.',
+  'Read from the most recent committed collection that holds the deep datasets (when a newer collection was passed over, the display names it and the reason first); anything that run could not read is counted and named, never shown as no access.',
   'Group membership, nested groups, application-role membership and issue-level security are not read.',
   'This is not a certification, an assessment against any standard or a statement about the parts of the site that were not collected.',
 ]);
 
 type Snap = Extract<Awaited<ReturnType<typeof materializeShardedSnapshot>>, { status: 'OK' }>;
 /** The newest committed run that has accounts and projects; with `needGrants` the newest one that also holds the three deep datasets. */
-export async function latestRun(kv: KvStore, needGrants: boolean): Promise<{ status: 'OK'; snap: Snap; runCount: number } | { status: 'NONE'; reason: string }> {
-  const { probes } = await newestCommittedRuns(kv, 8);
-  if (probes.length === 0) return { status: 'NONE', reason: 'NO_COMMITTED_RUN' };
+/** `newerRunsSkipped` names every NEWER committed run that was passed over (no deep datasets / not readable, with the reason), so a screen never presents an older run as the latest without saying so. */
+export interface SkippedRun { readonly runId: string; readonly reason: string }
+export async function latestRun(kv: KvStore, needGrants: boolean): Promise<{ status: 'OK'; snap: Snap; runCount: number; newerRunsSkipped: readonly SkippedRun[] } | { status: 'NONE'; reason: string; newerRunsSkipped: readonly SkippedRun[] }> {
+  // needGrants: only full runs count toward the 8 (light runs are named as passed over, never cut off before the filter)
+  const res = await newestCommittedRuns(kv, 8, needGrants ? { match: hasPermissionDatasets, noMatchReason: 'NO_DEEP_DATASETS' } : {}); const { probes } = res;
+  if (probes.length === 0) { const real = res.dropped.filter((d) => d.reason !== 'NO_DEEP_DATASETS').length; return { status: 'NONE', reason: real > 0 ? 'NO_USABLE_COMMITTED_RUN' : res.dropped.length > 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'NO_COMMITTED_RUN', newerRunsSkipped: res.dropped.map((d) => ({ runId: d.runId, reason: d.reason })) }; }
+  const extra = new Map<string, string>(); const done = (shown: string | null) => passedOver(res, shown, extra);
   for (const p of probes) {
     const kinds = new Set(p.manifests.map((m) => m.dataset.datasetKind));
-    if (needGrants && !(kinds.has('permissionSchemes') && kinds.has('projectSchemeMapping') && kinds.has('projectRoles'))) continue;
-    const s = await materializeShardedSnapshot(kv, p.rec.runId);
-    if (s.status === 'OK') return { status: 'OK', snap: s, runCount: probes.length };
+    if (needGrants && !(kinds.has('permissionSchemes') && kinds.has('projectSchemeMapping') && kinds.has('projectRoles'))) { extra.set(p.rec.runId, 'NO_DEEP_DATASETS'); continue; }
+    const s = await materializeShardedSnapshot(kv, p.rec.runId);   // a storage-read pause propagates from here (named by the caller), it is never read as "this run is unreadable"
+    if (s.status === 'OK') return { status: 'OK', snap: s, runCount: probes.length, newerRunsSkipped: done(p.rec.runId) };
+    extra.set(p.rec.runId, s.reason);
   }
-  return { status: 'NONE', reason: needGrants ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'NO_READABLE_COMMITTED_RUN' };
+  return { status: 'NONE', reason: needGrants ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'NO_READABLE_COMMITTED_RUN', newerRunsSkipped: done(null) };
 }
 
 export const MAX_REVIEW_FINDINGS = 200;
 export async function effectiveAccessReview(kv: KvStore) {
   const r = await latestRun(kv, true);
-  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason, limitations: REVIEW_LIMITATIONS };
+  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason, newerRunsSkipped: r.newerRunsSkipped, limitations: REVIEW_LIMITATIONS };
   const g = r.snap.snapshot.accessGrants as { status: string; reason: string | null; schemesRead: number; projectsEvaluated: number; projectsFailed: number; failedByCode: Record<string, number>; projects: any[]; findings: any[]; groupProjectAccess: any[] };
   const cov = r.snap.snapshot.collection.coverage;
   const findings = g.findings.slice(0, MAX_REVIEW_FINDINGS).map((f) => ({ id: f.id, type: f.type, severity: f.severity, title: f.title, detected: f.detected, projectCount: f.appliesTo.length, projectKeys: f.appliesTo.slice(0, 50), why: f.why, investigate: f.investigate }));
   const sev: Record<string, number> = {}; for (const f of g.findings) sev[f.severity] = (sev[f.severity] ?? 0) + 1;
   return {
     status: g.status as 'EVALUATED' | 'PARTIAL' | 'NOT_EVALUATED', reason: g.reason,
-    evidence: { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc, export: 'ft_exportOpen_v1 exports this committed run as a format 5 evidence pack; it verifies offline.' },
+    evidence: { runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc, newerRunsSkipped: r.newerRunsSkipped, export: 'ft_exportOpen_v1 exports this committed run as a format 5 evidence pack; it verifies offline.' },
     coverage: { projectsEvaluated: g.projectsEvaluated, projectsNotEvaluated: g.projectsFailed, notEvaluatedByReason: g.failedByCode, schemesRead: g.schemesRead, datasets: { projects: cov.projects, permissionSchemes: cov.permissionSchemes, projectSchemeMapping: cov.projectSchemeMapping, projectRoles: cov.projectRoles } },
     summary: { findingsBySeverity: sev, findingsTotal: g.findings.length, findingsShown: findings.length, groupProjectGrants: g.groupProjectAccess.length },
     findings, limitations: [...REVIEW_LIMITATIONS, ...GRANT_LIMITATIONS],
   };
 }
 
-export async function accountSectionAndGroups(kv: KvStore): Promise<{ status: 'OK'; runId: string; runContentHash: string; accounts: AccountSection; groupNames: string[] | null } | { status: 'NONE'; reason: string }> {
+export async function accountSectionAndGroups(kv: KvStore): Promise<{ status: 'OK'; runId: string; runContentHash: string; collectedAtUtc: string; accounts: AccountSection; groupNames: string[] | null; newerRunsSkipped: readonly SkippedRun[] } | { status: 'NONE'; reason: string; newerRunsSkipped: readonly SkippedRun[] }> {
   const r = await latestRun(kv, false);
   if (r.status === 'NONE') return r;
   const s = r.snap.snapshot; const ub = s.userBreakdown as { atlassian: number; customer: number; app: number; other: number; inactive: number };
@@ -60,14 +67,14 @@ export async function accountSectionAndGroups(kv: KvStore): Promise<{ status: 'O
   const accounts: AccountSection = { state: accState === 'COMPLETE' ? 'COMPLETE' : accState === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN', total: s.totals.totalUsers, active: s.totals.activeUsers, inactive: ub.inactive, byType: { atlassian: ub.atlassian, customer: ub.customer, app: ub.app, other: ub.other } };
   const grants = s.accessGrants as { status: string; groupProjectAccess: Array<{ group: string }> };
   const groupNames = grants.status === 'NOT_EVALUATED' ? null : [...new Set(grants.groupProjectAccess.map((x) => x.group))];
-  return { status: 'OK', runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, accounts, groupNames };
+  return { status: 'OK', runId: r.snap.probe.rec.runId, runContentHash: r.snap.contentHash, collectedAtUtc: s.collection.collectedAtUtc as string, accounts, groupNames, newerRunsSkipped: r.newerRunsSkipped };
 }
 
 export async function hygieneView(kv: KvStore) {
   const a = await accountSectionAndGroups(kv);
-  if (a.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: a.reason };
+  if (a.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: a.reason, newerRunsSkipped: a.newerRunsSkipped };
   return {
-    status: 'OK' as const, evidence: { runId: a.runId, runContentHash: a.runContentHash }, dataAvailability: ACCOUNT_DATA_SOURCES,
+    status: 'OK' as const, evidence: { runId: a.runId, runContentHash: a.runContentHash, collectedAtUtc: a.collectedAtUtc, newerRunsSkipped: a.newerRunsSkipped }, dataAvailability: ACCOUNT_DATA_SOURCES,
     accounts: { ...a.accounts, label: 'OBSERVED_ACCOUNT_STATE', lastActivity: 'UNKNOWN' as const, statement: 'Inactive means the account state reported by Jira. No last-activity or last-login data is read, so an active account may be unused and an inactive one is not a savings figure.' },
     groups: { basis: 'OBSERVED_IN_PERMISSION_SCHEME_GRANTS', observedInGrants: a.groupNames === null ? null : a.groupNames.length, names: (a.groupNames ?? []).slice(0, 300), membership: 'UNKNOWN' as const, notObservedInGrants: 'UNKNOWN' as const, statement: 'Only groups that appear in a permission-scheme grant of the collected projects are listed. A group is not listed because it has no member or no use: groups outside grants, their membership and their use in workflows, filters or notifications are not read.' },
   };
@@ -140,31 +147,31 @@ export async function deepRun(kv: KvStore) {
   if (r.status === 'NONE') return r;
   const g = r.snap.snapshot.accessGrants as { projects: ProjectAccess[]; projectsFailed: number; findings: Array<{ severity: string }> };
   const cov = r.snap.snapshot.collection.coverage;
-  return { status: 'OK' as const, runId: r.snap.probe.rec.runId, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, contentHash: r.snap.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, findings: g.findings, schemesRead: (g as unknown as { schemesRead: number }).schemesRead,
+  return { status: 'OK' as const, newerRunsSkipped: r.newerRunsSkipped, runId: r.snap.probe.rec.runId, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, contentHash: r.snap.contentHash, projects: g.projects, projectsFailed: g.projectsFailed, findings: g.findings, schemesRead: (g as unknown as { schemesRead: number }).schemesRead,
     datasetStates: Object.fromEntries(['accounts', 'projects', 'permissionSchemes', 'projectSchemeMapping', 'projectRoles'].map((k) => [k, String(cov[k]?.state ?? 'UNKNOWN')])) as Record<string, string> };
 }
 
 export async function dependencyIntel(kv: KvStore, query: { kind: ImpactKind; name: string } | null) {
   const r = await deepRun(kv);
-  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason };
-  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc };
+  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason, newerRunsSkipped: r.newerRunsSkipped };
+  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc, newerRunsSkipped: r.newerRunsSkipped };
   const assigned = new Set(r.projects.map((p) => p.schemeId)).size;
   // Schemes read minus schemes assigned to an evaluated project. A candidate only when every project was evaluated: a scheme may be used by a project that could not be read.
   const schemeUse = { read: r.schemesRead, assignedToEvaluatedProjects: assigned, notAssignedCandidates: r.projectsFailed === 0 && r.schemesRead >= assigned ? r.schemesRead - assigned : null, projectsNotEvaluated: r.projectsFailed };
-  if (query) return { status: 'OK' as const, evidence, impact: { kind: query.kind, name: query.name, ...impactOf(r.projects, query.kind, query.name), ...(query.kind === 'GROUP' ? { usage: groupUsage(r.projects, query.name, r.projectsFailed) } : {}) } };
-  return { status: 'OK' as const, evidence, view: dependencyView(r.projects), schemeUse };
+  if (query) return { status: 'OK' as const, evidence, impact: { kind: query.kind, name: query.name, ...impactOf(r.projects, query.kind, query.name, r.projectsFailed), ...(query.kind === 'GROUP' ? { usage: groupUsage(r.projects, query.name, r.projectsFailed) } : {}) } };
+  return { status: 'OK' as const, evidence, view: dependencyView(r.projects, r.projectsFailed), schemeUse };
 }
 
 /** The deep descriptor of a run: the committed descriptor plus the evaluated projects' permission facts, so the EXISTING drift engine compares grants as well as projects and accounts. */
 export type DeepDescriptorOutcome = { status: 'OK'; descriptor: CommittedEvidenceDescriptor } | { status: 'UNREADABLE'; code: 'RUN_NOT_READABLE' };
 /** A run whose chunks expired, no longer verify or are missing is UNREADABLE (typed, so the caller reports it and never compares it). */
 export async function deepDescriptorOutcome(kv: KvStore, runId: string, nowIso: string): Promise<DeepDescriptorOutcome> {
-  try { const d = await deepDescriptor(kv, runId, nowIso); return d ? { status: 'OK', descriptor: d } : { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; } catch { return { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; }
+  try { const d = await deepDescriptor(kv, runId, nowIso); return d ? { status: 'OK', descriptor: d } : { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; } catch (e) { if (isStorageReadStop(e)) throw e;  return { status: 'UNREADABLE', code: 'RUN_NOT_READABLE' }; }
 }
 /** `schemeIds`: fill each project's permission scheme id from the stored grant analysis of the SAME run (policy enforcement only: it must name the exact scheme of a grant). Default OFF so every comparison keeps its existing subset and hash. */
 /** D07/D09: a descriptor read whose failure is a NAMED outcome (never a silently discarded error): `descriptor` is null with `failure` set when the read threw. */
 export async function deepDescriptorChecked(read: () => Promise<CommittedEvidenceDescriptor | null>): Promise<{ readonly descriptor: CommittedEvidenceDescriptor | null; readonly failure: string | null }> {
-  try { return { descriptor: await read(), failure: null }; } catch (e) { return { descriptor: null, failure: e instanceof Error && e.name ? `READ_${e.name.toUpperCase()}` : 'READ_ERROR' }; }
+  try { return { descriptor: await read(), failure: null }; } catch (e) { return { descriptor: null, failure: isStorageReadStop(e) ? String((e as { code: string }).code) : e instanceof Error && e.name ? `READ_${e.name.toUpperCase()}` : 'READ_ERROR' }; }
 }
 export async function deepDescriptor(kv: KvStore, runId: string, nowIso: string, opts: { readonly schemeIds?: boolean } = {}): Promise<CommittedEvidenceDescriptor | null> {
   const base = await descriptorOfRun(kv, runId, nowIso); if (!base) return null;
@@ -201,17 +208,18 @@ export async function driftMonitor(kv: KvStore, nowIso: string) {
   return { ...deepView, scheduled };
 }
 async function deepDrift(kv: KvStore, nowIso: string) {
-  const { probes } = await newestCommittedRuns(kv, 8);
-  const deep = probes.filter((p) => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); });
-  if (deep.length < 2) return { status: 'NOT_AVAILABLE' as const, reason: deep.length === 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'ONLY_ONE_RUN_WITH_DEEP_DATASETS', deepRuns: deep.length };
-  const newer = deep[0], older = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext);
-  if (!older) return { status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', deepRuns: deep.length };
+  const res = await newestCommittedRuns(kv, 8, { match: hasPermissionDatasets, noMatchReason: 'NO_DEEP_DATASETS' }); const deep = res.probes;
+  const extra = new Map<string, string>();
+  const evidence = { runId: deep[0] ? deep[0].rec.runId : null, collectedAtUtc: deep[0] ? deep[0].run.createdAtUtc : null, newerRunsSkipped: passedOver(res, deep[0] ? deep[0].rec.runId : null, extra) };
+  if (deep.length < 2) return { evidence, status: 'NOT_AVAILABLE' as const, reason: deep.length === 0 ? 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS' : 'ONLY_ONE_RUN_WITH_DEEP_DATASETS', deepRuns: deep.length };
+  const newer = deep[0], older = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext && authorityOfRunManifests(p.manifests) === authorityOfRunManifests(newer.manifests));   // S1b: same context AND same authority
+  if (!older) return { evidence, status: 'NOT_AVAILABLE' as const, reason: 'NO_COMPARABLE_CONTEXT', deepRuns: deep.length };
   // A run whose stored chunks expired or no longer verify must not turn the whole view into an error: it is reported as not readable and nothing is compared.
   const read = async (runId: string) => { const o = await deepDescriptorOutcome(kv, runId, nowIso); return o.status === 'OK' ? o.descriptor : null; };
   const a = await read(older.rec.runId), b = await read(newer.rec.runId);
-  if (!a || !b) return { status: 'NOT_AVAILABLE' as const, reason: 'RUN_NOT_READABLE', deepRuns: deep.length };
+  if (!a || !b) return { evidence, status: 'NOT_AVAILABLE' as const, reason: 'RUN_NOT_READABLE', deepRuns: deep.length };
   const d = computeDrift(a, b);
-  return { status: d.status, from: { runId: older.rec.runId, collectedAtUtc: older.run.createdAtUtc }, to: { runId: newer.rec.runId, collectedAtUtc: newer.run.createdAtUtc }, driftHash: d.driftHash, summary: d.summary,
+  return { evidence, status: d.status, authority: authorityOfRunManifests(newer.manifests), authorityNotice: authorityNotice(authorityOfRunManifests(newer.manifests)), from: { runId: older.rec.runId, collectedAtUtc: older.run.createdAtUtc }, to: { runId: newer.rec.runId, collectedAtUtc: newer.run.createdAtUtc }, driftHash: d.driftHash, summary: d.summary,
     itemsShown: Math.min(d.items.length, MAX_DRIFT_ITEMS_SHOWN), itemsTotal: d.items.length + d.omittedItems, items: d.items.slice(0, MAX_DRIFT_ITEMS_SHOWN).map((x) => ({ change: x.change, entity: x.entity, direction: x.direction, projectId: x.projectId, permission: x.permission, subject: x.subject })),
     notices: d.notices.slice(0, 20).map((n) => ({ category: n.category, code: n.code, projectId: n.projectId, dataset: n.dataset })), directionRules: DIRECTION_RULES, directionNotEvaluated: DIRECTION_NOT_EVALUATED, limitations: [...DRIFT_LIMITATIONS, 'On-demand comparison of two committed runs; no schedule runs it and nothing says who made a change.'] };
 }
@@ -232,7 +240,7 @@ export async function healthView(kv: KvStore, nowMs: number, campaigns?: Campaig
     accounts: acc.status === 'OK' ? { total: acc.accounts.total, inactive: acc.accounts.inactive, state: acc.accounts.state } : null,
     inventory: last ? { duplicates: cand ? cand.duplicateNameCandidates.length : 0, noScreen: cand ? cand.noScreenCandidates.length : 0, fieldsState: last.payload.fields.state, seq: last.payload.seq, groupsNotInGrants: cc && cc.groupsNotInGrants ? cc.groupsNotInGrants.length : null, duplicateIssueTypes: cc ? cc.duplicateIssueTypes.length : 0 } : null,
   });
-  return { status: 'OK' as const, statement: HEALTH_STATEMENT, orderingBasis: ORDERING_BASIS, campaignPriority: { status: campaign.status, reviewableItems: campaign.reviewableCount, truncated: campaign.truncated }, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc } : null,
+  return { status: 'OK' as const, statement: HEALTH_STATEMENT, orderingBasis: ORDERING_BASIS, campaignPriority: { status: campaign.status, reviewableItems: campaign.reviewableCount, truncated: campaign.truncated }, items: queue.slice(0, 50), itemsTotal: queue.length, evidence: deep.status === 'OK' ? { runId: deep.runId, collectedAtUtc: deep.collectedAtUtc, newerRunsSkipped: deep.newerRunsSkipped } : { runId: null, collectedAtUtc: null, newerRunsSkipped: deep.newerRunsSkipped },
     financial: { inactiveAccountsObserved: acc.status === 'OK' ? acc.accounts.inactive : null, estimatedSavings: 'UNKNOWN' as const, reason: 'Licence seat counts, product access and price are not read (they need a scope that is not granted); inactive means account state, not unused.' } };
 }
 
@@ -274,9 +282,9 @@ export async function sharingInventory(port: AdminInventoryPort, outOfTime: () =
 // ---- per-project configuration review (from the newest deep committed run) --------------------------------------------------------------------------------------------------
 export async function projectReview(kv: KvStore, key: string) {
   const r = await deepRun(kv);
-  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason };
+  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE' as const, reason: r.reason, newerRunsSkipped: r.newerRunsSkipped };
   const p = r.projects.find((x) => x.key === key);
-  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc };
+  const evidence = { runId: r.runId, runContentHash: r.contentHash, collectedAtUtc: r.collectedAtUtc, newerRunsSkipped: r.newerRunsSkipped };
   if (!p) return { status: 'PROJECT_NOT_EVALUATED' as const, evidence, key, projectsEvaluated: r.projects.length, projectsNotEvaluated: r.projectsFailed };
   const slim = (a: ProjectAccess['browse']) => ({ anyone: a.anyone, anyLoggedIn: a.anyLoggedIn, applicationRoles: [...a.applicationRoles].sort(), customerPortalOnly: a.customerPortalOnly, groups: a.groups.slice(0, 50), roles: a.roles.slice(0, 50), directUserGrants: a.directUserGrants, dynamicHolders: a.dynamicHolders });
   const findings = r.findings.filter((f: any) => Array.isArray(f.appliesTo) && f.appliesTo.includes(key)).slice(0, 20).map((f: any) => ({ severity: f.severity, title: f.title, detected: f.detected, investigate: f.investigate }));

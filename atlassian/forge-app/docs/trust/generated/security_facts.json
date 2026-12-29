@@ -84,7 +84,7 @@
   },
   "storage": {
     "namespace": "ft:gov:v1:",
-    "familyCount": 37,
+    "familyCount": 38,
     "families": [
       {
         "id": "ACTOR_LINK",
@@ -276,6 +276,13 @@
         "retentionClass": "GOVERNANCE_RECORDS"
       },
       {
+        "id": "READ_BUDGET",
+        "prefix": "ft:gov:v1:rbud:",
+        "ttlClass": "SHORT_1D",
+        "ttlDays": 1,
+        "retentionClass": "LICENCE_CACHE"
+      },
+      {
         "id": "REMEDIATION",
         "prefix": "ft:gov:v1:rem:",
         "ttlClass": "AUDIT_PERIOD_MAX_365D",
@@ -448,7 +455,8 @@
         "personalData": "NONE",
         "extendsPersonalDataRetention": false,
         "keyFamilies": [
-          "LICENCE_CACHE"
+          "LICENCE_CACHE",
+          "READ_BUDGET"
         ]
       },
       {

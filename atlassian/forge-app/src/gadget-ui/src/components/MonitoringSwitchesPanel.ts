@@ -40,8 +40,8 @@ export function renderMonitoringSwitches(data: unknown, h: MonitoringHandlers): 
     box.appendChild(el('p', { style: 'margin:2px 0;font-size:12px;' }, `Last successful collection: ${hh.lastSuccessfulCollectionAtUtc ? str(hh.lastSuccessfulCollectionAtUtc, 40) : 'none recorded'}${hh.nextExpectedSlotUtc ? `; next expected: ${str(hh.nextExpectedSlotUtc, 40)}` : ''}`));
     if (hh.dimensions && typeof hh.dimensions === 'object') {
       const d = hh.dimensions; const dl = el('ul', { 'data-ft-mon-dimensions': '1', 'aria-label': 'Monitoring health facts, each reported separately', style: 'font-size:12px;margin:2px 0 2px 18px;' });
-      const word = (v: unknown): string => (typeof v === 'string' && /^[A-Z_]{1,30}$/.test(v) ? v.toLowerCase().replace(/_/g, ' ') : 'unknown');
-      for (const [k, label] of [['licenceAvailability', 'Licence information'], ['entitlement', 'Entitlement'], ['configuration', 'Monitoring set up'], ['schedulerExecution', 'Scheduler runs'], ['collectionCompletion', 'Newest collection'], ['evidenceFreshness', 'Evidence freshness']] as const) dl.appendChild(el('li', { 'data-ft-mon-dim': k }, `${label}: ${word((d as unknown as Record<string, unknown>)[k])}`));
+      const word = (v: unknown): string => (v === 'NOT_VALID' ? 'no active paid licence' : typeof v === 'string' && /^[A-Z_]{1,30}$/.test(v) ? v.toLowerCase().replace(/_/g, ' ') : 'unknown');
+      for (const [k, label] of [['licenceAvailability', 'Licence information'], ['entitlement', 'Paid licence (needed only for scheduled monitoring; manual collection and export do not need it)'], ['configuration', 'Monitoring set up'], ['schedulerExecution', 'Scheduler runs'], ['collectionCompletion', 'Newest collection'], ['evidenceFreshness', 'Evidence freshness']] as const) dl.appendChild(el('li', { 'data-ft-mon-dim': k }, `${label}: ${word((d as unknown as Record<string, unknown>)[k])}`));
       box.appendChild(dl);
     }
     box.appendChild(el('p', { 'data-ft-mon-next': '1', style: 'margin:2px 0;font-size:12px;' }, `Next action: ${str(hh.nextAction, 400)}`));

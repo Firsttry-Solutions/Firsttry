@@ -6,6 +6,9 @@
  * reads fine), identity persistence disabled, unknown identity, stale (conflict), double submit, lost answer then retry (replay, one record).
  * Harness proof only (FakeKvs, fake clock, simulated Jira, jsdom): NOT hosted and NOT a real Jira iframe.
  */
+// S1b test-integrity: ISOLATED DOWNSTREAM-FLOW test. It needs ESTABLISHED evidence authority to exercise the remediation flow after verification; the real production authority
+// path (NOT_VERIFIABLE without an established basis) is exercised by tests/runtime/s1bStep4VerificationAuthority.test.ts and acceptance/s1bStep4ShardedPending.test.ts.
+(globalThis as { __FT_SIMULATE_ESTABLISHED_AUTHORITY__?: boolean }).__FT_SIMULATE_ESTABLISHED_AUTHORITY__ = true;
 import { describe, it, expect, vi } from 'vitest';
 const H = vi.hoisted(() => ({ world: null as any }));
 vi.mock('@forge/kvs', async () => (await import('../../support/scale/index.mts')).forgeKvsMock(() => H.world));

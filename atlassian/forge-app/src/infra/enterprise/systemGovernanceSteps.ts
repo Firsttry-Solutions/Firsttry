@@ -19,6 +19,7 @@
  *  - BOUNDED, IDEMPOTENT, RESUMABLE. One evaluateAndPersist call per pump (its own per-invocation bucket bound; KVS rate: pumps are >= 1 minute apart), the same observation is rebuilt
  *    deterministically on the next pump until COMMITTED; the ledger status check makes an already-applied run a 2-read no-op. The step runs under the shared ftlock lease fence.
  */
+import { authorityOfRef } from '../../domain/enterprise/collection/authority';
 import { requireSeverity } from '../../domain/enterprise/severity';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import type { Clock, EntitlementState, SystemCapability } from '../../domain/enterprise/sharedContracts';
@@ -43,7 +44,7 @@ import { createEvidenceReader } from './reportingReaders';
 import { unavailable, UNAVAILABLE_CAMPAIGNS, UNAVAILABLE_DECISIONS, type EvidenceReader, type EvidenceSnapshotList } from '../../domain/enterprise/reporting/readerPorts';
 import type { Briefing, RecordRef } from '../../domain/enterprise/briefing/types';
 import type { BriefingReaders, BriefingStore, ExceptionsLedgerReader, LedgerOutput } from '../../domain/enterprise/briefing/ports';
-import type { CommittedRunRef } from './decisionMaintenance';
+import { passedOverNote, type CommittedRunRef } from './decisionMaintenance';
 
 /** Result of a step body: a detail string (DONE), null (SKIPPED NOT_APPLICABLE) or an explicit skip reason (SKIPPED with that reason). */
 export type StepBody = string | null | { readonly skip: string };
@@ -105,7 +106,7 @@ export async function buildObservation(i: { kv: KvStore; clock: Clock; run: { ru
   let comparison: Observation['comparison'] = 'NOT_COMPARABLE'; let widened: string[] = [];
   if (!stale && i.previousRunId !== null && i.previousRunId !== i.run.runId) {
     const prev = await i.describe(i.kv, i.previousRunId, nowIso);
-    if (prev && prev.ref.collectionContext === cur.ref.collectionContext) { const d = computeDrift(prev, cur); comparison = comparisonOf(d); widened = widenedProjectIds(d); }
+    if (prev && prev.ref.collectionContext === cur.ref.collectionContext && authorityOfRef(prev.ref) === authorityOfRef(cur.ref)) { const d = computeDrift(prev, cur); comparison = comparisonOf(d); widened = widenedProjectIds(d); }
   }
   const evaluatedRules = risk.evaluation.results.filter((r) => r.outcome !== 'NOT_EVALUATED').map((r) => r.ruleId).filter((r) => (RISK_RULE_IDS as readonly string[]).includes(r));
   let scopes = evaluatedRules.flatMap((rule) => risk.evaluatedProjectIds.map((pid) => findingIdentityOf(rule, pid))).sort(sortStr);
@@ -151,7 +152,7 @@ export async function evaluateExceptionsStep(p: GovernanceStepPorts): Promise<St
   }
   const run = await p.latestRun(); if (run === null) return { skip: 'NO_READABLE_EVIDENCE' };   // the newest job's manifests are gone; an older readable run is evaluated when it is the newest readable one
   const stale = staleAt(run.createdAtUtc); const wantId = idSeenBy(run);
-  if (st.runId === wantId) return `UP_TO_DATE run=${st.runId} entries=${st.entryCount}`;
+  if (st.runId === wantId) return `UP_TO_DATE run=${st.runId} entries=${st.entryCount}${passedOverNote(run)}`;
   const lease = await acquireLeaseFence('pump-exceptions', p.clock); if (!lease.acquired) return { skip: 'LEASE_HELD' };
   try {
     const built = await buildObservation({ kv: p.kv, clock: p.clock, run, stale, previousRunId: st.runId === null ? null : st.runId.replace(/~stale$/, ''), describe });
@@ -164,8 +165,8 @@ export async function evaluateExceptionsStep(p: GovernanceStepPorts): Promise<St
     const r = await evaluateAndPersist({ kv: p.kv, ctx: { policy, humanEscalations: humans } }, built.obs);
     const policyNote = authorised ? `policy=v${authorised.version}` : 'policy=NONE(no escalation)';
     switch (r.status) {
-      case 'COMMITTED': await collectGarbage(p.kv); return `COMMITTED run=${built.obs.runId} v=${r.version} candidates=${r.candidates.length} ${policyNote}${built.stale ? ' STALE' : ''}`;
-      case 'IDEMPOTENT_REPLAY': return `UP_TO_DATE run=${built.obs.runId}`;
+      case 'COMMITTED': await collectGarbage(p.kv); return `COMMITTED run=${built.obs.runId} v=${r.version} candidates=${r.candidates.length} ${policyNote}${built.stale ? ' STALE' : ''}${passedOverNote(run)}`;
+      case 'IDEMPOTENT_REPLAY': return `UP_TO_DATE run=${built.obs.runId}${passedOverNote(run)}`;
       case 'IN_PROGRESS': return `IN_PROGRESS run=${built.obs.runId} processed=${r.bucketsProcessed} remaining=${r.bucketsRemaining} (resumes next pump)`;
       case 'RATE_LIMITED': return `RATE_LIMITED run=${built.obs.runId} retryAfterSec=${r.retryAfterSec ?? 'unknown'} (resumes next pump)`;
       case 'FENCE_LOST': return { skip: 'FENCE_LOST' };

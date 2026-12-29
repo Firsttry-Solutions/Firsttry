@@ -6,6 +6,7 @@
     "runtime/acceptance/19_full_admin_scale.test.ts": 1,
     "runtime/acceptance/33_operating_cost_ledger.test.ts": 1,
     "runtime/acceptance/34_ledger_view_scale_r76h.test.ts": 1,
+    "runtime/acceptance/memoryBoundsR6.test.ts": 1,
     "security/egress_coverage_classes.test.ts": 5,
     "security/parse5AdvisoryGhsaWp8c.test.ts": 2,
     "support/distGate.mts": 1

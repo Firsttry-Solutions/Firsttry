@@ -56,9 +56,10 @@
           "invocationStatus": "COMPLETED",
           "longestInvocationS": 5.6,
           "jiraCalls": 202,
-          "largestValueBytes": 49159,
+          "largestValueBytes": 49293,
           "rejectedWrites": 0,
-          "storedBytesPerCollection": 49159,
+          "rejectedWriteDetail": [],
+          "storedBytesPerCollection": 49293,
           "snapshotId": "ft:snapshot:governance:1796464805395",
           "calls": {
             "meterTotal": 202,
@@ -76,9 +77,9 @@
         "export": {
           "status": "COMPLETED",
           "elapsedS": 0.2,
-          "responseBytes": 310397,
-          "packBytes": 232092,
-          "verifierBytes": 98109,
+          "responseBytes": 348505,
+          "packBytes": 260673,
+          "verifierBytes": 126116,
           "oneByteChangeFails": true,
           "verifierFormats": {
             "2": "VERIFIED",
@@ -197,7 +198,7 @@
             {
               "name": "stored bytes per collection within the target",
               "limit": 32000,
-              "measured": 49159
+              "measured": 49293
             }
           ],
           "passingChecks": 3
@@ -209,7 +210,7 @@
             {
               "name": "single pack within the target",
               "limit": 75400,
-              "measured": 232092
+              "measured": 260673
             },
             {
               "name": "offline verifier returns INTEGRITY_VERIFIED on format 5",
@@ -340,9 +341,10 @@
           "invocationStatus": "COMPLETED",
           "longestInvocationS": 23.2,
           "jiraCalls": 1036,
-          "largestValueBytes": 42894,
+          "largestValueBytes": 42991,
           "rejectedWrites": 0,
-          "storedBytesPerCollection": 42894,
+          "rejectedWriteDetail": [],
+          "storedBytesPerCollection": 42991,
           "snapshotId": "ft:snapshot:governance:1796464822949",
           "calls": {
             "meterTotal": 1036,
@@ -360,9 +362,9 @@
         "export": {
           "status": "COMPLETED",
           "elapsedS": 0.2,
-          "responseBytes": 279773,
-          "packBytes": 209124,
-          "verifierBytes": 98109,
+          "responseBytes": 317589,
+          "packBytes": 237484,
+          "verifierBytes": 126116,
           "oneByteChangeFails": true,
           "verifierFormats": {
             "2": "VERIFIED",
@@ -626,6 +628,18 @@
           "jiraCalls": 10326,
           "largestValueBytes": 419,
           "rejectedWrites": 1,
+          "rejectedWriteDetail": [
+            {
+              "op": "transact",
+              "keys": [
+                "ft:snapshot:governance:1796465022496",
+                "ft:snapshot:last:v1",
+                "ft:snapshot:index:v1"
+              ],
+              "bytes": 386003,
+              "code": "VALUE_TOO_LARGE"
+            }
+          ],
           "storedBytesPerCollection": 0,
           "snapshotId": null,
           "calls": {
@@ -1058,10 +1072,11 @@
           "completed": false,
           "coverageOverall": null,
           "invocationStatus": "COMPLETED",
-          "longestInvocationS": 68.6,
+          "longestInvocationS": 68.7,
           "jiraCalls": 401,
           "largestValueBytes": 0,
           "rejectedWrites": 0,
+          "rejectedWriteDetail": [],
           "storedBytesPerCollection": 0,
           "snapshotId": null,
           "calls": {
@@ -1073,7 +1088,7 @@
           "writes": 2,
           "grantsStatus": null,
           "grantsReason": null,
-          "asyncInvocationS": 68.6,
+          "asyncInvocationS": 68.7,
           "uiInvocationS": 25,
           "uiStatus": "KILLED_TIMEOUT"
         },
@@ -1188,12 +1203,12 @@
             {
               "name": "longest single invocation <= 26 s",
               "limit": 26,
-              "measured": 68.6
+              "measured": 68.7
             },
             {
               "name": "every invocation <= 25 s at 1x latency",
               "limit": 25,
-              "measured": 68.6
+              "measured": 68.7
             }
           ],
           "passingChecks": 2

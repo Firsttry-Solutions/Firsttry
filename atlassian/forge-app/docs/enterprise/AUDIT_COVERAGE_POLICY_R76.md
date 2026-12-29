@@ -148,6 +148,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_evidenceRetention_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | EVIDENCE_RETENTION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required (only the mutating mode is audited) |
 | `ft_alertConfig_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ALERT_DESTINATION_CHANGED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_alertConfigClear_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ALERT_DESTINATION_CLEARED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
+| `ft_abandonCollectionJob_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | COLLECTION_JOB_ABANDONED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_sealReview_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ATTESTATION_SEALED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_attestSeal_v1` | REGISTRY | MANDATORY | INTENT_FIRST_OUTBOX | ATTESTATION_DECIDED | Governance state, policy, role, delegation, privacy or privileged export: durable audit required |
 | `ft_deleteSnapshots_v1` | LEGACY | MANDATORY | DELETION_RECEIPT | - | Delete-all of stored evidence. The audit family is part of the deleted dataset: writing an event between the authorised preview and the verification pass would create unauthorised residue, so the durable record is the signed deletion receipt (deletionReceipt.ts), not an audit event |
@@ -160,6 +161,7 @@ Only steps that change governance state record an event: D.expireDueExceptions, 
 | `ft_campAdvanceRecurrence_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | CAMPAIGN_RECURRENCE_ADVANCED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_remConfirmLink_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REMEDIATION_LINK_CONFIRMED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_remRejectLink_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REMEDIATION_LINK_REJECTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
+| `ft_resumeCollectionJob_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | COLLECTION_JOB_RESUMED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_startCollectionJob_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | COLLECTION_JOB_STARTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_collectInventory_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | INVENTORY_COLLECTED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |
 | `ft_saveReviewViews_v1` | REGISTRY | BEST_EFFORT | BEST_EFFORT_APPEND | REVIEW_VIEWS_SAVED | Operational, presentation or delegated-read activity: recorded when possible, never blocks |

@@ -3,9 +3,10 @@
  * Comparison = the existing drift engine (`computeDrift` over `deepDescriptor`); this file only picks the pair (designated baseline vs newest deep run, or the two newest deep runs of one context).
  * Storage: the existing POLICY_VERSION family under the ids `_review-baseline` and `_drift-ack` (create-only keys, same mechanism as the saved review views); no new family.
  */
+import { authorityOfRunManifests } from '../../domain/enterprise/collection/authority';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../domain/enterprise/storageKeys';
-import { newestCommittedRuns } from './reportingReaders';
+import { newestCommittedRuns, passedOver, hasPermissionDatasets } from './reportingReaders';
 import { materializeShardedSnapshot } from './shardedSnapshot';
 import { deepDescriptorOutcome } from './inventoryService';
 import { computeDrift } from '../../domain/enterprise/drift/driftEngine';
@@ -41,27 +42,35 @@ export async function acksOfBaseline(kv: KvStore, baselineSeq: number | null): P
 }
 
 type Probe = Awaited<ReturnType<typeof newestCommittedRuns>>['probes'][number];
-const hasDeep = (p: Probe) => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); };
-async function deepProbes(kv: KvStore): Promise<Probe[]> { return (await newestCommittedRuns(kv, 8)).probes.filter(hasDeep); }
+const hasDeep = (p: Probe) => hasPermissionDatasets(p);
+async function deepProbes(kv: KvStore): Promise<Probe[]> { return (await deepProbesWithEvidence(kv)).deep; }
+/** The deep runs plus the facts of the run really used (the newest deep one): every more recent committed run passed over (no permission data, or its own records missing / invalid) is named with its reason. */
+async function deepProbesWithEvidence(kv: KvStore): Promise<{ deep: Probe[]; evidence: RunEvidence }> {
+  const res = await newestCommittedRuns(kv, 8, { match: hasDeep, noMatchReason: 'NO_DEEP_DATASETS' }); const deep = res.probes; const used = deep[0] ?? null;
+  const extra = new Map<string, string>();
+  return { deep, evidence: { runId: used ? used.rec.runId : null, collectedAtUtc: used ? used.run.createdAtUtc : null, newerRunsSkipped: passedOver(res, used ? used.rec.runId : null, extra) } };
+}
+export interface RunEvidence { readonly runId: string | null; readonly collectedAtUtc: string | null; readonly newerRunsSkipped: ReadonlyArray<{ runId: string; reason: string }> }
 const readDesc = async (kv: KvStore, runId: string, nowIso: string) => { const o = await deepDescriptorOutcome(kv, runId, nowIso); return o.status === 'OK' ? o.descriptor : null; };   // an unreadable or expired run is reported by every caller as BASELINE_NOT_READABLE or RUN_NOT_READABLE and is never compared
 
-export interface Computed { view: ChangesView; baseline: BaselineEntry | null; driftHash: string | null; toRunId: string | null; itemCount: number; ackedState: ReturnType<typeof ackStateOf> | null; comparedPermissionRelevant: number }
+export interface Computed { evidence?: RunEvidence; view: ChangesView; baseline: BaselineEntry | null; driftHash: string | null; toRunId: string | null; itemCount: number; ackedState: ReturnType<typeof ackStateOf> | null; comparedPermissionRelevant: number }
 /** The comparison of the newest deep run with the baseline (or, without one, with the previous deep run of the same context). */
 export async function changesSinceReview(kv: KvStore, nowIso: string, page: { offset: number; limit: number; includeAcknowledged: boolean }): Promise<Computed & { code?: string }> {
-  const none = (view: ChangesView, extra: Partial<Computed> = {}): Computed => ({ view, baseline: null, driftHash: null, toRunId: null, itemCount: 0, ackedState: null, comparedPermissionRelevant: 0, ...extra });
+  const held: { evidence?: RunEvidence } = {};
+  const none = (view: ChangesView, extra: Partial<Computed> = {}): Computed => ({ view, baseline: null, driftHash: null, toRunId: null, itemCount: 0, ackedState: null, comparedPermissionRelevant: 0, ...(held.evidence ? { evidence: held.evidence } : {}), ...extra });
   const b = await latestBaseline(kv);
   if (b.invalid) return { ...none({ status: 'NOT_AVAILABLE', reason: 'BASELINE_STORE_INVALID' }), code: 'BASELINE_STORE_INVALID' };
-  const deep = await deepProbes(kv);
+  const dp = await deepProbesWithEvidence(kv); const deep = dp.deep; held.evidence = dp.evidence;
   if (deep.length === 0) return none({ status: 'NOT_AVAILABLE', reason: 'NO_COMMITTED_RUN_WITH_DEEP_DATASETS', baselineSeq: b.entry?.seq ?? null, candidates: [] });
   const newer = deep[0];
   const candidates = deep.map((p) => ({ runId: p.rec.runId, collectedAtUtc: p.run.createdAtUtc }));
   let older: { runId: string; collectedAtUtc: string } | null; let basis: 'BASELINE' | 'PREVIOUS_RUN';
   if (b.entry) {
     basis = 'BASELINE'; older = { runId: b.entry.runId, collectedAtUtc: b.entry.collectedAtUtc };
-    if (b.entry.runId === newer.rec.runId) return none({ status: 'BASELINE_IS_NEWEST', baseline: { seq: b.entry.seq, runId: b.entry.runId, collectedAtUtc: b.entry.collectedAtUtc, designatedAtUtc: b.entry.designatedAtUtc }, statement: 'The newest collection is the designated baseline; there is no later collection to compare yet. This is not an all-clear: it says nothing about changes after the newest collection.', candidates }, { baseline: b.entry });
+    if (b.entry.runId === newer.rec.runId) return none({ status: 'BASELINE_IS_NEWEST', baseline: { seq: b.entry.seq, runId: b.entry.runId, collectedAtUtc: b.entry.collectedAtUtc, designatedAtUtc: b.entry.designatedAtUtc }, statement: 'The most recent usable collection is the designated baseline; there is no later collection to compare yet. This is not an all-clear: it says nothing about changes after the newest collection.', candidates }, { baseline: b.entry });
   } else {
     basis = 'PREVIOUS_RUN';
-    const prev = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext);
+    const prev = deep.find((p, k) => k > 0 && p.run.collectionContext === newer.run.collectionContext && authorityOfRunManifests(p.manifests) === authorityOfRunManifests(newer.manifests));   // S1b: same context AND same authority
     if (!prev) return none({ status: 'NOT_AVAILABLE', reason: deep.length === 1 ? 'ONLY_ONE_RUN_WITH_DEEP_DATASETS' : 'NO_COMPARABLE_CONTEXT', baselineSeq: null, candidates });
     older = { runId: prev.rec.runId, collectedAtUtc: prev.run.createdAtUtc };
   }
@@ -73,7 +82,7 @@ export async function changesSinceReview(kv: KvStore, nowIso: string, page: { of
   if (acks.invalid) return { ...none({ status: 'NOT_AVAILABLE', reason: 'ACK_STORE_INVALID' }, { baseline: b.entry }), code: 'ACK_STORE_INVALID' };
   const ack = ackStateOf(acks.acks, b.entry ? b.entry.seq : null, d.driftHash, acks.latestSeq);
   const v = buildComparedView({ basis, baseline: b.entry, from: older, to, cmp: { status: d.status, driftHash: d.driftHash, items: d.items, omittedItems: d.omittedItems, notices: d.notices }, ack, page });
-  return { view: { ...v, candidates } as ChangesView, baseline: b.entry, driftHash: d.driftHash, toRunId: to.runId, itemCount: v.summary.permissionRelevant, ackedState: ack, comparedPermissionRelevant: v.summary.permissionRelevant };
+  return { evidence: dp.evidence, view: { ...v, candidates } as ChangesView, baseline: b.entry, driftHash: d.driftHash, toRunId: to.runId, itemCount: v.summary.permissionRelevant, ackedState: ack, comparedPermissionRelevant: v.summary.permissionRelevant };
 }
 
 export type DesignateResult = { status: 'APPLIED' | 'REPLAY'; entry: BaselineEntry } | { status: 'REFUSED'; code: string; reasons?: string[] };

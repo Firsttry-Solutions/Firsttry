@@ -17,7 +17,7 @@ const stepsOf = (j) => job(j).split('\n      - name:').slice(1).filter((x) => !/
 test('only three GitHub-owned actions (artifact upload/download, setup-node), all pinned to full commit SHAs; no direct forge deploy/install/lint, no manifest variant, no production or public target', () => {
   const uses = [...body.matchAll(/uses: (\S+)/g)].map((m) => m[1]); assert.equal(uses.length, 7);
   for (const u of uses) assert.match(u, /^actions\/((upload|download)-artifact|setup-node)@[0-9a-f]{40}$/);
-  assert.ok(!/forge (deploy|uninstall)\b/.test(body)); assert.equal((body.match(/forge install list --non-interactive -e staging --json/g) || []).length, 2); assert.ok(!/forge install (?!list)/.test(body)); assert.equal((body.match(/forge lint --non-interactive/g) || []).length, 1); assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body));
+  assert.ok(!/forge (deploy(?! list -e staging --since)|uninstall)\b/.test(body)); assert.equal((body.match(/forge deploy list -e staging --since/g) || []).length, 1, 'exactly one read-only deployment listing (the build-tag step)'); assert.equal((body.match(/forge install list --non-interactive -e staging --json/g) || []).length, 2); assert.ok(!/forge install (?!list)/.test(body)); assert.equal((body.match(/forge lint --non-interactive/g) || []).length, 1); assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body));
   for (const bad of ['--manifest', '--env production', '--target public', 'ENTERPRISE_', 'continue-on-error', 'retry', 'nick-fields', '21f0bae2']) assert.ok(!body.includes(bad), bad);
   assert.ok(!/--approve(?!-rule| MAJOR_VERSION_RULE)/.test(body)); assert.equal((body.match(/--approve-rule MAJOR_VERSION_RULE/g) || []).length, 1);
 });
@@ -32,9 +32,9 @@ test('permissions: read-only by default; contents: write only in claim and recei
   for (const j of ['verify', 'build', 'deploy']) assert.ok(!/contents: write/.test(job(j)), j);
 });
 test('Forge secrets appear only in the two existing-guard steps and the acknowledged-lint step of the deploy job', () => {
-  assert.equal((body.match(/secrets\.FORGE_API_TOKEN/g) || []).length, 5); assert.ok(!/FORGE_API_TOKEN/.test(job('verify') + job('build') + job('claim') + job('receipt')));
+  assert.equal((body.match(/secrets\.FORGE_API_TOKEN/g) || []).length, 6); assert.ok(!/FORGE_API_TOKEN/.test(job('verify') + job('build') + job('claim') + job('receipt')));
   const steps = stepsOf('deploy'); const withSecret = steps.filter((s) => /secrets\.FORGE_API_TOKEN/.test(s));
-  assert.equal(withSecret.length, 5); for (const s of withSecret) assert.match(s, /ft_release_guard\.mjs|forge lint --non-interactive -e staging|forge install list --non-interactive -e staging --json/);
+  assert.equal(withSecret.length, 6); for (const s of withSecret) assert.match(s, /ft_release_guard\.mjs|forge lint --non-interactive -e staging|forge install list --non-interactive -e staging --json|forge deploy list -e staging --since/);
 });
 test('candidate-controlled scripts run only in the credential-free build job; the credential-bearing deploy job installs with --ignore-scripts and runs no npm scripts or build', () => {
   assert.match(job('build'), /npm ci --no-audit/); assert.match(job('build'), /npm run build:gadget/); assert.ok(!/environment:/.test(job('build'))); assert.ok(!/secrets\./.test(job('build')));
@@ -123,4 +123,24 @@ test('activation correction: rerun-evidence job runs after a by-design crash; th
 test('dispatch transport: the ref is fixed to the locked execution ref and fails closed in both workflows', () => {
   assert.match(body, /\[\[ "\$GITHUB_REF" == "refs\/heads\/forge-guarded\/run" \]\]/);
   const probe = readFileSync(new URL('../../workflows/forge-guarded-probe.yml', import.meta.url), 'utf8'); assert.match(probe, /\[\[ "\$GITHUB_REF" == "refs\/heads\/forge-probe\/run" \]\]/); assert.ok(!/^  push:/m.test(probe));
+});
+
+test('D4 build-tag step: read-only listing after a SUCCESSFUL execute step only, never fails the deploy, publishes the tag only as a validated job output that the receipt records', () => {
+  const st = stepsOf('deploy').find((x) => /id: bt\b/.test(x)); assert.ok(st, 'the step exists');
+  assert.match(st, /steps\.exec\.outcome == 'success'/); assert.match(st, /forge deploy list -e staging --since "\$SINCE" --json/); assert.match(st, /install_cli\.mjs" buildtag/);
+  assert.match(st, /exit 0\s*$/m); assert.ok(!/forge (install|lint|deploy(?! list))|--execute|ft_release_guard/.test(st));
+  assert.match(st, /\[A-Za-z0-9\._:\+-\]|A-Za-z0-9\._:\+-/); assert.match(st, />> "\$GITHUB_OUTPUT"/);
+  assert.match(job('deploy'), /outputs:\n      build_tag: \$\{\{ steps\.bt\.outputs\.build_tag \}\}/); assert.match(job('receipt'), /BUILD_TAG: \$\{\{ needs\.deploy\.outputs\.build_tag \}\}/);
+  assert.match(body, /id: exec\n/);
+});
+
+// Each workflow that pins a guard commit also pins the SHA-256 of that commit's guard file: the two values are read from the workflow and compared with the committed file.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+test('the deploy workflow pins the guard file hash of exactly the guard commit it names', () => {
+  const root = new URL('../../../', import.meta.url).pathname;
+  const code = /^  GUARD_CODE_SHA: "([0-9a-f]{40})"$/m.exec(y)?.[1]; const pinned = /^  GUARD_FILE_SHA256: "([0-9a-f]{64})"$/m.exec(y)?.[1];
+  assert.ok(code && pinned, 'both values are present in the workflow');
+  const file = execFileSync('git', ['show', `${code}:atlassian/forge-app/tools/release/ft_release_guard.mjs`], { cwd: root, maxBuffer: 1 << 26 });
+  assert.equal(createHash('sha256').update(file).digest('hex'), pinned, 'GUARD_FILE_SHA256 is the hash of the guard file at GUARD_CODE_SHA');
 });

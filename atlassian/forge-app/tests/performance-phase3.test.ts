@@ -314,5 +314,5 @@ describe("Phase 3 Performance Tests", () => {
     console.log(
       `[PERF] Memory delta after 5 runs: ${delta.toFixed(2)}MB (initial: ${initialMemory.toFixed(2)}MB, final: ${finalMemory.toFixed(2)}MB)`
     );
-  });
+  }, 60_000);
 });

@@ -391,7 +391,7 @@ import { mountGovernanceWorkflows } from './governance/workflows';
 import { mountGovernanceAdmin } from './governance';
 import { downloadJson, receiptFingerprintText } from './receiptDisplay';
 import { renderFirstRun } from './components/FirstRunPanel';
-import { runExport, webHasher } from './components/ExportAction';
+import { runExport, webHasher, omissionNotice } from './components/ExportAction';
 
 // Import shared status schema and normalizer (CRITICAL to prevent UI crashes)
 import { normalizeStatusV1, EMPTY_STATUS_V1, GovernanceStatusV1 } from '../../shared/statusSchema';
@@ -3452,7 +3452,18 @@ async function proceedWithBoot() {
                 const _cgLoad = async (): Promise<void> => {
                     const r = await safeInvoke('ft_getCollectionStatus_v1', {}, FT_UI_REQ_ID);
                     const jobs = r && r.ok && r.data && Array.isArray(r.data.activeJobs) ? r.data.activeJobs : [];
-                    let node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, { onRefresh: () => { void _cgLoad(); } }) : null;
+                    let node = jobs.length > 0 ? renderCollectionGuidance(jobs[0].guidance, {
+                        onRefresh: () => { void _cgLoad(); },
+                        // CORRECTIVE: durable continuation. The server finds the installation's active job; no client request id is needed, so reload, tab close and device change are safe.
+                        onContinue: jobs[0].contextKind !== 'ADMIN_INITIATED' ? undefined : () => { void (async () => {
+                            for (let n = 0; n < 40; n++) {
+                                const rr = await safeInvoke('ft_resumeCollectionJob_v1', {}, FT_UI_REQ_ID);
+                                if (!(rr && rr.ok && rr.data) || rr.data.continuation !== 'CALL_RESUME_AGAIN') break;
+                            }
+                            await _cgLoad();
+                        })().catch(() => { void _cgLoad(); }); },
+                        onStop: jobs[0].contextKind !== 'ADMIN_INITIATED' ? undefined : () => { void (async () => { await safeInvoke('ft_abandonCollectionJob_v1', { jobId: jobs[0].jobId, confirm: true }, FT_UI_REQ_ID); await _cgLoad(); })().catch(() => { void _cgLoad(); }); },
+                    }) : null;
                     if (!node && jobs.length === 0) {
                         // No active job: show the server-built first-run preflight (UX-002). Render only.
                         const pf = await safeInvoke('ft_getCollectionPreflight_v1', {}, FT_UI_REQ_ID);
@@ -3478,7 +3489,7 @@ async function proceedWithBoot() {
                             if (!out.ok) { if (_frStatus) _frStatus.textContent = out.message; return; }
                             const url = URL.createObjectURL(new Blob([out.bytes as unknown as BlobPart], { type: 'application/zip' }));
                             const a = document.createElement('a'); a.href = url; a.download = out.filename; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-                            if (_frStatus) _frStatus.textContent = `Evidence pack downloaded (${out.filename}, ${out.fileCount} files). SHA-256 ${out.sha256.slice(0, 16)}... Verify it offline with the FirstTry verifier.`;
+                            if (_frStatus) _frStatus.textContent = `Evidence pack downloaded (${out.filename}, ${out.fileCount} files). SHA-256 ${out.sha256.slice(0, 16)}... Verify it offline with the FirstTry verifier.${omissionNotice(out.omitted)}`;
                         })().catch(() => { if (_frStatus) _frStatus.textContent = 'The export could not be completed. Nothing was downloaded.'; }); },
                     }) : null;
                     _frStatus = guide ? guide.status : null;

@@ -456,7 +456,7 @@ cat "$stabdir/SUCCESS.txt"
 - Common in **Phase 07 (Runtime Execution Gates)** when:
   - `npm test` skipped (FT_SKIP_TESTS_IN_AUDIT=1 — tests run separately in CI)
   - `forge lint` skipped (requires Forge authentication, not available in cleanroom)
-  - `forge deploy --dry-run` skipped (requires auth or CLI doesn't support --dry-run)
+  - the remote deployment probe (`forge deploy --dry-run`) is never run by the offline audit; it is recorded as skipped and OUTSTANDING (hosted deployment verification goes through the guarded workflows only)
 - **Action:** Review `artifacts/PHASE_07_ran.txt` and `artifacts/PHASE_07_skipped.txt` to verify skip reasons acceptable for your environment. Skipped checks do NOT trigger REJECT but should be manually verified if critical.
 
 **FLAG:**

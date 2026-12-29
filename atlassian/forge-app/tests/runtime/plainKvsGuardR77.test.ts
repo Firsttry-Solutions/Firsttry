@@ -49,7 +49,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'infra/enterprise/campaignKv.ts': 1,
   'infra/enterprise/changesService.ts': 2,   // policyVersionKey (baseline, acknowledgement): registered POLICY_VERSION family
   'infra/enterprise/collectionEvaluation.ts': 1,
-  'infra/enterprise/collectionExecutor.ts': 3,
+  'infra/enterprise/collectionExecutor.ts': 4,   // An earlier change: +1 create-only bookkeeping write (piece-batch meta key and verify marks, DATASET_CHUNK family, covered by the same delete-all / orphan sweep)
   'infra/enterprise/customerVerificationPolicy.ts': 1,
   'infra/enterprise/decisionLinkMigrationService.ts': 1,   // migration cursor, ACTOR_LINK family
   'infra/enterprise/deletionManifest.ts': 2,
@@ -62,6 +62,7 @@ const REGISTERED: Readonly<Record<string, number>> = {
   'infra/enterprise/scheduledBackup.ts': 6,   // CONFIG_SNAPSHOT family (csnp:...:sch: auth/state/lease/period keys; standing authorisation, create-only period claim, lease), SYSTEM_JOB tick not wired to any manifest, default OFF behind ENTERPRISE_SNAPSHOT_COLLECTOR + its own authorisation
   'infra/enterprise/inventoryStore.ts': 4,
   'infra/enterprise/licenceCoordination.ts': 1,
+  'infra/enterprise/readBudgetLedger.ts': 1,   // An earlier change: READ_BUDGET family (FAMILY:READ_BUDGET in STORAGE_REGISTRY, deleted by delete-all)
   'infra/enterprise/policyUpgradeService.ts': 1,
   'infra/enterprise/priorityIndexBackfillStep.ts': 1,
   'infra/enterprise/opintelDriftStep.ts': 1,   // R77 OPINTEL: pair marker, EXCEPTION_LEDGER family (exl:rec:m:), create-only, ttlFor('EXCEPTION_LEDGER')

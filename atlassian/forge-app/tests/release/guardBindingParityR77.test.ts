@@ -1,7 +1,7 @@
 // @ts-nocheck
-// R77 GUARD3: the release guard (ft_release_guard.mjs, successor commit b13b39af, lives in the guard repository, NOT in this tree) re-implements canonical()/forgeSdkOf()/the bindingBody
+// R77 GUARD3: the release guard (ft_release_guard.mjs, guard v5 commit 7ad87b9d, lives in the guard repository, NOT in this tree) re-implements canonical()/forgeSdkOf()/the bindingBody
 // so that it can recompute approval.bindingDigest independently. This test holds a VERBATIM COPY of those guard pieces and proves that, for the same inputs, the guard's recomputation equals
-// tools/release/candidate_binding.mjs bind(). Drift check: set FT_GUARD_FILE=<path to ft_release_guard.mjs at b13b39af> and the copies are compared to the guard file text.
+// tools/release/candidate_binding.mjs bind(). Drift check: set FT_GUARD_FILE=<path to ft_release_guard.mjs at 7ad87b9d> and the copies are compared to the guard file text.
 // Negative tests cover each verifyBinding rejection added with this commit (expected environment, tree-derived appSha).
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ const T = await import(join(APP, 'tools/release/candidate_binding.mjs'));
 const G = await import(join(APP, 'tools/gen_licence_build_config.mjs'));
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 
-// ---- verbatim copy from ft_release_guard.mjs @ b13b39af (do not edit; the drift check below compares it to the guard file) ----
+// ---- verbatim copy from ft_release_guard.mjs @ 7ad87b9d (do not edit; the drift check below compares it to the guard file) ----
 const BINDING_SCHEMA = 'firsttry.candidate-binding/1';
 const DIGEST_SCHEME = 'hv:2 (recursive canonical JSON, RFC 8785 profile); a binding without this field is legacy hv:1 whose digest covered top-level fields only';
 const BUILD_DIGEST_KIND = 'SOURCE_CLOSURE (src excluding gadget-ui, + package-lock + tsconfig; licence config from the manifest)';
@@ -48,8 +48,8 @@ const SHA = 'c'.repeat(40);
 const GUARD = T.GUARD_SHA;
 const freePath = join(APP, 'manifest.yml'), licPath = join(APP, 'manifest.nonprod-licence.yml');
 
-describe('release guard (b13b39af) recomputation equals candidate_binding bind()', () => {
-  it('GUARD_SHA names the successor guard code commit', () => { expect(GUARD).toBe('b13b39af71c051d574c7af86b6f1cc4103062293'); });
+describe('release guard (7ad87b9d, v5) recomputation equals candidate_binding bind()', () => {
+  it('GUARD_SHA names the successor guard code commit', () => { expect(GUARD).toBe('7ad87b9df9118551a6bb75b093c9d5656487aaf8'); });
   it.each([['free', freePath], ['licensing', licPath]])('same inputs give the same bindingDigest (%s), for every environment', (_n, p) => {
     for (const env of ['development', 'staging', 'production']) {
       const b = T.bind({ manifestPath: p, environment: env, appSha: SHA });

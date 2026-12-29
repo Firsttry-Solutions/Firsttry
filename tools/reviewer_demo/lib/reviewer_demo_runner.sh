@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# FT-RELEASE-GATE: refused-unguarded: this legacy script runs forge deploy/install without the signed-approval guard.
+# It is refused here; the only permitted route is .github/workflows/forge-guarded-staging-deploy.yml (guard + verified owner signature + replay claim).
+echo "REFUSED: ungated forge deploy/install path. Use the guarded workflow (signed owner approval, exact candidate binding, replay claim)." >&2
+return 78 2>/dev/null || exit 78
 set -euo pipefail
 
 # Source common utilities

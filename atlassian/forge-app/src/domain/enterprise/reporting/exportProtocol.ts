@@ -51,13 +51,16 @@ export type SourceLoad = { ok: true; input: PackV5Input; /** Non-fatal facts the
 /** Why a chunk the manifest lists is not stored: it passed the raw retention class (not an incident) or it is missing within the window (a fault). */
 export type MissingWhy = 'RAW_EXPIRED_UNDER_POLICY' | 'UNEXPECTED_MISSING_EVIDENCE';
 export interface ExportSource {
-  /** Loads the committed manifests, the format 4 evidence document and the enterprise inputs for `runRef`. No chunk VALUE is read here. */
-  load(runRef: string): Promise<SourceLoad>;
+  /**
+   * Loads the committed manifests, the format 4 evidence document and the enterprise inputs for `runRef`. `presence: false` (a page call): the plan is rebuilt but the stored pieces are not read to prove
+   * they are all still there (the open call did that; each page reads, and checks, its own pieces before they leave the server).
+   */
+  load(runRef: string, o?: { readonly presence?: boolean }): Promise<SourceLoad>;
   chunks: AsyncChunkReader;
   /** Optional: classifies a chunk that is missing at page time. Without it a missing chunk is EXPORT_SOURCE_UNAVAILABLE. */
   whyMissing?(runRef: string, datasetId: string, index: number): Promise<MissingWhy>;
 }
-export interface ExportDeps { source: ExportSource; clock: Clock; auth: AuthDecision; pageMaxRawBytes?: number; responseLimitBytes?: number; /** Pseudonymous actor for the audit event; absent => NO_ACTOR (no identifier is ever written). */ actor?: ActorRef }
+export interface ExportDeps { source: ExportSource; clock: Clock; auth: AuthDecision; /** S1b: server-derived disclosure check for the loaded run (reader class + run authority). Absent only in unit doubles; every resolver wiring supplies it. Returns a refusal reason or null. */ disclosure?: (manifests: ReadonlyArray<{ readonly collectionContext?: unknown; readonly dataset?: { readonly datasetKind?: unknown } }>) => string | null; pageMaxRawBytes?: number; responseLimitBytes?: number; /** Pseudonymous actor for the audit event; absent => NO_ACTOR (no identifier is ever written). */ actor?: ActorRef }
 
 /** `audit` is carried by every result of exportOpen / exportPage (data, not a log line: the caller persists or forwards it). */
 export type ExportResult<T> = ApiEnvelope<T> & { detail?: string[]; audit?: AuditEvent };
@@ -111,11 +114,12 @@ function derive(d: ExportDeps, input: PackV5Input): { ok: true; value: Derived; 
   return { ok: true, value: { plan, pack, textOf: new Map(Object.entries(pack.files)) } };
 }
 
-async function loadAndDerive(d: ExportDeps, runRef: unknown): Promise<{ ok: true; value: Derived; result?: undefined } | { ok: false; result: ExportResult<never>; value?: undefined }> {
+async function loadAndDerive(d: ExportDeps, runRef: unknown, presence: boolean): Promise<{ ok: true; value: Derived; result?: undefined } | { ok: false; result: ExportResult<never>; value?: undefined }> {
   if (!authorised(d.auth)) return { ok: false, result: err(d, 'NOT_AUTHORISED') };
   if (typeof runRef !== 'string' || !RUN_REF.test(runRef)) return { ok: false, result: err(d, 'EXPORT_REQUEST_INVALID') };
-  const loaded = await d.source.load(runRef);
+  const loaded = await d.source.load(runRef, { presence });
   if (!loaded.ok) return { ok: false, result: err(d, loaded.code, loaded.detail) };
+  if (d.disclosure && d.disclosure(loaded.input.manifests as never) !== null) return { ok: false, result: err(d, 'NOT_AUTHORISED') };   // S1b: authority is never a grant; refusal reveals nothing about the run
   const r = derive(d, loaded.input);
   if (!r.ok) {
     if (r.errors.includes('EXPORT_TOO_LARGE')) return { ok: false, result: err(d, 'EXPORT_TOO_LARGE') };
@@ -137,7 +141,7 @@ function withAudit<T>(d: ExportDeps, kind: 'EXPORT_OPENED' | 'EXPORT_PAGE_SERVED
 }
 
 export async function exportOpen(d: ExportDeps, req: ExportOpenRequest): Promise<ExportResult<ExportPlan>> {
-  const r = await loadAndDerive(d, req?.runRef);
+  const r = await loadAndDerive(d, req?.runRef, true);
   const res = r.ok ? ok(d, r.value.plan) : r.result;
   return withAudit(d, 'EXPORT_OPENED', req?.runRef, res, res.ok ? res.data.runContentSha256 : null);
 }
@@ -151,7 +155,7 @@ export async function exportPage(d: ExportDeps, req: ExportPageRequest): Promise
 async function servePage(d: ExportDeps, req: ExportPageRequest): Promise<ExportResult<ExportPageResponse>> {
   if (!authorised(d.auth)) return err(d, 'NOT_AUTHORISED');
   if (!req || typeof req.planHash !== 'string' || !/^[0-9a-f]{64}$/.test(req.planHash) || !Number.isInteger(req.pageIndex) || req.pageIndex < 0) return err(d, 'EXPORT_REQUEST_INVALID');
-  const r = await loadAndDerive(d, req.runRef);
+  const r = await loadAndDerive(d, req.runRef, false);
   if (!r.ok) return r.result;
   const { plan, pack } = r.value;
   if (plan.planHash !== req.planHash) return err(d, 'EXPORT_PLAN_CHANGED');
@@ -165,7 +169,7 @@ async function servePage(d: ExportDeps, req: ExportPageRequest): Promise<ExportR
     if (!whole) {
       const c = chunkByPath.get(s.path) as NonNullable<ReturnType<typeof chunkByPath.get>>;
       if (!cache.has(s.path)) {
-        const text = await d.source.chunks.readChunk(c.datasetId, c.index);
+        const text = await d.source.chunks.readChunk(c.datasetId, c.index, c.sha256);
         if (text === null || text === undefined) {
           const why: MissingWhy = d.source.whyMissing ? await d.source.whyMissing(req.runRef, c.datasetId, c.index) : 'UNEXPECTED_MISSING_EVIDENCE';
           return why === 'RAW_EXPIRED_UNDER_POLICY' ? err(d, 'RAW_EXPIRED_UNDER_POLICY') : err(d, 'EXPORT_SOURCE_UNAVAILABLE', ['UNEXPECTED_MISSING_EVIDENCE']);

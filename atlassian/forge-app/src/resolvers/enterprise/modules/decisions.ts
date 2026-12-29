@@ -19,6 +19,8 @@ import { currentVerificationPolicy } from '../../../infra/enterprise/verificatio
 import { randomUUID } from 'node:crypto';
 import type { EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule, EnterpriseCall } from '../registry';
 import { denialEnvelope } from '../licensedAdminOnly';
+import { authorityNotice, authorityOfRef } from '../../../domain/enterprise/collection/authority';
+import { readerKindOfCall } from '../../../infra/enterprise/disclosureGuard';
 import { ADMIN_CHECK_DENIAL, ADMIN_CHECK_FROM_PROBE, ADMIN_IMPLIED_ROLES, type AuthContext, type AuthVerifier, type AdminCheck, type Capability, type AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { actorLogLabel, derivePseudonym, parseActorRef, type ActorRef } from '../../../domain/enterprise/actorRef';
 import { IDENTITY_PERSISTENCE_APPROVED } from '../../../domain/enterprise/assurance/privacyAssessment';
@@ -44,6 +46,23 @@ export { createForgeGovernanceStore } from '../../../infra/enterprise/governance
 
 /** EnterpriseDeps plus the two ports Integration D needs (the coordinator / F supply them; absent = fail closed). */
 export type DecisionsDeps = EnterpriseDeps & { readonly governance?: GovernanceStore; readonly campaigns?: CampaignRecordReader };
+
+/**
+ * S1b: a VERIFIED outcome is shown with the authority of the evidence it rests on. Qualification never grants: a reader that is not a verified administrator never receives the outcome
+ * or the evidence citation of a record whose collection authority is unknown (a delegated role is not an authority to disclose it); a not-attested basis is labelled for every reader.
+ * Mutates the read model in place; stored records are never rewritten.
+ */
+export function qualifyVerificationForReader(data: any, records: readonly GovernanceRecord[], reader: string): void {
+  if (!data || !data.verification || data.verification.outcome !== 'VERIFIED') return;
+  const rec = records.find((x) => x.recordId === data.verification.recordId);
+  const ev = rec ? payloadOf<VerificationPayload>(rec).evidence : null;
+  const authority = ev ? authorityOfRef(ev) : 'LEGACY_UNKNOWN';
+  if (authority !== 'LEGACY_UNKNOWN' && authority !== 'INVOKING_USER_UNVERIFIED') return;
+  data.verificationAuthority = authority; data.authorityNotice = authorityNotice(authority);
+  if (authority === 'LEGACY_UNKNOWN' && reader !== 'VERIFIED_ADMIN') {
+    data.verification = { ...data.verification, outcome: 'NOT_DISCLOSED_AUTHORITY_UNKNOWN', reasonCodes: [], evidenceSnapshotId: null, evidenceContentHash: null, evidenceCollectedAtUtc: null };
+  }
+}
 
 export const SYNTHETIC_ACCOUNT_PREFIX = 'SYN_';
 /** Fixed non-person reference used only for read contexts; never stored, never derived from an account. */
@@ -212,6 +231,7 @@ export function createDecisionsModule(opts: DecisionsModuleOptions = {}): Enterp
         r.data.verificationCompliance = evaluateCompliance(conclusive, verificationRequirementOf(s.config, remHead ? payloadOf<RemediationPayload>(remHead).priority : null, vp.findingId, hasRiskAcceptance(l.ledger.records)));
       }
     }
+    if (l.status === 'OK') qualifyVerificationForReader(r.data, l.ledger.records, readerKindOfCall({ authz: call.authz, auth: call.auth, auditor: call.auditor, capability: 'VIEW_AUDIT_HISTORY' }));
     return { ok: true, generatedAtUtc: stamp(d), data: r.data };
   };
   const pageRequest = (payload: Record<string, unknown>, extra: string[]): { cursor: string | null; limit: number; extra: Record<string, unknown> } | string => {

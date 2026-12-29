@@ -72,6 +72,14 @@ export interface ConsumerDeps {
   handle(event: unknown): Promise<unknown>;
   readonly invocationError?: InvocationErrorFactory;
   readonly maxPlatformRetries?: number;
+  /**
+   * The product's own limit on the deliveries of ONE wake message (the platform redelivers a run that throws, is killed or times out for up to 24 h). The delivery whose number
+   * (retry counter + 1) reaches the limit does no work, leaves one visible reason (a log line) and returns normally: this delivery ends normally, which Atlassian documents as delivered; repeats after a
+   * platform error are outside the app's control. The next scheduled wake starts a new message and the durable job record decides what is left to do. Absent: no limit (as before).
+   */
+  readonly deliveryLimit?: number;
+  /** Where the one-line reasons go (the entry passes the platform log; this layer writes no console statements). */
+  readonly report?: (line: string) => void;
 }
 
 /** A storage call refused with a rate limit or a 5xx: the only faults worth a platform retry. An invocation kill, a validation failure or a bug is NEVER retried (it propagates). */
@@ -82,17 +90,46 @@ export function isTransientPlatformFault(e: unknown): boolean {
   return x.code === 'RATE_LIMITED' || status === 429 || (status !== null && status >= 500 && status <= 599);
 }
 
+/**
+ * The retry counter of a delivery: how many times this message was delivered BEFORE. The platform documents `retryContext.retryCount` (typed in the pinned `@forge/events` as `AsyncEvent.retryContext?.retryCount`)
+ * and sends the context only on repeats, so an event with NO `retryContext` is the normal INITIAL delivery (counter 0). Whether the hosted platform really sends that name is UNPROVEN until a hosted S0 run.
+ * Returns null only when a `retryContext` is present without a whole-number `retryCount` (an invalid counter); nothing is then assumed.
+ */
+export function deliveryCounter(event: ConsumerEvent | undefined | null): number | null {
+  const ctx = event?.retryContext as { retryCount?: unknown } | undefined | null;
+  if (ctx === undefined || ctx === null) return Number.isInteger(event?.retryCount) ? (event!.retryCount as number) : 0;
+  return typeof ctx === 'object' && Number.isInteger(ctx.retryCount) && (ctx.retryCount as number) >= 0 ? (ctx.retryCount as number) : null;
+}
+/**
+ * The delivery limit, decided from the event alone (no storage, port or module is touched): true = this delivery is the last one allowed, do nothing and end it (one log line through `report`).
+ * An initial delivery (no `retryContext`) is counter 0 and is silent. A `retryContext` without a whole-number `retryCount` is let through and says so: the limit cannot be applied to it.
+ */
+/** The counter exactly as the platform sent it (a whole non-negative `retryContext.retryCount`), or null when there is none: used for the quick-retry rule, which never assumes a counter. */
+export function explicitCounter(event: ConsumerEvent | undefined | null): number | null {
+  const ctx = event?.retryContext as { retryCount?: unknown } | undefined | null;
+  if (ctx !== undefined && ctx !== null) return typeof ctx === 'object' && Number.isInteger(ctx.retryCount) && (ctx.retryCount as number) >= 0 ? (ctx.retryCount as number) : null;
+  return Number.isInteger(event?.retryCount) && (event!.retryCount as number) >= 0 ? (event!.retryCount as number) : null;
+}
+export function deliveryRefused(event: ConsumerEvent | undefined | null, limit: number | undefined, report?: (line: string) => void): boolean {
+  if (limit === undefined) return false;
+  const counter = deliveryCounter(event);
+  if (counter === null) { report?.('CONSUMER_RETRY_COUNTER_INVALID: the delivery carries a retry context without a whole-number retry count; the delivery limit cannot be applied to this message'); return false; }
+  if (counter + 1 >= limit) { report?.(`CONSUMER_DELIVERY_LIMIT: delivery ${counter + 1} of one wake message reached the limit of ${limit}; no work was done; the next scheduled wake continues from the durable job record`); return true; }
+  return false;
+}
+
 export function createConsumerHandler(d: ConsumerDeps): (event: ConsumerEvent, context?: unknown) => Promise<unknown> {
   if (!d || typeof d.handle !== 'function') throw new Error('CONSUMER_DEPS_INVALID');
   const maxRetries = d.maxPlatformRetries ?? 5;
   return async (event) => {
+    if (deliveryRefused(event, d.deliveryLimit, d.report)) return undefined;
     const body = event === null || typeof event !== 'object' ? undefined : (event.payload !== undefined ? event.payload : event.body);
     try {
       await d.handle(body);
       return undefined;
     } catch (e) {
-      const count = Number.isInteger(event?.retryContext?.retryCount) ? (event.retryContext as { retryCount: number }).retryCount : Number.isInteger(event?.retryCount) ? (event.retryCount as number) : 0;
-      if (d.invocationError && isTransientPlatformFault(e) && count < maxRetries) {
+      const count = explicitCounter(event);   // a quick retry is asked for ONLY when the delivery carries an explicit counter: without one (an initial delivery or a counter that never arrives) every delivery would look like the first and ask for a new try after 30 s for ever (about 2,850 tries a day), so the error goes through instead
+      if (d.invocationError && isTransientPlatformFault(e) && count !== null && count < maxRetries) {
         return d.invocationError.retry({ retryAfterSeconds: Math.min(PLATFORM_LIMITS.queueRetryMaxAfterSeconds, 30 * 2 ** count) });
       }
       throw e;

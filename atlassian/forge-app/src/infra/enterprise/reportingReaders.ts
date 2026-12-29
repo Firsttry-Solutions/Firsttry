@@ -31,7 +31,7 @@ import { LEGACY_SNAPSHOT_PREFIX } from '../../domain/enterprise/runKeys';
 import { KEY_FAMILIES, chunkKey, controlRecordKey } from '../../domain/enterprise/storageKeys';
 import { readJobRecord, readManifests, type PublicationJobRecord } from '../../domain/enterprise/jobRecord';
 import { runManifestKey, validateRunManifest, type RunManifest } from '../../domain/enterprise/runManifest';
-import { verifyManifestAsync, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
+import { verifyManifestAsync, readVerifiedItems, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
 import { chunkReaderOver } from '../../domain/enterprise/publication';
 import { classifyRetention, resolveRetentionPolicy, retentionInputsFromVerify, type RetentionState } from '../../domain/enterprise/retention';
 import { validateJobRecord, type JobRecord } from '../../domain/enterprise/collection/jobModel';
@@ -50,6 +50,11 @@ export const MAX_VERIFY_CHUNKS = 120;
 export const MAX_JOB_KEYS = 200;
 export const RECENT_RUNS_SHOWN = 5;
 export const LEGACY_SCHEMA_VERSION = 'firsttry-snapshot@legacy';
+/**
+ * S1b: the EvidenceRef schema requires a collection context, and a legacy snapshot has none on record. This is a SCHEMA PLACEHOLDER (the enum cannot be changed without a schema
+ * change): it is never read as authority. Authority of such a ref is derived by `authorityOfRef` (CANONICAL_HASH / legacy schema version => LEGACY_UNKNOWN).
+ */
+export const LEGACY_CONTEXT_PLACEHOLDER = 'ADMIN_INITIATED' as const;
 const LEGACY_KEY = /^ft:snapshot:governance:(\d+)$/;
 /** Severities that are risks in this view (INFO is informational and excluded by design). */
 const isRiskSeverity = (s: unknown): boolean => isSeverity(s) && s !== 'INFO';
@@ -106,14 +111,17 @@ export async function presentChunkIndexes(kv: KvStore, datasetId: string): Promi
   const out = new Set<number>(); let cursor: string | null = null;
   do {
     const p = await kv.list(prefix, cursor, 50);
-    for (const k of p.keys) { const n = Number(k.slice(prefix.length)); if (Number.isInteger(n) && n >= 0) out.add(n); }
+    for (const k of p.keys) { const n = Number(k.slice(prefix.length).split(':')[0]); if (Number.isInteger(n) && n >= 0) out.add(n); }
     cursor = p.nextCursor;
   } while (cursor);
   return out;
 }
 
 /** `exhaustive` also probes the runs older than the `limit` newest readable ones, only to report `truncated` (an unreadable run anywhere in the history); the user-facing history needs that disclosure, the idle pump and the single-run readers do not. */
-export async function newestCommittedRuns(kv: KvStore, limit: number, opts: { exhaustive?: boolean } = {}): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean }> {
+/** True when the run holds the three permission datasets (a full collection); a light (SHALLOW) one does not. */
+export const hasPermissionDatasets = (p: { manifests: ReadonlyArray<{ dataset: { datasetKind: string } }> }): boolean => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); };
+/** `match`: only runs that satisfy it count toward `limit` (the scan is still bounded by MAX_RUN_KEYS); a readable run that does not match is returned in `dropped` with `noMatchReason` (never cut off before the filter, so a full run behind many light ones is still found). */
+export async function newestCommittedRuns(kv: KvStore, limit: number, opts: { exhaustive?: boolean; match?: (p: Extract<RunProbe, { status: 'OK' }>) => boolean; noMatchReason?: 'NO_DEEP_DATASETS' | 'NO_MATCH' } = {}): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean; dropped: DroppedRun[] }> {
   const { keys, truncated } = await listBounded(kv, KEY_FAMILIES.JOB_STATE.prefix, MAX_RUN_KEYS);
   // The job records are read once and ordered newest first; only as many runs as `limit` needs are probed (manifests and run manifest), instead of every committed run (R68 idle-pump budget).
   const committed: Array<{ runId: string; createdAtUtc: string }> = [];
@@ -124,17 +132,35 @@ export async function newestCommittedRuns(kv: KvStore, limit: number, opts: { ex
     committed.push({ runId, createdAtUtc: rec.job.createdAtUtc });
   }
   committed.sort((x, y) => (x.createdAtUtc < y.createdAtUtc ? 1 : x.createdAtUtc > y.createdAtUtc ? -1 : x.runId < y.runId ? 1 : -1));
-  const probes: Array<Extract<RunProbe, { status: 'OK' }>> = [];
+  const probes: Array<Extract<RunProbe, { status: 'OK' }>> = []; const dropped: DroppedRun[] = [];
   let incomplete = truncated;
   for (const c of committed) {
     const full = probes.length >= limit;
     if (full && opts.exhaustive !== true) break;
     const p = await probeCommittedRun(kv, c.runId);
-    if (p.status === 'OK') { if (!full) probes.push(p); } else incomplete = true;
+    if (p.status === 'OK' && opts.match && !opts.match(p)) { dropped.push({ runId: c.runId, createdAtUtc: c.createdAtUtc, reason: opts.noMatchReason ?? 'NO_MATCH' }); continue; }
+    if (p.status === 'OK') { if (!full) probes.push(p); } else { incomplete = true; if (p.status !== 'NO_JOB') dropped.push({ runId: c.runId, createdAtUtc: c.createdAtUtc, reason: p.status }); }
   }
   probes.sort((a, b) => (a.run.createdAtUtc < b.run.createdAtUtc ? 1 : a.run.createdAtUtc > b.run.createdAtUtc ? -1 : a.rec.runId < b.rec.runId ? 1 : -1));
-  return { probes: probes.slice(0, limit), truncated: incomplete };
+  return { probes: probes.slice(0, limit), truncated: incomplete, dropped };
 }
+
+/**
+ * The committed runs that are NEWER than the run a screen used and were passed over, with the reason: a run whose own records are missing or invalid is dropped by `newestCommittedRuns` before any screen sees it,
+ * so it is named here. `extra` carries the screen's own reasons for the readable newer runs it skipped (for example no permission data).
+ */
+export function passedOver(res: { probes: ReadonlyArray<{ rec: { runId: string; job: { createdAtUtc: string } } }>; dropped: readonly DroppedRun[] }, shownRunId: string | null, extra: ReadonlyMap<string, string> = new Map()): Array<{ runId: string; reason: string }> {
+  const all: Array<{ runId: string; createdAtUtc: string; reason: string }> = [...res.dropped];
+  for (const p of res.probes) if (extra.has(p.rec.runId)) all.push({ runId: p.rec.runId, createdAtUtc: p.rec.job.createdAtUtc, reason: extra.get(p.rec.runId)! });
+  const shown = shownRunId === null ? null : (res.probes.find((p) => p.rec.runId === shownRunId)?.rec.job.createdAtUtc ?? null);
+  return all.filter((x) => shown === null || x.createdAtUtc > shown).sort((a, b) => (a.createdAtUtc < b.createdAtUtc ? 1 : a.createdAtUtc > b.createdAtUtc ? -1 : a.runId < b.runId ? 1 : -1)).map((x) => ({ runId: x.runId, reason: x.reason }));
+}
+/** The store-level facts of "the newest usable committed collection": which one it is and which more recent committed ones were passed over (their own records missing or invalid). */
+export async function newestRunFacts(kv: KvStore): Promise<{ runId: string | null; collectedAtUtc: string | null; skipped: Array<{ runId: string; reason: string }> }> {
+  const res = await newestCommittedRuns(kv, 1); const shown = res.probes[0] ?? null;
+  return { runId: shown ? shown.rec.runId : null, collectedAtUtc: shown ? shown.run.createdAtUtc : null, skipped: passedOver(res, shown ? shown.rec.runId : null) };
+}
+export interface DroppedRun { readonly runId: string; readonly createdAtUtc: string; readonly reason: 'NOT_COMMITTED' | 'MANIFESTS_MISSING' | 'RUN_MANIFEST_INVALID' | 'NO_DEEP_DATASETS' | 'NO_MATCH' }
 
 // ---- legacy snapshots -------------------------------------------------------------------------------------------------------------------------------
 
@@ -145,7 +171,7 @@ function legacyView(entry: Record<string, unknown>, payload: unknown): EvidenceS
   const inventory = p && Array.isArray(p.projectInventory) ? (p.projectInventory as Array<Record<string, unknown>>) : null;
   const identityPresent = inventory !== null && inventory.every(x => isObj(x) && x.id !== undefined && x.id !== null && String(x.id) !== '');
   const coverage = summarizeCoverage((cov ? { ...cov, overall: (p!.collection as { coverage: { overall: CoverageState } }).coverage.overall } : legacyCoverage()) as never, { historyTruncated: entry.findingKeysTruncated === true, projectIdentityPresent: identityPresent });
-  const ref = { snapshotId, contentHash: entry.canonicalHash as string, hashKind: 'CANONICAL_HASH' as const, evidenceSchemaVersion: LEGACY_SCHEMA_VERSION, collectionContext: 'ADMIN_INITIATED' as const, collectedAtUtc: entry.createdAtUtc as string, coverage };
+  const ref = { snapshotId, contentHash: entry.canonicalHash as string, hashKind: 'CANONICAL_HASH' as const, evidenceSchemaVersion: LEGACY_SCHEMA_VERSION, collectionContext: LEGACY_CONTEXT_PLACEHOLDER, collectedAtUtc: entry.createdAtUtc as string, coverage };
   const valid = validateEvidenceRef(ref);
   if (!valid.ok) return null;
   const datasets: DatasetStatusDto[] = COVERAGE_DATASETS.map(kind => ({
@@ -201,9 +227,8 @@ async function projectIdentityPresent(kv: KvStore, manifests: readonly ChunkMani
   const projects = manifests.find(m => m.dataset.datasetKind === 'projects');
   if (!projects || projects.chunkCount > MAX_IDENTITY_CHUNKS) return false;
   for (const ref of projects.chunks) {
-    const env = await kv.get(chunkKey(projects.dataset.datasetId, ref.index));
-    if (!isObj(env) || !Array.isArray(env.items)) return false;
-    if (!env.items.every(x => isObj(x) && typeof x.projectId === 'string' && x.projectId !== '')) return false;
+    const its = await readVerifiedItems((k) => kv.get(k), projects, ref.index);   // Compared with the manifest (a damaged piece throws ChunkIntegrityError; a pause propagates)
+    if (!its.every(x => isObj(x) && typeof x.projectId === 'string' && x.projectId !== '')) return false;
   }
   return true;
 }
@@ -279,18 +304,21 @@ export function createEvidenceReader(deps: ReaderDeps): EvidenceReader {
 
 // ---- collection status ------------------------------------------------------------------------------------------------------------------------------
 
+/** The production KvStore adapter returns an `ftjob` entity ROW (index projection + `record`), the EntityJobStore layout; a plain KVS/test value is the record itself. Hosted defect D10: the reader validated the ROW as if it were the record. */
+const recordOfRow = (raw: unknown): unknown => (isObj(raw) && 'record' in raw && 'seq' in raw && typeof (raw as { role?: unknown }).role === 'string' ? (raw as { record: unknown }).record : raw);
+
 export function createCollectionStatusReader(deps: Pick<ReaderDeps, 'kv' | 'clock'>): CollectionStatusReader {
   if (!deps || !deps.kv || !deps.clock) throw new Error('READER_DEPS_INVALID');
   return {
     async health(): Promise<CollectionHealthDto | null> {
-      const flagsRaw = await deps.kv.get(controlRecordKey('flags'));
+      const flagsRaw = recordOfRow(await deps.kv.get(controlRecordKey('flags')));
       if (flagsRaw !== undefined && (!isObj(flagsRaw) || typeof flagsRaw.scheduleEnabled !== 'boolean')) throw new Error('COLLECTION_FLAGS_MALFORMED');
       const scheduleEnabled = flagsRaw === undefined ? DEFAULT_FLAGS.scheduleEnabled : (flagsRaw as { scheduleEnabled: boolean }).scheduleEnabled;
       const { keys, truncated } = await listBounded(deps.kv, KEY_FAMILIES.JOB_ENTITY.prefix, MAX_JOB_KEYS);
       if (truncated) throw new Error('COLLECTION_JOB_LIST_TRUNCATED');   // the newest job could be among the unread: no partial status is presented as the status
       const jobs: JobRecord[] = [];
       for (const k of keys) {
-        const raw = await deps.kv.get(k);
+        const raw = recordOfRow(await deps.kv.get(k));
         if (raw === undefined) continue;
         const v = validateJobRecord(raw);
         if (!v.ok) throw new Error('COLLECTION_JOB_RECORD_CORRUPT');

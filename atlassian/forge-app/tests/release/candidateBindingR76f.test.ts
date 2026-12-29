@@ -87,11 +87,11 @@ describe('R76F no production entitlement override in shipped source', () => {
 describe('R76F candidate binding', () => {
   it('binds every required field, deterministically', () => {
     const b = bf();
-    expect(b).toMatchObject({ candidate: 'FREE', licensingEnabled: false, appSha: SHA, appId: '21f0bae2-05f4-49ab-96a6-cc4f245bde86', environment: 'staging', guardSha: 'b13b39af71c051d574c7af86b6f1cc4103062293' });
+    expect(b).toMatchObject({ candidate: 'FREE', licensingEnabled: false, appSha: SHA, appId: '21f0bae2-05f4-49ab-96a6-cc4f245bde86', environment: 'staging', guardSha: '7ad87b9df9118551a6bb75b093c9d5656487aaf8' });
     for (const k of ['manifestSha256', 'generatedLicenceConfigSha256', 'buildDigest', 'packageLockSha256', 'bindingDigest']) expect(b[k]).toMatch(/^[0-9a-f]{64}$/);
     expect(Object.keys(b.forgeSdk).length).toBeGreaterThan(3); expect(Object.keys(b.forgeSdk).every((k) => k.startsWith('@forge/'))).toBe(true);
     expect(bf()).toEqual(b);
-    expect(b.guardSha.startsWith('b13b39af')).toBe(true);
+    expect(b.guardSha.startsWith('7ad87b9d')).toBe(true);
   });
   it('free and licensing-enabled candidates have different manifest, generated-config, build and binding digests', () => {
     const f = bf(), l = bl();

@@ -15,6 +15,7 @@ import type { AuditEvent } from '../../domain/enterprise/sharedContracts';
 import { EntityJobStore, type JobEntityPort } from './jobEntityStore';
 import type { AppReadableKey, AppReadability } from '../../domain/enterprise/collection/planner';
 import { CollectionExecutor, planForContext, type AdminGrantsPort, type AdminProjectPort, type JiraAppPort } from './collectionExecutor';
+import type { KeyedRefProvider } from './keyedRefProvider';
 import { ForgeQueueAdapter, type QueuePort } from './queue';
 import { RunLedger, closeLedgerFor, previousCommittedRunId, type ScheduleDeps } from './scheduleRuntime';
 import { evaluateCommittedRun } from './collectionEvaluation';
@@ -58,8 +59,15 @@ export interface CollectionPorts {
   readonly scheduleCollectionKind?: 'SHALLOW' | 'FULL';
   /** R77 TTV (default OFF; deployment flag ENTERPRISE_FIRST_SLICE=ON): administrator collections read cheap decision-bearing datasets first, publish sealed datasets before a quota wait, and resume after the installation's own hourly cap with a shorter jitter. Never applies to the scheduled path. */
   readonly firstSlice?: boolean;
+  /** G1: keyed-reference provider for the accounts repeated-page fingerprint. Absent: the accounts dataset fails closed (FINGERPRINT_KEY_UNAVAILABLE). */
+  readonly refKeys?: KeyedRefProvider;
+  readonly legacyFingerprintPolicy?: 'REFUSE' | 'COMPARE_ONCE';
   emitAudit?(e: AuditEvent): Promise<void>;
   sizeClass?(): SizeClassName;
+  /** AUTHORISED TEST only: validated point ceiling above the production cap (testCeiling.ts), or null. Production wiring supplies it only from a non-PRODUCTION environment setting. */
+  testPointCeiling?(): number | null;
+  /** Test seam only (see ExecutorDeps.kvReadBudgetPerMinute). */
+  kvReadBudgetPerMinute?: number;
 }
 
 /** Opaque tenant label from the platform-supplied installation identity: a hash, never stored raw. */
@@ -70,16 +78,17 @@ export function buildCollectionRuntime(p: CollectionPorts, opts: { budgetKind: B
   const queue: QueueAdapter = opts.wakeQueue ?? new ForgeQueueAdapter(p.queue);
   const sizeClass = p.sizeClass ?? ((): SizeClassName => 'small');
   const firstSlice = p.firstSlice === true && opts.contextKind === 'ADMIN_INITIATED';
-  const executor = new CollectionExecutor({ kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined, adminGrants: opts.contextKind === 'ADMIN_INITIATED' ? p.adminGrants : undefined, appGrants: opts.contextKind === 'SCHEDULED_APP' ? p.appGrants : undefined, appReadability: opts.contextKind === 'SCHEDULED_APP' ? p.appReadability : undefined, firstSlice: firstSlice });
-  const flagsOf = async () => { const f = await store.getFlags(); return { collectionEnabled: f.collectionEnabled, scheduleEnabled: f.scheduleEnabled }; };
+  const flagsOf = async () => { const f = await store.getFlags(); return { collectionEnabled: f.collectionEnabled, scheduleEnabled: f.scheduleEnabled, maxPointsPerHour: f.maxPointsPerHour }; };
+  const executor = new CollectionExecutor({ ...(p.kvReadBudgetPerMinute !== undefined ? { kvReadBudgetPerMinute: p.kvReadBudgetPerMinute } : {}), emergencyStop: async () => { const f = await flagsOf(); return !f.collectionEnabled || (opts.contextKind === 'SCHEDULED_APP' && !f.scheduleEnabled) || (await p.deletionInProgress()); }, kv: p.kv, store, clock: p.clock, chain: p.chain, jira: p.jira, adminListing: opts.contextKind === 'ADMIN_INITIATED' ? p.adminListing : undefined, adminGrants: opts.contextKind === 'ADMIN_INITIATED' ? p.adminGrants : undefined, appGrants: opts.contextKind === 'SCHEDULED_APP' ? p.appGrants : undefined, appReadability: opts.contextKind === 'SCHEDULED_APP' ? p.appReadability : undefined, firstSlice: firstSlice, refKeys: p.refKeys, legacyFingerprintPolicy: p.legacyFingerprintPolicy });
   const runnerDeps: RunnerDeps = {
     store, clock: p.clock, queue, executor, holderId: p.newHolderId(), limits: COLLECTION_PLATFORM_LIMITS, budgetKind: opts.budgetKind, sizeClass,
     flags: flagsOf, deletionInProgress: p.deletionInProgress, emitAudit: p.emitAudit,
     // An administrator invocation has a 15 s soft budget: the default pessimistic first-batch estimate (the 60 s batch cap) would never start a batch. A batch is at most four paged reads.
     ...(opts.budgetKind === 'ADMIN_UI' ? { estimator: new BatchLatencyEstimator(0.3, 4_000) } : {}),
-    makeGovernor: (initial, classCap) => {
-      // NOT YET APPLIED: the administrator cap (flags.maxPointsPerHour) should lower this class cap; the runner builds the governor synchronously and the flag read is asynchronous (reported limitation).
-      return new QuotaGovernor({ clock: p.clock, sleep: p.sleep, random: p.random, installationKey: p.tenantSlot, hourlyPointCap: classCap, initialState: initial, ...(firstSlice ? { config: { localCapJitterMaxMs: COLLECTION_POLICY.firstSliceLocalCapJitterMaxMs } } : {}) });
+    ...(p.testPointCeiling ? { testPointCeiling: p.testPointCeiling } : {}),
+    makeGovernor: (initial, classCap, baselineCap) => {
+      // The runner reads flags.maxPointsPerHour (async) before building the governor and passes min(class cap, administrator cap) as classCap.
+      return new QuotaGovernor({ clock: p.clock, sleep: p.sleep, random: p.random, installationKey: p.tenantSlot, hourlyPointCap: classCap, ...(baselineCap !== undefined ? { baselineCap } : {}), initialState: initial, ...(firstSlice ? { config: { localCapJitterMaxMs: COLLECTION_POLICY.firstSliceLocalCapJitterMaxMs } } : {}) });
     },
   };
   const runner = new CollectionRunner(runnerDeps);

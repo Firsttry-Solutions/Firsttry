@@ -7,7 +7,7 @@
  * only when the person asks. The scope shown is what the server says now; the client never asserts scope (the server re-reads the grant on every call).
  */
 import { renderGovernanceDashboard } from '../enterprise/GovernanceDashboard';
-import { runExport, webHasher, type InvokeFn } from '../components/ExportAction';
+import { runExport, webHasher, omissionNotice, type InvokeFn } from '../components/ExportAction';
 
 const CLASSES: ReadonlyArray<[string, string]> = [['SNAPSHOTS', 'Snapshots (risk list from stored snapshots)'], ['PACKS', 'Evidence packs (inventory)'], ['AUDIT_HISTORY', 'Audit history'], ['REMEDIATION_HISTORY', 'Remediation history']];
 const CLASS_NAME: Readonly<Record<string, string>> = Object.fromEntries(CLASSES);
@@ -138,7 +138,7 @@ export function mountAuditorAccess(host: HTMLElement, invoke: InvokeFn, doc: Doc
         if (!o.ok) { w!.status.textContent = o.message; return; }
         const url = URL.createObjectURL(new Blob([o.bytes as unknown as BlobPart], { type: 'application/zip' }));
         const a = el(doc, 'a', { href: url, download: o.filename }); doc.body.appendChild(a); a.click(); doc.body.removeChild(a); URL.revokeObjectURL(url);
-        w!.status.textContent = `Evidence pack downloaded (${o.filename}, SHA-256 ${o.sha256.slice(0, 16)}...). It can be verified offline with the FirstTry verifier.`;
+        w!.status.textContent = `Evidence pack downloaded (${o.filename}, SHA-256 ${o.sha256.slice(0, 16)}...). It can be verified offline with the FirstTry verifier.${omissionNotice(o.omitted)}`;
       })().catch(() => { w!.status.textContent = 'The evidence pack could not be downloaded.'; }); },
     }, doc);
     if (w) wHost.replaceChildren(w.root); else wHost.replaceChildren();

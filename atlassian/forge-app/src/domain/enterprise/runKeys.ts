@@ -23,7 +23,7 @@ import { runManifestKey } from './runManifest';
 import { analyzePublicationOrphans } from './publicationOrphans';
 import { sha256Hex, parseUtcIso } from './canonical';
 import {
-  KEY_FAMILIES, TTL_CLASSES, chunkKey, evidenceRefKey, familyForKey, historyIndexKey, jobEntityKey, jobKey, lineageHeadKey, manifestKey, runCheckpointKey, ttlOrNull, type KeyFamilyId, type TtlClass,
+  KEY_FAMILIES, TTL_CLASSES, verifyMarkPrefix, chunkKey, evidenceRefKey, familyForKey, historyIndexKey, jobEntityKey, jobKey, lineageHeadKey, manifestKey, runCheckpointKey, ttlOrNull, type KeyFamilyId, type TtlClass,
 } from './storageKeys';
 
 const DAY_MS = 86_400_000;
@@ -50,6 +50,7 @@ export const PLANNER_COVERAGE: Readonly<Record<KeyFamilyId, 'RUN_SCOPE' | 'INSTA
   ERASURE_JOB: 'INSTALLATION_SCOPE',
   CAMPAIGN_PRIORITY_INDEX: 'INSTALLATION_SCOPE',
   LICENCE_CACHE: 'INSTALLATION_SCOPE',
+  READ_BUDGET: 'INSTALLATION_SCOPE',
   AUDIT_EVENT: 'INSTALLATION_SCOPE',
   AUDIT_RECORD: 'INSTALLATION_SCOPE',
   EXTENDED_DATASET: 'INSTALLATION_SCOPE',
@@ -109,6 +110,7 @@ export async function enumerateRunKeys(runId: string, kv: KvStore, opts?: ScanOp
       }
     }
   }
+  for (const k of await scan.keys(verifyMarkPrefix(runId))) add(k, 'DATASET_CHUNK', 'CHUNK_VERIFY_MARK');   // The final check's progress marks
   const hid = historyIdForRun(runId);
   for (const k of await scan.keys(`${KEY_FAMILIES.HISTORY_PAGE.prefix}${hid}:`)) add(k, 'HISTORY_PAGE', 'HISTORY_PAGE');
   if (await exists(historyIndexKey(hid))) add(historyIndexKey(hid), 'HISTORY_INDEX', 'HISTORY_INDEX');

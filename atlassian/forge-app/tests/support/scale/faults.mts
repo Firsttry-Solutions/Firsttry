@@ -30,12 +30,14 @@ export interface JiraFaultRule { name: string; match: JiraFaultMatch; action: Ji
 export type KvsWriteOpName = 'set' | 'delete' | 'batchDelete' | 'transact' | 'entitySet' | 'entityDelete';
 export interface KvsFaultRule {
   name: string;
-  kind: 'fail' | 'kill';
+  kind: 'fail' | 'kill' | 'hang';
   target: 'write' | 'read';
   nth: number;
   when: 'before' | 'after';
   ops?: KvsWriteOpName[];
   error?: Error;
+  /** From the Nth operation on, EVERY matching operation fires (a fault that stays until the test clears it). */
+  persistent?: boolean;
   fired: number;
 }
 export interface QueueFaultRule { name: string; nth: number; times: number; fired: number }
@@ -70,6 +72,21 @@ export class FaultPlan {
   }
   failRead(nth: number, opts: { error?: Error; name?: string } = {}): this {
     this.kvs.push({ name: opts.name ?? `failRead#${nth}`, kind: 'fail', target: 'read', nth, when: 'before', error: opts.error, fired: 0 });
+    return this;
+  }
+  /** Every write from the Nth on fails (a permanent store error, or with `error.status` 503 a store that stays unavailable). `when: 'after'` applies the write and still reports an error. */
+  failWritesFrom(nth: number, opts: { when?: 'before' | 'after'; error?: Error; name?: string } = {}): this {
+    this.kvs.push({ name: opts.name ?? `failWritesFrom#${nth}`, kind: 'fail', target: 'write', nth, when: opts.when ?? 'before', error: opts.error, persistent: true, fired: 0 });
+    return this;
+  }
+  /** From the Nth write on, the invocation is killed right after EVERY applied write (the work is done, the answer never arrives). */
+  killAfterWritesFrom(nth: number, name?: string): this {
+    this.kvs.push({ name: name ?? `killAfterWritesFrom#${nth}`, kind: 'kill', target: 'write', nth, when: 'after', persistent: true, fired: 0 });
+    return this;
+  }
+  /** Every read from the Nth on never answers within the invocation (a hanging store call). */
+  hangReadsFrom(nth: number, name?: string): this {
+    this.kvs.push({ name: name ?? `hangReadsFrom#${nth}`, kind: 'hang', target: 'read', nth, when: 'before', persistent: true, fired: 0 });
     return this;
   }
   duplicateDelivery(nth: number, times = 1, name?: string): this {

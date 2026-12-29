@@ -19,6 +19,7 @@ import type { AuthDenialReason, Page } from '../sharedContracts';
 import type { JobStateName } from '../sharedContracts';
 import { isEvidencePairComparable, isEvidenceSufficient, type DatasetName, type EvidenceRef } from '../evidenceRef';
 import { parseUtcIso } from '../canonical';
+import { authorityNotice, authorityOfRef } from '../collection/authority';
 import type { RiskStatus } from '../exceptionStatus';
 import { SEVERITY_ORDER, type CampaignRowDto, type EvidenceKey, type ExceptionRowDto, type PageKind, type RemediationRowDto, type RiskRowDto, type Severity } from './pagination';
 
@@ -94,7 +95,7 @@ const safeCode = (c: unknown): string => (typeof c === 'string' && /^[A-Z0-9_]{3
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function cite(e: EvidenceRef): EvidenceCitation {
-  return { evidenceId: e.snapshotId, contentHash: e.contentHash, collectedAtUtc: e.collectedAtUtc, coverageLabel: e.coverage.legacy ? 'Legacy (completeness not verified)' : `Coverage state: ${e.coverage.overall}` };
+  return { evidenceId: e.snapshotId, contentHash: e.contentHash, collectedAtUtc: e.collectedAtUtc, coverageLabel: e.coverage.legacy ? 'Legacy (completeness not verified)' : authorityOfRef(e) === 'LEGACY_UNKNOWN' ? `Coverage state: ${e.coverage.overall} (collection authority not established)` : `Coverage state: ${e.coverage.overall}` };
 }
 const citeKey = (k: EvidenceKey): EvidenceCitation => ({ evidenceId: k.snapshotId, contentHash: k.contentHash, collectedAtUtc: null, coverageLabel: null });
 const uniq = (cs: EvidenceCitation[], max = 12): EvidenceCitation[] => { const seen = new Set<string>(); const out: EvidenceCitation[] = []; for (const c of cs) { const k = `${c.evidenceId}|${c.contentHash}`; if (!seen.has(k) && out.length < max) { seen.add(k); out.push(c); } } return out; };
@@ -111,8 +112,14 @@ const metric = (id: string, label: string, value: string, o: { detail?: string |
 };
 
 const INCOMPLETE_NOTE = 'Coverage of this evidence is not complete: counts say nothing about the parts of the site that were not read.';
+// S1b: a snapshot whose collection authority cannot be established (legacy hash/schema; the stored context is only a schema placeholder) always carries the approved notice.
+const authorityUnknown = (e: EvidenceRef): boolean => authorityOfRef(e) === 'LEGACY_UNKNOWN';
 const coverageOk = (e: EvidenceRef) => !e.coverage.legacy && e.coverage.overall === 'COMPLETE';
-const coverageLimitation = (e: EvidenceRef | null): string[] => (!e ? ['No evidence reference is available for this value.'] : e.coverage.legacy ? [LEGACY_STATEMENT + '.'] : e.coverage.overall !== 'COMPLETE' ? [INCOMPLETE_NOTE] : ['Covers what the app could read: accounts returned by Jira user search and the projects visible to the app.']);
+const coverageLimitation = (e: EvidenceRef | null): string[] => {
+  if (!e) return ['No evidence reference is available for this value.'];
+  const base = e.coverage.legacy ? [LEGACY_STATEMENT + '.'] : e.coverage.overall !== 'COMPLETE' ? [INCOMPLETE_NOTE] : ['Covers what the app could read: accounts returned by Jira user search and the projects visible to the app.'];
+  return authorityUnknown(e) ? [...base, authorityNotice('LEGACY_UNKNOWN') as string] : base;
+};
 
 function nonSection(id: TileId, s: Section<unknown>): TileViewModel | null {
   if (!s || typeof s !== 'object') return tile(id, 'ERROR', { summary: 'Could not be loaded (SECTION_MISSING).' });
@@ -191,12 +198,12 @@ function riskTile(d: RisksDto, asOf: number): TileViewModel {
   }
   const dist = SEVERITY_ORDER.map(s => `${SEVERITY_LABEL[s]} ${isCount(latest.bySeverity[s]) ? latest.bySeverity[s] : 0}`).join(', ');
   const rows = (Array.isArray(d.topRisks?.items) ? d.topRisks.items : []).filter(r => r && isStr(r.riskId));   // R76c: a row with an unknown severity is shown (labelled), never dropped
-  const noneSummary = latest.open === 0 ? (partial ? 'No open risks were found in the parts that were read; this says nothing about the parts that were not read.' : 'No open risks among the checks that were evaluated.') : `${plural(latest.open, 'open risk')} in the latest evidence${partial ? ', which does not cover every part of the site' : ''}.`;
+  const noneSummary = latest.open === 0 ? (partial ? 'No open risks were found in the parts that were read; this says nothing about the parts that were not read.' : 'No open risks among the checks that were evaluated.') : `${plural(latest.open, 'open risk')} in the evidence shown${partial ? ', which does not cover every part of the site' : ''}.`;
   const trendCites = snaps.slice(-12).map(s => cite(s.evidence));
   return tile('RISKS', state, {
     summary: noneSummary,
     metrics: [
-      metric('open', 'Open risks', String(latest.open), { detail: `Latest evidence collected ${formatUtcLabel(e.collectedAtUtc)}`, evidence: cites, limitations: lim }),
+      metric('open', 'Open risks', String(latest.open), { detail: `Evidence collected ${formatUtcLabel(e.collectedAtUtc)}`, evidence: cites, limitations: lim }),
       metric('persistent', 'Persistent risks', String(latest.persistent), { detail: 'Also present in the earlier comparable evidence', evidence: cites, limitations: [...lim, 'Persistence is established only against an earlier comparable snapshot.'] }),
       metric('not_verifiable', 'Cannot be verified', String(latest.notVerifiable), { detail: 'Findings whose state could not be checked against sufficient evidence', evidence: cites, limitations: lim }),
       metric('distribution', 'Open risks by severity', dist, { evidence: cites, limitations: lim }),
@@ -207,7 +214,7 @@ function riskTile(d: RisksDto, asOf: number): TileViewModel {
     pager: d.topRisks ? { kind: 'RISKS', nextCursor: d.topRisks.nextCursor ?? null, total: isCount(d.topRisks.total) ? d.topRisks.total : null, shown: rows.length } : null,
     evidence: cites,
     limitations: d.topRisks?.nextCursor ? [...lim, `Showing one page of ${d.topRisks.total ?? 'more'} risks; use the page control for the next page.`] : lim,
-    notice: partial ? (e.coverage.legacy ? `${LEGACY_STATEMENT}. Coverage of the latest evidence is not complete.` : INCOMPLETE_NOTE) : null,
+    notice: partial ? (e.coverage.legacy ? `${LEGACY_STATEMENT}. Coverage of the evidence shown is not complete.` : INCOMPLETE_NOTE) : null,
   });
 }
 
@@ -296,6 +303,10 @@ function remediationLabel(r: RemediationRowDto, asOf: number, maxAgeMs: number):
     if (!suff.sufficient) return { label: 'Cannot be verified: evidence coverage is not sufficient', kind: 'unknown', bucket: 'not_verifiable' };
     const at = parseUtcIso(v.evidence.collectedAtUtc);
     if (at === null || at > asOf || asOf - at > maxAgeMs) return { label: 'Cannot be verified: evidence is too old or its time is not established', kind: 'unknown', bucket: 'not_verifiable' };
+    // S1b: a VERIFIED record is never rewritten; where its original verification basis cannot be established the assurance is qualified here, at read time.
+    const auth = authorityOfRef(v.evidence);
+    if (auth === 'LEGACY_UNKNOWN') return { label: 'Recorded as resolved; the original verification basis could not be established (collection authority unknown), so this is not independent assurance', kind: 'unknown', bucket: 'not_verifiable' };
+    if (auth === 'INVOKING_USER_UNVERIFIED') return { label: `Resolved (checked against snapshot ${v.evidence.snapshotId}; coverage limits apply; part of the collection is not attested, so this is not independent assurance)`, kind: 'unknown', bucket: 'other' };
     return { label: `Resolved (checked against snapshot ${v.evidence.snapshotId}; coverage limits apply)`, kind: 'ok', bucket: 'resolved' };
   }
   if (v.state === 'RISK_REMAINS') return { label: 'Risk still present', kind: 'attention', bucket: 'present' };
@@ -365,7 +376,7 @@ function collectionTile(d: CollectionHealthDto, asOf: number): TileViewModel {
 }
 
 function auditTile(d: AuditAvailabilityDto): TileViewModel {
-  const lim = ['Chain verification checks the links between recorded entries; it does not show who performed an action or that nothing is missing.', 'Audit events are shown as recorded; actors appear only as pack-local labels in exports.'];
+  const lim = ['This tile counts governance decision records (decisions, approvals, exceptions, remediation and verification entries); it is not the operational audit trail and not the snapshot evidence chain, and each has its own retention period.', 'Chain verification checks the links between recorded entries; it does not show who performed an action or that nothing is missing.', 'Audit events are shown as recorded; actors appear only as pack-local labels in exports.'];
   if (d.available !== true) return tile('AUDIT_EVIDENCE', 'EMPTY', { summary: 'No audit history is available.', limitations: lim });
   const valid = parseUtcIso(d.oldestEventAtUtc) !== null && parseUtcIso(d.newestEventAtUtc) !== null && isCount(d.totalEvents) && isCount(d.retentionDays);
   const un = 'Audit events are a record of their own, not derived from a snapshot.';

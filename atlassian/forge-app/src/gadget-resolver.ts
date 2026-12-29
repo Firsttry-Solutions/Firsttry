@@ -27,6 +27,7 @@
  *   invoke('exportTrustSnapshot', {})
  */
 
+import { applyDerivedScope, deriveScopeStatements } from './domain/evidenceScope';
 import { computeSnapshotIntegrityHash } from './shared/snapshotIntegrity';
 import { HASH_VERSION_V2 } from './shared/canonicalV2';
 import './infra/storageWriteGuard.install';   // R77: persistent-write guard
@@ -104,7 +105,7 @@ const EVIDENCE_SCOPE_INCLUDED: string[] = [
 const EVIDENCE_SCOPE_EXCLUDED: string[] = [
   "Issue contents (summaries, descriptions, comments, attachments)",
   "Account names, e-mail addresses and account identifiers are not stored or exported",
-  "Permission schemes and public (anonymous) project access: not evaluated",
+  "Permission schemes and public (anonymous) project access: not evaluated",   // replaced per snapshot by derived statements (src/domain/evidenceScope.ts) before any response
   "Authentication tokens or credentials",
   "Real-time activity or audit logs"
 ];
@@ -1882,6 +1883,15 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       const exportGateReasonCode: string = dashboardGateResult.reasonCode;
       // Account counts are tenant-wide governance data: the gate above was evaluated on the full snapshot, a non-administrator receives no counts.
       if (!summaryAllowed) { for (const s of enterpriseContractData.snapshots as any[]) s.totals = null; }
+      // CORRECTIVE D9: the scope statements about permission schemes and public access come from the evidence record of THIS snapshot, never from a constant.
+      {
+        const evSum: any = evidenceSummary;
+        (enterpriseContractData as any).snapshots = applyDerivedScope(enterpriseContractData.snapshots as any[], (snap: any) => {
+          if (evSum && evSum.restricted) return { included: [], excluded: ['Permission schemes and public (anonymous) project access: the evaluation detail is shown to Jira administrators only'] };
+          const same = evSum && typeof evSum.snapshotId === 'string' && evSum.snapshotId === snap.snapshotId;
+          return deriveScopeStatements({ evaluation: same ? evSum.evaluation : null, accessGrantsReason: same ? evSum.accessGrants?.reason : null, kind: snap.snapshotKind });
+        });
+      }
 
       // v7.53: Proof marker — dashboard gate evaluation (extended with totals trace)
       console.log('[FT_PROOF_BACKEND_EXPORT_GATE]', JSON.stringify({

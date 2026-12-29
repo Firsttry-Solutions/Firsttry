@@ -78,7 +78,10 @@ describe('registration defines every key behind the shared guard', () => {
     expect(registerEnterpriseModules(r, [m], d)).toEqual(['ft_demoFree_v1', 'ft_demoPaid_v1']);
     expect(await r.defs.ft_demoPaid_v1({ x: 1 })).toEqual({ ok: true });
     expect(calls).toEqual(['MANAGE_CAMPAIGNS']);
-    expect(seen[0]).toMatchObject({ key: 'ft_demoPaid_v1', capability: 'MANAGE_CAMPAIGNS', deps: d });
+    // Changed assertion: the resolver receives a live view of the deps whose store claims its storage units; every other member is the very same object, and the store reads through to the given one
+    expect(seen[0]).toMatchObject({ key: 'ft_demoPaid_v1', capability: 'MANAGE_CAMPAIGNS' });
+    for (const k of Object.keys(d as object).filter((x) => x !== 'kv')) expect((seen[0] as any).deps[k], `member ${k} is the given one`).toBe((d as any)[k]);
+    expect(Object.keys((seen[0] as any).deps).sort()).toEqual(Object.keys(d as object).sort());
   });
   it('a denial is a value and the handler is never called; check-failed is retryable and is NOT reported as "not an administrator"', async () => {
     const r = fakeResolver(); const handler = vi.fn(async () => ({ ok: true }));

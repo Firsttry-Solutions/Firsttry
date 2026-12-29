@@ -25,6 +25,7 @@ import { NO_ACTOR } from './actorRef';
 import { commitJob, deriveDatasetId, planCommitWrites, verifyManifestAsync, type BuiltChunk, type ChunkManifest, type JobDraft, type JobState, type VerifyResult } from './shardedEvidence';
 import { buildRunManifest, runManifestKey, validateRunManifest, type RunManifest } from './runManifest';
 import { chainPayloadHash, createGovernanceRecord, deriveIdempotencyKey, deriveRecordId, validateGovernanceRecord, type GovernanceRecord } from './governanceRecord';
+import { getChunkValue } from './chunkAddress';
 import { KEY_FAMILIES, chunkKey, familyForKey, jobKey, manifestKey, recordKey, ttlFor } from './storageKeys';
 import { isRateLimited, retryAfterOf, type ChainPort, type ChainRegistration, type KvStore, type PublicationDeps } from './kvPort';
 import { parseJobRecord, readJobRecord, readManifests, type PublicationJobRecord } from './jobRecord';
@@ -32,7 +33,9 @@ import { enumerateRunKeys } from './runKeys';
 import type { AuditEvent } from './sharedContracts';
 
 /** `chunksAlreadyStored` (R68): the caller just READ these chunk texts from storage (the collection executor), so the per-chunk ensure pass is skipped; the verification pass below still reads every stored chunk and checks it against its manifest hash. */
-export interface PublicationInput { snapshotId: string; job: JobDraft; datasets: ReadonlyArray<{ chunks: readonly BuiltChunk[]; manifest: ChunkManifest }>; chunksAlreadyStored?: boolean }
+export interface PublicationInput { snapshotId: string; job: JobDraft; datasets: ReadonlyArray<{ chunks: readonly BuiltChunk[]; manifest: ChunkManifest }>; chunksAlreadyStored?: boolean;
+  /** The caller verifies the stored pieces itself, in steps (deps.verifyChunks), so `datasets[].chunks` may be empty: only manifests are planned, written and registered here. */
+  chunksVerifiedByCaller?: boolean }
 
 export type PublicationRefusalCode =
   | 'INPUT_INVALID' | 'DATASET_ID_NOT_DERIVED' | 'JOB_CONTENT_CONFLICT' | 'JOB_ABANDONED' | 'JOB_ALREADY_COMMITTED' | 'STALE_FENCE' | 'CHUNK_CONFLICT' | 'MANIFEST_CONFLICT'
@@ -98,7 +101,7 @@ export async function readAbandonRecord(kv: KvStore, runId: string): Promise<Gov
 
 /** Reader that returns the exact canonical chunk text from the stored object (chunks are stored as objects so the value never doubles in size by string escaping). */
 export const chunkReaderOver = (kv: KvStore) => ({
-  readChunk: async (datasetId: string, index: number): Promise<string | null> => { const v = await kv.get(chunkKey(datasetId, index)); return v === undefined ? null : canonicalJson(v); },
+  readChunk: async (datasetId: string, index: number, sha256?: string): Promise<string | null> => { const v = await getChunkValue((k) => kv.get(k), datasetId, index, sha256); return v === undefined ? null : canonicalJson(v as never); },
 });
 
 async function verifyAll(kv: KvStore, manifests: readonly ChunkManifest[]): Promise<VerifyResult[]> {
@@ -112,6 +115,12 @@ async function registerAndCommit(deps: PublicationDeps, g: ReturnType<typeof gua
   if (!(await deps.fence.check())) throw new StaleFenceSignal();
   const reg = await deps.chain.register(chainRequest(rec.runId, run.runHash));
   if (!reg || !chainMatches(reg, rec.runId, run.runHash)) throw new Refusal('CHAIN_REGISTRATION_MISMATCH');
+  // The manifests and the run manifest are read once more immediately before the marker, so a deletion or change in the window since verification refuses the commit instead of marking it.
+  const again = await readManifests(deps.kv, rec);
+  if (again.missing.length > 0 || again.manifests.length !== manifests.length || again.manifests.some((m, i) => m.manifestHash !== manifests[i].manifestHash)) throw new Refusal('VERIFICATION_FAILED', ['MANIFEST_CHANGED_BEFORE_COMMIT']);
+  const runAgain = validateRunManifest(await deps.kv.get(runManifestKey(rec.runId)));
+  if (!runAgain.ok || runAgain.value.runHash !== run.runHash) throw new Refusal('VERIFICATION_FAILED', ['RUN_MANIFEST_CHANGED_BEFORE_COMMIT']);
+  if (!(await deps.fence.check())) throw new StaleFenceSignal();
   const committed = commitJob(rec.job, manifests, results, iso(deps.clock.nowMs()));
   if (!committed.ok) throw new Refusal('COMMIT_REFUSED', committed.errors);
   const next: PublicationJobRecord = { ...rec, runManifestHash: run.runHash, fenceToken: Math.max(rec.fenceToken, deps.fence.token), job: committed.value as JobState, chain: reg };
@@ -130,7 +139,7 @@ async function ensureSame(deps: PublicationDeps, g: ReturnType<typeof guarded>, 
 export async function publishDatasets(input: PublicationInput, deps: PublicationDeps): Promise<PublicationResult> {
   if (!deps || !validFence(deps.fence) || !deps.kv || !deps.chain || !deps.clock) return refuse('INPUT_INVALID', ['DEPS_INVALID']);
   if (!input || typeof input !== 'object' || typeof input.snapshotId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(input.snapshotId) || !Array.isArray(input.datasets)) return refuse('INPUT_INVALID');
-  const plan = planCommitWrites(input.job, input.datasets as never);
+  const plan = planCommitWrites(input.job, input.datasets as never, { chunksVerifiedByCaller: input.chunksVerifiedByCaller === true });
   if (!plan.ok) return refuse('INPUT_INVALID', plan.errors);
   const manifests = input.datasets.map(d => d.manifest);
   if (manifests.some(m => m.dataset.datasetId !== deriveDatasetId(input.snapshotId, m.dataset.datasetKind))) return refuse('DATASET_ID_NOT_DERIVED');
@@ -166,7 +175,7 @@ export async function publishDatasets(input: PublicationInput, deps: Publication
     // re-verify what is actually stored (not what we think we wrote) before anything is registered or committed
     const stored = await readManifests(deps.kv, rec);
     if (stored.missing.length > 0) return refuse('VERIFICATION_FAILED', stored.missing.map(k => `MANIFEST_MISSING:${k}`));
-    const results = await verifyAll(deps.kv, stored.manifests);
+    const results = input.chunksVerifiedByCaller === true && deps.verifyChunks ? await deps.verifyChunks(stored.manifests) : await verifyAll(deps.kv, stored.manifests);
     const bad = results.filter(r => r.status !== 'VERIFIED');
     if (bad.length > 0) return refuse('VERIFICATION_FAILED', bad.map(r => `${r.status}:${[...r.missing, ...r.mismatched].join(',')}`));
     const storedRun = validateRunManifest(await deps.kv.get(runManifestKey(runId)));
@@ -186,13 +195,15 @@ export type PublicationPhase = 'NO_JOB' | 'ABANDONED' | 'DRAFT_INCOMPLETE' | 'DA
 export interface PublicationState { phase: PublicationPhase; presentable: boolean; verification: 'VERIFIED' | 'MISSING_CHUNK' | 'HASH_MISMATCH' | 'INVENTORY_INCOMPLETE' | null; record: PublicationJobRecord | null }
 
 /** Where a run stands, from storage alone. `presentable` is true ONLY for a COMMITTED job whose marker is consistent with the stored run manifest and whose chunks still verify. */
-export async function readPublicationState(runId: string, kv: KvStore): Promise<PublicationState> {
+export async function readPublicationState(runId: string, kv: KvStore, opts: { maxReadUnits?: number } = {}): Promise<PublicationState> {
   if (typeof runId !== 'string' || !RUN_ID.test(runId)) throw new Error('RUN_ID_INVALID');
   const rec = await readJobRecord(kv, runId);
   if (!rec) return { phase: (await readAbandonRecord(kv, runId)) ? 'ABANDONED' : 'NO_JOB', presentable: false, verification: null, record: null };
   const { manifests, missing } = await readManifests(kv, rec);
   let verification: PublicationState['verification'] = missing.length > 0 ? 'INVENTORY_INCOMPLETE' : null;
   if (missing.length === 0) {
+    // A caller that can read only so many storage units in one step (a page, an export) is refused BEFORE the first piece is read, with the name below
+    if (opts.maxReadUnits !== undefined) { const need = manifests.reduce((n, m) => n + m.chunks.reduce((a, c) => a + Math.max(1, Math.ceil(c.byteLength / 10_240)), 0), 0); if (need > opts.maxReadUnits) throw Object.assign(new Error('PRESENTATION_READ_TOO_LARGE'), { code: 'PRESENTATION_READ_TOO_LARGE', units: need, budget: opts.maxReadUnits }); }
     const results = await verifyAll(kv, manifests);
     verification = results.find(r => r.status !== 'VERIFIED')?.status ?? 'VERIFIED';
   }

@@ -6,7 +6,7 @@ import { relative } from 'node:path';
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const KEYS = ['approvalId', 'applicationSha', 'target', 'appId', 'environment', 'environmentId', 'guardSha', 'assetsSha256', 'deployedManifestSha256', 'licensingEnabled', 'generatedLicenceConfigSha256', 'buildDigest', 'packageLockSha256', 'digestScheme', 'bindingDigest', 'approvedBy', 'approvedAt', 'expiresAt', 'acknowledgedLintRules'];
+const KEYS = ['approvalId', 'applicationSha', 'target', 'appId', 'environment', 'environmentId', 'guardSha', 'buildTag', 'assetsSha256', 'deployedManifestSha256', 'licensingEnabled', 'generatedLicenceConfigSha256', 'buildDigest', 'packageLockSha256', 'digestScheme', 'bindingDigest', 'approvedBy', 'approvedAt', 'expiresAt', 'acknowledgedLintRules'];
 const REQUIRED = KEYS.filter((k) => k !== 'acknowledgedLintRules');
 
 // o: { guardDir (clean checkout of the approval commit), approvalCommit, approvalPath, approvalId, candidateSha, candidateManifestSha256, allowedSignersFile, allowedSignersSha256, signerFingerprint,
@@ -34,6 +34,7 @@ export function verifyApproval(o) {
   need(approval.applicationSha === o.candidateSha, 'applicationSha does not equal the requested candidate');
   need(approval.target === 'dev' && approval.appId === o.appId, 'approval target/app is not the DEV application');
   need(approval.environment === 'staging' && approval.environmentId === o.environmentId, 'approval environment is not the approved staging environment id');
+  need(typeof approval.buildTag === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(approval.buildTag), 'approval buildTag is missing or malformed (lower case letters, digits, . _ -; at most 64 characters)');
   need(approval.guardSha === o.guardCodeSha, 'approval guardSha is not the approved guard code commit');
   need(approval.licensingEnabled === false, 'licensing must be disabled');
   need(approval.deployedManifestSha256 === o.candidateManifestSha256, 'approved manifest digest does not equal the candidate manifest.yml');

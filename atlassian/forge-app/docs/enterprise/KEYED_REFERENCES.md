@@ -9,3 +9,7 @@
 - Deletion: `erase()` deletes all generations: the installation can no longer recompute or re-identify any issued reference (privacy erasure lever). A later `prepare()` creates a fresh key.
 - Pseudonymisation is NOT anonymisation: while the key exists the installation can recompute references from a known id, and issue ids are small integers. Only key destruction removes that ability.
 - Errors are constant codes (REF_KEY_UNAVAILABLE, REF_PURPOSE_INVALID, REF_ROTATION_EXHAUSTED, REF_INSTALLATION_ID_INVALID); no key material in logs, errors or packs.
+
+
+## G1: purpose `collection-page-fp`
+Third purpose (internal only, never exported or logged): the keyed repeated-page fingerprint of the accounts listing stored in the job checkpoint. Message = job id + sorted canonical account-id list; the stored value carries the key generation and a 16-hex key-check so that rotation, erasure or replacement of the key is detected and continuation is refused. See PERSONAL_DATA_INVENTORY_R76.md row 12 and the G1 change record.

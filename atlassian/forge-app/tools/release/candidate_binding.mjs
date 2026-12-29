@@ -20,7 +20,7 @@ import { licensingEnabledOf, render } from '../gen_licence_build_config.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const PUBLIC_APP_ID = '21f0bae2-05f4-49ab-96a6-cc4f245bde86';
-export const GUARD_SHA = 'b13b39af71c051d574c7af86b6f1cc4103062293';
+export const GUARD_SHA = '7ad87b9df9118551a6bb75b093c9d5656487aaf8';
 export const GEN_REL = 'src/build/licenceBuild.gen.ts';
 export const BINDING_SCHEMA = 'firsttry.candidate-binding/1';
 const ENVIRONMENTS = ['development', 'staging', 'production'];

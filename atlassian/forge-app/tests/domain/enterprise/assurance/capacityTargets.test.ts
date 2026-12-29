@@ -79,6 +79,8 @@ async function measureCollection(cls: ClassName): Promise<{ m: ClassMeasure['col
     jiraCalls: w.meter.jira.calls,
     largestValueBytes: w.meter.kvs.largestValueBytes,
     rejectedWrites: w.meter.kvs.rejected,
+    // Each rejected write is named (operation, key as stored, error code), never just counted
+    rejectedWriteDetail: w.meter.writeOps().filter((o) => o.outcome === 'REJECTED').map((o) => ({ op: o.op, keys: o.keys.slice(0, 3), bytes: o.bytes, code: o.error ?? null })),
     storedBytesPerCollection: keys.length > 0 ? (w.kvs.rawBytes(keys[0]) ?? 0) : 0,
     snapshotId: snap?.snapshotId ?? null,
     calls: { meterTotal: w.meter.jira.calls, recordedInSnapshot: snap?.collection?.jiraCalls ?? null },

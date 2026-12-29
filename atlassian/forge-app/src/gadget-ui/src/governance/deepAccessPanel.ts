@@ -19,7 +19,7 @@ export function mountDeepAccessPanel(host: HTMLElement, invoke: GovInvoke): { ro
   host.setAttribute('data-ft-deep-access-panel', '1');
   const root = el('section', { id: 'ft-deep-access-panel', 'aria-labelledby': 'ft-deep-title', style: 'margin:12px 0;border:1px solid #8993a4;border-radius:6px;padding:12px 14px;' });
   root.appendChild(el('h3', { id: 'ft-deep-title', style: 'margin:0 0 6px 0;font-size:15px;' }, 'Access of one person or group, and issue-level security'));
-  root.appendChild(el('p', { style: 'font-size:12px;margin:0 0 6px 0;' }, 'Reads live from Jira, as you, and joins the groups of one person (or the members of one group) with the grants in the newest stored collection. Issue-level security shows which projects have security levels you can see. Nothing is stored or changed. A result is never "no access": what could not be read is named.'));
+  root.appendChild(el('p', { style: 'font-size:12px;margin:0 0 6px 0;' }, 'Reads live from Jira, as you, and joins the groups of one person (or the members of one group) with the grants in the most recent usable stored collection. Issue-level security shows which projects have security levels you can see. Nothing is stored or changed. A result is never "no access": what could not be read is named.'));
 
   const out = (id: string): HTMLElement => el('div', { 'data-ft-state': 'IDLE', 'aria-live': 'polite', id });
   const show = (area: HTMLElement, state: DeepState, text: string): void => { area.setAttribute('data-ft-state', state); area.replaceChildren(el('p', { 'data-ft-state': state, role: state === 'LOADING' ? 'status' : 'alert', style: 'font-size:12px;margin:6px 0;' }, `${LEAD[state]}${text}`)); };

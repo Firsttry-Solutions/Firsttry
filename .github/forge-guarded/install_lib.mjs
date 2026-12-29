@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 export const INSTALL_REF = 'refs/heads/forge-guarded/run';
 export const INSTALL_FIXED = Object.freeze({
   operation: 'install', appId: '59d86182-c1c6-49ea-b2fb-6ee5be52b7fc', environment: 'staging', environmentId: '84a4fd46-1d6f-4df2-8e15-7fb9529974a0',
-  site: 'one-atlas-y8y2x.atlassian.net', product: 'jira', deployedVersion: '3.0.0', guardSha: 'b13b39af71c051d574c7af86b6f1cc4103062293',
+  site: 'one-atlas-y8y2x.atlassian.net', product: 'jira', deployedVersion: '3.0.0', guardSha: 'a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd',
 });
 const REQ_KEYS = ['mode', 'candidate_sha', 'approval_commit', 'approval_path', 'approval_id'];
 const INST_ID = /^inst-[A-Za-z0-9._-]{11,123}$/;   // 16..128 chars in total, exactly the request validation's id length bounds
@@ -33,6 +33,8 @@ export function validateInstallRequest(text, githubRef, githubSha) {
 }
 
 // deploy* fields bind the approval to the exact guarded deployment of the candidate (its claim and receipt records), so a version number alone is never the evidence.
+// Optional signed field: the owner's explicit acceptance that the deployment carries no Forge build tag (the unchanged guard runs a plain `forge deploy`, which creates none). Without it, an install is refused when no tag is bound.
+const OPTIONAL_KEYS = ['acceptUnboundBuildTag'];
 const KEYS = ['approvalId', 'operation', 'applicationSha', 'appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion', 'manifestSha256', 'guardSha', 'deployApprovalId', 'deployApprovalCommit', 'deployRunId', 'deployBuildOutputsSha256', 'reconciledInstallApprovalIds', 'approvedBy', 'approvedAt', 'expiresAt'];
 
 // o: { guardDir, approvalCommit, approvalPath, approvalId, candidateSha, candidateManifestSha256, allowedSignersFile, allowedSignersSha256, signerFingerprint, guardCodeSha, now?, maxHours? }
@@ -52,12 +54,14 @@ export function verifyInstallApproval(o) {
     a = JSON.parse(git(o.guardDir, 'show', `HEAD:${o.approvalPath}`));
   } catch (e) { errors.push('verification step failed: ' + String(e.message).split('\n')[0].slice(0, 120)); }
   if (!a || typeof a !== 'object' || Array.isArray(a)) { errors.push('approval is not a JSON object'); return { ok: false, errors }; }
-  for (const k of Object.keys(a)) need(KEYS.includes(k), 'unexpected approval field: ' + k.slice(0, 40));
+  for (const k of Object.keys(a)) need(KEYS.includes(k) || OPTIONAL_KEYS.includes(k), 'unexpected approval field: ' + k.slice(0, 40));
+  need(a.acceptUnboundBuildTag === undefined || a.acceptUnboundBuildTag === true, 'acceptUnboundBuildTag, when present, must be exactly true');
   for (const k of KEYS) need(a[k] !== undefined, 'missing approval field: ' + k);
   need(a.operation === 'install', 'approval operation is not install');
   need(a.approvalId === o.approvalId && INST_ID.test(String(a.approvalId)), 'approvalId does not equal the request or is not a valid inst- id');
   need(a.applicationSha === o.candidateSha, 'applicationSha does not equal the requested candidate');
-  for (const k of ['appId', 'environment', 'environmentId', 'site', 'product', 'deployedVersion']) need(a[k] === INSTALL_FIXED[k], `approval ${k} is not the approved install target`);
+  for (const k of ['appId', 'environment', 'environmentId', 'site', 'product']) need(a[k] === INSTALL_FIXED[k], `approval ${k} is not the approved install target`);
+  need(typeof a.deployedVersion === 'string' && VERSION_RE.test(a.deployedVersion), 'approval deployedVersion is not a plain MAJOR.MINOR.PATCH version');
   need(a.guardSha === o.guardCodeSha, 'approval guardSha is not the approved guard code commit');
   need(typeof a.deployApprovalId === 'string' && /^[A-Za-z0-9._-]{16,128}$/.test(a.deployApprovalId) && a.deployApprovalId !== a.approvalId, 'deployApprovalId invalid or equal to the install approval id');
   need(HEX40.test(a.deployApprovalCommit || ''), 'deployApprovalCommit invalid');
@@ -70,7 +74,7 @@ export function verifyInstallApproval(o) {
   need(ex > now, 'approval expired');
   need(ap <= now + 5 * 60 * 1000, 'approvedAt is in the future');
   need(ex - ap <= maxMs && ex - now <= maxMs, `approval lifetime exceeds ${o.maxHours ?? 24} hours`);
-  return { ok: errors.length === 0, errors, approvalSha256: sha256(git(o.guardDir, 'show', `HEAD:${o.approvalPath}`)) };
+  return { ok: errors.length === 0, errors, approvalSha256: sha256(git(o.guardDir, 'show', `HEAD:${o.approvalPath}`)), deployedVersion: typeof a.deployedVersion === 'string' && VERSION_RE.test(a.deployedVersion) ? a.deployedVersion : null };
 }
 
 // ---- evaluators over the REAL output of the pinned @forge/cli 16.2.0 (see selftest/fixtures/cli_16.2.0.json, captured from the real CLI). Anything unrecognised fails closed. ----
@@ -85,7 +89,9 @@ export function parseCliArray(stdout) {
   let r; try { r = JSON.parse(s); } catch { return null; } return Array.isArray(r) && r.every((x) => x && typeof x === 'object' && !Array.isArray(x)) ? r : null;
 }
 const INSTALL_ID = /^[A-Za-z0-9:._\/-]{4,200}$/, CLOUD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const HEALTHY_INSTALL_STATUS = 'Up-to-date';
 const majorOf = (v) => String(v).split('.')[0];
+export const VERSION_RE = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 
 // Fresh install only: any installation of the app on the staging environment refuses (this also refuses upgrades). Empty stdout or a non-array is an error, never "no installation".
 export function evaluateNoInstall(json, rc) {
@@ -101,7 +107,10 @@ export function evaluateNoInstall(json, rc) {
 export const DEPLOY_TOLERANCE_MS = 120000;
 // The CLI fetches ALL environments' deployments in pages of 100 (filtering by environment afterwards, client side) and silently stops (rc 0) if a later page returns no nodes. The workflow bounds the fetch with `--since <run start - 10 min>`; a result of 100 or more entries is refused as possibly partial (fail closed). This is a bounded mitigation, not proof for the whole environment history.
 export const DEPLOY_PAGE_SIZE = 100;
-export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTALL_FIXED.deployedVersion), envKey = INSTALL_FIXED.environment) {
+// D4: the Forge deployment build tag (an immutable per-deployment label shown by `forge deploy list`). Its exact format is not documented, so only a conservative character class is accepted; anything else is never recorded or trusted.
+export const BUILD_TAG_RE = /^[A-Za-z0-9._:+-]{1,80}$/;
+export const isBuildTag = (t) => typeof t === 'string' && BUILD_TAG_RE.test(t);
+export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTALL_FIXED.deployedVersion), envKey = INSTALL_FIXED.environment, wantBuildTag = null) {
   if (String(rc) !== '0') return { ok: false, code: 'DEPLOY_LIST_FAILED' };
   const l = parseCliArray(json); if (!l || l.length === 0) return { ok: false, code: 'DEPLOY_LIST_UNRECOGNISED' };
   if (l.length >= DEPLOY_PAGE_SIZE) return { ok: false, code: 'DEPLOY_LIST_POSSIBLY_PARTIAL' };
@@ -122,7 +131,11 @@ export function evaluateDeployments(json, rc, window, wantMajor = majorOf(INSTAL
   const one = relevant[0];
   if (one.status !== 'Success') return { ok: false, code: 'DEPLOYMENT_NOT_SUCCESSFUL', fingerprint };
   if (one.majorVersion !== wantMajor) return { ok: false, code: 'DEPLOYED_MAJOR_MISMATCH', fingerprint };
-  return { ok: true, fingerprint, deployedAt: one.createdAt };
+  if (wantBuildTag !== null) {
+    if (typeof wantBuildTag !== 'string' || wantBuildTag.length === 0 || one.buildTag === null) return { ok: false, code: 'DEPLOY_BUILD_TAG_MISSING', fingerprint };
+    if (one.buildTag !== wantBuildTag) return { ok: false, code: 'DEPLOY_BUILD_TAG_MISMATCH', fingerprint };
+  }
+  return { ok: true, fingerprint, deployedAt: one.createdAt, buildTag: one.buildTag, buildTagBound: wantBuildTag !== null };   // buildTagBound false: identity rests on the signed chain and the run window only, NOT on a build tag
 }
 // The guarded deploy run itself: the exact workflow, locked ref, dispatch, attempt 1, completed and successful. Returns its time window.
 export function evaluateRunRecord(run, runId, claim = null) {
@@ -152,6 +165,7 @@ export function evaluateInstalled(json, rc, want = INSTALL_FIXED) {
   if (String(i.site).toLowerCase() !== want.site) return { ok: false, code: 'POST_SITE_MISMATCH' };
   if (i.product === undefined) return { ok: false, code: 'POST_UNVERIFIED_PRODUCT_MISSING' }; if (String(i.product).toLowerCase() !== want.product) return { ok: false, code: 'POST_PRODUCT_MISMATCH' };
   const wantMajor = majorOf(want.deployedVersion);
+  if (i.status !== HEALTHY_INSTALL_STATUS) return { ok: false, code: i.status === undefined ? 'POST_UNVERIFIED_STATUS_MISSING' : 'POST_STATUS_UNRECOGNISED' };   // the only status the pinned CLI prints for a healthy, current installation (fixture install_list_one)
   if (i.appVersion === undefined || i.majorVersion === undefined) return { ok: false, code: 'POST_UNVERIFIED_VERSION_MISSING' };
   if (String(i.appVersion) !== wantMajor || majorOf(String(i.majorVersion).split(' ')[0]) !== wantMajor) return { ok: false, code: 'POST_VERSION_MISMATCH' };
   return { ok: true, installationId: i.id, notEchoed: ['appId', 'minorVersion'] };
@@ -179,7 +193,14 @@ export function classifyInstall(i) {
   const incomplete = (code) => ({ outcome: O.INCOMPLETE, code });
   if (i.installRc === 'NO_RC') return observed ? incomplete('INSTALL_COMMAND_DID_NOT_FINISH_INSTALLATION_OBSERVED') : unknown('INSTALL_COMMAND_DID_NOT_FINISH_NO_INSTALLATION_OBSERVED');
   if (String(i.installRc) !== '0') {
-    if (emptyReadable && DEFINITIVE_FAILURE.has(i.installErrCode)) return { outcome: O.FAILED, code: 'INSTALL_REJECTED_NO_INSTALLATION_PRESENT' };
+    if (emptyReadable && DEFINITIVE_FAILURE.has(i.installErrCode)) {
+      // One empty read is a snapshot: the CLI also raises these codes after acceptance, so the install may still land. FAILED needs a LATER, independent, readable empty read.
+      const later = i.laterInstalls ? evaluateNoInstall(i.laterInstalls.json, i.laterInstalls.rc) : null;
+      const laterParsed = i.laterInstalls ? parseCliArray(i.laterInstalls.json) : null;
+      if (later && later.ok) return { outcome: O.FAILED, code: 'INSTALL_REJECTED_NO_INSTALLATION_PRESENT_CONFIRMED_LATER' };
+      if (String(i.laterInstalls?.rc) === '0' && Array.isArray(laterParsed) && laterParsed.length > 0) return incomplete('INSTALL_COMMAND_FAILED_BUT_INSTALLATION_APPEARED_LATER');
+      return unknown('INSTALL_REJECTED_AMBIGUOUS_NO_CONFIRMING_LATER_READ');
+    }
     if (observed) return incomplete('INSTALL_COMMAND_FAILED_BUT_INSTALLATION_OBSERVED');
     return unknown(emptyReadable ? 'INSTALL_COMMAND_FAILED_NON_DEFINITIVE_NO_INSTALLATION_OBSERVED' : 'INSTALL_COMMAND_FAILED_STATE_UNREADABLE');
   }
@@ -187,11 +208,11 @@ export function classifyInstall(i) {
   if (!observed) return unknown(emptyReadable ? 'EXIT_0_BUT_NO_INSTALLATION_OBSERVED' : 'POST_LIST_UNREADABLE');
   const v = evaluateInstalled(list.json, list.rc, i.want ?? INSTALL_FIXED);
   if (!v.ok) return incomplete(v.code);
-  const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
+  const dep = i.postDeploys ? evaluateDeployments(i.postDeploys.json, i.postDeploys.rc, i.window, majorOf((i.want ?? INSTALL_FIXED).deployedVersion), undefined, isBuildTag(i.wantBuildTag) ? i.wantBuildTag : null) : { ok: false, code: 'POST_DEPLOY_LIST_NOT_READ' };
   if (!dep.ok) return incomplete('POST_' + dep.code);
   if (!i.preFingerprint) return incomplete('PRE_FINGERPRINT_MISSING');
   if (dep.fingerprint !== i.preFingerprint) return incomplete('POST_DEPLOYMENTS_CHANGED_DURING_INSTALL');
-  return { outcome: O.VERIFIED, code: 'OK', installationId: v.installationId };
+  return { outcome: O.VERIFIED, code: 'OK', installationId: v.installationId, buildTagBound: dep.buildTagBound === true };
 }
 
 // Authoritative provenance of the deployment being installed: the guarded deploy's own durable claim and receipt records (candidate, signed approval commit, run id, artifact digest, success result).
@@ -206,11 +227,23 @@ export function evaluateProvenance(a, claimRec, receiptRec) {
   if (c.runAttempt !== '1' || String(r.run_attempt) !== '1') return { ok: false, code: 'PROVENANCE_ATTEMPT_MISMATCH' };
   if (c.buildOutputsSha256 !== a.deployBuildOutputsSha256) return { ok: false, code: 'PROVENANCE_BUILD_DIGEST_MISMATCH' };
   if (r.deploy_job_result !== 'success') return { ok: false, code: 'PROVENANCE_DEPLOY_NOT_SUCCESSFUL' };
-  return { ok: true };
+  if (r.build_tag !== undefined && r.build_tag !== null && !isBuildTag(r.build_tag)) return { ok: false, code: 'PROVENANCE_BUILD_TAG_INVALID' };
+  const tag = isBuildTag(r.build_tag) ? r.build_tag : null;
+  if (tag === null && a.acceptUnboundBuildTag !== true) return { ok: false, code: 'PROVENANCE_BUILD_TAG_UNBOUND' };   // no tag recorded by the deploy: identity is not bound; refused unless the signed approval accepts that
+  return { ok: true, buildTag: tag, buildTagBound: tag !== null };
 }
 // Zero cost (machine-checkable part): the candidate manifest must not enable licensing/billing.
+// Secondary, fail-closed check (the primary binding is the owner-signed approval's manifestSha256, which fixes the exact manifest bytes). No comment stripping: a '#' inside a quoted value must never hide a key.
+// A manifest is refused if any licensing-like KEY can appear (a word starting 'licens', quoted or not, followed by ':'), or if YAML constructs that can build or alias a key are present (escapes in double-quoted scalars, anchors, aliases, tags, merge keys, complex keys).
+// A scope or value that merely contains the word (not as a key) is NOT refused.
 export function manifestHasNoLicensing(manifestText) {
-  return !/^\s*licensing\s*:/m.test(manifestText);
+  const text = String(manifestText);
+  if (/licens[A-Za-z]*["']?\s*:/i.test(text)) return false;                               // key spelled in any case, plain, quoted, block or flow
+  if (/^\s*\?\s+["']?licens/im.test(text)) return false;                               // explicit '? licensing' key
+  if (/"[^"\n]*\\/.test(text) || /\\\s*$/m.test(text)) return false;                // escapes in double-quoted scalars (\x73, \u0073, folded lines)
+  if (/(^|[\s\[{,:-])[&*][A-Za-z0-9_-]/m.test(text)) return false;                      // anchors and aliases
+  if (/(^|[\s\[{,:-])![^\s]*/m.test(text) || /^\s*<<\s*:/m.test(text) || /^\s*\?\s/m.test(text)) return false;   // tags, merge keys, complex keys
+  return true;
 }
 
 // R2 machine enforcement: before ANY new install approval is consumed, every earlier install claim (approval ids starting inst-) must have a receipt that is definitive and safe
@@ -222,8 +255,12 @@ export function evaluatePriorInstalls(currentId, priors, reconciled) {
   for (const p of priors) {
     if (!p || !INST_ID.test(String(p.approvalId))) continue;
     if (p.approvalId === currentId) continue;
-    const res = p.receipt && typeof p.receipt === 'object' ? p.receipt.deploy_job_result : null;
-    if (SAFE_PRIOR.has(res) || (reconciled || []).includes(p.approvalId)) continue;
+    if ((reconciled || []).includes(p.approvalId)) continue;
+    const r = p.receipt && typeof p.receipt === 'object' ? p.receipt : null, c = p.claim && typeof p.claim === 'object' ? p.claim : null;
+    // A safe result counts only from a receipt bound to ITS claim: same approval id, candidate, run and first attempt, with a well-formed approval commit.
+    const bound = r && c && r.approvalId === p.approvalId && c.approvalId === p.approvalId && HEX40.test(String(r.approvalCommit)) && HEX40.test(String(r.candidate)) && r.candidate === c.candidate && r.approvalCommit === c.approvalCommit
+      && /^\d{5,20}$/.test(String(r.run_id)) && String(r.run_id) === String(c.runId) && String(r.run_attempt) === '1' && String(c.runAttempt) === '1';
+    if (bound && SAFE_PRIOR.has(r.deploy_job_result)) continue;
     blocked.push(p.approvalId);
   }
   return blocked.length === 0 ? { ok: true } : { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: blocked.slice(0, 5) };
@@ -245,6 +282,9 @@ export function verifyDeployApprovalFile(o) {
     need(sha256(text) === o.claimApprovalSha256, 'claim approvalSha256 does not equal the hash of the signed deploy approval file');
     const j = JSON.parse(text);
     need(j.approvalId === o.deployApprovalId && j.applicationSha === o.applicationSha, 'signed deploy approval does not name the same approval id and candidate');
+    // D3: the owner-signed deploy approval itself must say licensing is disabled and name the exact manifest bytes being installed.
+    need(j.licensingEnabled === false, 'signed deploy approval does not state licensingEnabled=false');
+    need(HEX64.test(String(o.candidateManifestSha256 ?? '')) && j.deployedManifestSha256 === o.candidateManifestSha256, 'signed deploy approval manifest digest does not equal the candidate manifest.yml');
   } catch (e) { errors.push('deploy approval verification failed: ' + String(e.message).split('\n')[0].slice(0, 100)); }
   return errors.length === 0 ? { ok: true } : { ok: false, code: 'DEPLOY_APPROVAL_FILE_UNVERIFIED', errors };
 }

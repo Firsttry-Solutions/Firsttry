@@ -7,6 +7,7 @@
  * A decision is a record, not a change: nothing here touches Jira, and a revocation request never counts as a revocation. ACCEPT_RISK is recorded UNAPPROVED and stays DUE until a different administrator approves it (ft_recertApproveRisk_v1).
  */
 import type { EnterpriseHandler, EnterpriseResolverModule } from '../registry';
+import { withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import { RECERT_OUTCOMES, RECERT_STATEMENT, evaluateRecertification } from '../../../domain/enterprise/opintel/recertification';
 import { RECERT_REASON_CODES, MAX_KEY_LENGTH, approvalIdOf, recertInputs } from '../../../domain/enterprise/opintel/recertSource';
 import { approveRisk, collectObservation, decisionOf, loadApprovals, loadDecisions, loadObservations, recordDecision } from '../../../infra/enterprise/opintelRecert';
@@ -27,12 +28,12 @@ function latestDecisions(ds: Awaited<ReturnType<typeof loadDecisions>>['decision
 }
 const observe = guard([], false, async (_p, call) => {
   const r = await collectObservation(call.deps.kv, nowUtc(call));
-  if (r.status === 'NO_DEEP_RUN') return ok(call, { status: 'UNKNOWN', reason: r.reason, statement: 'No committed deep run is stored, so nothing can be observed. This is UNKNOWN, not "no entitlements".' });
-  if (r.status === 'RUN_UNREADABLE') return ok(call, { status: 'UNKNOWN', reason: 'RUN_UNREADABLE', statement: 'The newest run could not be read. This is UNKNOWN, not "no entitlements".' });
+  if (r.status === 'NO_DEEP_RUN') return ok(call, withFallbackDisclosure({ status: 'UNKNOWN', reason: r.reason, newerRunsSkipped: r.newerRunsSkipped ?? [], statement: 'No committed deep run is stored, so nothing can be observed. This is UNKNOWN, not "no entitlements".' }, call.deps.clock.nowMs()));
+  if (r.status === 'RUN_UNREADABLE') return ok(call, { status: 'UNKNOWN', reason: 'RUN_UNREADABLE', statement: 'The collection could not be read. This is UNKNOWN, not "no entitlements".' });
   if (r.status === 'REFUSED') return bad(call, 'OBSERVATION_NOT_STORED', [r.code]);
   const o = r.observation;
-  return ok(call, { status: r.status, complete: o.complete, reasons: o.reasons, runId: o.runId, observedAtUtc: o.observedAtUtc, entitlements: o.keys.length, projectsEvaluated: o.projectsEvaluated, projectsNotEvaluated: o.projectsNotEvaluated,
-    statement: o.complete ? 'Complete observation: every project of the run was evaluated, so an entitlement not listed is observed absent.' : 'INCOMPLETE observation: entitlements listed are present; any entitlement not listed is UNKNOWN, never absent.' });
+  return ok(call, withFallbackDisclosure({ status: r.status, complete: o.complete, reasons: o.reasons, runId: o.runId, collectedAtUtc: r.collectedAtUtc, newerRunsSkipped: r.newerRunsSkipped, observedAtUtc: o.observedAtUtc, entitlements: o.keys.length, projectsEvaluated: o.projectsEvaluated, projectsNotEvaluated: o.projectsNotEvaluated,
+    statement: o.complete ? 'Complete observation: every project of the run was evaluated, so an entitlement not listed is observed absent.' : 'INCOMPLETE observation: entitlements listed are present; any entitlement not listed is UNKNOWN, never absent.' }, call.deps.clock.nowMs()));
 });
 const decide = guard(['key', 'outcome', 'reasonCode'], true, async (p, call) => {
   const ctx = contextOf(call)!; const key = str(p.key); const outcome = str(p.outcome); const reasonCode = p.reasonCode === undefined ? 'ACCESS_STILL_NEEDED' : str(p.reasonCode);

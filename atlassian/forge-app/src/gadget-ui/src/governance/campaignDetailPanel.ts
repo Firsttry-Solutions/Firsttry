@@ -210,8 +210,8 @@ export function mountCampaignDetailPanel(host: HTMLElement, invoke: GovInvoke): 
     // revise on newer evidence
     const rv = el('button', { type: 'button', style: BTN, 'data-ft-cd-revise': '1' }, 'Revise on newer evidence');
     rv.addEventListener('click', () => {
-      void confirmAction(confirmBox, { title: `Revise campaign ${str(s.campaignKey, 64)} on the latest stored evidence?`, lines: [
-        `This creates revision ${num(s.revision) + 1} of the campaign, bound to the latest stored evidence with the same template, scope and period, and cancels revision ${num(s.revision)} (its records are kept). It is recorded in the audit trail and cannot be undone.`,
+      void confirmAction(confirmBox, { title: `Revise campaign ${str(s.campaignKey, 64)} on the most recent usable stored evidence?`, lines: [
+        `This creates revision ${num(s.revision) + 1} of the campaign, bound to the most recent usable stored evidence (a more recent collection that was passed over is named in the result) with the same template, scope and period, and cancels revision ${num(s.revision)} (its records are kept). It is recorded in the audit trail and cannot be undone.`,
         'The server refuses it when there is no newer evidence, when the campaign is already completed, or when your subscription is not active. Nothing is read from or changed in Jira.'], confirmLabel: 'Confirm: revise' }).then((yes) => {
         if (!yes) { setW('IDLE', 'Cancelled. Nothing was recorded.'); rv.focus(); return; }
         const body = { campaignId, requestId: reviseKeys.keyFor({ campaignId, version: s.version, hash: obj(s.evidence).contentHash }) };
@@ -231,7 +231,7 @@ export function mountCampaignDetailPanel(host: HTMLElement, invoke: GovInvoke): 
     const isSeries = !!s.series; const ad = el('button', { type: 'button', style: BTN, 'data-ft-cd-advance': '1' }, 'Prepare the next instance');
     ad.addEventListener('click', () => {
       void confirmAction(confirmBox, { title: `Prepare the next instance of ${str(s.campaignKey, 64)}?`, lines: [
-        'This creates the next draft campaign of the recurring series when it is due, bound to the latest stored evidence. A draft is not activated and nothing is assigned. Repeating it never creates a second instance.',
+        'This creates the next draft campaign of the recurring series when it is due, bound to the most recent usable stored evidence (a more recent collection that was passed over is named in the result). A draft is not activated and nothing is assigned. Repeating it never creates a second instance.',
         'If the next instance is not due yet, or does not exist for this campaign, the server says so and nothing is written.'], confirmLabel: 'Confirm: prepare' }).then((yes) => {
         if (!yes) { setW('IDLE', 'Cancelled. Nothing was recorded.'); ad.focus(); return; }
         run('ft_campAdvanceRecurrence_v1', { campaignId }, (r) => {

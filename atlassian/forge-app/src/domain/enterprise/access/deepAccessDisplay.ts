@@ -15,7 +15,7 @@ const GROUPS_REASON: Readonly<Record<string, string>> = {
 export function personAccessDisplay(r: any): ReviewDisplay {
   const id = 'personaccess', title = 'Effective access of one person';
   if (r.status === 'NOT_AVAILABLE') return NA(id, title, r.reason, 'Run a full collection with the permission datasets first.');
-  if (r.status === 'PROJECT_NOT_EVALUATED') return NA(id, title, r.reason, 'That project was not evaluated in the newest collection (hidden from the collecting administrator or unreadable). It is unknown, not "no access".');
+  if (r.status === 'PROJECT_NOT_EVALUATED') return NA(id, title, r.reason, 'That project was not evaluated in the collection shown (hidden from the collecting administrator or unreadable). It is unknown, not "no access".');
   if (typeof r.status === 'string' && r.status.startsWith('GROUPS_')) return NA(id, title, String(r.reason), `${GROUPS_REASON[r.status] ?? GROUPS_REASON.GROUPS_UNREADABLE}${r.retryAfterSeconds ? ` Retry after about ${r.retryAfterSeconds} seconds.` : ''}`);
   const s = r.summary;
   const head = [

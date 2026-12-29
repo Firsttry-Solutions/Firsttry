@@ -31,7 +31,7 @@ const ALL_KINDS = [...COVERAGE_DATASETS];
 function counting(kv: KvStore) {
   const c = { gets: [] as string[], lists: [] as string[] };
   const s: KvStore = { get: async (k) => { c.gets.push(k); return kv.get(k); }, set: (k, v, o) => kv.set(k, v, o), delete: (k) => kv.delete(k), list: async (p, cur, l) => { c.lists.push(p); return kv.list(p, cur, l); } };
-  return { s, c, chunkGets: () => c.gets.filter(k => k.startsWith('ft:gov:v1:chunk:')).length };
+  return { s, c, chunkGets: () => c.gets.filter(k => /^ft:gov:v1:chunk:.*:\d{10}$/.test(k)).length, addrProbes: () => c.gets.filter(k => /^ft:gov:v1:chunk:.*:\d{10}:[0-9a-f]{8}$/.test(k)).length };  // index-form reads; the content-addressed probe that precedes a legacy-form read is counted separately
 }
 const docOf = (cov: Parameters<typeof coverageObject>[0], ctx: { generatedAtUtc: string; appVersion: string; buildSha: string }) => buildEvidenceDocument(syntheticSnapshot(TENANT, coverageObject(cov)), ctx);
 const evidencePort = (over: { returns?: unknown; coverage?: Parameters<typeof coverageObject>[0] } = {}): EvidenceDocumentPort & { calls: number } => {
@@ -57,13 +57,13 @@ async function fileOf(deps: ExportDeps, plan: ExportPlan, path: string): Promise
 }
 
 describe('committed sharded run: open, lazy pages, verified assembly', () => {
-  it('opens a structurally sound plan WITHOUT reading any chunk value; each page reads only the chunks of its own segments; the assembled pack verifies offline', async () => {
+  it('opens a structurally sound plan reading every stored piece exactly once and listing none; each page reads only the chunks of its own segments; the assembled pack verifies offline', async () => {
     const r = await rig({ pageMax: 250_000 });
     const opened = await exportOpen(r.deps, { runRef: JOB });
     expect(opened.ok).toBe(true); const plan = (opened as { ok: true; data: ExportPlan }).data;
     expect(checkPlanStructure(plan)).toEqual([]); expect(plan.pages.length).toBeGreaterThan(2);
-    // The derivation needs the chunk BYTES (hashes come from the manifest, sizes too): none are read at open. Presence is a key listing.
-    expect(r.k.chunkGets()).toBe(0); expect(r.k.c.lists.some(p => p.startsWith('ft:gov:v1:chunk:'))).toBe(true);
+    // Open proves every stored piece present AND intact by reading it once (checked against its manifest on that read); no key listing stands in for a read.
+    expect(r.k.chunkGets()).toBe(chunkKeysOf(r.w, r.input).length); expect(r.k.c.lists.some(p => p.startsWith('ft:gov:v1:chunk:'))).toBe(false);
     const before = r.k.chunkGets();
     const p0 = await exportPage(r.deps, { runRef: JOB, planHash: plan.planHash, pageIndex: 0 });
     expect(p0.ok).toBe(true);
@@ -130,7 +130,8 @@ describe('retention: expired raw evidence is never offered as a partial pack', (
     const r = await rig({ now: Date.parse('2026-12-05T10:00:00Z') + 100 * DAY }); for (const k of chunkKeysOf(r.w, r.input)) r.w.kvs.rawDelete(k);
     const res = await exportOpen(r.deps, { runRef: JOB });
     expect(res).toMatchObject({ ok: false, code: 'RAW_EXPIRED_UNDER_POLICY', message: RETENTION_STATE_TEXT.RAW_EXPIRED_UNDER_POLICY });
-    expect(await exportPage(r.deps, { runRef: JOB, planHash: 'a'.repeat(64), pageIndex: 0 })).toMatchObject({ ok: false, code: 'RAW_EXPIRED_UNDER_POLICY' });
+    // A page of such a run is never served: with a plan that cannot exist any more it answers EXPORT_PLAN_CHANGED; with a plan opened before the expiry it stops with the expiry state (next test).
+    expect(await exportPage(r.deps, { runRef: JOB, planHash: 'a'.repeat(64), pageIndex: 0 })).toMatchObject({ ok: false, code: 'EXPORT_PLAN_CHANGED' });
   });
   it('a chunk missing WITHIN the retention window is a fault, not an expiry: EXPORT_SOURCE_UNAVAILABLE with UNEXPECTED_MISSING_EVIDENCE', async () => {
     const r = await rig(); r.w.kvs.rawDelete(chunkKeysOf(r.w, r.input)[2]);

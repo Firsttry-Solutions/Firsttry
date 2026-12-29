@@ -113,7 +113,9 @@ export async function expireDueExceptions(deps: DecisionRuntimeDeps, nowMs: numb
 
 // ---- re-evaluation after a committed collection ---------------------------------------------------------------------------------------------------
 
-export interface CommittedRunRef { readonly runId: string; readonly snapshotId: string; readonly createdAtUtc: string; readonly collectionContext: CollectionContext }
+export interface CommittedRunRef { readonly runId: string; readonly snapshotId: string; readonly createdAtUtc: string; readonly collectionContext: CollectionContext; /** More recent committed runs that were passed over (own records missing or invalid) with the reason: a step that works on this run says so in its note. */ readonly newerRunsSkipped?: ReadonlyArray<{ readonly runId: string; readonly reason: string }> }
+/** ` passedOver=<run>:<reason>,…` when a more recent committed run was passed over, else empty: appended to a step's note so an older run is never worked on silently. */
+export const passedOverNote = (run: { readonly newerRunsSkipped?: ReadonlyArray<{ readonly runId: string; readonly reason: string }> }): string => (run.newerRunsSkipped && run.newerRunsSkipped.length > 0 ? ` passedOver=${run.newerRunsSkipped.slice(0, 3).map((x) => `${x.runId.slice(0, 12)}:${x.reason}`).join(',')}${run.newerRunsSkipped.length > 3 ? `,+${run.newerRunsSkipped.length - 3}` : ''}` : '');
 export async function reevaluateAfterCollection(deps: DecisionRuntimeDeps, run: CommittedRunRef, opts: { cursor?: string | null; maxItems?: number; verificationMaxAgeMs?: number } = {}): Promise<MaintenanceResult> {
   if (!run || !/^[A-Za-z0-9._-]{8,64}$/.test(run.runId) || !(SNAPSHOT_KEY.test(run.snapshotId) || (run.snapshotId === run.runId && /^[A-Za-z0-9._-]{8,64}$/.test(run.snapshotId))) || parseUtcIso(run.createdAtUtc) === null || (run.collectionContext !== 'ADMIN_INITIATED' && run.collectionContext !== 'SCHEDULED_APP')) throw new Error('COMMITTED_RUN_INVALID');
   const nowMs = deps.clock.nowMs();

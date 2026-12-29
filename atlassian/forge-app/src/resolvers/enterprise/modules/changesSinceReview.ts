@@ -5,6 +5,7 @@
  *  ft_designateBaseline_v1       ADMIN_LICENSED CONFIGURE       {runId, expectedSeq}                                    designates a committed run (listed in `candidates`) as the reviewed baseline; immutable version, idempotent, audited.
  *  ft_acknowledgeChanges_v1      ADMIN_LICENSED CONFIGURE       {baselineSeq, driftHash, reasonCode, note?, expectedSeq} acknowledges the change set that was shown (bound by its hash); a later different change set reappears; audited.
  */
+import { withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { acknowledgeChanges, changesSinceReview, designateBaseline } from '../../../infra/enterprise/changesService';
 import { validateAckRequest, validateDesignateRequest, validatePageRequest } from '../../../domain/enterprise/changes/changesSinceReview';
@@ -31,7 +32,7 @@ export function createChangesSinceReviewModule(): EnterpriseResolverModule {
     const v = validatePageRequest(payloadOf(request)); if (v.ok === false) return bad(call, 'REQUEST_INVALID', v.reasons);
     const r = await changesSinceReview(call.deps.kv, at(call), v.value);
     if (r.code) return bad(call, r.code);
-    return ok(call, { ...r.view, display: changesDisplay(r.view) });
+    return ok(call, withFallbackDisclosure({ ...r.view, ...(r.evidence ? { evidence: r.evidence } : {}), display: changesDisplay(r.view) }, call.deps.clock.nowMs()));
   };
   const designate: EnterpriseHandler = async (request, call) => {
     const v = validateDesignateRequest(payloadOf(request)); if (v.ok === false) return bad(call, 'REQUEST_INVALID', v.reasons);

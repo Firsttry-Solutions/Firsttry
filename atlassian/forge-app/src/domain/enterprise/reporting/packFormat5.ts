@@ -31,7 +31,7 @@ import { buildPeriodCoverage, type PeriodCoverageInput } from './periodCoverage'
 import { computeDrift } from '../drift/driftEngine';
 import { HISTORY_LIMITATION_ID, buildHistorySection, type PackRecordRef, type RemediationHistoryInput } from './remediationHistoryExport';
 import { PACK_FORMAT, buildCsvFiles, canonicalJson as packCanonicalJson, renderReport, sha256, type PackContext } from '../../../export/evidencePack';
-import { buildCoverageManifest, buildCoverageSignatureFile, PACK_FORMAT_VERSION_6, COVERAGE_MANIFEST_PATH, COVERAGE_SIGNATURE_PATH, GENESIS_PREVIOUS_HASH, type PackCoverageInput, type ChainSegmentInput } from './packCoverage';
+import { buildCoverageManifest, buildCoverageSignatureFile, PACK_FORMAT_VERSION_6, COVERAGE_MANIFEST_PATH, COVERAGE_SIGNATURE_PATH, GENESIS_PREVIOUS_HASH, COMPARISON_NOT_INCLUDED, type PackCoverageInput, type ChainSegmentInput } from './packCoverage';
 import { makeDeterministicZip } from '../../../zip/deterministicZip';
 import { VERIFIER_SOURCE } from '../../../export/verifierSource.generated';
 import type { PdfLine } from '../../../export/simplePdf';
@@ -420,7 +420,7 @@ export function decisionSignoffLines(section: { decisions: any[]; approvals: any
   return L;
 }
 
-function reportExtra(section: any, enterpriseHash: string, listDecisions: boolean): PdfLine[] {
+function reportExtra(section: any, enterpriseHash: string, listDecisions: boolean, comparisonNotIncluded: boolean): PdfLine[] {
   const L: PdfLine[] = [];
   L.push({ text: 'Enterprise section (format 5)', bold: true, size: 12, gap: 12 });
   L.push({ text: `Enterprise section hash (SHA-256 of enterprise.json canonical form): ${enterpriseHash}` });
@@ -430,6 +430,7 @@ function reportExtra(section: any, enterpriseHash: string, listDecisions: boolea
   L.push({ text: `Records included: ${section.decisions.length} decisions, ${section.approvals.length} approvals, ${section.exceptions.length} exceptions, ${section.remediation.length} remediation records, ${section.verificationOutcomes.length} verification outcomes, ${section.policyVersions.length} policy versions, ${section.auditExcerpt.includedCount} audit events.` });
   if (section.periodCoverage) L.push({ text: `Period coverage: ${section.periodCoverage.statement}` });
   if (listDecisions) L.push(...decisionSignoffLines(section));   // opt-in: the default report stays byte-identical to existing format 5 packs (pinned)
+  if (comparisonNotIncluded) L.push({ text: COMPARISON_NOT_INCLUDED, bold: true, gap: 6 });   // only when the comparison was chosen and left out: every other report stays byte-identical
   L.push({ text: 'Coverage limitations', bold: true, gap: 6 });
   for (const l of section.coverageLimitations) L.push({ text: `- ${l.text}` });
   return L;
@@ -444,10 +445,11 @@ function planFromGate(input: PackV5Input, manifests: ChunkManifest[]): Validatio
   const evidenceHash = sha256(packCanonicalJson(evidence));
   const section = sec.value;
   const enterpriseHash = sha256(packCanonicalJson(section));
+  const notIncluded = input.coverage?.overrides?.driftEvidence?.reason === COMPARISON_NOT_INCLUDED;
   const body: Record<string, Buffer> = {
-    'README.txt': Buffer.from(input.coverage ? (input.coverage.sign ? readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM : readmeTextV5() + '\n' + READMEV6_ADDENDUM_UNSIGNED) : readmeTextV5(), 'utf8'),
+    'README.txt': Buffer.from((input.coverage ? (input.coverage.sign ? readmeTextV5().replace('This pack is unsigned.', 'See the format 6 addendum at the end for signing.') + '\n' + READMEV6_ADDENDUM : readmeTextV5() + '\n' + READMEV6_ADDENDUM_UNSIGNED) : readmeTextV5()) + (notIncluded ? `\n${COMPARISON_NOT_INCLUDED}\n` : ''), 'utf8'),
     'evidence.json': Buffer.from(JSON.stringify(evidence, null, 2) + '\n', 'utf8'),
-    'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash, input.listDecisionsInReport === true)),
+    'report.pdf': renderReport(evidence, evidenceHash, reportExtra(section, enterpriseHash, input.listDecisionsInReport === true, notIncluded)),
     'enterprise.json': Buffer.from(JSON.stringify(section, null, 2) + '\n', 'utf8'),
     ...Object.fromEntries(Object.entries(buildCsvFiles(evidence)).map(([k, v]) => [k, Buffer.from(v, 'utf8')])),
     'verify.mjs': Buffer.from(VERIFIER_SOURCE, 'utf8'),
@@ -515,7 +517,7 @@ export function buildPackV5(input: PackV5Input, reader: ChunkReader): Validation
   if (bad.length > 0) return fail(...bad);
   const plan = planFromGate(input, g.manifests);
   if (!plan.ok) return fail(...plan.errors);
-  const asm = assemblePackV5(plan.value, c => reader.readChunk(c.datasetId, c.index));
+  const asm = assemblePackV5(plan.value, c => reader.readChunk(c.datasetId, c.index, c.sha256));
   if (!asm.ok) return fail(...asm.errors);
   return { ok: true, value: { ...asm.value, plan: plan.value } };
 }
@@ -530,7 +532,7 @@ export async function buildPackV5Async(input: PackV5Input, reader: AsyncChunkRea
   const plan = planFromGate(input, g.manifests);
   if (!plan.ok) return fail(...plan.errors);
   const texts = new Map<string, string | null>();
-  for (const c of plan.value.chunkFiles) texts.set(c.path, await reader.readChunk(c.datasetId, c.index));
+  for (const c of plan.value.chunkFiles) texts.set(c.path, await reader.readChunk(c.datasetId, c.index, c.sha256));
   const asm = assemblePackV5(plan.value, c => texts.get(c.path) ?? null);
   if (!asm.ok) return fail(...asm.errors);
   return { ok: true, value: { ...asm.value, plan: plan.value } };

@@ -85,7 +85,8 @@ const base = (o = {}) => ({ attempted: true, installRc: '0', postInstalls: { jso
 test('outcomes: the five outcomes (NOT_ATTEMPTED, FAILED, VERIFIED, INCOMPLETE, UNKNOWN) are distinct; nothing ambiguous is called verified or failed', () => {
   assert.equal(classifyInstall({ attempted: false }).outcome, OUTCOMES.NOT_ATTEMPTED);
   assert.deepEqual([classifyInstall(base()).outcome, classifyInstall(base()).code], [OUTCOMES.VERIFIED, 'OK']);
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'one empty read after a rejection is ambiguous (defect D2)');
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED', postInstalls: { json: out('install_list_empty'), rc: '0' }, laterInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED, 'confirmed by a later empty read');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_FAILED', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'INSTALL_FAILED can also mean accepted-without-task-id: the install may still land');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: null, postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'unknown failure with nothing listed may still land');
   assert.equal(classifyInstall(base({ preFingerprint: '' })).code, 'PRE_FINGERPRINT_MISSING');
@@ -97,7 +98,8 @@ test('outcomes: the five outcomes (NOT_ATTEMPTED, FAILED, VERIFIED, INCOMPLETE, 
   assert.equal(classifyInstall(base({ postInstalls: { json: out('install_list_host_unresolved'), rc: '0' } })).code, 'POST_UNVERIFIED_SITE_UNRESOLVED');
   assert.equal(classifyInstall(base({ postInstalls: null })).outcome, OUTCOMES.UNKNOWN); assert.equal(classifyInstall(base({ postInstalls: null })).code, 'POST_LIST_NOT_READ');
   assert.equal(classifyInstall({ attempted: true, installRc: 'NO_RC', postInstalls: null }).outcome, OUTCOMES.UNKNOWN);
-  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED);
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.UNKNOWN, 'one empty read after a rejection is ambiguous (defect D2)');
+  assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'DEPLOYMENT_NOT_FOUND', postInstalls: { json: out('install_list_empty'), rc: '0' }, laterInstalls: { json: out('install_list_empty'), rc: '0' } })).outcome, OUTCOMES.FAILED, 'confirmed by a later empty read');
   assert.equal(classifyInstall(base({ installRc: '1', installErrCode: 'INSTALL_REJECTED' })).outcome, OUTCOMES.INCOMPLETE, 'rejected but an installation is present: observed, reconcile');
   assert.equal(classifyInstall(base({ postDeploys: null })).code, 'POST_POST_DEPLOY_LIST_NOT_READ');
   assert.equal(classifyInstall(base({ postDeploys: { json: out('deploy_list_two'), rc: '0' } })).code, 'POST_INTERVENING_DEPLOYMENT_AFTER_RUN', 'a deployment during the install is flagged');
@@ -114,7 +116,9 @@ const RECEIPT = { approvalId: CLAIM.approvalId, approvalCommit: CLAIM.approvalCo
 const DA = { applicationSha: CAND, deployApprovalId: CLAIM.approvalId, deployApprovalCommit: CLAIM.approvalCommit, deployRunId: '51789334294', deployBuildOutputsSha256: CLAIM.buildOutputsSha256 };
 const RUN = { head_sha: 'a'.repeat(40), id: 51789334294, path: '.github/workflows/forge-guarded-staging-deploy.yml', head_branch: 'forge-guarded/run', event: 'workflow_dispatch', status: 'completed', conclusion: 'success', run_attempt: 1, run_started_at: '2026-12-25T14:00:00Z', updated_at: '2026-12-25T14:08:00Z' };
 test('provenance: claim and receipt of the guarded deploy must bind candidate, approval commit, run id, attempt 1, artifact digest and success', () => {
-  assert.ok(evaluateProvenance(DA, CLAIM, RECEIPT).ok);
+  assert.equal(evaluateProvenance(DA, CLAIM, RECEIPT).code, 'PROVENANCE_BUILD_TAG_UNBOUND', 'a receipt with no build tag is refused unless the signed approval accepts it');
+  assert.ok(evaluateProvenance({ ...DA, acceptUnboundBuildTag: true }, CLAIM, RECEIPT).ok);
+  assert.ok(evaluateProvenance(DA, CLAIM, { ...RECEIPT, build_tag: 'tag-1' }).ok);
   const bad = (a, c, r) => evaluateProvenance({ ...DA, ...a }, { ...CLAIM, ...c }, { ...RECEIPT, ...r }).code;
   assert.equal(evaluateProvenance(DA, null, RECEIPT).code, 'PROVENANCE_RECORD_MISSING');
   assert.equal(evaluateProvenance(DA, CLAIM, null).code, 'PROVENANCE_RECORD_MISSING');
@@ -171,8 +175,9 @@ test('setup', () => {
   fp = sh(W, 'ssh-keygen', ['-lf', keyA + '.pub']).split(' ')[1];
 });
 test('approval: a correctly signed install approval verifies', () => { const r = ver(mk(approval(), keyA)); assert.deepEqual(r.errors, []); assert.ok(r.ok); });
+// CHANGED CASE (version): the approval's version is now its own (checked against what Forge lists, see the version tests at the end); the case that a well-formed other version is refused by the code is replaced by a malformed version being refused.
 test('approval: wrong site, wrong environment, wrong app, wrong version, wrong product, wrong candidate, wrong manifest are refused', () => {
-  const cases = [['deployApprovalId', 'inst-89d1026a-20261225a', /deployApprovalId/], ['deployApprovalCommit', 'zz', /deployApprovalCommit/], ['deployRunId', 'abc', /deployRunId/], ['deployBuildOutputsSha256', 'short', /deployBuildOutputsSha256/], ['site', 'other.atlassian.net', /site is not the approved/], ['environment', 'production', /environment is not/], ['environmentId', 'b4f77793-245c-413b-805f-50a3576ecb79', /environmentId is not/], ['appId', '21f0bae2-05f4-49ab-96a6-cc4f245bde86', /appId is not/], ['deployedVersion', '3.1.0', /deployedVersion is not/], ['product', 'confluence', /product is not/], ['applicationSha', 'd'.repeat(40), /applicationSha/], ['manifestSha256', 'e'.repeat(64), /manifest digest/]];
+  const cases = [['deployApprovalId', 'inst-89d1026a-20261225a', /deployApprovalId/], ['deployApprovalCommit', 'zz', /deployApprovalCommit/], ['deployRunId', 'abc', /deployRunId/], ['deployBuildOutputsSha256', 'short', /deployBuildOutputsSha256/], ['site', 'other.atlassian.net', /site is not the approved/], ['environment', 'production', /environment is not/], ['environmentId', 'b4f77793-245c-413b-805f-50a3576ecb79', /environmentId is not/], ['appId', '21f0bae2-05f4-49ab-96a6-cc4f245bde86', /appId is not/], ['deployedVersion', '3.1', /deployedVersion is not a plain/], ['product', 'confluence', /product is not/], ['applicationSha', 'd'.repeat(40), /applicationSha/], ['manifestSha256', 'e'.repeat(64), /manifest digest/]];
   for (const [k, val, re] of cases) { const r = ver(mk(approval({ [k]: val }), keyA)); assert.equal(r.ok, false, k); assert.match(r.errors.join('|'), re, k); }
 });
 test('approval: wrong operation, deploy-shaped approval, unknown field, missing field are refused (mutual exclusivity)', () => {
@@ -281,10 +286,14 @@ function mkAt(rel, a, key) {
   return { dir: d, commit: sh(d, 'git', ['rev-parse', 'HEAD']), sha: createHash('sha256').update(text).digest('hex') };
 }
 test('R1 deploy approval file: real signed commit on the guard whose file hash equals the claim hash and names the same approval and candidate verifies; every deviation refuses', () => {
-  const da = { approvalId: 'dev-stg-89d1026a-20261225a', applicationSha: CAND };
+  const MSHA = 'b'.repeat(64);
+  const da = { approvalId: 'dev-stg-89d1026a-20261225a', applicationSha: CAND, licensingEnabled: false, deployedManifestSha256: MSHA };
   const c = mkAt(DREL, da, keyA);
-  const o = { dir: c.dir, commit: c.commit, guardCodeSha: guardSha, allowedSignersFile: signers, signerFingerprint: fp, deployApprovalId: da.approvalId, applicationSha: CAND, claimApprovalSha256: c.sha };
+  const o = { dir: c.dir, commit: c.commit, guardCodeSha: guardSha, allowedSignersFile: signers, signerFingerprint: fp, deployApprovalId: da.approvalId, applicationSha: CAND, claimApprovalSha256: c.sha, candidateManifestSha256: MSHA };
   assert.deepEqual(verifyDeployApprovalFile(o), { ok: true });
+  assert.equal(verifyDeployApprovalFile({ ...o, candidateManifestSha256: 'c'.repeat(64) }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: manifest digest differs');
+  assert.equal(verifyDeployApprovalFile({ ...o, candidateManifestSha256: undefined }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: no candidate digest supplied');
+  { const lic = mkAt(DREL, { ...da, licensingEnabled: true }, keyA); assert.equal(verifyDeployApprovalFile({ ...o, dir: lic.dir, commit: lic.commit, claimApprovalSha256: lic.sha }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: licensingEnabled true'); const nol = mkAt(DREL, { approvalId: da.approvalId, applicationSha: CAND, deployedManifestSha256: MSHA }, keyA); assert.equal(verifyDeployApprovalFile({ ...o, dir: nol.dir, commit: nol.commit, claimApprovalSha256: nol.sha }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'D3: licensingEnabled absent'); }
   assert.equal(verifyDeployApprovalFile({ ...o, claimApprovalSha256: '0'.repeat(64) }).code, 'DEPLOY_APPROVAL_FILE_UNVERIFIED', 'claim hash differs from the actual file');
   assert.equal(verifyDeployApprovalFile({ ...o, deployApprovalId: 'dev-stg-other-1234567890' }).ok, false);
   assert.equal(verifyDeployApprovalFile({ ...o, applicationSha: 'c'.repeat(40) }).ok, false);
@@ -306,7 +315,8 @@ test('R1 approval: reconciledInstallApprovalIds is mandatory (list, <=10, inst- 
 // ---- R2: prior install claims must have a safe receipt or a signed reconciliation ----
 test('R2 prior installs: no claim, safe receipts and reconciled ids pass; missing/UNKNOWN/INCOMPLETE receipts block until the signed approval lists them', () => {
   const cur = 'inst-89d1026a-20261225b', prev = 'inst-89d1026a-20261225a';
-  const rc = (r) => ({ approvalId: prev, receipt: r === null ? null : { deploy_job_result: r } });
+  const CAND = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
+  const rc = (r) => ({ approvalId: prev, claim: { approvalId: prev, approvalCommit: 'c'.repeat(40), candidate: CAND, runId: '51915270133', runAttempt: '1' }, receipt: r === null ? null : { approvalId: prev, approvalCommit: 'c'.repeat(40), candidate: CAND, run_id: '51915270133', run_attempt: '1', deploy_job_result: r } });
   assert.ok(evaluatePriorInstalls(cur, [], []).ok);
   for (const r of ['INSTALL_FAILED', 'INSTALL_NOT_ATTEMPTED', 'INSTALL_SUCCEEDED_VERIFIED']) assert.ok(evaluatePriorInstalls(cur, [rc(r)], []).ok, r);
   for (const r of [null, 'INSTALL_OUTCOME_UNKNOWN_RECONCILE_REQUIRED', 'INSTALL_SUCCEEDED_VERIFICATION_INCOMPLETE', 'success', '']) assert.deepEqual(evaluatePriorInstalls(cur, [rc(r)], []), { ok: false, code: 'PRIOR_INSTALL_UNRECONCILED', blocked: [prev] }, String(r));
@@ -328,6 +338,23 @@ test('R1 workflow: re-run attempt 2+ can never record NOT_ATTEMPTED; receipt rec
   const verifyJob = y.slice(y.indexOf('  verify:'), y.indexOf('  claim:'));
   assert.match(verifyJob, /install_cli\.mjs" prior /); assert.ok(y.indexOf('install_cli.mjs" prior') < y.indexOf('  claim:'));
   assert.equal((y.match(/DEPLOY_APPROVAL_DIR=/g) || []).length, 2);
+});
+
+
+// The deployed version is the SIGNED APPROVAL's, compared with what Forge lists; it is not a constant of the code.
+const asMajor = (json, n) => json.replace(/"(majorVersion)": "3( \(Latest\))?"/g, `"$1": "${n}$2"`).replace(/"appVersion": "3"/g, `"appVersion": "${n}"`);
+test('version: an approval for another version of the app verifies and carries its version; a malformed version is refused', () => {
+  const ok = ver(mk(approval({ deployedVersion: '4.1.0' }), keyA)); assert.deepEqual(ok.errors, []); assert.equal(ok.ok, true); assert.equal(ok.deployedVersion, '4.1.0');
+  for (const bad of ['3.0', 'v3.0.0', '', '3.0.0-beta', 7]) { const r = ver(mk(approval({ deployedVersion: bad }), keyA)); assert.equal(r.ok, false, String(bad)); assert.match(r.errors.join('|'), /deployedVersion/, String(bad)); }
+});
+test('version: the listing of the installation and the deployment are compared with the approved version (major 4 verifies for an approval of 4.1.0, major 3 does not, and the reverse)', () => {
+  const four = { ...INSTALL_FIXED, deployedVersion: '4.1.0' };
+  const fp4 = evaluateDeployments(asMajor(out('deploy_list_one'), 4), 0, WIN, '4').fingerprint;
+  const b4 = base({ want: four, preFingerprint: fp4, postInstalls: { json: asMajor(out('install_list_one'), 4), rc: '0' }, postDeploys: { json: asMajor(out('deploy_list_one'), 4), rc: '0' } });
+  assert.deepEqual([classifyInstall(b4).outcome, classifyInstall(b4).code], [OUTCOMES.VERIFIED, 'OK']);
+  assert.equal(classifyInstall(base({ want: four })).code, 'POST_VERSION_MISMATCH', 'Forge lists major 3 but the approval is for 4.1.0');
+  assert.equal(classifyInstall(base({ postInstalls: { json: asMajor(out('install_list_one'), 4), rc: '0' }, postDeploys: { json: asMajor(out('deploy_list_one'), 4), rc: '0' } })).code, 'POST_VERSION_MISMATCH', 'the default approval version is 3.0.0: major 4 listed is a mismatch');
+  assert.equal(evaluateDeployments(asMajor(out('deploy_list_one'), 4), 0, WIN, '4').ok, true);
 });
 
 test('cleanup', () => rmSync(W, { recursive: true, force: true }));

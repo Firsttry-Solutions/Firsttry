@@ -19,10 +19,14 @@ import {
 } from './canonical';
 import { COVERAGE_DATASETS, LEGACY_STATEMENT, isCoverageState, type CoverageState } from '../../resolvers/coverage';
 import { COLLECTION_CONTEXTS, type CollectionContext, type DatasetName } from './evidenceRef';
+import { attestationSchema, type AttestationV2 } from './collection/attestationV2';
+import { getChunkValue } from './chunkAddress';
 import { KVS_VALUE_BUDGET_BYTES, chunkKey, jobKey, manifestKey } from './storageKeys';
 
 export const CHUNK_SCHEMA_VERSION = 1 as const;
 export const MANIFEST_SCHEMA_VERSION = 1 as const;
+/** Verifier-first: readers and the offline verifier accept @2 (a manifest that additionally carries an attestation, see collection/attestationV2.ts). No writer produces it in production. */
+export const MANIFEST_SCHEMA_VERSION_2 = 2 as const;
 /** Maximum SERIALIZED size of one chunk value (envelope included): 192 KiB, leaving 48 KiB under the 240 KiB value budget for storage-layer overhead. */
 export const CHUNK_BYTE_BUDGET = 192 * 1024;
 export const CHUNK_ENVELOPE_RESERVE_BYTES = 16 * 1024;
@@ -33,7 +37,7 @@ export interface DatasetIdentity { readonly datasetId: string; readonly datasetK
 export interface ChunkRef { readonly index: number; readonly byteLength: number; readonly sha256: string; readonly count: number }
 export interface DatasetCoverageMeta { readonly state: CoverageState; readonly reason: string | null; readonly basis: string }
 export interface ChunkManifest {
-  readonly schemaVersion: typeof MANIFEST_SCHEMA_VERSION;
+  readonly schemaVersion: typeof MANIFEST_SCHEMA_VERSION | typeof MANIFEST_SCHEMA_VERSION_2;
   readonly dataset: DatasetIdentity;
   readonly jobId: string;
   readonly collectionContext: CollectionContext;
@@ -44,6 +48,8 @@ export interface ChunkManifest {
   readonly totalBytes: number;
   readonly chunks: readonly ChunkRef[];
   readonly datasetHash: string;
+  /** Present exactly when schemaVersion is 2 (covered by manifestHash). */
+  readonly attestation?: AttestationV2;
   readonly manifestHash: string;
 }
 
@@ -120,15 +126,18 @@ const schema = {
   },
 };
 const checkSchema = compileStrict(schema);
+const schemaV2 = { ...schema, required: [...schema.required, 'attestation'], properties: { ...schema.properties, schemaVersion: { const: MANIFEST_SCHEMA_VERSION_2 }, attestation: attestationSchema } };
+const checkSchemaV2 = compileStrict(schemaV2 as never);
 const manifestBody = (m: Omit<ChunkManifest, 'manifestHash'>) => ({
   schemaVersion: m.schemaVersion, dataset: m.dataset, jobId: m.jobId, collectionContext: m.collectionContext, coverage: m.coverage, createdAtUtc: m.createdAtUtc,
   chunkCount: m.chunkCount, totalCount: m.totalCount, totalBytes: m.totalBytes, chunks: m.chunks, datasetHash: m.datasetHash,
+  ...(m.schemaVersion === MANIFEST_SCHEMA_VERSION_2 ? { attestation: m.attestation } : {}),   // @1 body is byte-identical to before
 });
 
 /** Validates shape AND inventory consistency: contiguous indexes from 0, counts, bytes, dataset hash, manifest hash, size under the value budget. */
 export function validateChunkManifest(input: unknown): Validation<ChunkManifest> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('MANIFEST_INVALID_SHAPE');
-  const errors = checkSchema(input);
+  const errors = (input as { schemaVersion?: unknown }).schemaVersion === MANIFEST_SCHEMA_VERSION_2 ? checkSchemaV2(input) : checkSchema(input);
   if (errors.length > 0) return fail(...errors);
   const m = cloneJson(input) as ChunkManifest;
   const bad: string[] = [];
@@ -162,8 +171,8 @@ export function buildManifest(i: NewManifestInput): Validation<ChunkManifest> {
 
 export type VerifyStatus = 'VERIFIED' | 'MISSING_CHUNK' | 'HASH_MISMATCH' | 'INVENTORY_INCOMPLETE';
 export interface VerifyResult { status: VerifyStatus; manifestHash: string | null; details: string[]; missing: number[]; mismatched: number[] }
-export interface ChunkReader { readChunk(datasetId: string, index: number): string | null }
-export interface AsyncChunkReader { readChunk(datasetId: string, index: number): Promise<string | null> }
+export interface ChunkReader { readChunk(datasetId: string, index: number, sha256?: string): string | null }
+export interface AsyncChunkReader { readChunk(datasetId: string, index: number, sha256?: string): Promise<string | null> }
 
 const inventoryFailure = (details: string[]): VerifyResult => ({ status: 'INVENTORY_INCOMPLETE', manifestHash: null, details, missing: [], mismatched: [] });
 
@@ -174,7 +183,7 @@ function parseEnvelope(text: string): { datasetId?: unknown; index?: unknown; it
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as { datasetId?: unknown; index?: unknown; items?: unknown }) : null;
 }
 
-function checkChunk(m: ChunkManifest, ref: ChunkRef, text: string | null, acc: { missing: number[]; mismatched: number[]; details: string[] }): void {
+export function checkChunk(m: ChunkManifest, ref: ChunkRef, text: string | null, acc: { missing: number[]; mismatched: number[]; details: string[] }): void {
   if (text === null || text === undefined) { acc.missing.push(ref.index); return; }
   if (typeof text !== 'string' || byteLength(text) !== ref.byteLength) { acc.mismatched.push(ref.index); acc.details.push(`BYTE_LENGTH_MISMATCH:${ref.index}`); return; }
   if (sha256Hex(text) !== ref.sha256) { acc.mismatched.push(ref.index); acc.details.push(`SHA256_MISMATCH:${ref.index}`); return; }
@@ -184,7 +193,7 @@ function checkChunk(m: ChunkManifest, ref: ChunkRef, text: string | null, acc: {
   if (env.datasetId !== m.dataset.datasetId || env.index !== ref.index) { acc.mismatched.push(ref.index); acc.details.push(`ENVELOPE_MISMATCH:${ref.index}`); return; }
   if (!Array.isArray(env.items) || env.items.length !== ref.count) { acc.mismatched.push(ref.index); acc.details.push(`COUNT_MISMATCH:${ref.index}`); }
 }
-function finishVerify(m: ChunkManifest, acc: { missing: number[]; mismatched: number[]; details: string[] }): VerifyResult {
+export function finishVerify(m: ChunkManifest, acc: { missing: number[]; mismatched: number[]; details: string[] }): VerifyResult {
   const status: VerifyStatus = acc.mismatched.length > 0 ? 'HASH_MISMATCH' : acc.missing.length > 0 ? 'MISSING_CHUNK' : 'VERIFIED';
   return { status, manifestHash: m.manifestHash, details: [...acc.details].sort(), missing: [...acc.missing].sort((a, b) => a - b), mismatched: [...new Set(acc.mismatched)].sort((a, b) => a - b) };
 }
@@ -194,7 +203,7 @@ export function verifyManifest(manifest: unknown, reader: ChunkReader): VerifyRe
   const v = validateChunkManifest(manifest);
   if (!v.ok) return inventoryFailure(v.errors);
   const acc = { missing: [] as number[], mismatched: [] as number[], details: [] as string[] };
-  for (const ref of v.value.chunks) checkChunk(v.value, ref, reader.readChunk(v.value.dataset.datasetId, ref.index), acc);
+  for (const ref of v.value.chunks) checkChunk(v.value, ref, reader.readChunk(v.value.dataset.datasetId, ref.index, ref.sha256), acc);
   return finishVerify(v.value, acc);
 }
 export const READ_CONCURRENCY = 8;
@@ -206,7 +215,7 @@ export async function verifyManifestAsync(manifest: unknown, reader: AsyncChunkR
   const refs = v.value.chunks;
   for (let i = 0; i < refs.length; i += READ_CONCURRENCY) {
     const batch = refs.slice(i, i + READ_CONCURRENCY);
-    const got = await Promise.all(batch.map(ref => reader.readChunk(v.value.dataset.datasetId, ref.index)));
+    const got = await Promise.all(batch.map(ref => reader.readChunk(v.value.dataset.datasetId, ref.index, ref.sha256)));
     batch.forEach((ref, j) => checkChunk(v.value, ref, got[j], acc));
   }
   return finishVerify(v.value, acc);
@@ -281,7 +290,7 @@ export function effectiveJobState(draft: JobState, manifests: readonly unknown[]
 export interface PlannedWrite { key: string; role: 'JOB_DRAFT' | 'CHUNK' | 'MANIFEST'; value: string }
 
 /** Ordered writes: job draft, every chunk, then manifests. Refuses a plan that does not match the job, the manifests or the chunk hashes. */
-export function planCommitWrites(job: JobDraft, datasets: ReadonlyArray<{ chunks: readonly BuiltChunk[]; manifest: ChunkManifest }>): { ok: true; writes: PlannedWrite[]; errors?: undefined } | { ok: false; errors: string[]; writes?: undefined } {
+export function planCommitWrites(job: JobDraft, datasets: ReadonlyArray<{ chunks: readonly BuiltChunk[]; manifest: ChunkManifest }>, opts: { chunksVerifiedByCaller?: boolean } = {}): { ok: true; writes: PlannedWrite[]; errors?: undefined } | { ok: false; errors: string[]; writes?: undefined } {
   if (!job || job.state !== 'DRAFT' || !Array.isArray(datasets)) return fail('PLAN_INPUT_INVALID');
   const errors: string[] = []; const kinds: DatasetKind[] = [];
   for (const d of datasets) {
@@ -289,12 +298,12 @@ export function planCommitWrites(job: JobDraft, datasets: ReadonlyArray<{ chunks
     if (!v.ok) { errors.push('MANIFEST_INVALID'); continue; }
     const m = v.value; kinds.push(m.dataset.datasetKind);
     if (m.jobId !== job.jobId) errors.push('MANIFEST_JOB_MISMATCH');
-    if (d.chunks.length !== m.chunkCount || d.chunks.some((c, i) => c.ref.index !== i || c.ref.sha256 !== m.chunks[i].sha256 || sha256Hex(c.text) !== m.chunks[i].sha256)) errors.push(`CHUNKS_DO_NOT_MATCH_MANIFEST:${m.dataset.datasetKind}`);
+    if (opts.chunksVerifiedByCaller !== true && (d.chunks.length !== m.chunkCount || d.chunks.some((c, i) => c.ref.index !== i || c.ref.sha256 !== m.chunks[i].sha256 || sha256Hex(c.text) !== m.chunks[i].sha256))) errors.push(`CHUNKS_DO_NOT_MATCH_MANIFEST:${m.dataset.datasetKind}`);
   }
   if ([...kinds].sort().join() !== [...job.expectedDatasets].sort().join()) errors.push('DATASETS_DO_NOT_MATCH_JOB');
   if (errors.length > 0) return fail(...[...new Set(errors)].sort());
   const writes: PlannedWrite[] = [{ key: jobKey(job.jobId), role: 'JOB_DRAFT', value: canonicalJson(job) }];
-  for (const d of datasets) for (const c of d.chunks) writes.push({ key: chunkKey(d.manifest.dataset.datasetId, c.ref.index), role: 'CHUNK', value: c.text });
+  if (opts.chunksVerifiedByCaller !== true) for (const d of datasets) for (const c of d.chunks) writes.push({ key: chunkKey(d.manifest.dataset.datasetId, c.ref.index), role: 'CHUNK', value: c.text });
   for (const d of datasets) writes.push({ key: manifestKey(d.manifest.dataset.datasetId), role: 'MANIFEST', value: canonicalJson(d.manifest) });
   return { ok: true, writes };
 }
@@ -329,4 +338,19 @@ export function classifyStoredDataset(value: unknown): DatasetLayout {
   if (validateChunkManifest(value).ok) return 'SHARDED_MANIFEST';
   if (value && typeof value === 'object' && !Array.isArray(value) && (value as { snapshotKind?: unknown }).snapshotKind === 'GOVERNANCE') return 'LEGACY_SINGLE_VALUE';
   return 'UNKNOWN';
+}
+
+// ---- one way to read a stored piece, always compared with its manifest ---------------------------------------------------------------
+/** A stored piece is missing or differs from what its manifest declares (size, hash, envelope, count). Never a pause: a storage-read pause is a different, retryable error and is passed on unchanged. */
+export class ChunkIntegrityError extends Error { readonly code: 'CHUNK_MISSING' | 'CHUNK_HASH_MISMATCH'; constructor(code: 'CHUNK_MISSING' | 'CHUNK_HASH_MISMATCH', readonly datasetId: string, readonly index: number) { super(code); this.name = 'ChunkIntegrityError'; this.code = code; } }
+/** Reads piece `index` of `m` through `get`, checks it against the manifest (byte length, sha256, envelope, count) and returns its items. Throws ChunkIntegrityError; any other error (a pause, a ceiling) is the reader's own and propagates. */
+export async function readVerifiedItems(get: (key: string) => Promise<unknown>, m: ChunkManifest, index: number): Promise<unknown[]> {
+  const ref = m.chunks[index];
+  if (!ref) throw new ChunkIntegrityError('CHUNK_MISSING', m.dataset.datasetId, index);
+  const v = await getChunkValue(get, m.dataset.datasetId, index, ref.sha256);
+  const acc = { missing: [] as number[], mismatched: [] as number[], details: [] as string[] };
+  checkChunk(m, ref, v === undefined ? null : canonicalJson(v as never), acc);
+  if (acc.missing.length > 0) throw new ChunkIntegrityError('CHUNK_MISSING', m.dataset.datasetId, index);
+  if (acc.mismatched.length > 0) throw new ChunkIntegrityError('CHUNK_HASH_MISMATCH', m.dataset.datasetId, index);
+  return (v as { items: unknown[] }).items;
 }

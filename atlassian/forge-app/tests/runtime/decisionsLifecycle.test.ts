@@ -1,4 +1,6 @@
 /** R66 D: exception expiry, verified outcomes over real snapshots, regression reopen, sign-off, kill/resume, deletion enumeration. */
+// S1b test-integrity: ISOLATED DOWNSTREAM-FLOW test (see tests/ci/authoritySimulationIsExplicit.test.ts): established evidence authority is simulated explicitly for the lifecycle flow.
+(globalThis as { __FT_SIMULATE_ESTABLISHED_AUTHORITY__?: boolean }).__FT_SIMULATE_ESTABLISHED_AUTHORITY__ = true;
 import { describe, it, expect } from 'vitest';
 import { createWorld, kvsModuleOf } from '../support/scale/index.mts';
 import { newDecisionsWorld, actorOf, DAY, baseKey, candKey, snapshot, BOTH, INV, T0, type DW } from '../support/runtime/decisionsWorld.mts';
@@ -85,6 +87,7 @@ describe('verified outcomes over the real stored snapshots', () => {
   const cases: Array<[string, (w: DW) => void, string]> = [
     ['missing evidence', () => undefined, 'EVIDENCE_MISSING'],
     ['legacy evidence', (w) => w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [], { collection: { collectedAtUtc: '2026-12-06T09:00:00.000Z' } })), 'EVIDENCE_LEGACY'],
+    ['S1b: a FAILED permission-scheme read (an authority or permission failure) is never a clean state and never a verified denial', (w) => w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [], { collection: { collectedAtUtc: '2026-12-06T09:00:00.000Z', coverage: { version: 1, overall: 'FAILED', accounts: { state: 'COMPLETE' }, projects: { state: 'COMPLETE', basis: 'X' }, projectSchemeMapping: { state: 'COMPLETE' }, projectRoles: { state: 'COMPLETE' }, permissionSchemes: { state: 'FAILED' } } } })), 'DATASET_NOT_COMPLETE_PERMISSION_SCHEMES'],
     ['partial evidence', (w) => w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [], { collection: { collectedAtUtc: '2026-12-06T09:00:00.000Z', coverage: { version: 1, overall: 'PARTIAL', accounts: { state: 'COMPLETE' }, projects: { state: 'COMPLETE', basis: 'X' }, projectSchemeMapping: { state: 'COMPLETE' }, projectRoles: { state: 'PARTIAL' }, permissionSchemes: { state: 'COMPLETE' } } } })), 'DATASET_NOT_COMPLETE_PROJECT_ROLES'],
     ['truncated history', (w) => { w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [])); w.kv.map.set('ft:snapshot:index:v1', { entries: [{ snapshotId: candKey(), findingKeys: [], findingKeysTruncated: true }] }); }, 'EVIDENCE_TRUNCATED'],
     ['stale evidence', (w) => { w.kv.map.set(candKey(), snapshot('b', '2026-12-06T09:00:00.000Z', [])); w.t.now += 3 * DAY; }, 'EVIDENCE_STALE'],

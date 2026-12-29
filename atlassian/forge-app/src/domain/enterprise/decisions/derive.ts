@@ -113,6 +113,9 @@ const snake = (s: string): string => s.replace(/([a-z])([A-Z])/g, '$1_$2').toUpp
 const SUFFICIENCY_CODE: Record<string, string> = { LEGACY_EVIDENCE: 'EVIDENCE_LEGACY', HISTORY_TRUNCATED: 'EVIDENCE_TRUNCATED', PROJECT_IDENTITY_MISSING: 'PROJECT_IDENTITY_MISSING', INVALID_EVIDENCE_REF: 'EVIDENCE_MALFORMED', SCHEDULED_APP_INCOMPLETE_FOR_PURPOSE: 'EVIDENCE_SCHEDULED_APP_INCOMPLETE' };
 export const samePolicy = (a: PolicyRef, b: PolicyRef): boolean => a.policyId === b.policyId && a.version === b.version && a.contentHash === b.contentHash;
 
+/** Strict runtime check of a basis received across a port (a type is not a boundary): only the literal `established: true` with an empty gap list counts. */
+const isEstablishedBasis = (b: unknown): boolean => !!b && typeof b === 'object' && (b as { established?: unknown }).established === true && Array.isArray((b as { gaps?: unknown }).gaps) && (b as { gaps: unknown[] }).gaps.length === 0;
+
 export function evaluateVerification(i: VerificationInputs): VerificationVerdict {
   const no = (reasons: string[], evidence: EvidenceRef | null, lifecycleState: VerificationVerdict['lifecycleState'] = null): VerificationVerdict => ({ outcome: 'NOT_VERIFIABLE', reasonCodes: [...new Set(reasons)].sort(), evidence, lifecycleState });
   const o = i.observation;
@@ -135,6 +138,10 @@ export function evaluateVerification(i: VerificationInputs): VerificationVerdict
   const state = (LIFECYCLE_STATES as readonly string[]).includes(o.lifecycleState) ? (o.lifecycleState as VerificationVerdict['lifecycleState']) : null;
   if (state === null) reasons.push('LIFECYCLE_STATE_UNKNOWN');
   if (reasons.length > 0) return no(reasons, evidence, state);
+  // S1b: an observed disappearance of the finding is an OBSERVED IMPROVEMENT, never an independently established remediation, unless the datasets this assertion depends on were
+  // collected under an established authority. The result stays the existing non-final NOT_VERIFIABLE (verification pending / not evaluable): it is never converted into proof that
+  // the access path is absent, and the lifecycle state is the existing non-final COVERAGE_INCOMPLETE so no consumer renders it as resolved.
+  if (state === 'RESOLVED_VERIFIED' && !isEstablishedBasis((o as { authorityBasis?: unknown }).authorityBasis)) return no(['EVIDENCE_AUTHORITY_NOT_ESTABLISHED'], evidence, 'COVERAGE_INCOMPLETE');
 
   if (state === 'RESOLVED_VERIFIED') return { outcome: 'VERIFIED', reasonCodes: [], evidence, lifecycleState: state };
   if (state === 'RISK_REMAINS') {

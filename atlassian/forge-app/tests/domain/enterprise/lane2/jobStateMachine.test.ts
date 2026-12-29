@@ -36,7 +36,7 @@ describe('job record and idempotency keys', () => {
     const m = newJob({ collectionKind: 'SHALLOW' }), f = newJob(), s = newJob({ trigger: { kind: 'SCHEDULED', scheduleKey: 'daily', slotStartUtc: '2026-12-06T04:30:00Z' } });
     expect([m.state, m.seq, m.lease, m.leaseGeneration]).toEqual(['QUEUED', 0, null, 0]);
     expect(m.deadlineAtMs - m.createdAtMs).toBe(24 * HOUR_MS);
-    expect(f.deadlineAtMs - f.createdAtMs).toBe(7 * 24 * HOUR_MS); // admin FULL collection: large sites need days at the hourly cap
+    expect(f.deadlineAtMs - f.createdAtMs).toBe(COLLECTION_POLICY.fullNoProgressMs); // admin FULL collection: NO fixed total age; the deadline is 24 h after the last progress and moves forward with it (see the rolling-deadline tests)
     expect(s.deadlineAtMs - s.createdAtMs).toBe(72 * HOUR_MS);
   });
   it('refuses malformed, tampered and inconsistent records (never echoes the value)', () => {
@@ -259,7 +259,7 @@ describe('clock regression', () => {
     const r = apply(job, { type: 'CHECKPOINT', holder, checkpoint: advance(job.checkpoint, 'accounts', 1), continue: true, nowMs: job.updatedAtMs - 30_000, expectedSeq: job.seq });
     expect(r.updatedAtMs).toBe(job.updatedAtMs);
     expect((r.lease as any).expiresAtMs).toBeGreaterThanOrEqual((job.lease as any).expiresAtMs);
-    expect(r.deadlineAtMs).toBe(job.deadlineAtMs);
+    expect(r.deadlineAtMs).toBeGreaterThanOrEqual(job.deadlineAtMs);
   });
   it('a regressed clock cannot cause an early takeover of a live lease', () => {
     const { job } = acquire(newJob(), T0 + 5000);
@@ -413,8 +413,43 @@ describe('audit events', () => {
 });
 
 describe('FULL admin job limits (large sites)', () => {
-  it('allows 200 waits for FULL admin jobs and still ends at the limit', () => {
-    expect(COLLECTION_POLICY.maxWaitsFull).toBe(200);
+  it('rolling deadline: progress moves an administrator FULL deadline to progress time + 24 h; a repeated identical checkpoint (no progress) does not; scheduled and manual jobs keep fixed deadlines', () => {
+    const t1 = T0 + 10 * HOUR_MS;
+    const { job, holder } = acquire(newJob(), t1 - 1000);
+    const p = apply(job, { type: 'CHECKPOINT', holder, checkpoint: advance(job.checkpoint, 'accounts', 1), continue: true, nowMs: t1, expectedSeq: job.seq });
+    expect(p.lastProgressAtMs).toBe(t1); expect(p.deadlineAtMs).toBe(t1 + COLLECTION_POLICY.fullNoProgressMs);
+    const t2 = t1 + 60_000;
+    const q = apply(p, { type: 'CHECKPOINT', holder, checkpoint: p.checkpoint, continue: true, nowMs: t2, expectedSeq: p.seq });
+    expect(q.lastProgressAtMs).toBe(t1); expect(q.deadlineAtMs).toBe(p.deadlineAtMs);   // no progress: deadline unchanged
+    const m = acquire(newJob({ collectionKind: 'SHALLOW' }), t1 - 1000);
+    const mp = apply(m.job, { type: 'CHECKPOINT', holder: m.holder, checkpoint: advance(m.job.checkpoint, 'accounts', 1), continue: true, nowMs: t1, expectedSeq: m.job.seq });
+    expect(mp.deadlineAtMs).toBe(m.job.deadlineAtMs);
+  });
+  it('FIXED longest total time: progress late in a FULL admin job moves the deadline only up to createdAt + fullMaxTotalMs, never past it; progress before that point still rolls', () => {
+    const base = newJob(); const limit = base.createdAtMs + COLLECTION_POLICY.fullMaxTotalMs; const t = limit - 2 * HOUR_MS;   // 2 h before the fixed limit: progress + 24 h would exceed it
+    const job0 = { ...base, deadlineAtMs: limit - HOUR_MS, lastProgressAtMs: limit - 10 * HOUR_MS };   // as a long job that kept progressing would stand
+    const { job, holder } = acquire(job0, t - 1000);
+    const p = apply(job, { type: 'CHECKPOINT', holder, checkpoint: advance(job.checkpoint, 'accounts', 1), continue: true, nowMs: t, expectedSeq: job.seq });
+    expect(p.lastProgressAtMs).toBe(t); expect(p.deadlineAtMs).toBe(limit);
+    const early = base.createdAtMs + 5 * HOUR_MS; const a2 = acquire(newJob(), early - 1000);
+    const p2 = apply(a2.job, { type: 'CHECKPOINT', holder: a2.holder, checkpoint: advance(a2.job.checkpoint, 'accounts', 1), continue: true, nowMs: early, expectedSeq: a2.job.seq });
+    expect(p2.deadlineAtMs).toBe(early + COLLECTION_POLICY.fullNoProgressMs);
+    expect(COLLECTION_POLICY.fullMaxTotalMs).toBeGreaterThan(COLLECTION_POLICY.fullNoProgressMs);
+  });
+  it('a KV_READ_BUDGET pause never uses up the allowed waits (any number of them), while a real quota wait still does', () => {
+    let { job, holder } = acquire(newJob(), T0);
+    const N = COLLECTION_POLICY.maxWaitsFull + 50;
+    for (let i = 0; i < N; i++) {
+      job = apply(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: T0 + 1000 * (i + 2), reasonCode: 'KV_READ_BUDGET', nowMs: T0 + 1000 * (i + 1), expectedSeq: job.seq });
+      expect(job.state).toBe('WAITING_QUOTA');
+      const a = acquire(job, T0 + 1000 * (i + 2) + 1, `h${i}`); job = a.job; holder = a.holder;
+    }
+    expect(job.waits, 'no budget pause counted').toBe(0);
+    const q = apply(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: job.updatedAtMs + 1000, reasonCode: 'GLOBAL_QUOTA', nowMs: job.updatedAtMs + 1, expectedSeq: job.seq });
+    expect(q.waits, 'a real quota wait counts').toBe(1);
+  });
+  it('allows 1000 waits for FULL admin jobs and still ends at the limit', () => {
+    expect(COLLECTION_POLICY.maxWaitsFull).toBe(1_000);
     expect(COLLECTION_POLICY.maxWaits).toBe(120);
     let { job, holder } = acquire(newJob(), T0);
     for (let i = 0; i < COLLECTION_POLICY.maxWaitsFull; i++) {

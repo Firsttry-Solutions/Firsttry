@@ -7,9 +7,10 @@
  *  - coverage per dataset is each manifest's own state; a dataset the run did not collect is UNKNOWN (`DATASET_NOT_COLLECTED`).
  * Read-only; bounded (MAX_PROJECTS projects, MAX_CHUNKS chunks per run): a larger run answers NOT_AVAILABLE, never a part of the data. No account identifier is read into the snapshot.
  */
+import { basisStatement } from '../../domain/enterprise/collection/planner';
 import type { KvStore } from '../../domain/enterprise/kvPort';
-import { chunkKey } from '../../domain/enterprise/storageKeys';
-import { verifyManifestAsync, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
+import { isStorageReadStop } from '../../domain/enterprise/chunkAddress';
+import { verifyManifestAsync, readVerifiedItems, ChunkIntegrityError, type ChunkManifest } from '../../domain/enterprise/shardedEvidence';
 import { chunkReaderOver } from '../../domain/enterprise/publication';
 import { runContentHashOf } from '../../domain/enterprise/reporting/packFormat5';
 import { COVERAGE_DATASETS, COVERAGE_LIMITATIONS, COVERAGE_VERSION, overallState, type CoverageState } from '../../resolvers/coverage';
@@ -23,7 +24,7 @@ const na = (reason: string): ShardedSnapshot => ({ status: 'NOT_AVAILABLE', reas
 
 async function items(kv: KvStore, m: ChunkManifest): Promise<unknown[]> {
   const out: unknown[] = [];
-  for (let i = 0; i < m.chunkCount; i++) { const env = (await kv.get(chunkKey(m.dataset.datasetId, i))) as { items?: unknown[] } | undefined; if (!env || !Array.isArray(env.items)) throw new Error('CHUNK_UNREADABLE'); out.push(...env.items); }
+  for (let i = 0; i < m.chunkCount; i++) out.push(...(await readVerifiedItems((k) => kv.get(k), m, i)));   // Compared with the manifest; a pause (KV_READ_BUDGET) propagates unchanged
   return out;
 }
 
@@ -36,7 +37,7 @@ export async function materializeShardedSnapshot(kv: KvStore, runId: string): Pr
   if (probe.manifests.reduce((a, m) => a + m.chunkCount, 0) > MAX_CHUNKS || projects.totalCount > MAX_PROJECTS) return na('EVIDENCE_TOO_LARGE_FOR_ONE_READ');
   for (const m of probe.manifests) { const v = await verifyManifestAsync(m, chunkReaderOver(kv)); if (v.status !== 'VERIFIED') return na(`INTEGRITY:${v.status}`); }
   try {
-    const part = (k: typeof COVERAGE_DATASETS[number]) => { const m = byKind.get(k); return m ? { state: m.coverage.state as CoverageState, reason: m.coverage.reason, basis: m.coverage.basis, summary: `${m.totalCount} record(s) in ${m.chunkCount} chunk(s); coverage ${m.coverage.state}${m.coverage.reason ? ` (${m.coverage.reason})` : ''}.` } : { state: 'UNKNOWN' as CoverageState, reason: 'DATASET_NOT_COLLECTED', basis: 'NOT_COLLECTED_IN_THIS_RUN', summary: 'This dataset was not collected in this run.' }; };
+    const part = (k: typeof COVERAGE_DATASETS[number]) => { const m = byKind.get(k); return m ? { state: m.coverage.state as CoverageState, reason: m.coverage.reason, basis: m.coverage.basis, summary: `${m.totalCount} record(s) in ${m.chunkCount} chunk(s); coverage ${m.coverage.state}${m.coverage.reason ? ` (${m.coverage.reason})` : ''}. ${basisStatement(k, m.coverage.basis)}` } : { state: 'UNKNOWN' as CoverageState, reason: 'DATASET_NOT_COLLECTED', basis: 'NOT_COLLECTED_IN_THIS_RUN', summary: 'This dataset was not collected in this run.' }; };
     const parts = { accounts: part('accounts'), projects: part('projects'), projectSchemeMapping: part('projectSchemeMapping'), projectRoles: part('projectRoles'), permissionSchemes: part('permissionSchemes') };
     const coverage = { version: COVERAGE_VERSION, basis: 'FIRSTTRY_COVERAGE_V1', overall: overallState(parts), ...parts, limitations: COVERAGE_LIMITATIONS };
     const accountItems = (await items(kv, accounts)) as Array<{ accountType?: string; active?: boolean }>;
@@ -75,5 +76,8 @@ export async function materializeShardedSnapshot(kv: KvStore, runId: string): Pr
       userBreakdown: { ...by, inactive: accountItems.length - active }, totals: { totalUsers: accountItems.length, activeUsers: active, externalUsers: by.customer },
       projectInventory: inventory, accessGrants: grants, adminGroupNames: [], exposure: { globalAdminCount: 0 }, evaluation: { globalAdmins: 'NOT_EVALUATED' },
     } };
-  } catch { return na('CHUNK_UNREADABLE'); }
+  } catch (e) {
+    if (isStorageReadStop(e)) throw e;   // A pause or a ceiling is not damage: the caller answers by name (retry later / too large)
+    return na(e instanceof ChunkIntegrityError ? `CHUNK_UNREADABLE:${e.code}` : 'CHUNK_UNREADABLE');
+  }
 }

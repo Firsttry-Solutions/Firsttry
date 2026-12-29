@@ -11,7 +11,7 @@ import {
   enumerateRunKeys, enumerateInstallationKeys, planDeletion, deleteRuns, verifyRemoval, planRetentionSweep, ttlAssignment, PLANNER_COVERAGE, historyIdForRun,
 } from '../../../../src/domain/enterprise/runKeys';
 import { publishDatasets } from '../../../../src/domain/enterprise/publication';
-import {
+import { readBudgetKey,
   KEY_FAMILIES, DELETION_COVERAGE, alertInboxKey, auditRecordWatermarkKey, extendedDatasetKey, configSnapshotHeaderKey, importedSourceKey, writeChangeSlotKey, auditHeadKey, recordKey, runCheckpointKey, historyIndexKey, historyPageKey, evidenceRefKey, lineageHeadKey, policyVersionKey, actorLinkKey, transformCertKey, erasureJobKey, exlHeadKey, remediationLinkKey, chunkKey, jobKey, jobEntityKey, manifestKey, ttlOrNull, templateKey, entitlementObservationKey, licenceCacheKey, controlRecordKey,
   type KeyFamilyId,
 } from '../../../../src/domain/enterprise/storageKeys';
@@ -62,6 +62,7 @@ async function populated(w = mkWorld()) {
     await kv.set(priorityShardKey('cmp_' + 'a'.repeat(32), 0), { stub: 'campaign priority index shard' }, ttl);   // R76
     await kv.set(entitlementObservationKey(), { stub: 'lapse memory (reserved family)' }, ttl);
     await kv.set(licenceCacheKey(), { stub: 'licence fallback cache (R76)' }, { ttl: { unit: 'DAYS', value: 1 } });
+    await kv.set(readBudgetKey(29_000_000, 0), { stub: 'installation read-budget claim (round 6)' }, { ttl: { unit: 'DAYS', value: 1 } });
     await kv.set(controlRecordKey('installation'), { stub: 'installation control (no ttl)' });
     await kv.set(controlRecordKey('flags'), { stub: 'flags (no ttl)' });
     await kv.set(jobEntityKey(RID), { stub: 'entity job record (ftjob via the adapter routing)' }, { ttl: { unit: 'DAYS', value: 90 } });

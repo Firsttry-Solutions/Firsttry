@@ -17,6 +17,7 @@
  * Scheduled execution has no administrator authority: `advanceDueRecurrences` (for Integration B's scheduler) can only create DRAFT series instances, with no actor, under an entitlement check.
  */
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseKeyClassification, EnterpriseResolverModule } from '../registry';
+import { fallbackText } from '../../../domain/enterprise/inventory/display';
 import { denialEnvelope } from '../licensedAdminOnly';
 import { issueAuthContext } from '../../../domain/enterprise/decisions/authz';
 import { normalizeInstallation } from '../../../domain/enterprise/assurance/authorize';
@@ -100,7 +101,7 @@ export interface AdvanceDeps {
 export interface AdvanceSummary {
   readonly status: 'DONE' | 'LICENSE_REQUIRED' | 'EVIDENCE_NOT_AVAILABLE';
   readonly examined: number; readonly created: Array<{ index: number; campaignId: string; replay: boolean }>;
-  readonly upToDate: number; readonly failed: Array<{ campaignId: string; code: string }>; readonly nextCursor: string | null; readonly auditWritten: number; readonly reevaluationTriggers: string[]; readonly reason?: string;
+  readonly upToDate: number; readonly failed: Array<{ campaignId: string; code: string }>; readonly nextCursor: string | null; readonly auditWritten: number; readonly reevaluationTriggers: string[]; readonly reason?: string; readonly evidenceNewerRunsSkipped?: ReadonlyArray<{ runId: string; reason: string }>;
 }
 /**
  * Scheduler entry (Integration B calls it; nothing here schedules anything): materialise every due next instance of every recurring series, idempotently. NO administrator
@@ -120,7 +121,7 @@ export async function advanceDueRecurrences(deps: AdvanceDeps): Promise<AdvanceS
   // Idle path: with no campaign there is nothing to advance, so the newest evidence is not read at all (it is the expensive part of an idle pump).
   if (listed.keys.length === 0) return { status: 'DONE', examined: 0, created: [], upToDate: 0, failed: [], nextCursor: listed.next, auditWritten: 0, reevaluationTriggers: [] };
   const ev = await deps.evidence.latest(deps.clock.nowMs());
-  if (ev.status !== 'OK') return empty('EVIDENCE_NOT_AVAILABLE', ev.reason);
+  if (ev.status !== 'OK') return { ...empty('EVIDENCE_NOT_AVAILABLE', ev.reason), ...((ev.newerRunsSkipped?.length ?? 0) > 0 ? { evidenceNewerRunsSkipped: ev.newerRunsSkipped } : {}) };
   const created: AdvanceSummary['created'] = []; const failed: AdvanceSummary['failed'] = []; const events: AuditEvent[] = []; let upToDate = 0;
   for (const k of listed.keys) {
     const campaignId = k.slice(prefix.length);
@@ -132,7 +133,7 @@ export async function advanceDueRecurrences(deps: AdvanceDeps): Promise<AdvanceS
     else failed.push({ campaignId, code: r.code as string });
   }
   const auditWritten = await persistAudit(ckv, events);
-  return { status: 'DONE', examined: listed.keys.length, created: created.filter(c => !c.replay), upToDate: upToDate + created.filter(c => c.replay).length, failed, nextCursor: listed.next, auditWritten, reevaluationTriggers: reevaluationTriggersFor(events, null) };
+  return { status: 'DONE', examined: listed.keys.length, created: created.filter(c => !c.replay), upToDate: upToDate + created.filter(c => c.replay).length, failed, nextCursor: listed.next, auditWritten, reevaluationTriggers: reevaluationTriggersFor(events, null), ...((ev.newerRunsSkipped?.length ?? 0) > 0 ? { evidenceNewerRunsSkipped: ev.newerRunsSkipped } : {}) };
 }
 
 export function createCampaignsModule(options: CampaignsModuleOptions = {}): EnterpriseResolverModule {
@@ -182,7 +183,8 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
     if (!res.ok) return failEnv(p.deps, res.code as string, res.detail ?? [], { retryable: res.code === 'VERSION_CONFLICT' || res.code === 'CONFLICT' || res.code === 'ITEM_SEQUENCE_CONFLICT' });
     const data = res.data as unknown;
     if (!mutation) return okEnv(p.deps, data);
-    return okEnv(p.deps, { result: data, replay: res.replay === true, audit: res.audit, auditWritten, reevaluationTriggers: reevaluationTriggersFor(res.audit, data), ...extraData });
+    const fb = (p as { evidenceFallback?: unknown }).evidenceFallback;
+    return okEnv(p.deps, { result: data, replay: res.replay === true, audit: res.audit, auditWritten, reevaluationTriggers: reevaluationTriggersFor(res.audit, data), ...(fb ? { evidenceFallback: fb } : {}), ...extraData });
   }
 
   /** Platform rate limits become an explicit retryable envelope; every other error (including a platform kill) propagates to the guard. */
@@ -208,6 +210,11 @@ export function createCampaignsModule(options: CampaignsModuleOptions = {}): Ent
   async function readEvidence(p: Prepared, snapshotId: unknown): Promise<{ ok: true; descriptor: any } | { ok: false; env: Env }> {
     if (snapshotId !== undefined && typeof snapshotId !== 'string') return { ok: false, env: bad(p, 'SNAPSHOT_ID_INVALID') };
     const r = snapshotId === undefined ? await p.reader.latest(p.deps.clock.nowMs()) : await p.reader.bySnapshotId(snapshotId as string, p.deps.clock.nowMs());
+    if (r.status === 'OK' && snapshotId === undefined && (r.newerRunsSkipped?.length ?? 0) > 0) {
+      const f = { runId: r.descriptor.evidenceRef.snapshotId as string, collectedAtUtc: r.descriptor.evidenceRef.collectedAtUtc as string, skipped: r.newerRunsSkipped as Array<{ runId: string; reason: string }> };
+      // the collection the campaign is bound to, its date and age, and each more recent collection passed over with its reason in plain words
+      (p as { evidenceFallback?: unknown }).evidenceFallback = { shownSnapshotId: f.runId, shownCollectedAtUtc: f.collectedAtUtc, newerRunsSkipped: f.skipped, notice: fallbackText(f, p.deps.clock.nowMs()) };
+    }
     return r.status === 'OK' ? { ok: true, descriptor: r.descriptor } : { ok: false, env: failEnv(p.deps, 'EVIDENCE_NOT_AVAILABLE', [r.reason]) };
   }
 

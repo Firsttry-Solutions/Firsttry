@@ -8,9 +8,10 @@
  * manifest leaves the whole job undeclared (and therefore enumerable and deletable), never a half-visible dataset.
  */
 import { validateChunkManifest, type ChunkManifest, type JobState } from './shardedEvidence';
-import { chunkKey, familyForKey, jobKey, manifestKey } from './storageKeys';
+import { chunkKey, chunkKeyAddr, familyForKey, isChunkBookkeepingKey, jobKey, manifestKey } from './storageKeys';
 
-export interface OrphanReport { undeclared: string[]; missing: string[]; foreign: string[] }
+/** `bookkeeping` (only when present): size/hash records and progress marks kept beside a run's pieces. They are written by the run itself, expire with it and are enumerated and deleted with its pieces: they are not leftovers of an interrupted write. */
+export interface OrphanReport { undeclared: string[]; missing: string[]; foreign: string[]; bookkeeping?: string[] }
 
 const toSet = (v: unknown, what: string): Set<string> => {
   if (v === null || v === undefined || typeof (v as Iterable<string>)[Symbol.iterator] !== 'function') throw new Error(`ORPHAN_INPUT_NOT_ITERABLE:${what}`);
@@ -21,14 +22,21 @@ export function analyzeOrphans(declared: Iterable<string>, stored: Iterable<stri
   const d = toSet(declared, 'declared'), s = toSet(stored, 'stored');
   for (const k of d) if (familyForKey(k) === null) throw new Error('ORPHAN_DECLARED_KEY_NOT_REGISTERED');
   const sort = (a: Iterable<string>) => [...a].sort();
-  const undeclared: string[] = [], foreign: string[] = [];
-  for (const k of s) { if (familyForKey(k) === null) foreign.push(k); else if (!d.has(k)) undeclared.push(k); }
-  return { undeclared: sort(undeclared), missing: sort([...d].filter(k => !s.has(k))), foreign: sort(foreign) };
+  const undeclared: string[] = [], foreign: string[] = [], bookkeeping: string[] = [];
+  for (const k of s) { if (familyForKey(k) === null) foreign.push(k); else if (!d.has(k)) (isChunkBookkeepingKey(k) ? bookkeeping : undeclared).push(k); }
+  return { undeclared: sort(undeclared), missing: sort([...d].filter(k => !s.has(k))), foreign: sort(foreign), ...(bookkeeping.length > 0 ? { bookkeeping: sort(bookkeeping) } : {}) };
 }
 
 /** The keys one manifest declares: its own key, its job record, and every chunk it inventories. */
 export function declaredKeysOfManifest(m: ChunkManifest): string[] {
   return [...new Set([manifestKey(m.dataset.datasetId), jobKey(m.jobId), ...m.chunks.map(c => chunkKey(m.dataset.datasetId, c.index))])].sort();
+}
+
+/** For each chunk of a manifest, the one key form that is actually STORED (content-addressed when present, else the legacy index key): an addressed key with a DIFFERENT hash is never declared, so it stays an undeclared leftover. */
+export function resolveChunkKeys(m: ChunkManifest, stored: ReadonlySet<string>): { declare: string[]; drop: string[] } {
+  const declare: string[] = [], drop: string[] = [];
+  for (const c of m.chunks) { const a = chunkKeyAddr(m.dataset.datasetId, c.index, c.sha256.slice(0, 8)); if (stored.has(a)) { declare.push(a); drop.push(chunkKey(m.dataset.datasetId, c.index)); } }
+  return { declare, drop };
 }
 
 /** Keys declared by a job: all of them when its manifest set is complete and consistent, none otherwise. */

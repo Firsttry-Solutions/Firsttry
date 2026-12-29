@@ -164,10 +164,11 @@ export function deriveFindings(projects: ProjectAccess[]): { findings: AccessFin
     });
   }
   const direct = keysWhere(p => p.browse.directUserGrants + p.administer.directUserGrants > 0);
+  const directGrantCount = projects.reduce((n, p) => n + (p.browse.directUserGrants + p.administer.directUserGrants), 0);
   if (direct.length) findings.push({
     id: 'DIRECT_USER_GRANTS', type: 'DIRECT_USER_GRANTS', severity: 'LOW',
     title: 'Permissions granted to individual users',
-    detected: `${direct.length} project(s) have Browse or Administer permission granted directly to individual users (not through a group or role).`,
+    detected: `${direct.length} project(s) have Browse or Administer permission granted directly to individual users (not through a group or role); ${directGrantCount} individual-user grant(s) in total.`,
     appliesTo: direct,
     why: 'The permission scheme contains grants with holder type "user".',
     evidence: ['GET /rest/api/3/permissionscheme?expand=all'],

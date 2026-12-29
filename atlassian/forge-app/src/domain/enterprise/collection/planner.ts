@@ -61,6 +61,17 @@ export interface CollectionPlan {
   readonly notAttempted: ReadonlyArray<{ readonly kind: ProgressKey; readonly reason: string }>;
 }
 
+/** What a finished accounts listing establishes, and no more: every page was read in order up to an empty page and no shift between pages (a repeated or skipped record) was seen. Accounts added or removed while the pages were read cannot be excluded: an account removed and another added at the same position leaves no trace. */
+export const ACCOUNTS_BASIS = 'ALL_PAGES_READ_NO_SHIFT_SEEN';
+/** The coverage basis stored with the evidence: what was established, then when the first and the last accepted read of the dataset happened (the last is the seal, which follows the last read in the same step). */
+export const readTimesBasis = (basis: string, firstMs: number | null | undefined, lastMs: number): string => `${basis.slice(0, 200)};first_read=${typeof firstMs === 'number' && Number.isFinite(firstMs) ? new Date(firstMs).toISOString() : 'unknown'};last_read=${new Date(lastMs).toISOString()}`.slice(0, 300);
+/** The disclosure that belongs to an accounts listing read page by page; shown wherever the accounts coverage is shown. */
+export const ACCOUNTS_PAGING_DISCLOSURE = 'Accounts added or removed while the pages were read cannot be excluded.';
+const iso = (basis: string, tag: string): string => { const m = new RegExp(`;${tag}=([0-9T:.-]+Z|unknown)`).exec(basis); return m ? m[1] : 'unknown'; };
+/** The one sentence every surface (screen, coverage.csv, PDF, sharded summary) shows about a dataset's coverage basis: what was established, when it was first and last read, and for accounts what a paged read cannot exclude. */
+export const basisStatement = (kind: string, basis: string): string =>
+  `Basis: ${basis.split(';')[0] || 'UNSPECIFIED'}. Read from ${iso(basis, 'first_read')} to ${iso(basis, 'last_read')}.${kind === 'accounts' ? ` ${ACCOUNTS_PAGING_DISCLOSURE}` : ''}`;
+export const firstReadOfBasis = (basis: string): number | null => { const m = /;first_read=([0-9T:.-]+Z)/.exec(basis); const t = m ? Date.parse(m[1]) : NaN; return Number.isFinite(t) ? t : null; };
 const item = (kind: ProgressKey, action: DatasetPlanItem['action'], identity: DatasetIdentityKind | null, ceiling: CoverageState, basis: string, reason: string | null, carriedFrom: DatasetPlanItem['carriedFrom'] = null): DatasetPlanItem =>
   Object.freeze({ kind, action, identity, ceiling, basis, reason, carriedFrom });
 
@@ -84,7 +95,7 @@ export function planCollection(input: PlanInput): CollectionPlan {
   };
 
   // Shallow datasets: always collected.
-  items.push(item('accounts', 'COLLECT', 'asApp', 'COMPLETE', 'USER_SEARCH_PAGINATION_ENDED_ON_EMPTY_PAGE', null));
+  items.push(item('accounts', 'COLLECT', 'asApp', 'COMPLETE', ACCOUNTS_BASIS, null));
   items.push(admin
     ? item('projects', 'COLLECT', 'asApp', 'COMPLETE', 'APP_LISTING_COMPARED_WITH_ADMINISTRATOR_LISTING_BY_PROJECT_ID', null)
     // Ceiling PARTIAL, not COMPLETE: the schedule alone can never establish completeness; the only better-than-UNKNOWN statement it may carry is a PARTIAL derived
@@ -125,7 +136,11 @@ export interface DatasetCoverageRecord {
   readonly freshness: Freshness;
   readonly readAtMs: number | null;
   readonly identity: DatasetIdentityKind | null;
+  /** S1: derived (never stored, never caller-supplied) collection authority of the sealed dataset; absent for carried or unavailable records. Evidence metadata, not a grant. */
+  readonly authority?: import('./authority').CollectionAuthority;
   readonly basis: string;
+  /** The first accepted read of this dataset as stored WITH the evidence (manifest basis `first_read=`); null/absent = not stored (never replaced by the seal time). */
+  readonly firstReadAtMs?: number | null;
   readonly reason: string | null;
   readonly contextKind: CollectionContext;
   readonly carriedFromRunId: string | null;

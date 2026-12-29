@@ -37,6 +37,7 @@ export interface BindingPorts { anchorOf(runId: string): Promise<AnchorState> }
  */
 export type ReadDiagnostic = { readonly code: 'RUN_EVIDENCE_NOT_READABLE' | 'POLICY_NOT_READABLE' | 'ANCHOR_READ_FAILED'; readonly cause: 'STATUS_NOT_OK' | 'READ_THREW' | 'SELECTION_FALLBACK'; readonly detail: string | null };
 const CLASS_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/, FIXED_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
+import { isStorageReadStop } from '../../domain/enterprise/chunkAddress';
 const errorClassOf = (e: unknown): string => (e instanceof Error && CLASS_NAME.test(e.name) ? e.name : 'UnknownError');
 const fixedCodeOf = (c: string | null): string | null => (c !== null && FIXED_CODE.test(c) ? c : c === null ? null : 'UNRECOGNISED_REASON');
 export type BindingResult = { status: 'OK'; binding: RunBinding; diagnostics: ReadDiagnostic[] } | { status: 'REFUSED'; code: 'RUN_NOT_ELIGIBLE' | 'RUN_NOT_READABLE' | 'POLICY_NOT_READABLE'; reasons: string[] };
@@ -67,7 +68,7 @@ async function readRunHash(kv: KvStore, runId: string): Promise<HashRead> {
   try {
     const snap = await materializeShardedSnapshot(kv, runId);
     return snap.status === 'OK' ? { ok: true, hash: snap.contentHash } : { ok: false, diagnostic: { code: 'RUN_EVIDENCE_NOT_READABLE', cause: 'STATUS_NOT_OK', detail: null } };
-  } catch (e) { return { ok: false, diagnostic: { code: 'RUN_EVIDENCE_NOT_READABLE', cause: 'READ_THREW', detail: errorClassOf(e) } }; }
+  } catch (e) { if (isStorageReadStop(e)) throw e; return { ok: false, diagnostic: { code: 'RUN_EVIDENCE_NOT_READABLE', cause: 'READ_THREW', detail: errorClassOf(e) } }; }
 }
 export interface BindingNowState { runReadable: boolean; runHashMatches: boolean; policyReadable: boolean; policyHashMatches: boolean; diagnostics: ReadDiagnostic[] }
 /** Is the run of a seal still readable and unchanged, and is the policy still the sealed one (read-only, for display)? An unreadable run or policy is reported as NOT readable, never as changed or as matching. */

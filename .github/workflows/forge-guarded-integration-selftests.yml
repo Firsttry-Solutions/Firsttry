@@ -1,0 +1,68 @@
+name: Forge guarded integration selftests (candidate build)
+# Builds the approved candidate and runs the guard integration selftests that need it (approval_integration, deploy_job_paths) with NO skips: a skipped test is not evidence.
+# No secrets, no Forge CLI login, no network access to Atlassian, no deployment or installation: read-only CI. Real SSH signatures and real git repositories are created in a temporary directory.
+on:
+  pull_request:
+    paths:
+      - ".github/forge-guarded/**"
+      - ".github/workflows/forge-guarded-*.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  NODE_VERSION: "22.23.4"
+  NPM_VERSION: "10.9.9"
+  CANDIDATE_SHA: 89d1026a69f7f82c545f55cb76c55cbfa4a20b01
+  GUARD_CODE_SHA: a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd
+  EXPECTED_INTEGRATION_TESTS: "31"
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the pull request merge commit (no persisted credentials)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q . && git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA" && git checkout -q --detach FETCH_HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - name: Fetch the guard code commit (history, for the guard source repository)
+        run: |
+          set -euo pipefail
+          # The selftests `git clone --shared` this workspace; a shallow workspace has no trees for older commits, so make it complete.
+          git fetch -q --no-tags --unshallow origin "$GITHUB_SHA" 2>/dev/null || git fetch -q --no-tags origin
+          git fetch -q --no-tags origin "$GUARD_CODE_SHA"
+          git fetch -q --no-tags origin "$CANDIDATE_SHA"   # the tests serve the candidate from a local origin cloned from this workspace
+          git cat-file -e "$CANDIDATE_SHA^{tree}"
+          [[ "$(git rev-parse --is-shallow-repository)" == "false" ]] || { echo "workspace still shallow"; exit 1; }
+          git cat-file -e "$GUARD_CODE_SHA^{tree}"
+      - name: Fetch and build the exact candidate with the recorded procedure
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cand" && cd "$RUNNER_TEMP/cand"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$CANDIDATE_SHA" && git checkout -q --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE_SHA" ]] || { echo "candidate mismatch"; exit 1; }
+          cd atlassian/forge-app
+          npm ci --no-audit --no-fund >/dev/null
+          node tools/build_meta.mjs
+          npm run build:gadget >/dev/null
+      - name: Run the integration selftests; fail on any failure OR any skipped test
+        env:
+          GIT_CONFIG_GLOBAL: /dev/null
+        run: |
+          set -uo pipefail
+          export CAND_DIR="$RUNNER_TEMP/cand" GUARD_SRC="$GITHUB_WORKSPACE"
+          node --test .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs 2>&1 | tee "$RUNNER_TEMP/int.tap"
+          rc=${PIPESTATUS[0]}
+          # Exactly the 31 identified integration tests (21 in approval_integration + 10 in deploy_job_paths) must run: all passed, none failed, skipped, cancelled, todo or unexpectedly missing, and node --test exited 0.
+          # tap_gate.mjs also counts the top-level test() declarations in the two files, so this number cannot drift from the real inventory (the previous pin of 29 had).
+          node .github/forge-guarded/tap_gate.mjs "$RUNNER_TEMP/int.tap" "$rc" "$EXPECTED_INTEGRATION_TESTS" .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs

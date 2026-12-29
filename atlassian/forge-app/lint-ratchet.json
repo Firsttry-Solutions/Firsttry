@@ -99,7 +99,7 @@
    "src/domain/enterprise/decisions/service.ts": 1,
    "src/domain/enterprise/exceptions/ledgerStore.ts": 1,
    "src/domain/enterprise/remediationHistory/history.ts": 1,
-   "src/domain/enterprise/reporting/dashboardService.ts": 5,
+   "src/domain/enterprise/reporting/dashboardService.ts": 4,
    "src/domain/enterprise/reporting/exportAssembler.ts": 1,
    "src/domain/enterprise/reporting/exportMultipart.ts": 1,
    "src/domain/enterprise/reporting/pagination.ts": 1,

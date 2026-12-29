@@ -224,14 +224,14 @@ describe('G20 delegated export of an existing run', () => {
     expect(await s.asAuditor('ft_auditorPacks_v1')).toMatchObject({ ok: true, data: { exportAllowed: false } });
     await s.asAdmin('ft_auditorRevoke_v1', { requestId: rid('revoke'), grantId: 'ag_1' });
     await s.grant({ classes: ALL, exportAllowed: true });
-    const jira0 = s.a.rt.world.meter.jira.calls, push0 = s.a.rt.world.meter.queue.pushes, w0 = s.a.rt.world.meter.writeOps().length;
+    const jira0 = s.a.rt.world.meter.jira.calls, push0 = s.a.rt.world.meter.queue.pushes, w0 = s.a.rt.world.meter.writeOps().filter((o: { keys: string[] }) => !o.keys.every((k) => k.startsWith('ft:gov:v1:rbud:'))).length;
     const { open, out } = await exportAs(s, runRef, { license: LICENSE.expired });
     expect(open, JSON.stringify(open).slice(0, 300)).toMatchObject({ ok: true }); expect(out.status).toBe('COMPLETE');
     // a delegate receives the SCOPED EXTRACT, never the unrestricted pack: it is not a v5 pack (no evidence.json / verify.mjs), and its manifest declares every section
     const text = Buffer.from(out.zip).toString('latin1');
     expect(text).toContain('coverage-manifest.json'); expect(text).toContain('scoped-extract.json'); expect(text).not.toContain('verify.mjs'); expect(text).not.toContain('evidence.json');
     expect(text).toMatch(/"section": "remediationHistory"[\s\S]{0,200}"status": "UNKNOWN"/);
-    expect(s.a.rt.world.meter.jira.calls - jira0).toBe(0); expect(s.a.rt.world.meter.queue.pushes - push0).toBe(0); expect(s.a.rt.world.meter.writeOps().length - w0).toBe(0);
+    expect(s.a.rt.world.meter.jira.calls - jira0).toBe(0); expect(s.a.rt.world.meter.queue.pushes - push0).toBe(0); expect(s.a.rt.world.meter.writeOps().filter((o: { keys: string[] }) => !o.keys.every((k) => k.startsWith('ft:gov:v1:rbud:'))).length - w0, 'the delegated export writes nothing except the installation read ledger (it claims its read units)').toBe(0);
   }, 180000);
 
   it('revoked or expired between pages: the next page is refused (every page is reauthorised); another installation\'s run is not exportable', async () => {

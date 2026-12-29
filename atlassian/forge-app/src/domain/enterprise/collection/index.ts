@@ -16,3 +16,4 @@ export * from './planner';
 export * from './scheduling';
 export * from './status';
 export * from './controlFlags';
+export * from './authority';

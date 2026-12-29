@@ -259,7 +259,7 @@ All evidence is written to `/tmp/ft_f100_hostile_audit_v3_1_<ISO8601>/` and arch
 ├── PHASE_07_test.txt              # npm test output
 ├── PHASE_07_eslint.txt            # ESLint output
 ├── PHASE_07_forge_lint.txt        # forge lint output
-├── PHASE_07_forge_deploy_dry.txt  # forge deploy --dry-run output
+├── PHASE_07_forge_deploy_dry.txt  # records that the remote deployment probe was NOT run (outstanding)
 ├── PHASE_08_semgrep.json          # Semgrep JSON results
 ├── PHASE_08_semgrep_summary.txt   # Semgrep narrative
 ├── PHASE_09_quota_simulation.txt  # DoS/quota simulation log

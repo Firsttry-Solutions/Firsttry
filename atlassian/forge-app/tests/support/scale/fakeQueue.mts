@@ -30,6 +30,12 @@ export class FakeQueue {
   private nextEvent = 1;
   private readonly cancelled = new Set<string>();
   readonly deliveries: DeliveryRecord[] = [];
+  /** The documented platform retry (async-events-api, 1 Sep 2026): a consumer run that throws, is killed or times out is retried with exponential backoff up to ~15 min apart inside the retention window (24 h, extended to at most 96 h). */
+  private platformRetry: { retentionMs: number; backoffInitialMs: number; backoffMaxMs: number } | null = null;
+  private readonly enqueuedAt = new Map<string, number>();
+  enablePlatformRetry(o: { retentionMs?: number; backoffInitialMs?: number; backoffMaxMs?: number } = {}): void { this.platformRetry = { retentionMs: o.retentionMs ?? 24 * 3_600_000, backoffInitialMs: o.backoffInitialMs ?? 30_000, backoffMaxMs: o.backoffMaxMs ?? 900_000 }; }
+  /** Total virtual seconds the consumer ran (every delivery), for the cost report. */
+  runSeconds(): number { return this.deliveries.reduce((s, d) => s + d.elapsedMs, 0) / 1000; }
 
   constructor(private readonly ctx: HarnessContext, private consumer: Consumer, private readonly opts: { consumerTimeoutMs?: number; hopLatencyMs?: number } = {}) {}
 
@@ -54,7 +60,7 @@ export class FakeQueue {
     if (root) { root.pushes++; if (root.pushes > L.queueCyclicPushes) reject('CYCLIC_LIMIT', `more than ${L.queueCyclicPushes} cyclic pushes from one initial invocation`); m.maxCyclicDepth = Math.max(m.maxCyclicDepth, root.pushes); }
     this.perMinute.set(minute, used + events.length);
     m.pushes++; m.events += events.length;
-    const ids = events.map((body) => { const id = `evt-${this.nextEvent++}`; this.schedule(id, body, 1, undefined, delay * 1000 + (this.opts.hopLatencyMs ?? 5_000), false); return id; });
+    const ids = events.map((body) => { const id = `evt-${this.nextEvent++}`; this.enqueuedAt.set(id, now); this.schedule(id, body, 1, undefined, delay * 1000 + (this.opts.hopLatencyMs ?? 5_000), false); return id; });
     return ids;
   }
 
@@ -81,6 +87,10 @@ export class FakeQueue {
     const root: Root = { pushes: 0 };
     const res = await this.ctx.runner.run('async', () => this.roots.run(root, () => this.consumer({ body, attempt, retryData, eventId })), { limitMs: this.opts.consumerTimeoutMs });
     this.deliveries.push({ eventId, attempt, startedMs: res.startedMs, status: res.status, elapsedMs: res.elapsedMs, duplicate });
+    if (res.status !== 'COMPLETED' && this.platformRetry && !duplicate) {
+      const pr = this.platformRetry, delay = Math.min(pr.backoffMaxMs, pr.backoffInitialMs * 2 ** Math.min(30, attempt - 1));
+      if (this.ctx.clock.now() + delay <= (this.enqueuedAt.get(eventId) ?? 0) + pr.retentionMs) this.schedule(eventId, body, attempt + 1, undefined, delay, false);
+    }
     const out = res.status === 'COMPLETED' ? (res.value as ConsumerOutcome) : undefined;
     if (out && typeof out === 'object' && 'retry' in out) {
       const bytes = Buffer.byteLength(JSON.stringify(out.retry.retryData ?? null), 'utf8');

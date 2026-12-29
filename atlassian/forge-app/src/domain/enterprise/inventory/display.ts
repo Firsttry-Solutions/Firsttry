@@ -48,9 +48,17 @@ export function snapshotDisplay(s: any): ReviewDisplay {
 
 export function dependencyDisplay(d: any): ReviewDisplay {
   if (d.status === 'NOT_AVAILABLE') return { id: 'dependencies', title: 'Dependencies', statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'No deep evidence', `Reason: ${d.reason}. Run a full collection first.`)] }] };
-  if (d.impact) return { id: 'dependencies', title: `Impact of ${d.impact.kind.toLowerCase()} ${d.impact.name}`, statement: d.impact.statement, sections: [{ heading: `Projects affected (${d.impact.projectCount})`, rows: d.impact.found ? [row('OBSERVED', `${d.impact.projectCount} project(s)`, d.impact.projectKeys.join(', ') + (d.impact.truncated ? ' (list cut)' : ''))] : [row('UNKNOWN', 'Not seen in the collected permissions', 'It may still exist or be used elsewhere.')] }] };
-  const sec = (heading: string, rs: readonly any[]): ReviewSection => ({ heading, rows: cap(rs, 15).map((r) => row('OBSERVED', `${r.name}: ${r.projectCount} project(s)`, `e.g. ${r.sampleProjectKeys.join(', ')}`)) });
-  return { id: 'dependencies', title: 'Dependencies (permissions only)', statement: d.view.statement, sections: [sec(`Permission schemes (${d.view.totals.schemes})`, d.view.schemes), sec(`Groups granted (${d.view.totals.groups})`, d.view.groups), sec(`Project roles (${d.view.totals.roles})`, d.view.roles),
+  if (d.impact) {
+    const ne = Number(d.impact.projectsNotEvaluated ?? 0); const n = d.impact.projectCount; const atLeast = ne > 0;
+    const keys = d.impact.projectKeys.join(', ') + (d.impact.truncated ? ' (list cut)' : '');
+    // projects that could not be read may use it too: with any such project the count is a minimum and is never shown as a plain observation
+    const first = d.impact.found ? (atLeast ? row('ATTENTION', `At least ${n} project(s); ${ne} could not be evaluated`, `${keys}. The ${ne} project(s) whose permissions could not be read may use it too, so the true number is higher or equal.`) : row('OBSERVED', `${n} project(s)`, keys)) : (atLeast ? row('UNKNOWN', `Not seen in the projects that could be evaluated; ${ne} could not be evaluated`, 'It may still be used by one of those projects, or elsewhere.') : row('UNKNOWN', 'Not seen in the collected permissions', 'It may still exist or be used elsewhere.'));
+    return { id: 'dependencies', title: `Impact of ${d.impact.kind.toLowerCase()} ${d.impact.name}`, statement: d.impact.statement, sections: [{ heading: `Projects affected (${atLeast ? `at least ${n}` : n})`, rows: [first] }] };
+  }
+  const neV = Number(d.view.totals.projectsNotEvaluated ?? 0);
+  const sec = (heading: string, rs: readonly any[], first?: ReviewRow): ReviewSection => ({ heading, rows: [...(first ? [first] : []), ...cap(rs, 15).map((r) => row(neV > 0 ? 'ATTENTION' : 'OBSERVED', `${r.name}: ${neV > 0 ? 'at least ' : ''}${r.projectCount} project(s)`, `e.g. ${r.sampleProjectKeys.join(', ')}`))] });
+  const neRow = neV > 0 ? row('ATTENTION', `At least these counts; ${neV} project(s) could not be evaluated`, `${d.view.totals.projects} project(s) were read. The ${neV} whose permissions could not be read may use any of these too, so every count below is a minimum.`) : undefined;
+  return { id: 'dependencies', title: 'Dependencies (permissions only)', statement: d.view.statement, sections: [sec(`Permission schemes (${d.view.totals.schemes})`, d.view.schemes, neRow), sec(`Groups granted (${d.view.totals.groups})`, d.view.groups), sec(`Project roles (${d.view.totals.roles})`, d.view.roles),
     ...(d.schemeUse ? [{ heading: 'Permission schemes with no project', rows: [d.schemeUse.notAssignedCandidates === null
       ? row('UNKNOWN', `${d.schemeUse.read} scheme(s) read, ${d.schemeUse.assignedToEvaluatedProjects} used by a project we could read`, `${d.schemeUse.projectsNotEvaluated} project(s) could not be read, so a scheme that looks unused may be used by one of them.`)
       : row(d.schemeUse.notAssignedCandidates > 0 ? 'ATTENTION' : 'OBSERVED', `${d.schemeUse.notAssignedCandidates} scheme(s) not used by any project we read`, `${d.schemeUse.read} read, ${d.schemeUse.assignedToEvaluatedProjects} in use. A lead only: check each in Jira before removing anything. Names are not listed here.`)] }] : [])] };
@@ -99,7 +107,7 @@ function catalogSections(s: any): ReviewSection[] {
   out.push({ heading: 'Catalogue coverage', rows: [
     row(st(c.groupCatalogue), `Groups: ${c.groupCatalogue.state}`, `${c.groupCatalogue.readCount} read${c.groupCatalogue.reason ? `. Reason: ${c.groupCatalogue.reason}` : ''}. Membership: UNKNOWN.`),
     row(st(c.issueTypes), `Issue types: ${c.issueTypes.state}`, `${c.issueTypes.readCount} read${c.issueTypes.reason ? `. Reason: ${c.issueTypes.reason}` : ''}.`),
-    row(st(c.schemes), `Permission schemes: ${c.schemes.state}`, `${c.schemes.items.length} seen in the newest full collection${c.schemes.reason ? `. Reason: ${c.schemes.reason}` : ''}.`) ] });
+    row(st(c.schemes), `Permission schemes: ${c.schemes.state}`, `${c.schemes.items.length} seen in the collection shown${c.schemes.reason ? `. Reason: ${c.schemes.reason}` : ''}.`) ] });
   if (cc) {
     out.push({ heading: `Groups not seen in permission grants (${cc.groupsNotInGrants === null ? 'not available' : cc.groupsNotInGrants.length})`, rows: cc.groupsNotInGrants === null ? [row('UNKNOWN', 'Cannot be listed', 'Needs the group catalogue and an evaluated full collection.')] : cap(cc.groupsNotInGrants as any[], 25).map((g) => row('ATTENTION', g.name, 'Membership and use elsewhere: UNKNOWN. Not a finding.')) });
     out.push({ heading: `Issue types sharing a name (${cc.duplicateIssueTypes.length})`, rows: cap(cc.duplicateIssueTypes as any[], 25).map((d) => row('ATTENTION', d.name, `Types: ${d.ids.join(', ')}. May be intended.`)) });
@@ -180,9 +188,9 @@ export function sharingDisplay(v: { filters: SharingSection; dashboards: Sharing
 export function projectReviewDisplay(v: any): ReviewDisplay {
   const title = 'Project configuration review';
   if (v.status === 'NOT_AVAILABLE') return { id: 'project', title, statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'No deep evidence', `Reason: ${v.reason}. Run a full collection as an administrator first.`)] }] };
-  if (v.status === 'PROJECT_NOT_EVALUATED') return { id: 'project', title, statement: '', sections: [{ heading: `Project ${v.key}`, rows: [row('UNKNOWN', 'Not in the newest deep collection', `${v.projectsEvaluated} projects were evaluated and ${v.projectsNotEvaluated} could not be. This project is either missing, not visible to the collection, or not evaluated. No access is implied either way.`)] }] };
+  if (v.status === 'PROJECT_NOT_EVALUATED') return { id: 'project', title, statement: '', sections: [{ heading: `Project ${v.key}`, rows: [row('UNKNOWN', 'Not in the collection shown', `${v.projectsEvaluated} projects were evaluated and ${v.projectsNotEvaluated} could not be. This project is either missing, not visible to the collection, or not evaluated. No access is implied either way.`)] }] };
   const acc = (a: any, what: string) => row('OBSERVED', `${what}: ${a.anyone ? 'anyone (no login), ' : ''}${a.anyLoggedIn ? 'any signed-in user, ' : ''}${a.groups.length} group grants, ${a.roles.length} roles, ${a.directUserGrants} direct people`, a.groups.length > 0 ? `Groups: ${a.groups.slice(0, 10).map((g: any) => g.name).join(', ')}.` : 'No group grants observed.');
-  return { id: 'project', title, statement: 'Seen in the newest saved full collection only. Anything not listed was not read.', sections: [
+  return { id: 'project', title, statement: 'Seen in the saved full collection shown only. Anything not listed was not read.', sections: [
     { heading: `${v.project.name} (${v.project.key})`, rows: [row('OBSERVED', `Permission scheme: ${v.project.schemeName}`, `Project style: ${v.project.style}.`), acc(v.browse, 'Who can browse'), acc(v.administer, 'Who can administer')] },
     { heading: 'Findings for this project', rows: v.findings.length > 0 ? v.findings.map((f: any) => row('ATTENTION', `${f.severity}: ${f.title}`, `${f.detected} ${f.investigate}`)) : [row('OBSERVED', 'No finding raised for this project', 'The checks that ran found nothing. It is not an assurance about checks that did not run.')] },
     { heading: 'Not read for this project', rows: [row('UNKNOWN', 'Workflow, screens, fields, notification and issue security schemes', 'Not collected in this build.'), row('UNKNOWN', 'Group membership', 'Not read, so who is in a granted group is not known.'), row('OBSERVED', 'Evidence', `Run ${v.evidence.runId}, collected ${v.evidence.collectedAtUtc}.`)] },
@@ -201,4 +209,73 @@ export function withVisibility(d: ReviewDisplay, notEvaluated: number | null): R
   const rows: ReviewRow[] = [row('UNKNOWN', VISIBILITY_DISCLOSURE_LABEL, VISIBILITY_DISCLOSURE_DETAIL)];
   if (notEvaluated !== null) rows.unshift(row(notEvaluated > 0 ? 'ATTENTION' : 'OBSERVED', `Listed projects not evaluated: ${notEvaluated}`, notEvaluated > 0 ? 'Their permission data could not be read in the run; they are named by reason in the coverage section.' : 'Every listed project was evaluated.'));
   return { ...d, sections: [...d.sections, { heading: 'Coverage of projects', rows }] };
+}
+
+// ---- A result from an OLDER collection than the newest one (the newest was passed over) is never presented as current ------------------------------------------------------------------
+// ONE place builds the disclosure from `newerRunsSkipped`; every screen, report and export that reads "the latest usable collection" passes its answer through `withFallbackDisclosure`.
+export const FALLBACK_REASON_TEXT: Readonly<Record<string, string>> = Object.freeze({
+  NO_DEEP_DATASETS: 'it holds no permission data (it was a collection without the permission evidence this view needs; this is not damage)',
+  NO_COMMITTED_RUN_WITH_DEEP_DATASETS: 'no collection holds permission data',
+  NO_USABLE_COMMITTED_RUN: 'every collection was passed over because its stored records are incomplete or changed',
+  RUN_NOT_READABLE: 'it could not be read back completely',
+  'INTEGRITY:HASH_MISMATCH': 'a stored piece of it was changed after it was saved, so it does not match its recorded fingerprint',
+  'INTEGRITY:MISSING_CHUNK': 'a stored piece of it is missing',
+  'INTEGRITY:INVENTORY_INCOMPLETE': 'its list of stored pieces is incomplete',
+  MANIFESTS_MISSING: 'the record that lists one of its datasets is missing',
+  RUN_MANIFESTS_MISSING: 'the record that lists one of its datasets is missing',
+  RUN_MANIFEST_INVALID: 'the record that describes the whole collection is missing or invalid',
+  RUN_RUN_MANIFEST_INVALID: 'the record that describes the whole collection is missing or invalid',
+  NOT_COMMITTED: 'it was not completely saved',
+  RUN_NOT_COMMITTED: 'it was not completely saved',
+  RUN_WITHOUT_ACCOUNTS_OR_PROJECTS: 'it holds no account or project data',
+  EVIDENCE_TOO_LARGE_FOR_ONE_READ: 'it is too large to be shown in one read',
+  PROJECTS_PIECE_UNREADABLE: 'its project data could not be read',
+});
+export const reasonText = (code: string): string => FALLBACK_REASON_TEXT[code] ?? (code.startsWith('INTEGRITY:') ? 'a stored piece of it failed its integrity check' : 'it could not be used (reason recorded)');
+const ageText = (collectedAtUtc: string | null, nowMs: number): string => {
+  const t = collectedAtUtc === null ? NaN : Date.parse(collectedAtUtc);
+  if (!Number.isFinite(t)) return 'age UNKNOWN';
+  const h = Math.max(0, Math.floor((nowMs - t) / 3_600_000));
+  return h < 48 ? `${h} hour${h === 1 ? '' : 's'} old` : `${Math.floor(h / 24)} days old`;
+};
+export interface FallbackFacts { readonly runId: string | null; readonly collectedAtUtc: string | null; readonly skipped: ReadonlyArray<{ readonly runId: string; readonly reason: string }> }
+/** The skipped-run facts of one answer (its `evidence`, `run` or top level), or null when no newer collection was passed over. */
+export function fallbackOf(data: unknown): FallbackFacts | null {
+  if (data === null || typeof data !== 'object') return null;
+  const d = data as Record<string, any>;
+  for (const c of [d.evidence, d.run, d]) {
+    if (c && typeof c === 'object' && Array.isArray(c.newerRunsSkipped) && c.newerRunsSkipped.length > 0) {
+      return { runId: typeof c.runId === 'string' ? c.runId : null, collectedAtUtc: typeof c.collectedAtUtc === 'string' ? c.collectedAtUtc : null, skipped: c.newerRunsSkipped.filter((x: any) => x && typeof x.runId === 'string').map((x: any) => ({ runId: String(x.runId), reason: String(x.reason ?? 'UNKNOWN') })) };
+    }
+  }
+  return null;
+}
+export function fallbackSection(f: FallbackFacts, nowMs: number): ReviewSection {
+  const passed = f.skipped.slice(0, 3).map((x) => `${x.runId.slice(0, 12)}: ${reasonText(x.reason)}`).join('; ') + (f.skipped.length > 3 ? `; and ${f.skipped.length - 3} more` : '');
+  if (f.runId === null) return { heading: 'Which collection is shown', rows: [row('ATTENTION', 'No usable collection', `More recent collections were passed over: ${passed}. Nothing older is shown as current.`)] };
+  return { heading: 'Which collection is shown', rows: [row('ATTENTION', 'An older collection is shown', `This display is from collection ${f.runId.slice(0, 12)}, collected ${f.collectedAtUtc ?? 'at an UNKNOWN time'} (${ageText(f.collectedAtUtc, nowMs)}). ${f.skipped.length} more recent collection${f.skipped.length === 1 ? ' was' : 's were'} passed over: ${passed}. Read this as the state at the collection date, not as the current state of the site.`)] };
+}
+export function fallbackText(f: FallbackFacts, nowMs: number): string { return fallbackSection(f, nowMs).rows.map((r) => `[${r.state}] ${r.label}. ${r.detail}`).join('\n'); }
+/** Puts the disclosure FIRST in the display and in its text; an answer with no passed-over collection is returned unchanged. The machine-readable facts go in `fallback`. */
+export function withFallbackDisclosure<T extends Record<string, any>>(data: T, nowMs: number): T {
+  const f = fallbackOf(data); return f ? applyFallback(data, f, nowMs) : data;
+}
+/** The same disclosure for an answer that did not carry the facts itself: the store-level facts (`newestRunFacts`) are passed in; an answer that already discloses (`fallback`) or has nothing passed over is unchanged. */
+export function withRunFacts<T extends Record<string, any>>(data: T, facts: FallbackFacts | null, nowMs: number): T {
+  if (!facts || facts.skipped.length === 0 || (data as Record<string, any>).fallback !== undefined || fallbackOf(data) !== null) return data;
+  return applyFallback(data, facts, nowMs);
+}
+function applyFallback<T extends Record<string, any>>(data: T, f: FallbackFacts, nowMs: number): T {
+  const out: Record<string, any> = { ...data, fallback: { shownRunId: f.runId, shownCollectedAtUtc: f.collectedAtUtc, newerRunsSkipped: f.skipped } };
+  const d = data.display as ReviewDisplay | undefined;
+  if (d && Array.isArray(d.sections)) {
+    const nd: ReviewDisplay = { ...d, sections: [fallbackSection(f, nowMs), ...d.sections] }; out.display = nd;
+    if (typeof data.text === 'string') out.text = data.text === displayToText(d) ? displayToText(nd) : `${fallbackText(f, nowMs)}\n\n${data.text}`;
+  } else {
+    out.fallbackNotice = fallbackText(f, nowMs);   // structured answers without a display (dashboard, guides, recertification, advisory): the notice travels with the answer and leads its own statement
+    if (typeof data.statement === 'string') out.statement = `${out.fallbackNotice}\n${data.statement}`;
+    if (typeof data.text === 'string') out.text = `${out.fallbackNotice}\n\n${data.text}`;
+    const vm = (data as Record<string, any>).viewModel; if (vm && typeof vm === 'object' && typeof vm.banner === 'string') out.viewModel = { ...vm, banner: `${out.fallbackNotice}\n${vm.banner}` };
+  }
+  return out as T;
 }

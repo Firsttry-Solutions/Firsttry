@@ -32,7 +32,8 @@ export const seedV300 = (world: W, shiftMs = 0): V300Fixture => { const f = load
 /** key -> canonical JSON text + expiry, for every plain-KVS record (the byte-compare unit). */
 export function storeBytes(world: W): Map<string, string> {
   const m = new Map<string, string>();
-  for (const k of world.kvs.rawKeys('')) m.set(k, `${JSON.stringify(world.kvs.rawGet(k))}|exp=${world.kvs.rawExpire(k)}`);
+  // Changed helper: claims on the installation read ledger (READ_BUDGET family, one-day TTL, not evidence) are not part of the evidence bytes: a reader that claims its storage units writes only those keys
+  for (const k of world.kvs.rawKeys('')) if (!k.startsWith('ft:gov:v1:rbud:')) m.set(k, `${JSON.stringify(world.kvs.rawGet(k))}|exp=${world.kvs.rawExpire(k)}`);
   return m;
 }
 /** Keys whose bytes or expiry differ between two snapshots, plus keys added and removed. */

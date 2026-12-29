@@ -18,6 +18,15 @@ export async function attempt<T>(label: string, op: () => Promise<T>): Promise<O
   }
 }
 
+/** Synchronous form of `attempt`: the same structured outcome, for an operation that can throw but is not asynchronous. The caller checks `ok`. */
+export function attemptSync<T>(label: string, op: () => T): Outcome<T> {
+  try {
+    return { ok: true, value: op() };
+  } catch (e) {
+    return { ok: false, code: `${label}:${errorClassOf(e)}` };
+  }
+}
+
 /** Collects distinct failure codes (bounded) so a final result and the log can say WHAT failed without listing keys. */
 export function failureLedger(max = 5) {
   const codes: string[] = [];

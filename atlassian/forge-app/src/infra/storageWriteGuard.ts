@@ -33,12 +33,33 @@ export const guardStats = (): GuardStats => ({ ...stats, byShape: { ...stats.byS
 export function resetGuardStats(): void { stats.checked = 0; stats.undeclared = 0; stats.byShape = {}; stats.overflow = 0; stats.markerFailures = 0; stats.unwrappedMethods = 0; expiryLogged = false; }
 export function setGuardLogSink(f: ((line: string) => void) | null): void { sink = f ?? ((l) => console.warn(l)); }
 
+/** Pure policy: the platform's own environment identity (getAppContext().environmentType) decides the default. Only the exact value PRODUCTION keeps the owner-authorised DETECT rollout stage; DEVELOPMENT and STAGING are STRICT; a missing, unreadable or unrecognised identity is STRICT (never silently weaker). */
+export function guardModeForEnvironmentType(t: unknown): GuardMode { return t === 'PRODUCTION' ? 'DETECT' : 'STRICT'; }
+import { forgeAppContextView } from './enterprise/licenceForge';
+export type EnvironmentTypeReader = () => unknown;
+/** Default reader: the existing getAppContext() binding (infra/enterprise/licenceForge.ts, the single shipped reference), server-side, not an editable variable. A throw (no runtime bound) propagates to defaultGuardMode, which treats it as an unreadable identity (STRICT) and logs it once. */
+const forgeEnvironmentTypeReader: EnvironmentTypeReader = () => forgeAppContextView().environmentType;
+let identityUnreadableLogged = false;
+let environmentTypeReader: EnvironmentTypeReader = forgeEnvironmentTypeReader;
+/** TEST/WIRING seam: replace the identity reader (null restores the Forge runtime reader). */
+export function setEnvironmentTypeReader(r: EnvironmentTypeReader | null): void { environmentTypeReader = r ?? forgeEnvironmentTypeReader; }
+let identityCache: { t: unknown; mode: GuardMode } | null = null;
+/** The identity and the mode derived from it, for diagnostics (log-safe: only the type string). */
+export const guardEnvironmentIdentity = (): { environmentType: string | null; mode: GuardMode } => { const m = defaultGuardMode(); return { environmentType: typeof identityCache?.t === 'string' ? identityCache.t : null, mode: m }; };
+
 export function defaultGuardMode(env: Record<string, string | undefined> = typeof process !== 'undefined' ? process.env : {}): GuardMode {
   const v = (env.FT_STORAGE_GUARD ?? '').toLowerCase();
   if (v === 'strict') return 'STRICT'; if (v === 'detect') return 'DETECT'; if (v === 'off') return 'OFF';
   if (env.VITEST !== undefined || env.NODE_ENV === 'test') return 'STRICT';
-  const fe = env.FORGE_ENVIRONMENT;
-  return typeof fe === 'string' && fe.length > 0 && fe !== 'production' ? 'STRICT' : 'DETECT';
+  // Not the FORGE_ENVIRONMENT variable (unverified, absent on the hosted staging run that logged DETECT): the platform identity.
+  let t: unknown;
+  try { t = environmentTypeReader(); } catch (e) {
+    t = undefined;
+    if (!identityUnreadableLogged) { identityUnreadableLogged = true; sink(`[FT_STORAGE_GUARD] ${JSON.stringify({ code: 'ENVIRONMENT_IDENTITY_UNREADABLE', mode: 'STRICT', kind: e instanceof Error ? e.name.slice(0, 40) : 'non-error' })}`); }
+  }
+  const mode = guardModeForEnvironmentType(t);
+  identityCache = { t, mode };
+  return mode;
 }
 /** End of the production DETECT observation stage. After this date the stage is reported as EXPIRED (stats and one log line): the owner then flips FT_STORAGE_GUARD=strict. Nothing changes by itself on that date. */
 export const DETECT_STAGE_EXPIRES_ON = '2027-03-31';

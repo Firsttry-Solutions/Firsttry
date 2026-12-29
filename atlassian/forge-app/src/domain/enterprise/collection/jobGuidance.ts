@@ -8,6 +8,8 @@ export interface JobGuidanceInput {
   readonly terminalReason: string | null;
   readonly resumeAfterMs: number | null;
   readonly deadlineAtMs: number;
+  /** CORRECTIVE: the persisted reason of the last wait or retry (a code, never free text); shown as a safe diagnostic. */
+  readonly lastErrorCode?: string | null;
 }
 
 export interface JobGuidance {
@@ -16,6 +18,12 @@ export interface JobGuidance {
   readonly detail: string;
   readonly nextStep: string;
   readonly nextEligibleAtMs: number | null;
+  /** CORRECTIVE: an administrator may continue this job now (not terminal, and any wait has elapsed). The server still authorises and enforces quota on every call. */
+  readonly canContinue?: boolean;
+  /** CORRECTIVE: an administrator may stop this (non-terminal) job; refused server-side while another execution holds a live lease. */
+  readonly canStop?: boolean;
+  /** CORRECTIVE: safe diagnostic of why the job is waiting or retrying: the persisted code and a plain-language meaning. */
+  readonly reason?: { readonly code: string; readonly meaning: string } | null;
 }
 
 const validTime = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 8640000000000000;
@@ -24,7 +32,31 @@ const ACTIVE_STATES: readonly string[] = Object.freeze(['QUEUED', 'RUNNING', 'CH
 const result = (code: string, title: string, detail: string, nextStep: string, nextEligibleAtMs: number | null = null): JobGuidance => ({ code, title, detail, nextStep, nextEligibleAtMs });
 const unknown = () => result('STATUS_UNVERIFIED', 'Collection status unavailable', 'The collection status could not be understood. Nothing can be said about whether it finished.', 'Refresh the collection status. If the problem continues, contact support.');
 
+const REASON_TEXT: Readonly<Record<string, string>> = Object.freeze({
+  LOCAL_HOURLY_CAP: "FirstTry's own hourly request allowance for this site was used up. This is not a Jira limit. The collection continues in the next hour window.",
+  STOP_ACTIVE: 'A pause that was already in force for this site (after an earlier limit) is still running.',
+  UNKNOWN_REASON_LONG_RETRY_AFTER: 'Jira asked for a long wait without saying which limit applies.',
+});
+const reasonOf = (code: unknown): { code: string; meaning: string } | null => {
+  if (typeof code !== 'string' || !/^[A-Za-z0-9_:-]{1,100}$/.test(code)) return null;
+  const known = REASON_TEXT[code];
+  if (known) return { code, meaning: known };
+  if (/BURST/i.test(code)) return { code, meaning: 'Jira reported a short-term burst limit (HTTP 429). The collection waits for the time Jira asked for.' };
+  if (/429|QUOTA|RATE/i.test(code)) return { code, meaning: 'Jira reported a quota limit (HTTP 429). The collection waits for the time Jira asked for.' };
+  return { code, meaning: 'The stored reason code for the last wait or retry.' };
+};
+
+/** CORRECTIVE: continuation affordances and the safe reason, added to the existing guidance without changing its codes for terminal states. */
 export function buildJobGuidance(input: JobGuidanceInput, nowMs: number): JobGuidance {
+  const g = buildJobGuidanceBase(input, nowMs);
+  if (!input || g.code === 'STATUS_UNVERIFIED' || TERMINAL_STATES.includes(input.state)) return g;
+  const waiting = (input.state === 'WAITING_QUOTA' || input.state === 'RETRYING' || input.state === 'QUEUED') && input.resumeAfterMs !== null && nowMs < input.resumeAfterMs;
+  const due = (input.state === 'WAITING_QUOTA' || input.state === 'RETRYING') && input.resumeAfterMs !== null && nowMs >= input.resumeAfterMs && nowMs < input.deadlineAtMs;
+  const base = due ? result('READY_TO_CONTINUE', 'Collection ready to continue', 'The wait is over. The collection has not finished and its saved progress is intact.', 'Select "Continue collection". Do not start a second collection.') : g;
+  return { ...base, canContinue: !waiting && input.state !== 'RUNNING', canStop: true, reason: input.state === 'WAITING_QUOTA' || input.state === 'RETRYING' ? reasonOf(input.lastErrorCode) : null };
+}
+
+function buildJobGuidanceBase(input: JobGuidanceInput, nowMs: number): JobGuidance {
   if (!input || !validTime(nowMs) || !validTime(input.deadlineAtMs)) return unknown();
   const { state, terminal, terminalReason, resumeAfterMs, deadlineAtMs } = input;
   if (!TERMINAL_STATES.includes(state) && !ACTIVE_STATES.includes(state)) return unknown();

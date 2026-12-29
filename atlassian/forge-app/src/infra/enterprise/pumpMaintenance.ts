@@ -166,10 +166,11 @@ async function scanCommittedJobs(kv: KvStore, maxKeys: number): Promise<{ legacy
 }
 async function pickNewest(kv: KvStore, legacy: CommittedRunRef | null, sharded: Array<{ runId: string; createdAtUtc: string }>): Promise<CommittedRunRef | null> {
   sharded.sort((x, y) => (x.createdAtUtc < y.createdAtUtc ? 1 : x.createdAtUtc > y.createdAtUtc ? -1 : x.runId < y.runId ? 1 : -1));
-  let newest: CommittedRunRef | null = null;
+  let newest: CommittedRunRef | null = null; const skipped: Array<{ runId: string; reason: string }> = [];
   for (const c of sharded) {   // newest first until one is readable: a run whose manifests are gone must not hide an older readable one
     const p = await probeCommittedRun(kv, c.runId);
-    if (p.status === 'OK') { newest = { runId: p.rec.runId, snapshotId: p.rec.runId, createdAtUtc: p.run.createdAtUtc, collectionContext: p.run.collectionContext as CommittedRunRef['collectionContext'] }; break; }
+    if (p.status === 'OK') { newest = { runId: p.rec.runId, snapshotId: p.rec.runId, createdAtUtc: p.run.createdAtUtc, collectionContext: p.run.collectionContext as CommittedRunRef['collectionContext'], ...(skipped.length > 0 ? { newerRunsSkipped: skipped } : {}) }; break; }
+    if (p.status !== 'NO_JOB') skipped.push({ runId: c.runId, reason: p.status });
   }
   if (newest === null) return legacy;
   return legacy !== null && legacy.createdAtUtc > newest.createdAtUtc ? legacy : newest;

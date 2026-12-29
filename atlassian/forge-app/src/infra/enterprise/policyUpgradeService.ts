@@ -109,13 +109,13 @@ function summaryText(st: UpgradeState): string {
 
 // ---- shadow (advisory) evaluation ----------------------------------------------------------------------------------------------------------------------
 
-export interface AdvisoryDeps { loadDescriptor?: (kv: KvStore, nowIso: string) => Promise<{ runId: string; descriptor: CommittedEvidenceDescriptor } | { reason: string }>; enabled?: boolean }
-async function defaultLoad(kv: KvStore, nowIso: string): Promise<{ runId: string; descriptor: CommittedEvidenceDescriptor } | { reason: string }> {
+export interface AdvisoryDeps { loadDescriptor?: (kv: KvStore, nowIso: string) => Promise<{ runId: string; descriptor: CommittedEvidenceDescriptor; newerRunsSkipped?: ReadonlyArray<{ runId: string; reason: string }> } | { reason: string; newerRunsSkipped?: ReadonlyArray<{ runId: string; reason: string }> }>; enabled?: boolean }
+async function defaultLoad(kv: KvStore, nowIso: string): Promise<{ runId: string; descriptor: CommittedEvidenceDescriptor; newerRunsSkipped?: ReadonlyArray<{ runId: string; reason: string }> } | { reason: string; newerRunsSkipped?: ReadonlyArray<{ runId: string; reason: string }> }> {
   const r = await latestRun(kv, true);
-  if (r.status === 'NONE') return { reason: r.reason };
+  if (r.status === 'NONE') return { reason: r.reason, newerRunsSkipped: r.newerRunsSkipped };
   const runId = r.snap.probe.rec.runId;
   const d = await deepDescriptor(kv, runId, nowIso);
-  return d ? { runId, descriptor: d } : { reason: 'RUN_NOT_READABLE' };
+  return d ? { runId, descriptor: d, newerRunsSkipped: r.newerRunsSkipped } : { reason: 'RUN_NOT_READABLE', newerRunsSkipped: r.newerRunsSkipped };
 }
 
 /**
@@ -129,7 +129,7 @@ export async function shadowEvaluate(kv: KvStore, st: UpgradeState, nowIso: stri
   const advisoryIds = new Set([...st.diff.added.map((r) => r.ruleId), ...st.diff.versionChanges.map((r) => r.ruleId)]);
   let loaded: Awaited<ReturnType<NonNullable<AdvisoryDeps['loadDescriptor']>>>;
   try { loaded = await (deps.loadDescriptor ?? defaultLoad)(kv, nowIso); } catch { loaded = { reason: 'EVIDENCE_UNREADABLE' }; }
-  if ('reason' in loaded) return { ...head, status: 'NOT_AVAILABLE' as const, reason: loaded.reason, rules: [], findings: [], findingsTotal: 0, findingsBySeverity: {}, evidence: null };
+  if ('reason' in loaded) return { ...head, status: 'NOT_AVAILABLE' as const, reason: loaded.reason, rules: [], findings: [], findingsTotal: 0, findingsBySeverity: {}, evidence: null, newerRunsSkipped: loaded.newerRunsSkipped ?? [] };
   const assessment = assessmentOf(loaded.descriptor);
   const risk = assessRisks(st.latest, assessment);
   const rules = risk.evaluation.results.filter((r) => advisoryIds.has(r.ruleId)).map((r) => ({ ruleId: r.ruleId, severity: (RISK_RULES[r.ruleId as RiskRuleId]?.severity ?? null) as RiskSeverity | null, outcome: r.outcome, reason: r.reason }));
@@ -140,7 +140,7 @@ export async function shadowEvaluate(kv: KvStore, st: UpgradeState, nowIso: stri
   return {
     ...head, status: 'EVALUATED' as const, reason: null, rules, findings, findingsTotal: all.length, findingsBySeverity: bySeverity, findingsTruncated: all.length > findings.length,
     projectsNotEvaluated: risk.projectsNotEvaluated.length,
-    evidence: { runId: loaded.runId, snapshotId: ev.snapshotId, contentHash: ev.contentHash, collectedAtUtc: ev.collectedAtUtc },
+    evidence: { runId: loaded.runId, snapshotId: ev.snapshotId, contentHash: ev.contentHash, collectedAtUtc: ev.collectedAtUtc, newerRunsSkipped: loaded.newerRunsSkipped ?? [] },
     basis: { selectedPolicy: refOfPolicy(st.resolved.policy), latestPolicy: refOfPolicy(st.latest), shadowEvaluationHash: risk.evaluation.evaluationHash },
   };
 }

@@ -24,6 +24,9 @@
  *    the server unrecorded) and the guard reports the failure through its onError hook.
  *  - No resolver here writes storage.
  */
+import { authorityOfRunManifests } from '../../../domain/enterprise/collection/authority';
+import { readerKindOfCall, runDisclosure } from '../../../infra/enterprise/disclosureGuard';
+import { tenantSlotOf } from '../../../infra/enterprise/collectionRuntime';
 import type { AuditEvent, AuthDecision, AuthDenialReason, Capability } from '../../../domain/enterprise/sharedContracts';
 import type { FeatureId } from '../../../domain/enterprise/capabilityTiers';
 import { denialEnvelope } from '../licensedAdminOnly';
@@ -47,6 +50,30 @@ import { auditExcerptInput } from '../../../infra/enterprise/auditCallSite';
 import { ADMIN_SCOPE_DECLARATION } from '../../../infra/enterprise/packCoverageWiring';
 import { createExportSource, type EvidenceDocumentPort, type PackCoverageDeps } from '../../../infra/enterprise/exportSource';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../../../build/buildIdentityBackend.gen';
+
+/**
+ * S1b (delegated readers): a delegated role (reviewer, auditor role slot, ...) reads campaign, decision, exception, remediation and audit views through the central capability check, but a
+ * delegate is not a verified administrator, so the citation of the underlying snapshot (its id and content hash, whose authority a key-only citation cannot establish) is not disclosed to it.
+ * Counts and table rows (workflow records) are unchanged; every evidence array is emptied and marked. A verified administrator receives the citations as before.
+ */
+export const EVIDENCE_NOT_DISCLOSED_TO_ROLE = 'EVIDENCE_REFERENCE_NOT_DISCLOSED_TO_THIS_ROLE';
+export function withholdCitationsFromDelegates<T>(data: T, call: { authz?: { adminCheck?: unknown } | undefined; auth?: unknown; auditor?: unknown }): T {
+  if (readerKindOfCall({ authz: call.authz, auth: call.auth as never, auditor: call.auditor }) === 'VERIFIED_ADMIN') return data;
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      const o: Record<string, unknown> = {};
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+        if (k === 'evidence' && Array.isArray(x)) { o.evidence = []; if (x.length > 0 && (o.evidenceUnavailable === undefined || o.evidenceUnavailable === null)) o.evidenceUnavailable = EVIDENCE_NOT_DISCLOSED_TO_ROLE; }
+        else if (k === 'evidenceUnavailable' && o.evidenceUnavailable !== undefined) continue;
+        else o[k] = walk(x);
+      }
+      return o;
+    }
+    return v;
+  };
+  return walk(data) as T;
+}
 
 export const REPORTING_KEYS: readonly string[] = Object.freeze(Object.values(GOVERNANCE_RESOLVERS));
 
@@ -76,10 +103,21 @@ export type ReportingPortsProvider = (deps: EnterpriseDeps) => ReportingModulePo
 
 export const NO_EVIDENCE_DOCUMENTS: EvidenceDocumentPort = Object.freeze({ evidenceDocument: async () => null });
 
+/** Diagnostic only: the dashboard turns a reader exception into READER_FAILED with no trace (hosted D10 could not be explained). Logs the reader name and an internal CODE (never a message body, key or identity), then rethrows unchanged. */
+function loggedCollectionReader<T extends { health(): Promise<unknown> }>(inner: T): T {
+  return { ...inner, health: async () => {
+    try { return await inner.health(); } catch (e) {
+      const m = e instanceof Error ? e.message : '';
+      const code = /^[A-Z][A-Z0-9_]{2,60}(?::[A-Za-z0-9_.-]{1,40})?$/.test(m) ? m : 'UNCLASSIFIED';
+      console.warn(`[FT_READER_FAILED] ${JSON.stringify({ reader: 'collection.health', code, kind: e instanceof Error ? e.name.slice(0, 40) : 'non-error' })}`);
+      throw e;
+    }
+  } };
+}
 /** Default ports: real evidence and collection readers over the injected KvStore; governance readers are Integration C/D's and are unavailable until wired. */
 export const defaultReportingPorts: ReportingPortsProvider = (deps) => ({
   evidence: createEvidenceReader({ kv: deps.kv, clock: deps.clock }),
-  collection: createCollectionStatusReader({ kv: deps.kv, clock: deps.clock }),
+  collection: loggedCollectionReader(createCollectionStatusReader({ kv: deps.kv, clock: deps.clock })),
   campaigns: createCampaignReader({ governance: deps.governance, campaigns: deps.campaigns }),
   decisions: createDecisionReader({ governance: deps.governance, campaigns: deps.campaigns }, () => deps.clock.nowMs()),
   governanceExport: createGovernanceExportReader({ governance: deps.governance, campaigns: deps.campaigns }),
@@ -128,7 +166,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     const ports = provider(call.deps);
     const [campaigns, audit] = await Promise.all([decide(call.deps, 'VIEW_CAMPAIGNS', request, true), decide(call.deps, 'VIEW_AUDIT_HISTORY', request, true)]);
     const built = await buildGovernanceDashboard(ports, { campaigns, audit }, gate, call.deps.clock.nowMs());
-    return { ok: true, status: 'OK', data: built.data, generatedAtUtc: iso(call.deps) };
+    return { ok: true, status: 'OK', data: withholdCitationsFromDelegates(built.data, call), generatedAtUtc: iso(call.deps) };
   };
 
   const list = (kind: ListKind): EnterpriseHandler => async (request, call) => {
@@ -136,7 +174,7 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     // Exceptions are licensed data: the free risk list reads them only when the caller is also allowed VIEW_CAMPAIGNS (otherwise statuses are computed without them, never with a guess).
     const effective: ReportingPorts = kind === 'risks' && !(await decide(call.deps, 'VIEW_CAMPAIGNS', request, true)).allow ? { ...ports, decisions: UNAVAILABLE_DECISIONS } : ports;
     const r = await listPage(effective, kind, payloadOf(request), call.deps.clock.nowMs());
-    if (r.ok === true) return { ok: true, status: 'OK', data: { tiles: r.tiles, rowCount: r.rowCount, nextCursor: r.nextCursor, total: r.total }, generatedAtUtc: iso(call.deps) };
+    if (r.ok === true) return { ok: true, status: 'OK', data: { tiles: withholdCitationsFromDelegates(r.tiles, call), rowCount: r.rowCount, nextCursor: r.nextCursor, total: r.total }, generatedAtUtc: iso(call.deps) };
     if (r.code === 'NOT_AVAILABLE') return { ok: false, status: 'NOT_AVAILABLE', reason: r.text ?? 'NOT AVAILABLE', debugCode: 'NOT_AVAILABLE', retryable: false };
     if (r.code === 'SCAN_LIMIT_EXCEEDED') return { ok: false, status: 'ERROR', reason: 'Service temporarily unavailable. Please try again.', debugCode: r.code, retryable: false };
     return invalid(r.code);
@@ -151,8 +189,19 @@ const makeHandlers = (provider: ReportingPortsProvider) => {
     if (!d || typeof d !== 'object' || d.allow !== true || d.capability !== 'EXPORT_EVIDENCE') return { envelope: denialEnvelope(reasonOf(d)) };
     return { auth: d };
   }
+  /** S1b: server-side disclosure of the loaded run to THIS reader (derived from the sealed call, never the payload). The authority label qualifies or refuses; it never grants. */
+  const exportDisclosureOf = (call: EnterpriseCall) => (manifests: ReadonlyArray<{ readonly collectionContext?: unknown; readonly dataset?: { readonly datasetKind?: unknown } }>): string | null => {
+    // Fail closed: the reader class is derived ONLY from the sealed call. A call without sealed authority (or with a tenant that cannot be slotted) has no verifiable reader and is refused.
+    if (!call.auth || typeof call.auth !== 'object') return 'READER_NOT_VERIFIED_ADMIN';
+    if (typeof call.auth.tenantId !== 'string' || call.auth.tenantId === '') return 'TENANT_MISMATCH';
+    const slot = tenantSlotOf(call.auth.tenantId);
+    if (typeof slot !== 'string' || slot === '') return 'TENANT_MISMATCH';
+    const d = runDisclosure(readerKindOfCall({ authz: call.authz, auth: call.auth, auditor: call.auditor, capability: 'EXPORT_EVIDENCE' }), authorityOfRunManifests(manifests), slot);
+    return d.allow === true ? null : (d as { reason: string }).reason;
+  };
   const exportDeps = (call: EnterpriseCall, ports: ReportingModulePorts, auth: AuthDecision, request: unknown, stored: StoredOptions): ExportDeps => ({
     source: createExportSource({ kv: call.deps.kv, clock: call.deps.clock, evidence: ports.evidenceDocuments, governance: ports.governanceExport, build: ports.build, ...historyOf(call, ports, request), ...coverageOf(call, ports, request), ...periodOf(ports, call, request, stored), ...(stored.driftEvidenceInPack === true ? { driftEvidence: true } : {}), ...((typeof ports.listDecisionsInReport === 'function' ? ports.listDecisionsInReport(call, request) : ports.listDecisionsInReport ?? stored.listDecisionsInReport) === true ? { listDecisionsInReport: true } : {}), ...(call.deps.audit && call.auth ? { auditExcerpt: (period: { startUtc: string; endUtc: string }) => auditExcerptInput(call.deps.audit as NonNullable<typeof call.deps.audit>, (call.auth as NonNullable<typeof call.auth>).tenantId, period) } : {}) }), clock: call.deps.clock, auth,
+    disclosure: exportDisclosureOf(call),
   });
   const periodOf = (ports: ReportingModulePorts, call: EnterpriseCall, request: unknown, stored: StoredOptions): { periodCoverage?: { expectedCadenceHours: number; scheduled: () => Promise<{ observedFromUtc: string | null; slots: Array<{ slotStartUtc: string; status: string }> } | null> } } => { const c = typeof ports.periodCoverage === 'function' ? ports.periodCoverage(call, request) : (ports.periodCoverage ?? (stored.expectedCadenceHours !== null ? { expectedCadenceHours: stored.expectedCadenceHours } : undefined)); return c && Number.isFinite(c.expectedCadenceHours) && c.expectedCadenceHours > 0 ? { periodCoverage: { expectedCadenceHours: c.expectedCadenceHours, scheduled: () => readScheduledOutcomes(call.deps.kv) } } : {}; };
   const coverageOf = (call: EnterpriseCall, ports: ReportingModulePorts, request: unknown): { coverage?: PackCoverageDeps } => { const c = (typeof ports.packCoverage === 'function' ? ports.packCoverage(call, request) : ports.packCoverage) ?? (call.deps.packCoverage ? call.deps.packCoverage(call.auth ? call.auth.tenantId : null, ADMIN_SCOPE_DECLARATION) : undefined); return c ? { coverage: c } : {}; };   // R76G: the owner / administrator export covers every class, project and campaign

@@ -105,7 +105,7 @@ export async function writePumpStatus(kv: KvStore, rec: PumpStatusRecord): Promi
 export const ESSENTIAL_STEP_NAMES = Object.freeze(['A.reconcileDrafts', 'D.expireDueExceptions', 'H.reconcileRemediationHistory', 'R.sweepRetention', 'P.privacyMaintenance', 'P.backfillPriorityIndex'] as const);
 export const FEATURE_CATALOG: Readonly<Record<FeatureSwitchName, { label: string; detail: string }>> = Object.freeze({
   exceptionEvaluation: { label: 'Exception evaluation', detail: 'Turns stored collection results into a list of proposed findings for review. Reads only what FirstTry already stored; changes nothing in Jira.' },
-  remediationVerification: { label: 'Automatic fix verification', detail: 'Records, as an automatic observation (not a person\'s approval), that a finding is no longer present in the newest stored collection.' },
+  remediationVerification: { label: 'Automatic fix verification', detail: 'Records, as an automatic observation (not a person\'s approval), that a finding is no longer present in the most recent usable stored collection (a more recent one that cannot be used is named in the step note).' },
   briefingGeneration: { label: 'Management briefing', detail: 'Prepares a weekly briefing for administrators from stored results. It is not sent anywhere.' },
   reevaluation: { label: 'Re-evaluation of verified fixes', detail: 'Checks verified fixes against each new collection and reopens one if the finding returns.' },
   campaignRecurrence: { label: 'Recurring review campaigns', detail: 'Starts the next instance of a recurring review campaign when it is due.' },

@@ -62,7 +62,7 @@ describe('shipped gadget (real main.ts) -> shipped safeInvoke -> real registry: 
     expect(p.textContent).toMatch(/not evidence for it/); expect(p.textContent).not.toMatch(/observed on date/i);
 
     // 4. before/after: two newest, widened grants, who is unknown
-    btn(p, 'Compare the two newest collections').click(); await until(() => !!p.querySelector('[data-ft-review="accesschange"]'), 'change');
+    btn(p, 'Compare the two most recent usable collections').click(); await until(() => !!p.querySelector('[data-ft-review="accesschange"]'), 'change');
     expect(p.textContent).toMatch(/Who made a change: UNKNOWN/); expect(p.textContent).toMatch(/widened/i); expect(q<HTMLSelectElement>(p, '#ft-ai-from').options.length).toBe(2);
 
     // 5. utilisation: counts, definition, unknowns, no savings

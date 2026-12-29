@@ -20,7 +20,7 @@ import { handler } from '../../src/resolvers/ft_deleteSnapshots_v1';
 import { STORAGE_REGISTRY, unregisteredKeys } from '../../src/domain/enterprise/deletionCoverage';
 import { LEGACY_FAMILY_IDS, legacyFamilyOfKey } from '../../src/domain/enterprise/legacyStorageFamilies';
 import { seedAllLegacyFamilies, familiesPresent, SEED_TENANT } from '../support/legacyFamilySeeds.mts';
-import { guardStorageClient, setGuardMode, resetGuardStats, setGuardLogSink, UNDECLARED_MARKER_KEY, defaultGuardMode, detectStageExpired, DETECT_STAGE_EXPIRES_ON, guardStats } from '../../src/infra/storageWriteGuard';
+import { guardStorageClient, setGuardMode, resetGuardStats, setGuardLogSink, UNDECLARED_MARKER_KEY, defaultGuardMode, setEnvironmentTypeReader, detectStageExpired, DETECT_STAGE_EXPIRES_ON, guardStats } from '../../src/infra/storageWriteGuard';
 import { putStatusSnapshot, createNoSchedulerSnapshot } from '../../src/status/statusStorage';
 import { storeSnapshotRecord } from '../../src/core/audit_snapshot/storage';
 import { loadOrInitLedger } from '../../src/backbone/ledger';
@@ -136,8 +136,13 @@ describe('write guard linkage and rollout defaults', () => {
     expect((await s.runAsync(() => kvs.set('rogue:x', 1))).status).toBe('THREW'); expect(s.kvs.rawGet(UNDECLARED_MARKER_KEY)).toBeUndefined();
   }, 240_000);
   it('mode defaults: STRICT in tests, local dev and non-production Forge environments; DETECT only in production; the DETECT stage has an explicit expiry', () => {
-    expect(defaultGuardMode({ FORGE_ENVIRONMENT: 'staging' })).toBe('STRICT'); expect(defaultGuardMode({ FORGE_ENVIRONMENT: 'development' })).toBe('STRICT');
-    expect(defaultGuardMode({ FORGE_ENVIRONMENT: 'production' })).toBe('DETECT'); expect(defaultGuardMode({})).toBe('DETECT'); expect(defaultGuardMode({ FORGE_ENVIRONMENT: 'production', FT_STORAGE_GUARD: 'strict' })).toBe('STRICT');
+    const R = (t: unknown) => { setEnvironmentTypeReader(() => t); return defaultGuardMode({}); };   // the platform identity, getAppContext().environmentType
+    try {
+      expect(R('STAGING')).toBe('STRICT'); expect(R('DEVELOPMENT')).toBe('STRICT'); expect(R('PRODUCTION')).toBe('DETECT');
+      expect(R(undefined)).toBe('STRICT'); expect(R('production')).toBe('STRICT'); expect(R(42)).toBe('STRICT');   // missing / malformed never weakens
+      setEnvironmentTypeReader(() => 'PRODUCTION'); expect(defaultGuardMode({ FT_STORAGE_GUARD: 'strict' })).toBe('STRICT');
+      expect(defaultGuardMode({ FORGE_ENVIRONMENT: 'development' })).toBe('DETECT');   // the unverified variable is not consulted
+    } finally { setEnvironmentTypeReader(null); }
     expect(DETECT_STAGE_EXPIRES_ON).toBe('2027-03-31'); expect(detectStageExpired(Date.parse('2027-03-31T12:00:00Z'))).toBe(false); expect(detectStageExpired(Date.parse('2027-04-01T00:00:00Z'))).toBe(true);
     expect(guardStats().detectStageExpired).toBeTypeOf('boolean');
   });

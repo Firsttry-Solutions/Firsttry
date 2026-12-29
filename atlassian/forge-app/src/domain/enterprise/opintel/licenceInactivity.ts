@@ -74,7 +74,7 @@ export function analyseLicenceInactivity(i: LicenceInactivityInput): LicenceInac
 /** Review-only recommendation. Produced only for a MEASURED report with inactive accounts; carries no change, no saving, and is never handed to a governed lane. */
 export function licenceToRecommendation(r: LicenceInactivityReport, proposedBy: ActorRef, nowUtc: string): Outcome<{ rec: Recommendation }> {
   if (r.status !== 'MEASURED' || r.accounts === null) return { ok: false, code: 'NOT_MEASURED', detail: `report status is ${r.status}` };
-  if (r.accounts.inactive === 0) return { ok: false, code: 'NO_INACTIVE_ACCOUNTS_MEASURED', detail: 'no inactive account was measured in the newest complete collection' };
+  if (r.accounts.inactive === 0) return { ok: false, code: 'NO_INACTIVE_ACCOUNTS_MEASURED', detail: 'no inactive account was measured in the most recent usable complete collection' };
   return buildRecommendation({ kind: 'LICENCE_INACTIVE_REVIEW', intent: 'REVIEW_ONLY', subject: { section: 'licence', id: 'inactive-accounts', name: null }, basis: { source: 'LICENCE_UTILISATION', evidenceHash: r.reportHash, fromRef: null, toRef: `run:${r.accounts.runId}` },
     rationale: `${r.accounts.inactive} of ${r.accounts.total} accounts are reported inactive (deactivated) by the platform as of ${r.accounts.collectedAtUtc}. Review whether the account clean-up policy applies.`, evidence: [`reportHash ${r.reportHash}`, `run ${r.accounts.runId}`],
     limitations: [LICENCE_INACTIVITY_STATEMENT, INACTIVE_DEFINITION], proposedBy, nowUtc });

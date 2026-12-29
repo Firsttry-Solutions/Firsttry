@@ -84,7 +84,7 @@ describe('global (quota) 429: stop ALL calls until the next UTC hour plus hashed
     expect(out).toEqual({ kind: 'WAIT_QUOTA', resumeAfterMs: nextUtcHour(START) + jitter, reason: 'GLOBAL_QUOTA' });
     expect(jitter).toBeLessThan(COLLECTION_POLICY.quotaResumeJitterMaxMs);
     const sentBefore = s.calls.n;
-    for (let i = 0; i < 25; i++) expect(await r.g.execute({ endpoint: 'users/search', call: s.call })).toMatchObject({ kind: 'WAIT_QUOTA', reason: 'STOP_ACTIVE' });
+    for (let i = 0; i < 25; i++) expect(await r.g.execute({ endpoint: 'users/search', call: s.call })).toMatchObject({ kind: 'WAIT_QUOTA', reason: 'GLOBAL_QUOTA' });
     expect(s.calls.n).toBe(sentBefore);          // not one request was sent while stopped
     expect(r.g.stats.refusedWhileStopped).toBe(25);
     expect(r.g.stats.quota429).toBe(1);
@@ -279,10 +279,10 @@ describe('hourly ledger and admission (AC2, AC3, AC8)', () => {
     expect(r.g.admission()).toEqual({ open: true });
     await r.g.execute({ endpoint: 'x', call: script([resp(429, {}, { 'ratelimit-reason': 'jira-quota-global-based' })]).call });
     const closed = r.g.admission();
-    expect(closed).toMatchObject({ open: false, reason: 'STOP_ACTIVE' });
+    expect(closed).toMatchObject({ open: false, reason: 'GLOBAL_QUOTA' });
     const st = r.g.exportState();
     const g2 = new QuotaGovernor({ clock: { nowMs: () => START }, sleep: async () => undefined, random: () => 0.5, installationKey: 'inst-slot-A', hourlyPointCap: 20, initialState: st });
-    expect(g2.admission()).toMatchObject({ open: false, reason: 'STOP_ACTIVE' });
+    expect(g2.admission()).toMatchObject({ open: false, reason: 'GLOBAL_QUOTA' });
     expect(g2.stopUntilMs()).toBe((closed as any).resumeAfterMs);
   });
   it('refuses an invalid configuration', () => {
