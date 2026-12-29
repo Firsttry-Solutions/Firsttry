@@ -88,7 +88,7 @@ describe('suite reuse identity (tools/ci/suite_reuse.mjs) and the L0 gate', () =
 });
 
 describe('ci-core.yml wiring of the reuse', () => {
-  const steps: any[] = YAML.parse(readFileSync(join(APP, '../../.github/workflows/ci-core.yml'), 'utf8')).jobs['forge-app-tests'].steps;
+  const steps: any[] = YAML.parse(readFileSync(join(APP, '../../.github/workflows/ci-core.yml'), 'utf8')).jobs['forge-app-suite'].steps;
   const idx = (re: RegExp) => steps.findIndex((s) => re.test(s.name ?? ''));
   it('the strict test step precedes the Layer-0 gate, keeps FT_REQUIRE_DIST=1 and npm test, records via suite_reuse; the gate keeps verify:backbone:l0 in strict env', () => {
     const t = idx(/^Run tests \(forge-app\)/), l0 = idx(/Layer-0 Backbone/);

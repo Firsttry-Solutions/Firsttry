@@ -1,0 +1,17 @@
+name: "Guard file for tests"
+description: "Fetch the pinned release-guard commit, verify the pinned file hash, and export FT_GUARD_FILE for every later test run in the job (read-only; no credentials)."
+runs:
+  using: "composite"
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        # Single source of truth: the reviewed constants of the guarded deploy workflow.
+        WF="$GITHUB_WORKSPACE/.github/workflows/forge-guarded-staging-deploy.yml"
+        SHA="$(sed -n 's/^  GUARD_CODE_SHA: "\([0-9a-f]\{40\}\)"$/\1/p' "$WF")"; HASH="$(sed -n 's/^  GUARD_FILE_SHA256: "\([0-9a-f]\{64\}\)"$/\1/p' "$WF")"
+        [[ -n "$SHA" && -n "$HASH" ]] || { echo "::error::guard constants not found in the deploy workflow"; exit 1; }
+        git -C "$GITHUB_WORKSPACE" cat-file -e "$SHA^{commit}" 2>/dev/null || git -C "$GITHUB_WORKSPACE" fetch -q --no-tags --depth 1 origin "$SHA"
+        OUT="$RUNNER_TEMP/guardfile/ft_release_guard.mjs"; mkdir -p "$(dirname "$OUT")"
+        git -C "$GITHUB_WORKSPACE" show "$SHA:atlassian/forge-app/tools/release/ft_release_guard.mjs" > "$OUT"
+        [[ "$(sha256sum "$OUT" | cut -d' ' -f1)" == "$HASH" ]] || { echo "::error::guard file at $SHA differs from the pinned GUARD_FILE_SHA256"; exit 1; }
+        echo "FT_GUARD_FILE=$OUT" >> "$GITHUB_ENV"

@@ -106,6 +106,9 @@ jobs:
           # Offline, deterministic, needs no install. The pinned gates in the unit suite are unchanged; this only reports the stale files and the exact remedy early.
           node tools/procurement/lock_derived.mjs
 
+      - name: Guard file for the tests (fetch the pinned guard commit, verify its hash, export FT_GUARD_FILE)
+        uses: ./.github/actions/guard-file
+
       - name: Run cold-install proof (deterministic validation - single source)
         working-directory: atlassian/forge-app
         run: |
@@ -150,35 +153,6 @@ jobs:
         run: |
           set -euo pipefail
           npm run lint
-
-      - name: Run tests (forge-app)
-        working-directory: atlassian/forge-app
-        env:
-          # R77 C8: the UI bundle was built by the cold-install proof above; a missing bundle must FAIL dist-content tests, never skip or pass vacuously.
-          FT_REQUIRE_DIST: '1'
-        run: |
-          set -euo pipefail
-          # Reuse evidence for the Layer-0 gate (tools/ci/suite_reuse.mjs): identity of source, locks, installed tree, generated files, dist, strict config and THIS job is recorded before the suite and
-          # re-derived after it; the marker is written only if the suite passed and nothing it depends on changed. If a precondition fails, no marker is written and the suite still runs (full, unchanged).
-          MARKER="$RUNNER_TEMP/ft_suite_reuse.marker"; REPORT="$RUNNER_TEMP/ft_vitest_report.json"
-          rm -f "$MARKER" "$MARKER.pre" "$REPORT"
-          if node tools/ci/suite_reuse.mjs begin "$MARKER"; then
-            npm test -- --reporter=default --reporter=json --outputFile.json="$REPORT"
-            node tools/ci/suite_reuse.mjs record "$MARKER" "$REPORT" || echo "[suite_reuse] marker not written; the Layer-0 gate will run its own suite"
-          else
-            echo "[suite_reuse] reuse preconditions not met; no marker"
-            npm test
-          fi
-
-      - name: Verify Layer-0 Backbone infrastructure (non-bypassable gate)
-        working-directory: atlassian/forge-app
-        env:
-          # Reuse of the strict full-suite pass recorded by the previous step. suite_reuse.mjs check re-derives the whole identity (source tree, locks, installed tree, generated files, dist, strict config, run id/attempt/job); any difference => the suite runs here as before.
-          FT_REQUIRE_DIST: '1'
-          FT_L0_SUITE_MARKER: ${{ runner.temp }}/ft_suite_reuse.marker
-        run: |
-          set -euo pipefail
-          npm run verify:backbone:l0
 
       - name: Setup Python for audit
         uses: actions/setup-python@v5
@@ -228,3 +202,87 @@ jobs:
           else
             echo "[SKIP] tools/validate_docs.sh not found"
           fi
+
+  # REL-19: the second full run of the suite (with the Layer-0 gate that reuses its pass) runs beside the first (the cold-install proof inside forge-app-tests), not after it. Both jobs are required.
+  forge-app-suite:
+    needs: dedupe
+    if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' }}
+    name: Forge App Full Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install ripgrep (required by repository gates)
+        run: |
+          set -euo pipefail
+          # Pinned, SHA-256-verified, fail-closed (see docs/ops/06_ci_and_artifacts.md); no apt dependency.
+          bash scripts/ci/provision_ripgrep.sh
+          # PATH for later steps is exported via GITHUB_PATH by the script (a child process cannot change this shell's PATH); the script already ran the installed rg --version.
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "atlassian/forge-app/package-lock.json"
+
+      - name: Verify lockfile exists (fast fail)
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          test -f package-lock.json || {
+            echo "ERROR: package-lock.json missing"
+            echo "Reproducible installs require a lockfile."
+            echo "Run: npm install (to generate lockfile)"
+            exit 1
+          }
+
+      - name: Guard file for the tests (fetch the pinned guard commit, verify its hash, export FT_GUARD_FILE)
+        uses: ./.github/actions/guard-file
+
+      - name: Install and build exactly as the cold-install proof does (npm ci from the lockfile, build identity files, UI bundle), so the suite below runs on a fresh tree
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          npm ci
+          node tools/build_meta.mjs
+          node tools/gen_backend_build_identity.mjs
+          npm run build:gadget
+
+      - name: Lint (project-pinned ESLint, flat config, ratchet; any new finding fails)
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          npm run lint
+
+
+      - name: Run tests (forge-app)
+        working-directory: atlassian/forge-app
+        env:
+          # R77 C8: the UI bundle was built by the cold-install proof above; a missing bundle must FAIL dist-content tests, never skip or pass vacuously.
+          FT_REQUIRE_DIST: '1'
+        run: |
+          set -euo pipefail
+          # Reuse evidence for the Layer-0 gate (tools/ci/suite_reuse.mjs): identity of source, locks, installed tree, generated files, dist, strict config and THIS job is recorded before the suite and
+          # re-derived after it; the marker is written only if the suite passed and nothing it depends on changed. If a precondition fails, no marker is written and the suite still runs (full, unchanged).
+          MARKER="$RUNNER_TEMP/ft_suite_reuse.marker"; REPORT="$RUNNER_TEMP/ft_vitest_report.json"
+          rm -f "$MARKER" "$MARKER.pre" "$REPORT"
+          if node tools/ci/suite_reuse.mjs begin "$MARKER"; then
+            npm test -- --reporter=default --reporter=json --outputFile.json="$REPORT"
+            node tools/ci/suite_reuse.mjs record "$MARKER" "$REPORT" || echo "[suite_reuse] marker not written; the Layer-0 gate will run its own suite"
+          else
+            echo "[suite_reuse] reuse preconditions not met; no marker"
+            npm test
+          fi
+
+      - name: Verify Layer-0 Backbone infrastructure (non-bypassable gate)
+        working-directory: atlassian/forge-app
+        env:
+          # Reuse of the strict full-suite pass recorded by the previous step. suite_reuse.mjs check re-derives the whole identity (source tree, locks, installed tree, generated files, dist, strict config, run id/attempt/job); any difference => the suite runs here as before.
+          FT_REQUIRE_DIST: '1'
+          FT_L0_SUITE_MARKER: ${{ runner.temp }}/ft_suite_reuse.marker
+        run: |
+          set -euo pipefail
+          npm run verify:backbone:l0

@@ -140,7 +140,7 @@ describe('exact-SHA CI for release candidates', () => {
   it('ci-core.yml stays reusable (workflow_call) and keeps its own filters and every gate (no bypass)', () => {
     const w = wf('ci-core.yml');
     expect('workflow_call' in w.on).toBe(true); expect(w.on.push.paths).toContain('atlassian/forge-app/**');
-    const steps = JSON.stringify(w.jobs['forge-app-tests'].steps); for (const g of ['prove_clean_install.sh', 'npm test', 'type-check', 'verify_ui_naming_contract', 'run_stability_5x']) expect(steps).toContain(g);
+    const steps = JSON.stringify([...w.jobs['forge-app-tests'].steps, ...w.jobs['forge-app-suite'].steps]); /* REL-19: the two full runs are two jobs; every gate stays in the pair */ for (const g of ['prove_clean_install.sh', 'npm test', 'type-check', 'verify_ui_naming_contract', 'run_stability_5x']) expect(steps).toContain(g);
   });
   it('marketplace-readiness.yml push has no path filter and covers prep/candidate* and release/*', () => {
     const w = wf('marketplace-readiness.yml'); expect(w.on.push.paths).toBeUndefined(); expect(w.on.push.branches).toEqual(expect.arrayContaining(['release/*', 'prep/candidate*']));

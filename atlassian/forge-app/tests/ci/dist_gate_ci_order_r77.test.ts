@@ -13,12 +13,12 @@ import { tmpdir } from 'node:os';
 import YAML from 'yaml';
 
 const APP = join(__dirname, '../..'); const WF = join(APP, '../../.github/workflows/ci-core.yml');
-const steps: Array<{ name?: string; run?: string; env?: Record<string, string> }> = YAML.parse(readFileSync(WF, 'utf8')).jobs['forge-app-tests'].steps;
+const steps: Array<{ name?: string; run?: string; env?: Record<string, string> }> = YAML.parse(readFileSync(WF, 'utf8')).jobs['forge-app-suite'].steps;
 const idx = (re: RegExp): number => steps.findIndex((s) => re.test(s.name ?? ''));
 
 describe('R77 C8: workflow order guarantees a built bundle at the test step', () => {
   it('cold-install proof precedes the test step, the test step sets FT_REQUIRE_DIST=1, nothing between them deletes the bundle', () => {
-    const proof = idx(/cold-install proof/), test = idx(/^Run tests \(forge-app\)/);
+    const proof = idx(/Install and build exactly as the cold-install proof does/), test = idx(/^Run tests \(forge-app\)/);
     expect(proof).toBeGreaterThan(-1); expect(test).toBeGreaterThan(proof);
     expect(steps[test].env?.FT_REQUIRE_DIST).toBe('1');
     for (const s of steps.slice(proof + 1, test)) expect(s.run ?? '', s.name).not.toMatch(/rm\s+-rf?\s+[^\n]*dist|git\s+clean|git\s+checkout\s+--|npm\s+run\s+clean/);

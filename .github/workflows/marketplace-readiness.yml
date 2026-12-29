@@ -51,6 +51,9 @@ jobs:
       # The full test suite is run once, by Phase 10 of the audit below (tools/marketplace/readiness/lib/10_check_build_and_tests.sh).
       # A separate `npm test` step here ran the same suite a second time and, with the suite's current size, exceeded the job timeout.
 
+      - name: Guard file for the tests (fetch the pinned guard commit, verify its hash, export FT_GUARD_FILE)
+        uses: ./.github/actions/guard-file
+
       - name: Run marketplace readiness audit
         run: |
           bash tools/marketplace/readiness/run_marketplace_readiness_audit.sh
