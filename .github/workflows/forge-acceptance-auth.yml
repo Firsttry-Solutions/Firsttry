@@ -1,0 +1,74 @@
+# Forge authentication check (stage 1: `forge whoami` only).
+#
+# Secret-bearing. Read .github/forge-cli/README.md before changing.
+# - Manual trigger only (workflow_dispatch); never pull_request, push, schedule or fork-triggered.
+# - Runs only from refs/heads/main in the upstream repository.
+# - Secrets live in the protected environment `forge-acceptance` (required reviewer
+#   + deployment branch policy limited to main); they are exposed to ONE step.
+# - No repository scripts or application code are executed. The only checked-out
+#   content is the committed CLI lockfile under .github/forge-cli.
+# - No production deployment, installation, licensing change or data modification.
+name: Forge acceptance auth check
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: forge-acceptance-auth
+  cancel-in-progress: false
+
+jobs:
+  whoami:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'Firsttry-Solutions/Firsttry' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: forge-acceptance
+    permissions:
+      contents: read
+    steps:
+      - name: Check out CLI lockfile only
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/forge-cli
+          sparse-checkout-cone-mode: true
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.23.5"
+
+      - name: Install pinned official Forge CLI (no secrets present)
+        working-directory: .github/forge-cli
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          expected="sha512-bXh90vHQ898EBhMGaV74AkQF+7cUnRJgQwqPQQe7US8EP9LaDWlNZBtfp+xYhr5ZPzd90Kh4Ss4B2W1ln87qUw=="
+          actual="$(node -p "require('./package-lock.json').packages['node_modules/@forge/cli'].integrity")"
+          test "$actual" = "$expected"
+          test "$(./node_modules/.bin/forge --version)" = "16.0.0"
+
+      - name: Disable Forge usage analytics (no secrets present)
+        working-directory: .github/forge-cli
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/forge settings set usage-analytics false --non-interactive
+          ./node_modules/.bin/forge settings list --non-interactive | grep -E "usage-analytics" | grep -qiE "false"
+
+      - name: Verify Forge authentication (forge whoami)
+        working-directory: .github/forge-cli
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "${FORGE_EMAIL:-}" || { echo "FORGE_EMAIL is not set in environment forge-acceptance"; exit 1; }
+          test -n "${FORGE_API_TOKEN:-}" || { echo "FORGE_API_TOKEN is not set in environment forge-acceptance"; exit 1; }
+          ./node_modules/.bin/forge whoami --non-interactive
