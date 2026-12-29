@@ -14,6 +14,7 @@ env:
   NPM_VERSION: "10.9.9"
   CANDIDATE_SHA: 89d1026a69f7f82c545f55cb76c55cbfa4a20b01
   GUARD_CODE_SHA: a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd
+  EXPECTED_INTEGRATION_TESTS: "31"
 jobs:
   integration:
     runs-on: ubuntu-24.04
@@ -62,10 +63,6 @@ jobs:
           export CAND_DIR="$RUNNER_TEMP/cand" GUARD_SRC="$GITHUB_WORKSPACE"
           node --test .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs 2>&1 | tee "$RUNNER_TEMP/int.tap"
           rc=${PIPESTATUS[0]}
-          # Exactly the 29 identified integration tests (20 + 9 across the two files) must run: all passed, none failed, skipped, cancelled, todo or unexpectedly missing.
-          for kv in "tests 29" "suites 0" "pass 29" "fail 0" "cancelled 0" "skipped 0" "todo 0"; do
-            grep -qE "^# ${kv}$" "$RUNNER_TEMP/int.tap" || { echo "::error::expected '# ${kv}' in the test summary"; grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo) ' "$RUNNER_TEMP/int.tap"; exit 1; }
-          done
-          [[ "$(grep -cE '^ok [0-9]+ - ' "$RUNNER_TEMP/int.tap")" == "29" ]] || { echo "::error::expected 29 top-level ok lines"; exit 1; }
-          [[ "$(grep -E '^not ok ' "$RUNNER_TEMP/int.tap" | wc -l)" == "0" ]] || { echo "::error::unexpected failing tests"; exit 1; }
-          [[ "$rc" == "0" ]] || { echo "::error::node --test exit $rc"; exit 1; }
+          # Exactly the 31 identified integration tests (21 in approval_integration + 10 in deploy_job_paths) must run: all passed, none failed, skipped, cancelled, todo or unexpectedly missing, and node --test exited 0.
+          # tap_gate.mjs also counts the top-level test() declarations in the two files, so this number cannot drift from the real inventory (the previous pin of 29 had).
+          node .github/forge-guarded/tap_gate.mjs "$RUNNER_TEMP/int.tap" "$rc" "$EXPECTED_INTEGRATION_TESTS" .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs

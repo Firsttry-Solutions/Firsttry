@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# FT-RELEASE-GATE: refused-unguarded: this legacy script runs forge deploy/install without the signed-approval guard.
-# It is refused here; the only permitted route is .github/workflows/forge-guarded-staging-deploy.yml (guard + verified owner signature + replay claim).
-echo "REFUSED: ungated forge deploy/install path. Use the guarded workflow (signed owner approval, exact candidate binding, replay claim)." >&2
-return 78 2>/dev/null || exit 78
 # lib/runtime.sh — Phase 7: Runtime execution gates (no warnings)
 set -euo pipefail
 
@@ -113,38 +109,17 @@ run_runtime() {
     phase07_ran+=("forge_lint")
   fi
 
-  # ── forge deploy --dry-run --verbose ──────────────────────────────────────
-  echo "[07] Running forge deploy --dry-run --verbose..." | tee "${e}/PHASE_07_forge_deploy_dry.txt"
-  local fd_exit=0
-  (
-    cd "${repo_dir}"
-    forge deploy --dry-run --verbose 2>&1
-  ) > "${e}/PHASE_07_forge_deploy_dry.txt" 2>&1 || fd_exit=$?
-
-  if [[ "$fd_exit" -ne 0 ]]; then
-    if grep -q "You must be logged in\|credentials\|authenticate\|ENOTFOUND\|token" \
-        "${e}/PHASE_07_forge_deploy_dry.txt" 2>/dev/null; then
-      phase07_skipped+=("forge_deploy_dry:requires_auth")
-      phase_flag "07" "MEDIUM" "forge deploy --dry-run requires auth; cannot run in cleanroom. Manual verification required." \
-        "${e}/PHASE_07_forge_deploy_dry.txt"
-    elif grep -q "unknown option.*--dry-run\|--dry-run.*not.*support" \
-        "${e}/PHASE_07_forge_deploy_dry.txt" 2>/dev/null; then
-      phase07_skipped+=("forge_deploy_dry:not_supported")
-      phase_flag "07" "MEDIUM" "forge deploy --dry-run not supported by this CLI version; skipping deploy validation." \
-        "${e}/PHASE_07_forge_deploy_dry.txt"
-    else
-      phase_fail "07" "forge deploy --dry-run --verbose failed (exit ${fd_exit})." \
-        "${e}/PHASE_07_forge_deploy_dry.txt"
-    fi
-  else
-    # Check for warnings
-    if grep -qiE 'warning|warn' "${e}/PHASE_07_forge_deploy_dry.txt" 2>/dev/null; then
-      phase_fail "07" "forge deploy --dry-run produced warnings. Zero-warning policy violated." \
-        "${e}/PHASE_07_forge_deploy_dry.txt"
-    fi
-    echo "  forge deploy --dry-run passed." | tee -a "${e}/PHASE_07_forge_deploy_dry.txt"
-    phase07_ran+=("forge_deploy_dry")
-  fi
+  # ── remote release operations: NOT part of this credential-free offline audit ─────────────────────────────────────────
+  # The legacy `forge deploy --dry-run --verbose` probe (a remote release-path command) is not run here and is not replaced by any other remote Forge command (no deploy, install, build or login).
+  # Deployment is verified only by the guarded workflows (signed owner approval, exact candidate binding, replay claim). This is recorded as a skipped, outstanding check; it is never reported as passed.
+  {
+    echo "[07] remote deployment verification NOT performed by the offline audit."
+    echo "  Required route: .github/workflows/forge-guarded-staging-deploy.yml (guard + verified owner signature + replay claim)."
+    echo "  Status: OUTSTANDING (hosted deployment verification has not been performed by this audit)."
+  } | tee "${e}/PHASE_07_forge_deploy_dry.txt"
+  phase07_skipped+=("forge_deploy_dry:remote_release_operation_not_run_by_offline_audit")
+  phase_flag "07" "MEDIUM" "hosted deployment verification is outstanding: the offline audit performs no remote release operation (see PHASE_07_forge_deploy_dry.txt)." \
+    "${e}/PHASE_07_forge_deploy_dry.txt"
 
   # Write deterministic tracking files
   printf "%s\n" "${phase07_ran[@]}" | sort > "${e}/PHASE_07_ran.txt" 2>/dev/null || touch "${e}/PHASE_07_ran.txt"
@@ -160,7 +135,7 @@ run_runtime() {
     echo "[07] Phase 07 result: PASS_WITH_SKIPS (${ran_count} ran, ${skip_count} skipped)"
   else
     # All checks ran and passed
-    phase_pass "07" "Runtime execution gates: npm test, lint, forge lint, forge deploy dry-run all passed."
+    phase_pass "07" "Runtime execution gates: npm test, lint, forge lint all passed."
   fi
 }
 
