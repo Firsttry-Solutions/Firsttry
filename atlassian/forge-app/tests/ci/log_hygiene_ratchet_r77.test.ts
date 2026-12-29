@@ -69,4 +69,23 @@ describe('scanner negative controls (it really detects what it claims to)', () =
       'console.log(err instanceof Error ? "E" : "N")', 'console.log(err.name, err.code)', 'console.log(e.eventId)', 'console.log(request?.action)', 'console.debug(m, redactHttpObject(context))'])
       expect(Object.values(s(c)).reduce((a, b) => a + b, 0), c).toBe(0);
   });
+  it('RESPONSE_RAW: a whole reply, envelope, snapshot or result in a log call is found, also when it was turned into text in a variable first, and sanitised or fixed-field calls are not', () => {
+    const bad = [
+      "const wireJson = JSON.stringify(safe); console.log(JSON.stringify({ ok: 1, json: wireJson }));",
+      "const t = JSON.stringify(compute()); console.log({ x: t });",
+      "const t = JSON.stringify(compute()); console.log(`got ${t}`);",
+      "console.log(JSON.stringify(envelope));",
+      "console.warn('r', response);",
+      "console.error({ snapshot });",
+      "console.log(JSON.stringify({ a: 1, ...result }));",
+    ];
+    for (const c of bad) expect(scanSource(c).RESPONSE_RAW, c).toBeGreaterThan(0);
+    const ok = [
+      "console.log(JSON.stringify({ ok: safe.ok, keys: Object.keys(safe), hasData: !!safe.data }));",
+      "const j = JSON.stringify({ a: 1 }); console.log(j);",
+      "console.log('x', errorFields(e));",
+      "console.log({ isObject: raw && typeof raw === 'object' });",
+    ];
+    for (const c of ok) expect(scanSource(c).RESPONSE_RAW, c).toBe(0);
+  });
 });

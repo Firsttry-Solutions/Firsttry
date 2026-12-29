@@ -10,6 +10,7 @@
  * - Emits single-line JSON log on failure with trace_id and ui_req_id
  */
 
+import { safeToken } from '../shared/safeLog';
 import { resolveTenantKeyOrNull } from "../security/resolveTenantKey";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
 import { FT_BUILD_TIME_UTC } from "../shared/build_meta";
@@ -58,7 +59,7 @@ export async function getBuildInfo_resolver(req: any): Promise<BuildInfo> {
     // If zero lines found -> not reading correct logs OR resolver never executed OR the deploy is not live.
     //
     // Includes: resolver name, build SHA, ISO timestamp, UI request ID for correlation
-    console.log(`LOG_CANARY resolver=getBuildInfo build=${FT_BUILD_SHA} ts=${resolvedAt} ui_req_id=${uiReqId || 'UNSET'}`);
+    console.log(`LOG_CANARY resolver=getBuildInfo build=${FT_BUILD_SHA} ts=${resolvedAt} ui_req_id=${safeToken(uiReqId, 'UNSET')}`);
 
     // Best-effort tenant resolution (safe, non-throwing)
     let tenantKeyHash: string | undefined;
@@ -71,8 +72,8 @@ export async function getBuildInfo_resolver(req: any): Promise<BuildInfo> {
         // TENANT_PROOF: log on entry with actual tenant resolution
         console.log("TENANT_PROOF", JSON.stringify({
           resolver: "getBuildInfo",
-          tenantKeyHash,
-          source: tenantInfo.source,
+          tenantKeyHash: safeToken(tenantKeyHash, 'none'),
+          source: safeToken(tenantInfo.source, 'none'),
           ts: new Date().toISOString()
         }));
       }

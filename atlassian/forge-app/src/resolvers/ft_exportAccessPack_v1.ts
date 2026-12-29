@@ -24,7 +24,7 @@ import { makeDeterministicZip, ZipInputFile } from '../zip/deterministicZip'; //
 import { failClosed } from '../shared/failClosed';
 import { BACKEND_APP_VERSION, BACKEND_GIT_SHA_SHORT } from '../build/buildIdentityBackend.gen';
 import { readLive } from '../infra/retention';
-import { errorFields } from '../shared/safeLog';
+import { errorFields, safeToken } from '../shared/safeLog';
 
 // ============================================================================
 // v7.49: Phase1 stats validation — pure, exported for testing
@@ -105,7 +105,7 @@ export function validatePhase1Stats(snapshot: any): Phase1StatsValidation {
  */
 export const handler = async (request: any): Promise<any> => {
   const correlationId = request?.correlationId || request?.correlation_id || 'unknown';
-  console.log(JSON.stringify({ marker: '[FT_ACCESS_EXPORT_START]', correlationId, timestamp: new Date().toISOString() }));
+  console.log(JSON.stringify({ marker: '[FT_ACCESS_EXPORT_START]', correlationId: safeToken(correlationId, 'none'), timestamp: new Date().toISOString() }));
   try {
     // Which snapshot: an explicit id from the history list (must be a governance snapshot key), otherwise the latest.
     const requested = request?.payload?.snapshotId ?? request?.snapshotId;
@@ -127,7 +127,7 @@ export const handler = async (request: any): Promise<any> => {
     const zipSha256 = require('crypto').createHash('sha256').update(pack.zip).digest('hex');
     const createdAtUtc = new Date().toISOString();
     // Sanitised audit trail: hashes and sizes only, so a downloaded pack can be matched to this export. No evidence content is logged.
-    console.log(JSON.stringify({ marker: '[FT_EVIDENCE_PACK_GENERATED]', correlationId, snapshotKey: key, bytes: pack.zip.length, zipSha256, evidenceSha256: pack.evidenceHash, files: pack.manifest.files, ts: createdAtUtc }));
+    console.log(JSON.stringify({ marker: '[FT_EVIDENCE_PACK_GENERATED]', correlationId: safeToken(correlationId, 'none'), snapshotKey: safeToken(key, 'none'), bytes: pack.zip.length, zipSha256, evidenceSha256: pack.evidenceHash, files: pack.manifest.files, ts: createdAtUtc }));
     return {
       ok: true,
       status: 'SUCCESS',

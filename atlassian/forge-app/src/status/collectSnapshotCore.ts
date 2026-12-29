@@ -17,7 +17,7 @@ import { kvs } from "@forge/kvs";
 import { resolveTenantKey } from "../security/resolveTenantKey";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
 import { FT_BUILD_TIME_UTC } from "../shared/build_meta";
-import { errorFields } from '../shared/safeLog';
+import { errorFields, safeToken } from '../shared/safeLog';
 
 export interface CollectedSnapshot {
   snapshotId: string;
@@ -183,9 +183,9 @@ export async function collectSnapshotCore(
     console.log(
       "SNAPSHOT_WRITE_INITIATED",
       JSON.stringify({
-        uiReqId,
-        snapshotId,
-        tenantKeyHash,
+        uiReqId: safeToken(uiReqId, 'none'),
+        snapshotId: safeToken(snapshotId, 'none'),
+        tenantKeyHash: safeToken(tenantKeyHash, 'none'),
         buildSha,
         ts: nowUtc
       })
@@ -206,9 +206,9 @@ export async function collectSnapshotCore(
     console.log(
       "SNAPSHOT_WRITE_PROOF",
       JSON.stringify({
-        uiReqId,
-        snapshotId,
-        tenantKeyHash,
+        uiReqId: safeToken(uiReqId, 'none'),
+        snapshotId: safeToken(snapshotId, 'none'),
+        tenantKeyHash: safeToken(tenantKeyHash, 'none'),
         verified: true,
         ts: nowUtc
       })
@@ -236,9 +236,9 @@ export async function collectSnapshotCore(
     console.log(
       "SNAPSHOT_READ_PROOF",
       JSON.stringify({
-        uiReqId,
-        snapshotId,
-        tenantKeyHash,
+        uiReqId: safeToken(uiReqId, 'none'),
+        snapshotId: safeToken(snapshotId, 'none'),
+        tenantKeyHash: safeToken(tenantKeyHash, 'none'),
         snapshotCount: newCount,
         storageState: newCount > 0 ? "NON_EMPTY" : "EMPTY",
         ts: nowUtc
@@ -283,7 +283,7 @@ export async function collectSnapshotCore(
         await kvs.set(lastErrorKey, persistedError);
         errorPersisted = true;
       } catch (_) {
-        console.error(`[collectSnapshotCore] Failed to persist error: ${_}`);
+        console.error(`[collectSnapshotCore] Failed to persist error: ${errorFields(_).errorClass}`);
       }
     }
 
@@ -291,11 +291,11 @@ export async function collectSnapshotCore(
     console.log(
       "SNAPSHOT_COLLECTION_ERROR",
       JSON.stringify({
-        uiReqId,
+        uiReqId: safeToken(uiReqId, 'none'),
         stage,
-        code: errorCode,
+        code: safeToken(errorCode, 'none'),
         message: errorFields(err).errorClass,
-        tenantKeyHash,
+        tenantKeyHash: safeToken(tenantKeyHash, 'none'),
         ts: nowUtc
       })
     );
