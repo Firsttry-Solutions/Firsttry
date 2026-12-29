@@ -13,7 +13,7 @@ export type PlanAction = typeof PLAN_ACTIONS[number];
 export interface PlanRequest { readonly kind: PlanTargetKind; readonly name: string; readonly action: PlanAction }
 export interface PlanInput {
   readonly request: PlanRequest; readonly nowMs: number;
-  readonly permissionImpact: { readonly status: 'OK'; readonly found: boolean; readonly projectCount: number; readonly projectKeys: readonly string[]; readonly truncated: boolean; readonly collectedAtMs: number } | { readonly status: 'NOT_AVAILABLE'; readonly reason: string } | null;
+  readonly permissionImpact: { readonly status: 'OK'; readonly found: boolean; readonly projectCount: number; readonly projectKeys: readonly string[]; readonly truncated: boolean; readonly collectedAtMs: number; readonly projectsNotEvaluated?: number } | { readonly status: 'NOT_AVAILABLE'; readonly reason: string } | null;
   readonly catalogMatches: ReadonlyArray<{ readonly id: string; readonly name: string; readonly detail: string }> | null;   // FIELD / ISSUE_TYPE matches in the newest inventory version
   readonly inventorySeq: number | null;
 }
@@ -40,9 +40,11 @@ export function buildChangePlan(i: PlanInput): ChangePlan {
   if (r.kind === 'SCHEME' || r.kind === 'GROUP' || r.kind === 'ROLE') {
     const p = i.permissionImpact;
     if (!p || p.status !== 'OK') { status = 'NOT_AVAILABLE'; reason = p && p.status === 'NOT_AVAILABLE' ? p.reason : 'NO_EVIDENCE'; unknown.unshift({ label: 'Projects affected', detail: 'Cannot be listed: no committed full collection with permission data.' }); before.push('Run a full collection first.'); }
-    else if (!p.found) { status = 'TARGET_NOT_FOUND'; reason = 'NOT_SEEN_IN_COLLECTED_PERMISSIONS'; unknown.unshift({ label: 'Projects affected', detail: `A ${r.kind.toLowerCase()} named "${r.name}" does not appear in the collected permissions. It may exist and be used elsewhere.` }); }
+    else if (!p.found) { status = 'TARGET_NOT_FOUND'; reason = 'NOT_SEEN_IN_COLLECTED_PERMISSIONS'; unknown.unshift({ label: 'Projects affected', detail: `A ${r.kind.toLowerCase()} named "${r.name}" does not appear in the collected permissions${(p.projectsNotEvaluated ?? 0) > 0 ? ` of the projects that could be evaluated; ${p.projectsNotEvaluated} project(s) could not be evaluated and may use it` : ''}. It may exist and be used elsewhere.` }); }
     else {
-      affected.push({ label: `${p.projectCount} project(s) use this ${r.kind.toLowerCase()} in the collected permissions`, detail: `${p.projectKeys.join(', ')}${p.truncated ? ' (list cut)' : ''}. Only the browse and administer permissions are covered.` });
+      const ne = p.projectsNotEvaluated ?? 0;
+      if (ne > 0) unknown.unshift({ label: 'Projects that could not be evaluated', detail: `${ne} project(s) could not be read, so they may use this ${r.kind.toLowerCase()} too: the list is a minimum, not the full set.` });
+      affected.push({ label: `${ne > 0 ? 'At least ' : ''}${p.projectCount} project(s) use this ${r.kind.toLowerCase()} in the collected permissions${ne > 0 ? `; ${ne} could not be evaluated` : ''}`, detail: `${p.projectKeys.join(', ')}${p.truncated ? ' (list cut)' : ''}. Only the browse and administer permissions are covered.` });
       const age = Math.floor((i.nowMs - p.collectedAtMs) / DAY);
       if (age > STALE_DAYS) before.push(`The evidence is ${age} days old: collect again so the list reflects today.`);
     }

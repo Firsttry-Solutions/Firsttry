@@ -11,7 +11,7 @@ export const DEPENDENCY_STATEMENT = 'Dependencies cover only the browse and admi
 export const MAX_DEPENDENCY_ROWS = 100;
 export const MAX_IMPACT_PROJECTS = 200;
 export interface DependencyRow { readonly name: string; readonly projectCount: number; readonly sampleProjectKeys: readonly string[] }
-export interface DependencyView { readonly schemes: readonly DependencyRow[]; readonly groups: readonly DependencyRow[]; readonly roles: readonly DependencyRow[]; readonly totals: { readonly schemes: number; readonly groups: number; readonly roles: number; readonly projects: number }; readonly truncated: boolean; readonly statement: string }
+export interface DependencyView { readonly schemes: readonly DependencyRow[]; readonly groups: readonly DependencyRow[]; readonly roles: readonly DependencyRow[]; readonly totals: { readonly schemes: number; readonly groups: number; readonly roles: number; readonly projects: number; readonly projectsNotEvaluated: number }; readonly truncated: boolean; readonly statement: string }
 export type ImpactKind = 'SCHEME' | 'GROUP' | 'ROLE';
 export const IMPACT_KINDS: readonly ImpactKind[] = Object.freeze(['SCHEME', 'GROUP', 'ROLE']);
 
@@ -26,14 +26,14 @@ function index(projects: readonly ProjectAccess[]): { schemes: Map<string, Set<s
 }
 const rows = (m: Map<string, Set<string>>): DependencyRow[] => [...m.entries()].map(([name, s]) => ({ name, projectCount: s.size, sampleProjectKeys: [...s].sort().slice(0, 5) })).sort((a, b) => b.projectCount - a.projectCount || (a.name < b.name ? -1 : 1));
 
-export function dependencyView(projects: readonly ProjectAccess[]): DependencyView {
+export function dependencyView(projects: readonly ProjectAccess[], projectsNotEvaluated = 0): DependencyView {
   const ix = index(projects); const s = rows(ix.schemes), g = rows(ix.groups), r = rows(ix.roles);
-  return { schemes: s.slice(0, MAX_DEPENDENCY_ROWS), groups: g.slice(0, MAX_DEPENDENCY_ROWS), roles: r.slice(0, MAX_DEPENDENCY_ROWS), totals: { schemes: s.length, groups: g.length, roles: r.length, projects: projects.length }, truncated: s.length > MAX_DEPENDENCY_ROWS || g.length > MAX_DEPENDENCY_ROWS || r.length > MAX_DEPENDENCY_ROWS, statement: DEPENDENCY_STATEMENT };
+  return { schemes: s.slice(0, MAX_DEPENDENCY_ROWS), groups: g.slice(0, MAX_DEPENDENCY_ROWS), roles: r.slice(0, MAX_DEPENDENCY_ROWS), totals: { schemes: s.length, groups: g.length, roles: r.length, projects: projects.length, projectsNotEvaluated }, truncated: s.length > MAX_DEPENDENCY_ROWS || g.length > MAX_DEPENDENCY_ROWS || r.length > MAX_DEPENDENCY_ROWS, statement: DEPENDENCY_STATEMENT };
 }
-export function impactOf(projects: readonly ProjectAccess[], kind: ImpactKind, name: string): { found: boolean; projectCount: number; projectKeys: readonly string[]; truncated: boolean; statement: string } {
+export function impactOf(projects: readonly ProjectAccess[], kind: ImpactKind, name: string, projectsNotEvaluated = 0): { found: boolean; projectCount: number; projectKeys: readonly string[]; truncated: boolean; statement: string; projectsNotEvaluated: number } {
   const ix = index(projects); const m = kind === 'SCHEME' ? ix.schemes : kind === 'GROUP' ? ix.groups : ix.roles;
   const s = m.get(name); const keys = s ? [...s].sort() : [];
-  return { found: !!s, projectCount: keys.length, projectKeys: keys.slice(0, MAX_IMPACT_PROJECTS), truncated: keys.length > MAX_IMPACT_PROJECTS, statement: DEPENDENCY_STATEMENT };
+  return { found: !!s, projectCount: keys.length, projectKeys: keys.slice(0, MAX_IMPACT_PROJECTS), truncated: keys.length > MAX_IMPACT_PROJECTS, statement: DEPENDENCY_STATEMENT, projectsNotEvaluated };
 }
 
 export type Priority = 'P1' | 'P2' | 'P3';

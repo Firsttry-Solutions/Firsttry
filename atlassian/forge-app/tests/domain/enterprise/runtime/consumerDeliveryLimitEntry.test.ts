@@ -3,7 +3,6 @@
  * A store that hangs from its very first read must not keep one message alive: at most the limit's number of deliveries, and the refusing delivery makes no store call.
  */
 import { describe, it, expect, vi, afterAll } from 'vitest';
-import { COLLECTION_POLICY } from '../../../../src/domain/enterprise/collection/policy';
 
 import { createRequire } from 'node:module';
 const calls = { retention: 0 };
@@ -12,10 +11,10 @@ const NodeModule: any = createRequire(import.meta.url)('node:module'); const rea
 NodeModule._load = function (request: string, ...rest: unknown[]) { return /evidenceRetentionForge$/.test(request) ? { withEnforcedEvidenceRetention: () => { calls.retention++; return new Promise(() => undefined); } } : realLoad.call(this, request, ...rest); };
 import { handler } from '../../../../src/enterprise/consumer';
 
-const LIMIT = COLLECTION_POLICY.maxJobAttempts;
+const LIMIT = 12;   // the literal limit: a changed policy value must fail here, not follow silently
 afterAll(() => { NodeModule._load = realLoad; });
 describe('the exported consumer entry refuses a delivery at the limit before any store call', () => {
-  it('a store that hangs from its first read: deliveries 1..limit-1 start work (and hang), the limit-th and every later one end at once with zero store calls', async () => {
+  it('exported handler, a store that hangs from its first read: deliveries 1..11 start work (and hang), delivery 12 and every later one end at once with zero store calls', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     for (let c = 0; c < LIMIT - 1; c++) void (handler as any)({ payload: { jobId: 'job_x', seq: 1 }, retryContext: { retryCount: c } }, { cloudId: 'x' });
     expect(calls.retention, 'the working deliveries reached the store').toBe(LIMIT - 1);

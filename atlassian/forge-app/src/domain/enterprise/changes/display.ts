@@ -6,8 +6,8 @@ export function changesDisplay(v: any): ReviewDisplay { return withVisibility(ch
 function changesDisplayBase(v: any): ReviewDisplay {
   const title = 'Changes since last review';
   if (v.status === 'NOT_AVAILABLE') return { id: 'changes', title, statement: '', sections: [{ heading: 'Status', rows: [row('NOT_AVAILABLE', 'No comparison available', `Reason: ${v.reason}. No change is inferred.${v.note ? ' ' + v.note : ''}`)] }] };
-  if (v.status === 'BASELINE_IS_NEWEST') return { id: 'changes', title, statement: '', sections: [{ heading: 'Status', rows: [row('UNKNOWN', 'Baseline is the newest collection', v.statement)] }] };
-  const label = v.basis === 'BASELINE' ? `since the designated baseline (version ${v.baseline.seq})` : 'between the two newest collections (no baseline designated)';
+  if (v.status === 'BASELINE_IS_NEWEST') return { id: 'changes', title, statement: '', sections: [{ heading: 'Status', rows: [row('UNKNOWN', 'Baseline is the most recent usable collection', v.statement)] }] };
+  const label = v.basis === 'BASELINE' ? `since the designated baseline (version ${v.baseline.seq})` : 'between the two most recent usable collections (no baseline designated)';
   const head = row('OBSERVED', `${v.from.collectedAtUtc} to ${v.to.collectedAtUtc}`, `Changes ${label}. Observed between the two collection times only; ${v.attribution.note}`);
   if (v.status === 'NOT_COMPARABLE') return { id: 'changes', title, statement: v.attribution.note, sections: [{ heading: 'Comparison', rows: [head, row('UNKNOWN', 'Not comparable', `No change is inferred. ${v.noticesTotal} notice(s).`)] }, { heading: 'Not evaluated', rows: (v.notEvaluated as string[]).map((n) => row('UNKNOWN', n, '')) }] };
   const s = v.summary;

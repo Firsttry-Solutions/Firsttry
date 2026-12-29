@@ -49,5 +49,5 @@ export function groupGrants(groupName: string, projects: readonly ProjectAccess[
 export const GROUP_LIMITATIONS: readonly string[] = Object.freeze([
   'Members are the people the platform lists for this group at the moment of the request. They are not stored. COMPLETE means the last page was read inside the bounds; PARTIAL means more members exist than were read.',
   'Groups inside groups are not exposed by the member listing and are NOT expanded here. A person can also reach this project through another group, anyone, a role with individual users, or an individual grant that this view does not show.',
-  'Grant paths are those of the newest committed deep collection; changes since are not seen. NO_GRANT_FOUND is not "no access".',
+  'Grant paths are those of the committed deep collection shown; changes since are not seen. NO_GRANT_FOUND is not "no access".',
 ]);

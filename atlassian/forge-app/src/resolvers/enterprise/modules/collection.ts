@@ -20,6 +20,7 @@ import { requestCollection } from '../../../domain/enterprise/collection/admissi
 import { changeFlags } from '../../../domain/enterprise/collection/controlFlags';
 import { buildPreflight } from '../../../domain/enterprise/collection/preflight';
 import { buildSupportDetails } from '../../../domain/enterprise/collection/supportDetails';
+import { withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import { buildFirstRunGuide } from '../../../domain/enterprise/collection/firstRun';
 import { buildFirstResultChecklist } from '../../../domain/enterprise/collection/firstResult';
 import { deepRun, latestRun } from '../../../infra/enterprise/inventoryService';
@@ -170,7 +171,9 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const st = await status(request, call) as { ok: boolean; data?: { activeJobs: unknown[] } };
     const deep = await deepRun(call.deps.kv);
     const snaps = (await listIndex(call.deps.kv)).entries.length;
-    return good(call, { ...buildFirstRunGuide({ preflight: pf.data, activeJobCount: st.data ? st.data.activeJobs.length : 0, hasDeepRun: deep.status === 'OK', snapshotCount: snaps }), exportRunId: deep.status === 'OK' ? deep.runId : null });
+    // the collection the export and the steps are based on is the run really used; a more recent one that was passed over is named (withFallbackDisclosure)
+    const evidence = { runId: deep.status === 'OK' ? deep.runId : null, collectedAtUtc: deep.status === 'OK' ? deep.collectedAtUtc : null, newerRunsSkipped: deep.newerRunsSkipped };
+    return good(call, withFallbackDisclosure({ ...buildFirstRunGuide({ preflight: pf.data, activeJobCount: st.data ? st.data.activeJobs.length : 0, hasDeepRun: deep.status === 'OK', snapshotCount: snaps }), exportRunId: deep.status === 'OK' ? deep.runId : null, evidence }, call.deps.clock.nowMs()));
   };
 
   /** FirstResult checklist (time to first value): the first-run guide re-expressed as five steps, each marked OBSERVED (stored state) or YOUR_STEP. Reads no Jira data, nothing stored, no personal data. FREE floor. */
@@ -179,7 +182,8 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const g = await firstRun(request, call) as { ok: boolean; data?: Parameters<typeof buildFirstResultChecklist>[0] & { exportRunId: string | null } } & Record<string, unknown>;
     if (!g.ok || !g.data) return g;
     const seen = await exportSeen(call);
-    return good(call, { ...buildFirstResultChecklist(g.data, { exportOpened: seen === 'SEEN' }), exportEvidence: seen, exportRunId: g.data.exportRunId });
+    const ev = (g.data as unknown as { evidence?: unknown }).evidence;
+    return good(call, withFallbackDisclosure({ ...buildFirstResultChecklist(g.data, { exportOpened: seen === 'SEEN' }), exportEvidence: seen, exportRunId: g.data.exportRunId, ...(ev ? { evidence: ev } : {}) }, call.deps.clock.nowMs()));
   };
 
   /** Support details (P12): checklist, settings, running collections and saved results as plain text for a support request. Reads no Jira data and no Jira content. */

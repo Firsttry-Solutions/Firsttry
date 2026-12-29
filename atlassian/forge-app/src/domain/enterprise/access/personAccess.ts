@@ -90,6 +90,6 @@ export const PERSON_LIMITATIONS: readonly string[] = Object.freeze([
   'GRANTED means a stored grant path names a group of this person, anyone, or any logged-in user. It is not a statement about a specific issue, issue-level security, an app permission or a filter.',
   'NOT_ESTABLISHED means a grant exists for a class whose members are not stored (project roles with individual users, application roles, individual-user grants, dynamic holders). NO_GRANT_FOUND is not "no access".',
   'Groups are the groups the platform reports for the person. Groups inside groups are not expanded by FirstTry, and its absence from this view is not a statement that none exist.',
-  'The person\'s account identifier is used for one read and is never stored or logged. Stored grants are those of the newest committed deep collection; changes since are not seen.',
+  'The person\'s account identifier is used for one read and is never stored or logged. Stored grants are those of the committed deep collection shown; changes since are not seen.',
 ]);
 export const DEEP_NOT_EVALUATED = NOT_EVALUATED.filter((x) => ['Nested groups', 'App-based permissions and app access', 'Global permissions and organisation-level access'].includes(x.layer));

@@ -176,7 +176,10 @@ export class CollectionRunner {
     // Single execution slot.
     const slot = await updateControl(this.d.store, c => acquireExec(c, job.jobId, this.d.holderId, now, COLLECTION_POLICY.leaseMs));
     if (!slot.ok) {
-      await this.push({ ...wakeFor(job), hop: (eventIn as WakeEvent).hop + 1 }, Math.min(this.d.limits.queueMaxDelaySeconds, 120));
+      // a new message is pushed only while the hop count is within the job attempt limit; beyond it the job is left to the scheduled pump (the durable job record continues from there)
+      const hop = (eventIn as WakeEvent).hop + 1;
+      if (hop > COLLECTION_POLICY.maxJobAttempts) return { outcome: 'HANDED_TO_PUMP', jobId: job.jobId, batches: 0, audit, detail: slot.reason };
+      await this.push({ ...wakeFor(job), hop }, Math.min(this.d.limits.queueMaxDelaySeconds, 120));
       return { outcome: 'DEFERRED', jobId: job.jobId, batches: 0, audit, detail: slot.reason };
     }
     let execGeneration = slot.generation as number;

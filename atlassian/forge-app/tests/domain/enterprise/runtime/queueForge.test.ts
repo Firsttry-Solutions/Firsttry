@@ -23,6 +23,7 @@ describe('forge queue binding', () => {
     const h = createConsumerHandler({ handle: async () => { throw Object.assign(new Error('r'), { code: 'RATE_LIMITED' }); }, invocationError: createForgeInvocationErrorFactory() });
     const out: any = await h({ payload: wake(), retryContext: { retryCount: 0 } } as never);
     await expect(h({ payload: wake() } as never), 'no counter: no quick retry is asked for').rejects.toThrow('r');
+    await expect(h({ payload: wake(), retryContext: {} } as never), 'invalid counter: no quick retry is asked for').rejects.toThrow('r');
     expect(out.retryOptions).toMatchObject({ retryReason: 'FUNCTION_RETRY_REQUEST' });
     const bad = createConsumerHandler({ handle: async () => { throw new Error('bug'); }, invocationError: createForgeInvocationErrorFactory() });
     await expect(bad({ payload: wake() } as never)).rejects.toThrow('bug');

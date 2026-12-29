@@ -18,6 +18,7 @@ import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
 import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
 import { persistenceStillAllowed } from '../../../infra/enterprise/identityConsentStore';
+import { withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import { decideUpgrade, noticeView, previewView, readUpgradeState, type DecideResult } from '../../../infra/enterprise/policyUpgradeService';
 import { ADVISORY_LABEL } from '../../../domain/enterprise/policyUpgrade';
 import { MAX_SELECTIONS } from '../../../domain/enterprise/policySelection';
@@ -53,7 +54,8 @@ const notice: EnterpriseHandler = async (request, call) => {
 const preview: EnterpriseHandler = async (request, call) => {
   if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
   const v = await previewView(call.deps.kv, at(call));
-  return ok(call, { ...v, canConfirm: !!call.attribution && call.attribution.persistable });
+  const advisory = withFallbackDisclosure(v.advisory as Record<string, any>, call.deps.clock.nowMs());
+  return ok(call, { ...v, advisory, ...(advisory.fallbackNotice ? { fallbackNotice: advisory.fallbackNotice } : {}), canConfirm: !!call.attribution && call.attribution.persistable });
 };
 
 function parse(request: unknown, call: EnterpriseCall): { expectedSelection: number; offeredPolicyHash: string } | ReturnType<typeof bad> {

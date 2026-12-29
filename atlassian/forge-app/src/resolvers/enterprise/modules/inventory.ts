@@ -23,7 +23,7 @@ import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, re
 import { readinessReport } from '../../../domain/enterprise/inventory/migrationReadiness';
 import { boundedDiff, pagedDiff, parsePaging } from '../../../domain/enterprise/inventory/diffView';
 import { FIELD_TIME_BUDGET_MS, buildInventoryPayload, catalogCandidates, datasetIdFor, diffInventory, fieldCandidates } from '../../../domain/enterprise/inventory/inventory';
-import { withVisibility, sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
+import { withFallbackDisclosure, withVisibility, sharingDisplay, projectReviewDisplay, displayToText, accessDisplay, dependencyDisplay, driftDisplay, healthDisplay, hygieneDisplay, snapshotDisplay } from '../../../domain/enterprise/inventory/display';
 import { BUILT_IN_VIEWS, MAX_VIEWS, REVIEW_CATALOGUE, REVIEW_IDS, createViewsEntry, beforeAfterText, resolveView, validateViews, validateViewsEntry, type ViewsEntry } from '../../../domain/enterprise/inventory/views';
 import { KEY_FAMILIES, policyVersionKey, ttlFor } from '../../../domain/enterprise/storageKeys';
 import { PLAN_ACTIONS, PLAN_TARGET_KINDS, buildChangePlan, licenceCandidates, type PlanRequest } from '../../../domain/enterprise/inventory/changePlan';
@@ -56,8 +56,8 @@ const auditOf = (c: EnterpriseCall, kind: string, subject: string, reason: strin
 };
 
 export function createInventoryModule(portOf: InventoryPortProvider): EnterpriseResolverModule {
-  const access: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const r = await effectiveAccessReview(call.deps.kv); return ok(call, { ...r, display: withVisibility(accessDisplay(r), r.status === 'NOT_AVAILABLE' ? null : r.coverage.projectsNotEvaluated) }); })());
-  const hygiene: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const h = await hygieneView(call.deps.kv); return ok(call, { ...h, display: hygieneDisplay(h) }); })());
+  const access: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const r = await effectiveAccessReview(call.deps.kv); return ok(call, withFallbackDisclosure({ ...r, display: withVisibility(accessDisplay(r), r.status === 'NOT_AVAILABLE' ? null : r.coverage.projectsNotEvaluated) }, call.deps.clock.nowMs())); })());
+  const hygiene: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : (async () => { const h = await hygieneView(call.deps.kv); return ok(call, withFallbackDisclosure({ ...h, display: hygieneDisplay(h) }, call.deps.clock.nowMs())); })());
 
   const collect: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
@@ -148,17 +148,17 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (keys.some((k) => k !== 'kind' && k !== 'name') || (keys.length !== 0 && keys.length !== 2)) return bad(call, 'REQUEST_INVALID', ['KIND_AND_NAME_TOGETHER']);
     if (keys.length === 2 && (!(IMPACT_KINDS as readonly unknown[]).includes(p.kind) || typeof p.name !== 'string' || p.name.length < 1 || p.name.length > 256)) return bad(call, 'REQUEST_INVALID', ['KIND_OR_NAME_INVALID']);
     const d = await dependencyIntel(call.deps.kv, keys.length === 2 ? { kind: p.kind as ImpactKind, name: p.name as string } : null);
-    return ok(call, { ...d, display: withVisibility(dependencyDisplay(d), null) });
+    return ok(call, withFallbackDisclosure({ ...d, display: withVisibility(dependencyDisplay(d), null) }, call.deps.clock.nowMs()));
   };
   const drift: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const d = await driftMonitor(call.deps.kv, at(call));
-    return ok(call, { ...d, display: withVisibility(driftDisplay(d), null) });
+    return ok(call, withFallbackDisclosure({ ...d, display: withVisibility(driftDisplay(d), null) }, call.deps.clock.nowMs()));
   };
   const health: EnterpriseHandler = async (request, call) => {
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const h = await healthView(call.deps.kv, call.deps.clock.nowMs(), call.deps.campaigns);
-    return ok(call, { ...h, display: withVisibility(healthDisplay(h), null) });
+    return ok(call, withFallbackDisclosure({ ...h, display: withVisibility(healthDisplay(h), null) }, call.deps.clock.nowMs()));
   };
 
   const exportOne: EnterpriseHandler = async (request, call) => {
@@ -272,7 +272,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     let permissionImpact: Parameters<typeof buildChangePlan>[0]['permissionImpact'] = null; let catalogMatches: Parameters<typeof buildChangePlan>[0]['catalogMatches'] = null; let inventorySeq: number | null = null;
     if (r.kind === 'SCHEME' || r.kind === 'GROUP' || r.kind === 'ROLE') {
       const d = await dependencyIntel(kv, { kind: r.kind, name: r.name });
-      permissionImpact = d.status === 'OK' && 'impact' in d && d.impact ? { status: 'OK', found: d.impact.found, projectCount: d.impact.projectCount, projectKeys: d.impact.projectKeys, truncated: d.impact.truncated, collectedAtMs: Date.parse(d.evidence.collectedAtUtc) } : { status: 'NOT_AVAILABLE', reason: d.status === 'NOT_AVAILABLE' ? d.reason : 'NO_EVIDENCE' };
+      permissionImpact = d.status === 'OK' && 'impact' in d && d.impact ? { status: 'OK', found: d.impact.found, projectCount: d.impact.projectCount, projectKeys: d.impact.projectKeys, truncated: d.impact.truncated, projectsNotEvaluated: d.impact.projectsNotEvaluated, collectedAtMs: Date.parse(d.evidence.collectedAtUtc) } : { status: 'NOT_AVAILABLE', reason: d.status === 'NOT_AVAILABLE' ? d.reason : 'NO_EVIDENCE' };
     } else {
       const { entries } = await listIndex(kv); const e = entries[entries.length - 1];
       const snap = e ? await readSnapshot(kv, e) : null;
@@ -291,7 +291,8 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (noFields(request)) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     const a = await accountSectionAndGroups(call.deps.kv);
     const v = a.status === 'OK' ? licenceCandidates(a.accounts) : { status: 'NOT_AVAILABLE' as const, reason: a.reason };
-    return ok(call, { ...v, display: licenceDisplay(v) });
+    const evidence = a.status === 'OK' ? { runId: a.runId, collectedAtUtc: a.collectedAtUtc, newerRunsSkipped: a.newerRunsSkipped } : { runId: null, collectedAtUtc: null, newerRunsSkipped: a.newerRunsSkipped };
+    return ok(call, withFallbackDisclosure({ ...v, evidence, display: licenceDisplay(v) }, call.deps.clock.nowMs()));
   };
 
   /** The live read itself (no entitlement decision: the callers decide first). */
@@ -310,7 +311,7 @@ export function createInventoryModule(portOf: InventoryPortProvider): Enterprise
     if (Object.keys(p).some((k) => k !== 'key') || typeof p.key !== 'string' || !/^[A-Za-z][A-Za-z0-9_]{1,9}$/.test(p.key)) return bad(call, 'REQUEST_INVALID', ['PROJECT_KEY_INVALID']);
     const v = await projectReview(call.deps.kv, p.key);
     const display = projectReviewDisplay(v);
-    return ok(call, { ...v, display, text: displayToText(display) });
+    return ok(call, withFallbackDisclosure({ ...v, display, text: displayToText(display) }, call.deps.clock.nowMs()));
   };
 
   const disclosure: EnterpriseHandler = async (request, call) => (noFields(request) ? bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']) : ok(call, { display: disclosureDisplay() }));

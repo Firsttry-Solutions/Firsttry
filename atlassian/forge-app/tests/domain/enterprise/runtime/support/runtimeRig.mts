@@ -53,7 +53,7 @@ export function makeRuntime(o: RigOptions = {}) {
   };
   const retry = { retry: (r: { retryAfterSeconds: number }) => ({ retry: { retryAfterSec: r.retryAfterSeconds } }) };
   const consumer = createConsumerEntry(() => ports, retry as any);
-  queue.setConsumer(async ({ body, attempt }) => consumer({ payload: body, retryContext: { retryCount: attempt - 1 } }, { cloudId: 'x' }) as any);
+  queue.setConsumer(async ({ body, attempt }) => consumer(attempt === 1 ? { payload: body } : { payload: body, retryContext: { retryCount: attempt - 1 } }, { cloudId: 'x' }) as any);
   const scheduled = createScheduledHandler(() => ports);
   const pump = () => world.runAsync(() => scheduled({}, { cloudId: 'x' }), { limitMs: 55_000 });
   const resolverDefs: Record<string, (r: unknown) => Promise<any>> = {};

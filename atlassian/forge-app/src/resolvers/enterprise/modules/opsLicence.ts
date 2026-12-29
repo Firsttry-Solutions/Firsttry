@@ -8,6 +8,7 @@
  *  ft_opsLicenceGet_v1     ADMIN VIEW_EVIDENCE        {} | {recId}                    the queue, or one item.
  *  ft_opsLicenceDecide_v1  ADMIN APPROVE              {recId, decision:'REVIEWED'|'DISMISSED'}  a DIFFERENT administrator records the review outcome. It changes nothing in the platform.
  */
+import { withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import { analyseLicenceInactivity, licenceToRecommendation, type LicenceCapture } from '../../../domain/enterprise/opintel/licenceInactivity';
 import { approve, isFail, reject, summarise } from '../../../domain/enterprise/opintel/controlEngine';
 import { utilisationReview } from '../../../infra/enterprise/accessIntelService';
@@ -24,7 +25,8 @@ async function captureOf(c: EnterpriseCall): Promise<LicenceCapture | null> {
   const v = (await c.deps.kv.get(extendedDatasetKey('licence'))) as { schema?: string; result?: { id?: string; state?: string; items?: unknown } } | undefined;
   return v && v.schema === 'ft.extended-dataset@1' && v.result?.id === 'licence' && typeof v.result.state === 'string' && Array.isArray(v.result.items) ? { state: v.result.state, items: v.result.items } : null;
 }
-async function report(c: EnterpriseCall) { const u = await utilisationReview(c.deps.kv); return analyseLicenceInactivity({ series: u.series, licence: await captureOf(c), activity: null }); }
+async function reportWithRun(c: EnterpriseCall) { const u = await utilisationReview(c.deps.kv); return { report: analyseLicenceInactivity({ series: u.series, licence: await captureOf(c), activity: null }), evidence: u.evidence }; }
+async function report(c: EnterpriseCall) { return (await reportWithRun(c)).report; }
 
 export const opsLicenceModule: EnterpriseResolverModule = (() => {
   const run = (allowed: readonly string[], fn: (p: Json, call: EnterpriseCall) => Promise<unknown>): EnterpriseHandler => async (request, call) => {
@@ -33,7 +35,7 @@ export const opsLicenceModule: EnterpriseResolverModule = (() => {
     try { return await fn(p, call); } catch (e) { void e; return bad(call, 'LICENCE_STEP_FAILED', ['UNEXPECTED_ERROR_NOTHING_ASSUMED']); }
   };
   const resolvers: Record<string, EnterpriseHandler> = {
-    ft_opsLicenceReport_v1: run([], async (_p, call) => ok(call, { report: await report(call), unsupported: UNSUPPORTED, statement: STATEMENT })),
+    ft_opsLicenceReport_v1: run([], async (_p, call) => { const x = await reportWithRun(call); return ok(call, withFallbackDisclosure({ report: x.report, evidence: x.evidence, unsupported: UNSUPPORTED, statement: STATEMENT }, call.deps.clock.nowMs())); }),
     ft_opsLicenceQueue_v1: run([], async (_p, call) => {
       const ctx = contextOf(call); if (!ctx) return bad(call, 'IDENTITY_PERSISTENCE_NOT_APPROVED');
       const r = await report(call); const b = licenceToRecommendation(r, ctx.actor, nowUtc(call)); if (isFail(b)) return bad(call, b.code, [b.detail.slice(0, 80)]);

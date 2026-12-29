@@ -7,6 +7,7 @@
  */
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { personAccess, issueSecurityOverview, groupMembers, type DeepReadPort } from '../../../infra/enterprise/deepAccessService';
+import { withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import { ACCOUNT_ID, MAX_SECURITY_PROJECTS } from '../../../domain/enterprise/access/personAccess';
 import { GROUP_NAME } from '../../../domain/enterprise/access/groupMembers';
 import { personAccessDisplay, issueSecurityDisplay, groupMembersDisplay } from '../../../domain/enterprise/access/deepAccessDisplay';
@@ -40,7 +41,7 @@ export function createAccessDeepeningModule(deps: DeepAccessDeps): EnterpriseRes
     if (p.projectKey !== undefined && (typeof p.projectKey !== 'string' || !KEY.test(p.projectKey))) return bad(call, 'REQUEST_INVALID', ['PROJECT_KEY_INVALID']);
     const r = await personAccess(call.deps.kv, deps.readPort(), p.accountId, (p.projectKey as string | undefined) ?? null);
     emit('PERSON_ACCESS_READ', sha256Hex(`ft.person-ref@1\n${p.accountId}`).slice(0, 10), r.status);
-    return ok(call, { ...r, display: personAccessDisplay(r) });
+    return ok(call, withFallbackDisclosure({ ...r, display: personAccessDisplay(r) }, call.deps.clock.nowMs()));
   };
   const security: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
@@ -50,7 +51,7 @@ export function createAccessDeepeningModule(deps: DeepAccessDeps): EnterpriseRes
     if (p.offset !== undefined && (!Number.isInteger(p.offset) || (p.offset as number) < 0 || (p.offset as number) % MAX_SECURITY_PROJECTS !== 0 || (p.offset as number) > 5000)) return bad(call, 'REQUEST_INVALID', ['OFFSET_INVALID']);
     const r = await issueSecurityOverview(call.deps.kv, deps.readPort(), p.keys ? [...new Set(p.keys as string[])] : null, (p.offset as number | undefined) ?? 0, () => call.deps.clock.nowMs());
     emit('ISSUE_SECURITY_READ', 'projects', r.status);
-    return ok(call, { ...r, display: issueSecurityDisplay(r) });
+    return ok(call, withFallbackDisclosure({ ...r, display: issueSecurityDisplay(r) }, call.deps.clock.nowMs()));
   };
   const group: EnterpriseHandler = async (request, call) => {
     const p = payloadOf(request);
@@ -58,7 +59,7 @@ export function createAccessDeepeningModule(deps: DeepAccessDeps): EnterpriseRes
     if (typeof p.groupName !== 'string' || !GROUP_NAME.test(p.groupName)) return bad(call, 'REQUEST_INVALID', ['GROUP_NAME_INVALID']);
     const r = await groupMembers(call.deps.kv, deps.readPort(), p.groupName, () => call.deps.clock.nowMs());
     emit('GROUP_MEMBERS_READ', sha256Hex(`ft.group-ref@1\n${p.groupName}`).slice(0, 10), r.status);
-    return ok(call, { ...r, display: groupMembersDisplay(r) });
+    return ok(call, withFallbackDisclosure({ ...r, display: groupMembersDisplay(r) }, call.deps.clock.nowMs()));
   };
   return {
     name: 'access-deepening',

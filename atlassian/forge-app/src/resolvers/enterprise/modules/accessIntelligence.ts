@@ -13,7 +13,7 @@ import { accessAsOf, compareAccessRuns, effectiveAccess, utilisationReview, acce
 import { validateGroupNames, type LensQuery } from '../../../domain/enterprise/access/accessIntelligence';
 import { dayOf } from '../../../domain/enterprise/access/pointInTime';
 import { accessAsOfDisplay, accessChangeDisplay, accessMatrixDisplay, accessCoverageDisplay, utilisationDisplay } from '../../../domain/enterprise/access/display';
-import { displayToText } from '../../../domain/enterprise/inventory/display';
+import { displayToText, withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
@@ -55,11 +55,11 @@ function parseCompare(p: Json): Parsed<{ from: string | null; to: string | null;
 }
 
 export function createAccessIntelligenceModule(): EnterpriseResolverModule {
-  const viewAccess = async (c: EnterpriseCall, p: Json, all: boolean) => { const l = parseLens(p); if ('reasons' in l) return { err: l.reasons }; const r = await effectiveAccess(c.deps.kv, l.value.q, l.value.cursor, all); return { data: { ...r, display: accessMatrixDisplay(r) } }; };
-  const viewAsOf = async (c: EnterpriseCall, p: Json) => { const l = parseAsOf(p, c.deps.clock.nowMs()); if ('reasons' in l) return { err: l.reasons }; const r = await accessAsOf(c.deps.kv, l.value.key, l.value.day, c.deps.clock.nowMs()); return { data: { ...r, display: accessAsOfDisplay(r) } }; };
-  const viewCompare = async (c: EnterpriseCall, p: Json) => { const l = parseCompare(p); if ('reasons' in l) return { err: l.reasons }; const r = await compareAccessRuns(c.deps.kv, { fromRunId: l.value.from, toRunId: l.value.to }, l.value.offset, at(c)); return { data: { ...r, display: accessChangeDisplay(r) } }; };
-  const viewUtil = async (c: EnterpriseCall, p: Json) => { if (Object.keys(p).length > 0) return { err: ['REQUEST_UNKNOWN_FIELD'] }; const r = await utilisationReview(c.deps.kv); return { data: { ...r, display: utilisationDisplay(r) } }; };
-  const viewCoverage = async (c: EnterpriseCall, p: Json) => { if (Object.keys(p).some((k) => k !== 'offset')) return { err: ['REQUEST_UNKNOWN_FIELD'] }; if (p.offset !== undefined && !(typeof p.offset === 'number' && Number.isInteger(p.offset) && p.offset >= 0 && p.offset <= 100000)) return { err: ['REQUEST_INVALID'] }; const r = await accessCoverage(c.deps.kv, typeof p.offset === 'number' ? p.offset : 0); return { data: { ...r, display: accessCoverageDisplay(r) } }; };
+  const viewAccess = async (c: EnterpriseCall, p: Json, all: boolean) => { const l = parseLens(p); if ('reasons' in l) return { err: l.reasons }; const r = await effectiveAccess(c.deps.kv, l.value.q, l.value.cursor, all); return { data: withFallbackDisclosure({ ...r, display: accessMatrixDisplay(r) }, c.deps.clock.nowMs()) }; };
+  const viewAsOf = async (c: EnterpriseCall, p: Json) => { const l = parseAsOf(p, c.deps.clock.nowMs()); if ('reasons' in l) return { err: l.reasons }; const r = await accessAsOf(c.deps.kv, l.value.key, l.value.day, c.deps.clock.nowMs()); return { data: withFallbackDisclosure({ ...r, display: accessAsOfDisplay(r) }, c.deps.clock.nowMs()) }; };
+  const viewCompare = async (c: EnterpriseCall, p: Json) => { const l = parseCompare(p); if ('reasons' in l) return { err: l.reasons }; const r = await compareAccessRuns(c.deps.kv, { fromRunId: l.value.from, toRunId: l.value.to }, l.value.offset, at(c)); return { data: withFallbackDisclosure({ ...r, display: accessChangeDisplay(r) }, c.deps.clock.nowMs()) }; };
+  const viewUtil = async (c: EnterpriseCall, p: Json) => { if (Object.keys(p).length > 0) return { err: ['REQUEST_UNKNOWN_FIELD'] }; const r = await utilisationReview(c.deps.kv); return { data: withFallbackDisclosure({ ...r, display: utilisationDisplay(r) }, c.deps.clock.nowMs()) }; };
+  const viewCoverage = async (c: EnterpriseCall, p: Json) => { if (Object.keys(p).some((k) => k !== 'offset')) return { err: ['REQUEST_UNKNOWN_FIELD'] }; if (p.offset !== undefined && !(typeof p.offset === 'number' && Number.isInteger(p.offset) && p.offset >= 0 && p.offset <= 100000)) return { err: ['REQUEST_INVALID'] }; const r = await accessCoverage(c.deps.kv, typeof p.offset === 'number' ? p.offset : 0); return { data: withFallbackDisclosure({ ...r, display: accessCoverageDisplay(r) }, c.deps.clock.nowMs()) }; };
   const wrap = (f: (c: EnterpriseCall, p: Json) => Promise<{ err: string[] } | { data: unknown }>): EnterpriseHandler => async (request, call) => { const r = await f(call, payloadOf(request)); return 'err' in r ? bad(call, 'REQUEST_INVALID', r.err) : ok(call, r.data); };
 
   const exportView: EnterpriseHandler = async (request, call) => {

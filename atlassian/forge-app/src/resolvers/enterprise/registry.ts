@@ -25,6 +25,8 @@ import type { AuditorDecision, AuditorGrantEntry, AuditorGrantStore, AuditorNeed
 import type { AuthContext, AuthRoleSlot, AuthSealer, AuthVerifier, Capability, Clock } from '../../domain/enterprise/sharedContracts';
 import type { KvStore } from '../../domain/enterprise/kvPort';
 import { unitClaimingReads } from '../../infra/enterprise/readBudgetLedger';
+import { newestRunFacts } from '../../infra/enterprise/reportingReaders';
+import { withRunFacts } from '../../domain/enterprise/inventory/display';
 import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
 import type { PermissionProbe, SeparationOutcome } from '../../domain/enterprise/assurance/authorize';
 import type { LicensingConfig } from '../../domain/enterprise/assurance/licensing';
@@ -260,6 +262,11 @@ export function stripUiEnvelope<T>(request: T): T {
  * (a replay maps to the same event), else the invocation id. The outcome is the handler's: ok -> ALLOWED, a refusal changed nothing (no event, intent cleared); a THROWING handler records FAILED (state unknown). A pending audit is returned as an explicit NON-success
  * envelope (COMPLETED_AUDIT_PENDING, completed: true) so the gadget cannot render it as plain success.
  */
+/** The read screens whose subject is "the most recent usable committed collection" (answers built inside a hash-bound export disclose it in their own module). */
+export const RUN_VIEW_KEYS: ReadonlySet<string> = new Set([
+  'ft_getGovernanceDashboard_v1', 'ft_getFirstRunGuide_v1', 'ft_getFirstResultChecklist_v1', 'ft_getSupportDetails_v1', 'ft_getChangesSinceReview_v1', 'ft_getDriftMonitor_v1',
+  'ft_getUtilisationReview_v1', 'ft_getLicenceReview_v1', 'ft_compareAccessConfig_v1', 'ft_getAccessAsOf_v1', 'ft_getSharingInventory_v1', 'ft_getLicenceCandidates_v1',
+]);
 export async function runWithMandatoryAudit(deps: EnterpriseDeps, key: string, tenantId: string | null, invocationId: string | null, actor: ActorRef | null, request: unknown, run: () => Promise<unknown>): Promise<unknown> {
   const mandatoryKind = MANDATORY_AUDIT_KEYS[key]; const bestKind = BEST_EFFORT_AUDIT_KEYS[key]; const kind = mandatoryKind ?? bestKind;
   if (!kind || !deps.audit || !tenantId) return run();
@@ -329,7 +336,13 @@ export function registerEnterpriseModules(resolver: ResolverLike, modules: reado
   }
   const defined: string[] = [];
   for (const m of modules) for (const key of Object.keys(m.resolvers).sort()) {
-    const c = m.classification[key]; const handler = m.resolvers[key];
+    const c = m.classification[key]; const rawHandler = m.resolvers[key];
+    // A screen that shows "the most recent usable collection" must say when a more recent one was passed over because its own records are missing or invalid (answers that already disclose it themselves are left as they are).
+    const handler: typeof rawHandler = RUN_VIEW_KEYS.has(key) ? (async (request, call) => {
+      const r: any = await rawHandler(request, call);
+      if (!r || r.ok !== true || !r.data || typeof r.data !== 'object') return r;
+      return { ...r, data: withRunFacts(r.data, await newestRunFacts(call.deps.kv), call.deps.clock.nowMs()) };
+    }) : rawHandler;
     const hook = m.separation?.[key];
     const requirementFor = (request: unknown): AuthRequirement => ({
       feature: c.feature, workClass: lapseClassOfKey(key), attribution: c.attribution ?? 'PERSON_ATTRIBUTED_WRITE',

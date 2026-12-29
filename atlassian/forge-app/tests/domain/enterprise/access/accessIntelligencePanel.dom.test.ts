@@ -51,8 +51,8 @@ describe('access intelligence panel', () => {
     const runs = [{ runId: 'c'.repeat(64), collectedAtUtc: '2026-12-03T00:00:00Z', context: 'x' }, { runId: 'b'.repeat(64), collectedAtUtc: '2026-12-02T00:00:00Z', context: 'x' }, { runId: 'a'.repeat(64), collectedAtUtc: '2026-12-01T00:00:00Z', context: 'x' }];
     const calls: any[] = []; const invoke = vi.fn(async (k: string, p: any) => { calls.push([k, p]); return { ok: true, data: { status: 'COMPARED', runs, nextOffset: p.offset ? null : 50, display: display('accesschange', 'P000: changed any one grant') } }; });
     const r = mount(invoke);
-    btn(r, 'Compare the selected collections').click(); await tick(); expect(invoke).not.toHaveBeenCalled(); expect(q(r, '[data-ft-ai-status]').textContent).toMatch(/Compare the two newest/);
-    btn(r, 'Compare the two newest collections').click(); await tick(); expect(calls[0]).toEqual(['ft_compareAccessConfig_v1', {}]);
+    btn(r, 'Compare the selected collections').click(); await tick(); expect(invoke).not.toHaveBeenCalled(); expect(q(r, '[data-ft-ai-status]').textContent).toMatch(/Compare the two most recent usable/);
+    btn(r, 'Compare the two most recent usable collections').click(); await tick(); expect(calls[0]).toEqual(['ft_compareAccessConfig_v1', {}]);
     expect([...r.querySelectorAll('#ft-ai-from option')].length).toBe(3); expect(q<HTMLSelectElement>(r, '#ft-ai-from').value).toBe('b'.repeat(64)); expect(q<HTMLSelectElement>(r, '#ft-ai-to').value).toBe('c'.repeat(64));
     q<HTMLSelectElement>(r, '#ft-ai-from').value = 'a'.repeat(64); btn(r, 'Compare the selected collections').click(); await tick(); expect(calls[1]).toEqual(['ft_compareAccessConfig_v1', { fromRunId: 'a'.repeat(64), toRunId: 'c'.repeat(64) }]);
     btn(r, 'Next page of changes').click(); await tick(); expect(calls[2]).toEqual(['ft_compareAccessConfig_v1', { fromRunId: 'a'.repeat(64), toRunId: 'c'.repeat(64), offset: 50 }]);

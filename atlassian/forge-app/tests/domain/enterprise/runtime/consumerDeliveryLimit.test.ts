@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { makeRuntime, type Runtime } from './support/runtimeRig.mts';
 import { COLLECTION_POLICY } from '../../../../src/domain/enterprise/collection/policy';
 import { KvsError } from '../../../support/scale/fakeKvs.mts';
-import { createConsumerHandler } from '../../../../src/infra/enterprise/queue';
+import { createConsumerHandler, deliveryCounter, deliveryRefused } from '../../../../src/infra/enterprise/queue';
 import { buildCollectionRuntime, handleWakeDelivery } from '../../../../src/infra/enterprise/collectionRuntime';
 
 const H = 3_600_000;
@@ -75,13 +75,28 @@ describe('the product limits the deliveries of one wake message itself', () => {
     expect(rt.writes() - writes0, 'no store write').toBe(0);
     expect(lines.filter((l) => l.includes('CONSUMER_DELIVERY_LIMIT')).length, 'exactly one visible reason').toBe(1);
   });
-  it('a delivery without any retry counter goes on as before and says so in the record', async () => {
+  it('an initial delivery carries no retry context: it is counter 0, goes on and writes NO counter warning (a missing counter is the normal first delivery)', async () => {
     const rt = makeRuntime();
     await scheduledJob(rt);
     const lines: string[] = []; const orig = console.warn; (console as any).warn = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
     try { await rt.consumerEntry({ payload: { jobId: 'job_x', seq: 1 } } as any, { cloudId: 'x' }).catch(() => undefined); } finally { (console as any).warn = orig; }
-    expect(lines.filter((l) => l.includes('CONSUMER_RETRY_COUNTER_MISSING')).length).toBe(1);
+    expect(lines.filter((l) => l.includes('CONSUMER_RETRY_COUNTER')), 'no counter warning for a healthy first delivery').toEqual([]);
     expect(lines.filter((l) => l.includes('CONSUMER_DELIVERY_LIMIT')).length).toBe(0);
+  });
+  it('an invalid counter (retry context without a whole non-negative number) goes on, says so once, and is never read as a first delivery; initial and retry semantics: absent=0, retryCount n = n earlier deliveries', () => {
+    const say: string[] = [];
+    for (const bad of [{}, { retryCount: 'x' }, { retryCount: 1.5 }, { retryCount: -1 }, { retryCount: null }, { retryCount: undefined }, null as never, 'x' as never]) {
+      say.length = 0; const ev = { payload: {}, retryContext: bad } as never;
+      if (bad === null) { expect(deliveryCounter({ payload: {}, retryContext: null } as never), 'null context = absent').toBe(0); continue; }
+      expect(deliveryCounter(ev), JSON.stringify(bad)).toBeNull(); expect(deliveryRefused(ev, LIMIT, (l) => say.push(l)), JSON.stringify(bad)).toBe(false); expect(say.length).toBe(1); expect(say[0]).toContain('CONSUMER_RETRY_COUNTER_INVALID');
+    }
+    expect(deliveryCounter({ payload: {} } as never)).toBe(0); expect(deliveryCounter({ payload: {}, retryContext: { retryCount: 0 } } as never)).toBe(0);
+    expect(deliveryCounter({ payload: {}, retryContext: { retryCount: 7 } } as never)).toBe(7);
+    const sayN: string[] = [];
+    expect(deliveryRefused({ payload: {} } as never, LIMIT, (l) => sayN.push(l)), 'delivery 1').toBe(false); expect(sayN).toEqual([]);
+    expect(deliveryRefused({ payload: {}, retryContext: { retryCount: LIMIT - 2 } } as never, LIMIT), `delivery ${LIMIT - 1}`).toBe(false);
+    expect(deliveryRefused({ payload: {}, retryContext: { retryCount: LIMIT - 1 } } as never, LIMIT, (l) => sayN.push(l)), `delivery ${LIMIT}: the last allowed, refused`).toBe(true); expect(sayN.length).toBe(1);
+    expect(deliveryRefused({ payload: {}, retryContext: { retryCount: LIMIT - 1 } } as never, undefined), 'no limit configured').toBe(false);
   });
   it('an invocation ended after every applied write: no ONE message is delivered more than the limit (many messages are allowed to make progress)', async () => {
     const rt = makeRuntime();
@@ -97,7 +112,7 @@ describe('the product limits the deliveries of one wake message itself', () => {
     const run = async (limit: number | undefined) => {
       const rt = makeRuntime(); await scheduledJob(rt);
       const handler = createConsumerHandler({ handle: async (e) => { const r = buildCollectionRuntime(rt.ports, { budgetKind: 'QUEUE_CONSUMER', contextKind: 'SCHEDULED_APP' }); await handleWakeDelivery(r, e as never); throw new Error('the invocation failed after the work was done'); }, deliveryLimit: limit, report: () => undefined });
-      rt.queue.setConsumer(async ({ body, attempt }) => handler({ payload: body, retryContext: { retryCount: attempt - 1 } }) as never);
+      rt.queue.setConsumer(async ({ body, attempt }) => handler(attempt === 1 ? { payload: body } : { payload: body, retryContext: { retryCount: attempt - 1 } }) as never);
       const before = rt.world.meter.jira.calls; await rt.drain();
       return { deliveries: rt.queue.deliveries.length, jobs: rt.jobKeys().length, jira: rt.world.meter.jira.calls - before };
     };
@@ -109,10 +124,11 @@ describe('the product limits the deliveries of one wake message itself', () => {
     expect(withLimit.jira, 'Jira calls of one collection only').toBeLessThanOrEqual(oneCollection);
   });
 
-  it('without a retry counter a transient fault is NOT answered with a quick retry (every delivery would look like the first): the error goes through; with a counter the quick retry is still asked for', async () => {
+  it('without a retry counter a transient fault is NOT answered with a quick retry (every delivery would look like the first: about 2,850 tries a day): the error goes through; with a counter the quick retry is still asked for', async () => {
     const asked: unknown[] = []; const fault = Object.assign(new Error('storage unavailable'), { status: 503 });
     const mk = () => createConsumerHandler({ handle: async () => { throw fault; }, invocationError: { retry: (o) => { asked.push(o); return new Error('retry'); } }, deliveryLimit: LIMIT, report: () => undefined });
     await expect(mk()({ payload: { jobId: 'job_x', seq: 1 } } as never)).rejects.toBe(fault); expect(asked).toEqual([]);
+    await expect(mk()({ payload: { jobId: 'job_x', seq: 1 }, retryContext: { retryCount: 'x' } } as never)).rejects.toBe(fault); expect(asked).toEqual([]);
     const withCounter = await mk()({ payload: { jobId: 'job_x', seq: 1 }, retryContext: { retryCount: 1 } } as never); expect(asked.length).toBe(1); expect(withCounter).toBeInstanceOf(Error);
   });
 });

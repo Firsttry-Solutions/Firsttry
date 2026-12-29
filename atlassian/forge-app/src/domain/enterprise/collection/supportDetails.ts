@@ -3,7 +3,7 @@
  * collections, how many saved versions exist). It contains no Jira content, no names, no account identifiers and no JQL. Pure.
  */
 import type { Preflight } from './preflight';
-import { displayToText, type ReviewDisplay, type ReviewRow } from '../inventory/display';
+import { displayToText, reasonText, type ReviewDisplay, type ReviewRow } from '../inventory/display';
 
 export interface SupportInput {
   readonly generatedAtUtc: string; readonly preflight: Preflight;
@@ -20,7 +20,7 @@ export function buildSupportDetails(i: SupportInput): { display: ReviewDisplay; 
     { heading: 'Checklist', rows: i.preflight.checks.map((c) => row(c.state === 'READY' ? 'OBSERVED' : c.state === 'ACTION_REQUIRED' ? 'ATTENTION' : 'UNKNOWN', c.title, c.nextStep ? `${c.detail} Next: ${c.nextStep}` : c.detail)) },
     { heading: 'Settings', rows: [row('OBSERVED', `Collection ${i.flags.collectionEnabled ? 'on' : 'off'}, scheduled collection ${i.flags.scheduleEnabled ? 'on' : 'off'}`, `Hourly request budget: ${i.flags.maxPointsPerHour === null ? 'default' : i.flags.maxPointsPerHour}.`)] },
     { heading: `Collections running (${i.jobs.length})`, rows: i.jobs.length > 0 ? i.jobs.map((j) => row('OBSERVED', `${j.collectionKind} collection: ${j.state}`, `${j.guidanceTitle}.${j.terminalReason ? ` Reason: ${j.terminalReason}.` : ''}${j.unfinished.length > 0 ? ` Not finished: ${j.unfinished.join(', ')}.` : ''}`)) : [row('OBSERVED', 'None running', 'No collection is running now.')] },
-    { heading: 'Saved results', rows: [row(i.lastCommittedRunId ? 'OBSERVED' : 'UNKNOWN', i.lastCommittedRunId ? `Latest saved collection: ${i.lastCommittedRunId}` : 'No saved collection yet', `${i.snapshotCount} saved inventory version(s). Generated ${i.generatedAtUtc}.${(i.newerRunsSkipped ?? []).length > 0 ? ` Newer saved collection(s) NOT used: ${(i.newerRunsSkipped ?? []).slice(0, 5).map((x) => `${x.runId} (${x.reason})`).join(', ')}.` : ''}`)] },
+    { heading: 'Saved results', rows: [row(i.lastCommittedRunId ? ((i.newerRunsSkipped ?? []).length > 0 ? 'ATTENTION' : 'OBSERVED') : 'UNKNOWN', i.lastCommittedRunId ? `${(i.newerRunsSkipped ?? []).length > 0 ? 'Older saved collection shown' : 'Latest saved collection'}: ${i.lastCommittedRunId}` : 'No saved collection yet', `${i.snapshotCount} saved inventory version(s). Generated ${i.generatedAtUtc}.${(i.newerRunsSkipped ?? []).length > 0 ? ` More recent saved collection(s) NOT used: ${(i.newerRunsSkipped ?? []).slice(0, 5).map((x) => `${x.runId.slice(0, 12)} (${reasonText(x.reason)})`).join('; ')}.` : ''}`)] },
   ] };
   return { display, text: displayToText(display) };
 }

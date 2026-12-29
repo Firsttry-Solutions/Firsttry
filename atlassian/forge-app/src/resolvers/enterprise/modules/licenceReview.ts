@@ -11,7 +11,7 @@ import { utilisationReview } from '../../../infra/enterprise/accessIntelService'
 import { extendedDatasetsEnabled, type ExtendedResult } from '../../../domain/enterprise/inventory/extendedDatasets';
 import { extendedDatasetKey } from '../../../domain/enterprise/storageKeys';
 import { INTEGRITY_UNPINNED, buildLicenceReview, formatMinor, licenceReviewCsv, licenceReviewDisplay, parseLicenceRequest, type LicenceReviewModel, type PriceRequest } from '../../../domain/enterprise/finance/licenceReview';
-import { displayToText } from '../../../domain/enterprise/inventory/display';
+import { displayToText, fallbackText, withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
 import type { AuditEvent } from '../../../domain/enterprise/sharedContracts';
@@ -32,19 +32,19 @@ export function createLicenceReviewModule(): EnterpriseResolverModule {
     const v = (await c.deps.kv.get(extendedDatasetKey(id))) as Stored | undefined;
     return v && v.schema === 'ft.extended-dataset@1' && v.result?.id === id ? { result: v.result, collectedAtUtc: typeof v.collectedAtUtc === 'string' ? v.collectedAtUtc : null } : null;
   };
-  const model = async (c: EnterpriseCall, request: PriceRequest): Promise<LicenceReviewModel> => {
+  const model = async (c: EnterpriseCall, request: PriceRequest): Promise<LicenceReviewModel & { evidence: { runId: string | null; collectedAtUtc: string | null; newerRunsSkipped: ReadonlyArray<{ runId: string; reason: string }> } }> => {
     const u = await utilisationReview(c.deps.kv);
     const last = u.series.length > 0 ? u.series[u.series.length - 1] : null;
     const flag = flagOf(c);
     const lic = flag ? await storedOf(c, 'licence') : null, grp = flag ? await storedOf(c, 'groupMemberCounts') : null;
-    return buildLicenceReview({ accounts: last ? { runId: last.runId, collectedAtUtc: last.collectedAtUtc, state: last.state, counts: last.counts } : null, flagEnabled: flag,
-      licence: lic?.result ?? null, licenceCollectedAtUtc: lic?.collectedAtUtc ?? null, groupCounts: grp?.result ?? null, request, series: u.series });
+    return { ...buildLicenceReview({ accounts: last ? { runId: last.runId, collectedAtUtc: last.collectedAtUtc, state: last.state, counts: last.counts } : null, flagEnabled: flag,
+      licence: lic?.result ?? null, licenceCollectedAtUtc: lic?.collectedAtUtc ?? null, groupCounts: grp?.result ?? null, request, series: u.series }), evidence: u.evidence };
   };
 
   const review: EnterpriseHandler = async (request, call) => {
     const p = parseLicenceRequest(payloadOf(request)); if ('reasons' in p) return bad(call, 'REQUEST_INVALID', p.reasons);
     const m = await model(call, p.value);
-    return ok(call, { ...m, display: licenceReviewDisplay(m) });
+    return ok(call, withFallbackDisclosure({ ...m, display: licenceReviewDisplay(m) }, call.deps.clock.nowMs()));
   };
 
   const exportView: EnterpriseHandler = async (request, call) => {
@@ -55,15 +55,17 @@ export function createLicenceReviewModule(): EnterpriseResolverModule {
     // Only a view that holds stored evidence is exported; "no committed collection and no licence data" is not turned into a document.
     if (m.accounts.counts === null && m.licence.state !== 'COMPLETE' && m.licence.state !== 'PARTIAL') return bad(call, 'NOTHING_TO_EXPORT', ['NO_EVIDENCE']);
     const pr = p.value.price;
+    const fb = m.evidence.newerRunsSkipped.length > 0 ? { runId: m.evidence.runId, collectedAtUtc: m.evidence.collectedAtUtc, skipped: m.evidence.newerRunsSkipped } : null;   // a more recent collection passed over is part of the hashed document
+    const fbNotice = fb ? fallbackText(fb, call.deps.clock.nowMs()) : null;
     const body = { schema: 'ft.licence-review-export@1', generatedAtUtc: at(call), integrity: { hash: 'SHA-256', canonicalisation: 'JSON, object keys sorted, no whitespace', anchored: false, signed: false, statement: INTEGRITY_UNPINNED },
-      request: { price: pr === null ? null : { amount: formatMinor(pr.amountMinor), currency: pr.currency, period: pr.period }, assumeInactiveHoldSeats: p.value.assumeInactiveHoldSeats, ...(p.value.compare ? { compare: p.value.compare, assumeActiveHoldSeats: p.value.assumeActiveHoldSeats === true } : {}) }, result: m };
+      request: { price: pr === null ? null : { amount: formatMinor(pr.amountMinor), currency: pr.currency, period: pr.period }, assumeInactiveHoldSeats: p.value.assumeInactiveHoldSeats, ...(p.value.compare ? { compare: p.value.compare, assumeActiveHoldSeats: p.value.assumeActiveHoldSeats === true } : {}) }, result: m, ...(fb ? { collectionFallback: { shownRunId: fb.runId, newerRunsSkipped: fb.skipped, notice: fbNotice } } : {}) };
     const contentHash = sha256Hex(canonicalJson(body));
     const occurredAtUtc = at(call); const eventId = sha256Hex(canonicalJson({ kind: 'LICENCE_REVIEW_EXPORTED', occurredAtUtc, format, contentHash })).slice(0, 32);
     emit({ eventId, occurredAtUtc, kind: 'LICENCE_REVIEW_EXPORTED', actor: NO_ACTOR, capability: 'EXPORT_EVIDENCE', outcome: 'ALLOWED', subjectRef: contentHash.slice(0, 16), evidenceContentHash: null, reasonCode: 'EXPORTED' });
     const common = { format, filename: `firsttry-licence-review-${contentHash.slice(0, 12)}`, contentHash, auditEventIds: [eventId] };
     return ok(call, format === 'CSV'
-      ? { ...common, csv: licenceReviewCsv(m, contentHash) }
-      : { ...common, document: { ...body, contentHash }, text: `${displayToText(licenceReviewDisplay(m))}\n\nContent hash (SHA-256 of the JSON document body): ${contentHash}\n${INTEGRITY_UNPINNED}\nThis is a read of stored collections. It is not a certification, not a backup and not a verified saving.\n` });
+      ? { ...common, csv: `${fbNotice ? `# ${fbNotice.replace(/\n/g, ' ')}\n` : ''}${licenceReviewCsv(m, contentHash)}` }
+      : { ...common, document: { ...body, contentHash }, text: `${fbNotice ? `${fbNotice}\n\n` : ''}${displayToText(licenceReviewDisplay(m))}\n\nContent hash (SHA-256 of the JSON document body): ${contentHash}\n${INTEGRITY_UNPINNED}\nThis is a read of stored collections. It is not a certification, not a backup and not a verified saving.\n` });
   };
 
   return {

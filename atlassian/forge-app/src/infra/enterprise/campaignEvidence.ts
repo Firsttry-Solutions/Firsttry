@@ -20,9 +20,9 @@ import { canonicalizeToJSON } from '../../canonicalize';
 import { isPastRetention, snapshotCreatedMs } from '../retention';
 import { HEX64, parseUtcIso } from '../../domain/enterprise/canonical';
 import { materializeShardedSnapshot } from './shardedSnapshot';
-import { newestCommittedRuns, LEGACY_CONTEXT_PLACEHOLDER } from './reportingReaders';
+import { newestCommittedRuns, passedOver, hasPermissionDatasets, LEGACY_CONTEXT_PLACEHOLDER } from './reportingReaders';
 
-export type EvidenceRead = { status: 'OK'; descriptor: ReviewEvidenceDescriptor } | { status: 'NOT_AVAILABLE'; reason: string };
+export type EvidenceRead = { status: 'OK'; descriptor: ReviewEvidenceDescriptor; newerRunsSkipped?: ReadonlyArray<{ runId: string; reason: string }> } | { status: 'NOT_AVAILABLE'; reason: string; newerRunsSkipped?: ReadonlyArray<{ runId: string; reason: string }> };
 export interface EvidenceReader {
   /** The newest committed evidence. */
   latest(nowMs: number): Promise<EvidenceRead>;
@@ -114,9 +114,15 @@ export function createShardedEvidenceReader(kv: KvStore): EvidenceReader {
   return {
     bySnapshotId,
     async latest(nowMs) {
-      const { probes } = await newestCommittedRuns(kv, 5);
-      for (const p of probes) { const r = await bySnapshotId(p.rec.runId, nowMs); if (r.status === 'OK') return r; }
-      return na('NO_COMMITTED_SHARDED_RUN');
+      // a campaign is bound to the newest FULL run (the three permission datasets); light runs are named as passed over. With no full run the newest run is used as before (the scope then resolves to nothing and creation is refused).
+      let res = await newestCommittedRuns(kv, 5, { match: hasPermissionDatasets, noMatchReason: 'NO_DEEP_DATASETS' }); const extra = new Map<string, string>();
+      if (res.probes.length === 0) res = await newestCommittedRuns(kv, 5);
+      for (const p of res.probes) {
+        const r = await bySnapshotId(p.rec.runId, nowMs);
+        if (r.status === 'OK') return { ...r, newerRunsSkipped: passedOver(res, p.rec.runId, extra) };
+        extra.set(p.rec.runId, r.reason);
+      }
+      return { status: 'NOT_AVAILABLE', reason: res.dropped.length > 0 ? 'NO_USABLE_COMMITTED_RUN' : 'NO_COMMITTED_SHARDED_RUN', ...(res.dropped.length > 0 || extra.size > 0 ? { newerRunsSkipped: passedOver(res, null, extra) } : {}) } as EvidenceRead;
     },
   };
 }

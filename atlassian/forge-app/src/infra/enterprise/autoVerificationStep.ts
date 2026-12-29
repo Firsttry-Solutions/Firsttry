@@ -33,7 +33,7 @@ import { DEFAULT_POLICY_REF, assessIndependence, hasRiskAcceptance, involvedFrom
 import type { ActorRef } from '../../domain/enterprise/actorRef';
 import { CAMPAIGN_HEAD_PREFIX } from '../../domain/enterprise/campaigns/service';
 import { isAlreadyExists } from '../kvlock';
-import { appendWithRetry, type CommittedRunRef } from './decisionMaintenance';
+import { appendWithRetry, passedOverNote, type CommittedRunRef } from './decisionMaintenance';
 import { createOutcomeEvidencePort, createReviewItemPort, nextItemIds, type CampaignRecordReader } from './decisionPorts';
 import type { StepBody } from './systemGovernanceSteps';
 
@@ -179,8 +179,8 @@ export async function autoVerificationStep(p: AutoVerificationPorts): Promise<St
   if ((await p.campaigns.listKeys(CAMPAIGN_HEAD_PREFIX, null, 1)).keys.length === 0) return null;   // idle: no review item exists
   const run = await p.latestRun(); if (run === null) return { skip: 'NO_COMMITTED_EVIDENCE' };
   const nowMs = p.clock.nowMs(); const created = parseUtcIso(run.createdAtUtc) as number;
-  if (!(nowMs - created <= config.verificationMaxAgeMs)) return { skip: `UNVERIFIED_STALE run=${run.runId}` };   // never assert corrected from stale evidence
-  if (await p.kv.get(doneKey(run.runId)) !== undefined) return `UP_TO_DATE run=${run.runId}`;
+  if (!(nowMs - created <= config.verificationMaxAgeMs)) return { skip: `UNVERIFIED_STALE run=${run.runId}${passedOverNote(run)}` };   // never assert corrected from stale evidence
+  if (await p.kv.get(doneKey(run.runId)) !== undefined) return `UP_TO_DATE run=${run.runId}${passedOverNote(run)}`;
   const cur = await p.kv.get(curKey(run.runId)) as { cursor?: string | null } | undefined;
   const page = await nextItemIds(p.campaigns, typeof cur?.cursor === 'string' ? cur.cursor : null, ITEMS_PER_PUMP);
   const items = createReviewItemPort(p.campaigns);
@@ -244,14 +244,14 @@ export async function autoVerificationStep(p: AutoVerificationPorts): Promise<St
         }
         return { records: recs };
       });
-    } catch (e) { if (isRate(e)) return `RATE_LIMITED run=${run.runId} (nothing half committed; resumes next pump)`; throw e; }
+    } catch (e) { if (isRate(e)) return `RATE_LIMITED run=${run.runId}${passedOverNote(run)} (nothing half committed; resumes next pump)`; throw e; }
     if (r.status === 'APPLIED') bump(t, 'MACHINE_VERIFIED');
     else if (r.status === 'SKIPPED' && (r.code === 'ALREADY_APPLIED' || r.code === 'ALREADY_VERIFIED')) bump(t, r.code);
     else if (r.status === 'SKIPPED') { bump(t, `SKIPPED_${r.code}`); if (r.code === 'VERSION_CONFLICT_RETRIES_EXHAUSTED') transient = true; } else bump(t, 'UNCHANGED');
   }
-  if (transient) return `PARTIAL run=${run.runId} ${fmt(t)} (page re-run next pump)`;
+  if (transient) return `PARTIAL run=${run.runId}${passedOverNote(run)} ${fmt(t)} (page re-run next pump)`;
   if (page.next === null) { await createOnce(p.kv, doneKey(run.runId), { runId: run.runId, doneAtUtc: isoFromMs(nowMs) }); await p.kv.delete(curKey(run.runId)); }
   else await p.kv.set(curKey(run.runId), { cursor: page.next }, { ttl: ttlFor('EXCEPTION_LEDGER') });
-  return `${page.next === null ? 'COMPLETE' : 'MORE'} run=${run.runId} ${fmt(t)}`;
+  return `${page.next === null ? 'COMPLETE' : 'MORE'} run=${run.runId}${passedOverNote(run)} ${fmt(t)}`;
 }
 const fmt = (t: Tally): string => Object.keys(t).sort().map((k) => `${k}=${t[k]}`).join(' ') || 'items=0';

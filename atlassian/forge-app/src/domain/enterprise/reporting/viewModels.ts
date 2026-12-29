@@ -198,12 +198,12 @@ function riskTile(d: RisksDto, asOf: number): TileViewModel {
   }
   const dist = SEVERITY_ORDER.map(s => `${SEVERITY_LABEL[s]} ${isCount(latest.bySeverity[s]) ? latest.bySeverity[s] : 0}`).join(', ');
   const rows = (Array.isArray(d.topRisks?.items) ? d.topRisks.items : []).filter(r => r && isStr(r.riskId));   // R76c: a row with an unknown severity is shown (labelled), never dropped
-  const noneSummary = latest.open === 0 ? (partial ? 'No open risks were found in the parts that were read; this says nothing about the parts that were not read.' : 'No open risks among the checks that were evaluated.') : `${plural(latest.open, 'open risk')} in the latest evidence${partial ? ', which does not cover every part of the site' : ''}.`;
+  const noneSummary = latest.open === 0 ? (partial ? 'No open risks were found in the parts that were read; this says nothing about the parts that were not read.' : 'No open risks among the checks that were evaluated.') : `${plural(latest.open, 'open risk')} in the evidence shown${partial ? ', which does not cover every part of the site' : ''}.`;
   const trendCites = snaps.slice(-12).map(s => cite(s.evidence));
   return tile('RISKS', state, {
     summary: noneSummary,
     metrics: [
-      metric('open', 'Open risks', String(latest.open), { detail: `Latest evidence collected ${formatUtcLabel(e.collectedAtUtc)}`, evidence: cites, limitations: lim }),
+      metric('open', 'Open risks', String(latest.open), { detail: `Evidence collected ${formatUtcLabel(e.collectedAtUtc)}`, evidence: cites, limitations: lim }),
       metric('persistent', 'Persistent risks', String(latest.persistent), { detail: 'Also present in the earlier comparable evidence', evidence: cites, limitations: [...lim, 'Persistence is established only against an earlier comparable snapshot.'] }),
       metric('not_verifiable', 'Cannot be verified', String(latest.notVerifiable), { detail: 'Findings whose state could not be checked against sufficient evidence', evidence: cites, limitations: lim }),
       metric('distribution', 'Open risks by severity', dist, { evidence: cites, limitations: lim }),
@@ -214,7 +214,7 @@ function riskTile(d: RisksDto, asOf: number): TileViewModel {
     pager: d.topRisks ? { kind: 'RISKS', nextCursor: d.topRisks.nextCursor ?? null, total: isCount(d.topRisks.total) ? d.topRisks.total : null, shown: rows.length } : null,
     evidence: cites,
     limitations: d.topRisks?.nextCursor ? [...lim, `Showing one page of ${d.topRisks.total ?? 'more'} risks; use the page control for the next page.`] : lim,
-    notice: partial ? (e.coverage.legacy ? `${LEGACY_STATEMENT}. Coverage of the latest evidence is not complete.` : INCOMPLETE_NOTE) : null,
+    notice: partial ? (e.coverage.legacy ? `${LEGACY_STATEMENT}. Coverage of the evidence shown is not complete.` : INCOMPLETE_NOTE) : null,
   });
 }
 

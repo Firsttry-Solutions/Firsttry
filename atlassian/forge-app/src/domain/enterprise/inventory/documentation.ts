@@ -38,7 +38,7 @@ export function buildDocumentationDisplay(i: DocInput): ReviewDisplay {
   const trashRows = i.trashed === null ? null : sortBy(i.trashed, (f) => f.n).map((f) => row('OBSERVED', f.n, `${f.i}; in the trash${f.d ? ` since ${f.d}` : ''}`));
   const groupRows = !cat || i.groupCatalogue == null ? null : sortBy(i.groupCatalogue, (g) => g.n).map((g) => row('OBSERVED', g.n, g.i));
   const typeRows = !cat || i.issueTypes == null ? null : sortBy(i.issueTypes, (t) => t.n).map((t) => row('OBSERVED', t.n, `${t.i}; ${t.s ? 'sub-task' : 'standard'}; hierarchy level ${unk(t.h)}`));
-  const schemeRows = !cat ? null : sortBy(cat.schemes.items, (s) => s.n).map((s) => row('OBSERVED', s.n, `${s.i}; permission scheme used by ${s.p} project${s.p === 1 ? '' : 's'} in the newest deep run`));
+  const schemeRows = !cat ? null : sortBy(cat.schemes.items, (s) => s.n).map((s) => row('OBSERVED', s.n, `${s.i}; permission scheme used by ${s.p} project${s.p === 1 ? '' : 's'} in the deep collection shown`));
   const accounts: ReviewSection = { heading: 'Accounts (counts only; no person is recorded)', rows: [stateRow(p.accounts.state, 'Accounts', `${p.accounts.total} in total, ${p.accounts.active} active, ${p.accounts.inactive} inactive; by type ${Object.keys(p.accounts.byType).sort().map((k) => `${k} ${p.accounts.byType[k]}`).join(', ') || 'none'}. Account state is not usage.`)] };
   const groupsSeen: ReviewSection = { heading: 'Groups seen in permission scheme grants', rows: [stateRow(p.groups.state, 'Groups', `${p.groups.totalObserved} seen in grants${p.groups.names.length ? `: ${p.groups.names.slice(0, 50).join(', ')}${p.groups.names.length > 50 ? ', and more' : ''}` : ''}. Membership is UNKNOWN here.`)] };
   const unknown: ReviewSection = { heading: 'Not read (UNKNOWN)', rows: UNAVAILABLE_SOURCES.map((u) => row('UNKNOWN', u.dataset, u.missing)) };
@@ -91,7 +91,7 @@ export function searchInventory(i: DocInput, query: string): SearchResult {
     mk('trashed', 'Fields in the trash', p.trashedFields.state, i.trashed, lists ?? p.trashedFields.reason, (f) => hit(f.n, f.i), (f) => ({ id: f.i, name: f.n, detail: `in the trash${f.d ? ` since ${f.d}` : ''}` })),
     mk('groups', 'Groups', cat ? cat.groupCatalogue.state : 'UNKNOWN', cat ? i.groupCatalogue ?? null : null, cat ? lists ?? cat.groupCatalogue.reason : old, (g) => hit(g.n, g.i), (g) => ({ id: g.i, name: g.n, detail: 'group' })),
     mk('issueTypes', 'Issue types', cat ? cat.issueTypes.state : 'UNKNOWN', cat ? i.issueTypes ?? null : null, cat ? lists ?? cat.issueTypes.reason : old, (t) => hit(t.n, t.i), (t) => ({ id: t.i, name: t.n, detail: `${t.s ? 'sub-task' : 'standard'}; hierarchy level ${unk(t.h)}` })),
-    mk('schemes', 'Permission schemes', cat ? cat.schemes.state : 'UNKNOWN', cat ? cat.schemes.items : null, cat ? cat.schemes.reason : old, (s) => hit(s.n, s.i), (s) => ({ id: s.i, name: s.n, detail: `used by ${s.p} project${s.p === 1 ? '' : 's'} in the newest deep run` })),
+    mk('schemes', 'Permission schemes', cat ? cat.schemes.state : 'UNKNOWN', cat ? cat.schemes.items : null, cat ? cat.schemes.reason : old, (s) => hit(s.n, s.i), (s) => ({ id: s.i, name: s.n, detail: `used by ${s.p} project${s.p === 1 ? '' : 's'} in the deep collection shown` })),
   ];
   return { query, source: i.source, sections, statement: SEARCH_STATEMENT };
 }

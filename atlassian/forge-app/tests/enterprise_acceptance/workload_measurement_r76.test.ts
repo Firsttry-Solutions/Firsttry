@@ -196,7 +196,7 @@ describe('R76 workflow workload measurement (SYNTHETIC ONLY)', { timeout: 280_00
       expect(r.catalogue.length).toBeGreaterThanOrEqual(5);
     }
     expect(JSON.stringify(RUNS[1])).toBe(JSON.stringify(RUNS[0])); expect(JSON.stringify(RUNS[2])).toBe(JSON.stringify(RUNS[0]));
-  });
+  }, 60_000);
 
   it('the DOM-driven action counts recorded in the data equal the actions the harness performed', () => {
     const w1 = DATA.workflows.find((w) => w.id === 'W1')!, w8 = DATA.workflows.find((w) => w.id === 'W8')!;

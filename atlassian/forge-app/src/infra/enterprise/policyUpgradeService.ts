@@ -129,7 +129,7 @@ export async function shadowEvaluate(kv: KvStore, st: UpgradeState, nowIso: stri
   const advisoryIds = new Set([...st.diff.added.map((r) => r.ruleId), ...st.diff.versionChanges.map((r) => r.ruleId)]);
   let loaded: Awaited<ReturnType<NonNullable<AdvisoryDeps['loadDescriptor']>>>;
   try { loaded = await (deps.loadDescriptor ?? defaultLoad)(kv, nowIso); } catch { loaded = { reason: 'EVIDENCE_UNREADABLE' }; }
-  if ('reason' in loaded) return { ...head, status: 'NOT_AVAILABLE' as const, reason: loaded.reason, rules: [], findings: [], findingsTotal: 0, findingsBySeverity: {}, evidence: null };
+  if ('reason' in loaded) return { ...head, status: 'NOT_AVAILABLE' as const, reason: loaded.reason, rules: [], findings: [], findingsTotal: 0, findingsBySeverity: {}, evidence: null, newerRunsSkipped: loaded.newerRunsSkipped ?? [] };
   const assessment = assessmentOf(loaded.descriptor);
   const risk = assessRisks(st.latest, assessment);
   const rules = risk.evaluation.results.filter((r) => advisoryIds.has(r.ruleId)).map((r) => ({ ruleId: r.ruleId, severity: (RISK_RULES[r.ruleId as RiskRuleId]?.severity ?? null) as RiskSeverity | null, outcome: r.outcome, reason: r.reason }));

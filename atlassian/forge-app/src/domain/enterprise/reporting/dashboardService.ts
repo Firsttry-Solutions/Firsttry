@@ -170,7 +170,7 @@ async function exportAvailabilityOf(ports: ReportingPorts): Promise<ExportAvaila
   const o = await safeOutcome(() => ports.evidence.latestExportableRun());
   if ('code' in o) return { available: false, runRef: null, text: EXPORT_AVAILABILITY_UNKNOWN_TEXT, code: READER_FAILED };   // a failed read is not "no run to export"
   const run = o.value;
-  return run ? { available: true, runRef: run, text: 'The newest committed run can be exported in the enterprise pack format.' } : { available: false, runRef: null, text: EXPORT_NOT_AVAILABLE_TEXT };
+  return run ? { available: true, runRef: run, text: 'The most recent committed run can be exported in the enterprise pack format; the export checks each stored piece against its record first and refuses a run that fails the check.' } : { available: false, runRef: null, text: EXPORT_NOT_AVAILABLE_TEXT };
 }
 
 // ---- paged lists -----------------------------------------------------------------------------------------------------------------------------------

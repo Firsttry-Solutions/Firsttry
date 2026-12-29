@@ -14,18 +14,18 @@ import { interpretGroups, interpretLevels, personAccessOf, MAX_SECURITY_PROJECTS
 export interface DeepReadPort { get(path: string): Promise<HttpResponseLike> }
 export const SECURITY_TIME_BUDGET_MS = 15_000;
 
-type Grants = { status: 'OK'; newerRunsSkipped: ReadonlyArray<{ runId: string; reason: string }>; runId: string; collectedAtUtc: string; complete: boolean; projects: ProjectAccess[]; notEvaluated: number } | { status: 'NOT_AVAILABLE'; reason: string };
+type Grants = { status: 'OK'; newerRunsSkipped: ReadonlyArray<{ runId: string; reason: string }>; runId: string; collectedAtUtc: string; complete: boolean; projects: ProjectAccess[]; notEvaluated: number } | { status: 'NOT_AVAILABLE'; reason: string; newerRunsSkipped: ReadonlyArray<{ runId: string; reason: string }> };
 async function storedGrants(kv: KvStore): Promise<Grants> {
   const r = await latestRun(kv, true);
-  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE', reason: r.reason };
+  if (r.status === 'NONE') return { status: 'NOT_AVAILABLE', reason: r.reason, newerRunsSkipped: r.newerRunsSkipped };
   const g = r.snap.snapshot.accessGrants as { status: string; projects: ProjectAccess[]; projectsFailed: number };
-  if (g.status === 'NOT_EVALUATED' || !Array.isArray(g.projects)) return { status: 'NOT_AVAILABLE', reason: 'GRANTS_NOT_EVALUATED' };
+  if (g.status === 'NOT_EVALUATED' || !Array.isArray(g.projects)) return { status: 'NOT_AVAILABLE', reason: 'GRANTS_NOT_EVALUATED', newerRunsSkipped: r.newerRunsSkipped };
   return { status: 'OK', newerRunsSkipped: r.newerRunsSkipped, runId: r.snap.probe.rec.runId, collectedAtUtc: r.snap.snapshot.collection.collectedAtUtc as string, complete: g.status === 'EVALUATED' && g.projectsFailed === 0, projects: g.projects, notEvaluated: g.projectsFailed };
 }
 
 export async function personAccess(kv: KvStore, port: DeepReadPort, accountId: string, projectKey: string | null) {
   const grants = await storedGrants(kv);
-  if (grants.status === 'NOT_AVAILABLE') return { status: 'NOT_AVAILABLE' as const, reason: grants.reason };   // no live call is made without stored grants to join
+  if (grants.status === 'NOT_AVAILABLE') return { status: 'NOT_AVAILABLE' as const, reason: grants.reason, newerRunsSkipped: grants.newerRunsSkipped };   // no live call is made without stored grants to join
   if (projectKey !== null && !grants.projects.some((p) => p.key === projectKey)) return { status: 'PROJECT_NOT_EVALUATED' as const, reason: 'PROJECT_NOT_IN_EVALUATED_LIST', evidence: { runId: grants.runId, newerRunsSkipped: grants.newerRunsSkipped, collectedAtUtc: grants.collectedAtUtc } };
   let resp: HttpResponseLike;
   try { resp = await port.get(`/rest/api/3/user/groups?accountId=${encodeURIComponent(accountId)}`); } catch (e) { return { status: 'GROUPS_UNREADABLE' as const, reason: 'GROUPS_READ_FAILED', errorClass: e instanceof Error ? e.name : 'Error' }; }
@@ -39,7 +39,7 @@ export async function personAccess(kv: KvStore, port: DeepReadPort, accountId: s
 
 export async function issueSecurityOverview(kv: KvStore, port: DeepReadPort, keys: readonly string[] | null, offset: number, nowMs: () => number) {
   const grants = await storedGrants(kv);
-  if (grants.status === 'NOT_AVAILABLE') return { status: 'NOT_AVAILABLE' as const, reason: grants.reason };
+  if (grants.status === 'NOT_AVAILABLE') return { status: 'NOT_AVAILABLE' as const, reason: grants.reason, newerRunsSkipped: grants.newerRunsSkipped };
   const known = grants.projects.map((p) => p.key).sort();
   const wanted = keys ? keys.filter((k) => known.includes(k)) : known.slice(offset, offset + MAX_SECURITY_PROJECTS);
   const skipped = keys ? keys.filter((k) => !known.includes(k)) : [];
@@ -64,7 +64,7 @@ export async function issueSecurityOverview(kv: KvStore, port: DeepReadPort, key
 /** Members of ONE group (live, paged, bounded, never stored) beside the stored grant paths that group holds. COMPLETE only when the last page was read inside the bounds; otherwise PARTIAL with counts. */
 export async function groupMembers(kv: KvStore, port: DeepReadPort, groupName: string, nowMs: () => number) {
   const grants = await storedGrants(kv);
-  if (grants.status === 'NOT_AVAILABLE') return { status: 'NOT_AVAILABLE' as const, reason: grants.reason };   // no live call without stored grants to join
+  if (grants.status === 'NOT_AVAILABLE') return { status: 'NOT_AVAILABLE' as const, reason: grants.reason, newerRunsSkipped: grants.newerRunsSkipped };   // no live call without stored grants to join
   const held = groupGrants(groupName, grants.projects);
   const t0 = nowMs(); const members: { ref: string; active: boolean; kind: string }[] = []; let total: number | null = null; let complete = false; let stop: 'MEMBERS_RATE_LIMITED' | 'MEMBERS_OUT_OF_TIME' | 'MEMBERS_PAGE_LIMIT' | null = null; let retryAfterSeconds: number | null = null; let pages = 0;
   for (let page = 0; page < MAX_MEMBER_PAGES; page++) {

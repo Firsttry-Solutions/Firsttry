@@ -118,7 +118,10 @@ export async function presentChunkIndexes(kv: KvStore, datasetId: string): Promi
 }
 
 /** `exhaustive` also probes the runs older than the `limit` newest readable ones, only to report `truncated` (an unreadable run anywhere in the history); the user-facing history needs that disclosure, the idle pump and the single-run readers do not. */
-export async function newestCommittedRuns(kv: KvStore, limit: number, opts: { exhaustive?: boolean } = {}): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean }> {
+/** True when the run holds the three permission datasets (a full collection); a light (SHALLOW) one does not. */
+export const hasPermissionDatasets = (p: { manifests: ReadonlyArray<{ dataset: { datasetKind: string } }> }): boolean => { const k = new Set(p.manifests.map((m) => m.dataset.datasetKind)); return k.has('permissionSchemes') && k.has('projectSchemeMapping') && k.has('projectRoles'); };
+/** `match`: only runs that satisfy it count toward `limit` (the scan is still bounded by MAX_RUN_KEYS); a readable run that does not match is returned in `dropped` with `noMatchReason` (never cut off before the filter, so a full run behind many light ones is still found). */
+export async function newestCommittedRuns(kv: KvStore, limit: number, opts: { exhaustive?: boolean; match?: (p: Extract<RunProbe, { status: 'OK' }>) => boolean; noMatchReason?: 'NO_DEEP_DATASETS' | 'NO_MATCH' } = {}): Promise<{ probes: Array<Extract<RunProbe, { status: 'OK' }>>; truncated: boolean; dropped: DroppedRun[] }> {
   const { keys, truncated } = await listBounded(kv, KEY_FAMILIES.JOB_STATE.prefix, MAX_RUN_KEYS);
   // The job records are read once and ordered newest first; only as many runs as `limit` needs are probed (manifests and run manifest), instead of every committed run (R68 idle-pump budget).
   const committed: Array<{ runId: string; createdAtUtc: string }> = [];
@@ -129,17 +132,35 @@ export async function newestCommittedRuns(kv: KvStore, limit: number, opts: { ex
     committed.push({ runId, createdAtUtc: rec.job.createdAtUtc });
   }
   committed.sort((x, y) => (x.createdAtUtc < y.createdAtUtc ? 1 : x.createdAtUtc > y.createdAtUtc ? -1 : x.runId < y.runId ? 1 : -1));
-  const probes: Array<Extract<RunProbe, { status: 'OK' }>> = [];
+  const probes: Array<Extract<RunProbe, { status: 'OK' }>> = []; const dropped: DroppedRun[] = [];
   let incomplete = truncated;
   for (const c of committed) {
     const full = probes.length >= limit;
     if (full && opts.exhaustive !== true) break;
     const p = await probeCommittedRun(kv, c.runId);
-    if (p.status === 'OK') { if (!full) probes.push(p); } else incomplete = true;
+    if (p.status === 'OK' && opts.match && !opts.match(p)) { dropped.push({ runId: c.runId, createdAtUtc: c.createdAtUtc, reason: opts.noMatchReason ?? 'NO_MATCH' }); continue; }
+    if (p.status === 'OK') { if (!full) probes.push(p); } else { incomplete = true; if (p.status !== 'NO_JOB') dropped.push({ runId: c.runId, createdAtUtc: c.createdAtUtc, reason: p.status }); }
   }
   probes.sort((a, b) => (a.run.createdAtUtc < b.run.createdAtUtc ? 1 : a.run.createdAtUtc > b.run.createdAtUtc ? -1 : a.rec.runId < b.rec.runId ? 1 : -1));
-  return { probes: probes.slice(0, limit), truncated: incomplete };
+  return { probes: probes.slice(0, limit), truncated: incomplete, dropped };
 }
+
+/**
+ * The committed runs that are NEWER than the run a screen used and were passed over, with the reason: a run whose own records are missing or invalid is dropped by `newestCommittedRuns` before any screen sees it,
+ * so it is named here. `extra` carries the screen's own reasons for the readable newer runs it skipped (for example no permission data).
+ */
+export function passedOver(res: { probes: ReadonlyArray<{ rec: { runId: string; job: { createdAtUtc: string } } }>; dropped: readonly DroppedRun[] }, shownRunId: string | null, extra: ReadonlyMap<string, string> = new Map()): Array<{ runId: string; reason: string }> {
+  const all: Array<{ runId: string; createdAtUtc: string; reason: string }> = [...res.dropped];
+  for (const p of res.probes) if (extra.has(p.rec.runId)) all.push({ runId: p.rec.runId, createdAtUtc: p.rec.job.createdAtUtc, reason: extra.get(p.rec.runId)! });
+  const shown = shownRunId === null ? null : (res.probes.find((p) => p.rec.runId === shownRunId)?.rec.job.createdAtUtc ?? null);
+  return all.filter((x) => shown === null || x.createdAtUtc > shown).sort((a, b) => (a.createdAtUtc < b.createdAtUtc ? 1 : a.createdAtUtc > b.createdAtUtc ? -1 : a.runId < b.runId ? 1 : -1)).map((x) => ({ runId: x.runId, reason: x.reason }));
+}
+/** The store-level facts of "the newest usable committed collection": which one it is and which more recent committed ones were passed over (their own records missing or invalid). */
+export async function newestRunFacts(kv: KvStore): Promise<{ runId: string | null; collectedAtUtc: string | null; skipped: Array<{ runId: string; reason: string }> }> {
+  const res = await newestCommittedRuns(kv, 1); const shown = res.probes[0] ?? null;
+  return { runId: shown ? shown.rec.runId : null, collectedAtUtc: shown ? shown.run.createdAtUtc : null, skipped: passedOver(res, shown ? shown.rec.runId : null) };
+}
+export interface DroppedRun { readonly runId: string; readonly createdAtUtc: string; readonly reason: 'NOT_COMMITTED' | 'MANIFESTS_MISSING' | 'RUN_MANIFEST_INVALID' | 'NO_DEEP_DATASETS' | 'NO_MATCH' }
 
 // ---- legacy snapshots -------------------------------------------------------------------------------------------------------------------------------
 
