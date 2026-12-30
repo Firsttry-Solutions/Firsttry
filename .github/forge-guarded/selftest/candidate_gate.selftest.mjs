@@ -43,10 +43,19 @@ test('RED: evidence that disagrees with the candidate directory (HEAD, tree, man
 });
 test('CLI: exits non-zero without evidence and with the historical candidate, zero for good evidence', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ft-cgc-')); const f = join(dir, 'e.json'); const gate = new URL('../candidate_gate.mjs', import.meta.url).pathname;
-  assert.notEqual(spawnSync('node', [gate, join(dir, 'none.json'), C], { encoding: 'utf8' }).status, 0);
-  writeFileSync(f, JSON.stringify(good())); assert.equal(spawnSync('node', [gate, f, C], { encoding: 'utf8' }).status, 0);
-  writeFileSync(f, JSON.stringify(good({ start: ident({ commit: HISTORICAL_CANDIDATE }), end: ident({ commit: HISTORICAL_CANDIDATE }), candidateShaEnv: HISTORICAL_CANDIDATE }))); assert.notEqual(spawnSync('node', [gate, f, HISTORICAL_CANDIDATE], { encoding: 'utf8' }).status, 0);
-  writeFileSync(f, '{not json'); assert.notEqual(spawnSync('node', [gate, f, C], { encoding: 'utf8' }).status, 0);
+  assert.notEqual(spawnSync('node', [gate, join(dir, 'none.json'), C, dir], { encoding: 'utf8' }).status, 0);
+  // a real candidate directory (git repo with the manifest), evidence derived from it
+  const cd = mkdtempSync(join(tmpdir(), 'ft-cgd-')); const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: cd, encoding: 'utf8' }).trim();
+  g('init', '-q', '.'); mkdirSync(join(cd, 'atlassian/forge-app'), { recursive: true }); writeFileSync(join(cd, 'atlassian/forge-app/manifest.yml'), 'app: x\n'); g('add', '-A'); g('commit', '-q', '-m', 'c');
+  const head = g('rev-parse', 'HEAD'), tree = g('rev-parse', 'HEAD^{tree}'), mf = createHash('sha256').update('app: x\n').digest('hex');
+  const real = good({ start: ident({ commit: head, tree, manifestSha256: mf }), end: ident({ commit: head, tree, manifestSha256: mf }), candidateShaEnv: head });
+  writeFileSync(f, JSON.stringify(real)); assert.equal(spawnSync('node', [gate, f, head, cd], { encoding: 'utf8' }).status, 0);
+  // the third argument is mandatory: without it (or with a folder that does not exist / is a file) the commit, tree and manifest checks cannot run, so the gate is red, even for evidence that is otherwise complete
+  for (const args of [[f, head], [f, head, join(cd, 'nope')], [f, head, f]]) { const r = spawnSync('node', [gate, ...args], { encoding: 'utf8' }); assert.notEqual(r.status, 0, args.join(' ')); assert.match(r.stderr, /candidate_gate=FAIL candidate directory missing/); assert.doesNotMatch(r.stdout, /PASS/); }
+  // a wrong tree in the evidence is red when the directory is given
+  writeFileSync(f, JSON.stringify({ ...real, start: { ...real.start, tree: 'a'.repeat(40) } })); assert.notEqual(spawnSync('node', [gate, f, head, cd], { encoding: 'utf8' }).status, 0);
+  writeFileSync(f, JSON.stringify(good({ start: ident({ commit: HISTORICAL_CANDIDATE }), end: ident({ commit: HISTORICAL_CANDIDATE }), candidateShaEnv: HISTORICAL_CANDIDATE }))); assert.notEqual(spawnSync('node', [gate, f, HISTORICAL_CANDIDATE, cd], { encoding: 'utf8' }).status, 0);
+  writeFileSync(f, '{not json'); assert.notEqual(spawnSync('node', [gate, f, C, cd], { encoding: 'utf8' }).status, 0);
 });
 test('wiring: the workflow has both jobs, no path filter, the candidate job runs the same 31 with zero skips and the gate; the required table demands both on every PR', () => {
   const wf = readFileSync(new URL('../../workflows/forge-guarded-integration-selftests.yml', import.meta.url), 'utf8');

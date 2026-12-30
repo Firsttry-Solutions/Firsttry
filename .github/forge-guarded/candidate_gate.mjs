@@ -1,7 +1,7 @@
 // Gate for the exact-candidate integration job. usage: node candidate_gate.mjs <evidence.json> <expected commit> <candidate dir> [--historical-allowed]
 // Red unless the 31 tests ran against EXACTLY the commit under test: the evidence names that commit (not the historical 89d1026a), its tree and manifest hash re-derived from the
 // candidate directory, a clean tree before and after, an unchanged build digest, and proof that an approval written for another commit is refused.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -38,6 +38,8 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   const [file, commit, dir] = process.argv.slice(2);
   if (!file || !existsSync(file)) { console.error('candidate_gate=FAIL evidence file missing'); process.exit(1); }
   let ev; try { ev = JSON.parse(readFileSync(file, 'utf8')); } catch { console.error('candidate_gate=FAIL evidence not JSON'); process.exit(1); }
+  // Without the candidate directory the commit, tree and manifest cannot be re-derived: that is a failure, never a pass.
+  if (!dir || !existsSync(dir) || !statSync(dir).isDirectory()) { console.error('candidate_gate=FAIL candidate directory missing or not a directory (third argument): commit, tree and manifest cannot be re-derived'); process.exit(1); }
   const why = evaluateCandidateEvidence(ev, commit, { candDir: dir });
   if (why.length) { console.error('candidate_gate=FAIL\n' + why.join('\n')); process.exit(1); }
   console.log(`candidate_gate=PASS commit=${ev.start.commit} tree=${ev.start.tree} manifest=${ev.start.manifestSha256} buildDigest=${ev.start.buildDigest}`);
