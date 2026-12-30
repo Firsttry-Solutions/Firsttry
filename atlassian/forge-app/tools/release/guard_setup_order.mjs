@@ -9,8 +9,19 @@ import { join, relative, sep, basename } from 'node:path';
 export const SETUP = './.github/actions/guard-file';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage']);
 const stripComments = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
-const DIRECT = /(?:^|[\s;&|(`])(?:npx\s+(?:--no-install\s+)?)?vitest(?:\s|$)|\bnpm\s+(?:(?:--prefix|-C|--workspace|-w)\s+\S+\s+|--?[A-Za-z-]+\s+)*(?:run(?:-script)?\s+(?:--?[A-Za-z-]+\s+)*)?(?:test|t|tst)(?=\s|$|;|&|\|)/;
+const DIRECT = /(?:^|[\s;&|(`\/"'])(?:npx\s+(?:--no-install\s+)?)?vitest(?:\.m?js)?(?=[\s"';&|)]|$)|\bnpm\s+(?:(?:--prefix|-C|--workspace|-w)\s+\S+\s+|--?[A-Za-z-]+\s+)*(?:run(?:-script)?\s+(?:--?[A-Za-z-]+\s+)*)?(?:test|t|tst)(?=\s|$|;|&|\|)/;
 const NPM_RUN = /\bnpm\s+(?:(?:--prefix|-C|--workspace|-w)\s+\S+\s+|--?[A-Za-z-]+\s+)*run(?:-script)?\s+(?:--?[A-Za-z-]+\s+)*([A-Za-z0-9:_.-]+)/g;
+
+// A JavaScript file starts the suite when it launches a child process (spawn/exec family) with vitest or `npm test` / `npm run test*` in it (as a string, an argument list or a path).
+const JS_FILE = /\.(?:mjs|cjs|js)$/;
+const LAUNCHES = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(/;
+const JS_STARTS_SUITE = /(?:^|[\s'"`,(\[\/])(?:npx\s+(?:--no-install\s+)?)?vitest(?:\.m?js)?(?=[\s'"`,)\]]|$)|['"`]npm(?:\.cmd)?['"`]\s*,\s*\[\s*(?:['"`]--?[A-Za-z-]+['"`]\s*,\s*)*(?:['"`]run(?:-script)?['"`]\s*,\s*)?['"`]test[A-Za-z0-9:_.-]*['"`]|\bnpm\s+(?:--?[A-Za-z-]+\s+)*(?:run\s+)?test(?=[:\s'"`)]|$)/;
+const stripJsComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, ' ').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+// Only what a launch call is given counts (its next 400 characters): a file that merely talks about vitest, or that spawns git, is not an entry point.
+const launchWindows = (text) => { const t = stripJsComments(text); const out = []; for (const m of t.matchAll(new RegExp(LAUNCHES.source, 'g'))) out.push(t.slice(m.index, m.index + 400)); return out.join('\n'); };
+// Argument-list form given to any wrapper (sh('npx', ['vitest', ...]), cmd(..., 'npm', ['run', 'test:ci'])): counts anywhere in the code.
+const LIST_FORM = /['"`](?:npx|npm|node)(?:\.cmd)?['"`]\s*,\s*\[\s*(?:['"`]--?[A-Za-z-]+['"`]\s*,\s*)*(?:['"`]run(?:-script)?['"`]\s*,\s*)?['"`](?:vitest(?:\.m?js)?|test[A-Za-z0-9:_.-]*)['"`]|['"`][^'"`\n]*node_modules\/(?:\.bin\/vitest|vitest\/vitest\.m?js)['"`]/;
+const jsStartsSuite = (text) => JS_STARTS_SUITE.test(launchWindows(text)) || LIST_FORM.test(stripJsComments(text));
 
 function walk(dir, out = []) {
   let names; try { names = readdirSync(dir); } catch { return out; }
@@ -22,7 +33,7 @@ function walk(dir, out = []) {
 export function deriveEntryPoints(root) {
   const files = walk(root);
   const pkgs = files.filter((f) => basename(f) === 'package.json').map((f) => { try { return JSON.parse(readFileSync(f, 'utf8')).scripts ?? {}; } catch { return {}; } });
-  const shells = files.filter((f) => /\.(sh|bash)$/.test(f)).map((f) => ({ rel: relative(root, f).split(sep).join('/'), text: stripComments(readFileSync(f, 'utf8')) }));
+  const shells = files.filter((f) => /\.(sh|bash)$/.test(f) || JS_FILE.test(f)).map((f) => ({ rel: relative(root, f).split(sep).join('/'), text: stripComments(readFileSync(f, 'utf8')) }));
   const npmScripts = new Set(), shellScripts = new Set();
   const mentionsShell = (text) => shells.some((s) => shellScripts.has(s.rel) && (text.includes(s.rel) || new RegExp(`(?:^|[\\s/"'])${basename(s.rel).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[\\s"';&|)]|$)`).test(text)));
   const reaches = (text) => {
@@ -30,10 +41,11 @@ export function deriveEntryPoints(root) {
     for (const m of text.matchAll(NPM_RUN)) if (npmScripts.has(m[1])) return true;
     return mentionsShell(text);
   };
+  const reachesJs = (rel, text) => { if (!JS_FILE.test(rel)) return reaches(text); const w = launchWindows(text); return jsStartsSuite(text) || mentionsShell(w) || [...w.matchAll(NPM_RUN)].some((m) => npmScripts.has(m[1])); };
   for (let changed = true; changed;) {
     changed = false;
     for (const scripts of pkgs) for (const [name, cmd] of Object.entries(scripts)) if (!npmScripts.has(name) && typeof cmd === 'string' && reaches(cmd)) { npmScripts.add(name); changed = true; }
-    for (const s of shells) if (!shellScripts.has(s.rel) && reaches(s.text)) { shellScripts.add(s.rel); changed = true; }
+    for (const s of shells) if (!shellScripts.has(s.rel) && reachesJs(s.rel, s.text)) { shellScripts.add(s.rel); changed = true; }
   }
   return { npmScripts, shellScripts };
 }

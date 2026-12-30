@@ -115,6 +115,31 @@ describe('shared guard setup runs before every test entry point', () => {
     const w = (cmd: string, guard: boolean) => ({ 'x.yml': `on: push\njobs:\n  j:\n    runs-on: x\n    steps:\n${guard ? '      - uses: ./.github/actions/guard-file\n' : ''}      - run: ${cmd}\n` });
     for (const cmd of ['npm run outer', 'bash app/tools/wrapper.sh', 'bash app/tools/new_runner.sh']) { expect(check(w(cmd, false), e).join('\n'), cmd).toContain('not preceded by the guard-file step'); expect(check(w(cmd, true), e), cmd).toEqual([]); }
   });
+  it('JavaScript entry points are derived too: the two release checkers, `npm run release:consistency`, and both path forms of vitest', () => {
+    const has = (b: string) => [...ENTRY.shellScripts].some((x: string) => x.endsWith(b));
+    for (const b of ['tools/release/prefreeze_check.mjs', 'tools/release/release_consistency_check.mjs']) expect(has(b), b).toBe(true);
+    expect(ENTRY.npmScripts.has('release:consistency')).toBe(true);
+    for (const run of ['node tools/release/prefreeze_check.mjs', 'node atlassian/forge-app/tools/release/release_consistency_check.mjs', 'npm run release:consistency', 'npm --prefix atlassian/forge-app run release:consistency', './node_modules/.bin/vitest run', 'node_modules/.bin/vitest', 'node node_modules/vitest/vitest.mjs run', 'node ./node_modules/vitest/vitest.mjs run tests/ci']) expect(isEntryRun(run, ENTRY), run).toBe(true);
+    for (const run of ['node tools/gen_build_artifacts.mjs', 'node tools/release/guard_setup_order.mjs', 'node tools/release/mirror_isolation_check.mjs', 'echo vitest.config.mjs']) expect(isEntryRun(run, ENTRY), run).toBe(false);
+  });
+  it('NEGATIVE: a NEW .mjs / .js file that starts vitest or npm test (spawn, list form, wrapper, or through another JS file) is an entry point; one that only spawns git or mentions vitest in a comment is not', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs'); const { tmpdir } = await import('node:os');
+    const t = mkdtempSync(join(tmpdir(), 'ft-entryjs-')); mkdirSync(join(t, 'app/tools'), { recursive: true }); const put = (n: string, body: string) => writeFileSync(join(t, 'app/tools', n), body);
+    writeFileSync(join(t, 'app/package.json'), JSON.stringify({ scripts: { build: 'node tools/build.mjs', gate: 'node tools/gate_runner.js' } }));
+    put('a_spawn.mjs', "import { spawnSync } from 'node:child_process';\nspawnSync('npx', ['vitest', 'run']);\n");
+    put('b_npm_test.js', "const { execSync } = require('node:child_process');\nexecSync('npm test --silent');\n");
+    put('c_wrapper.mjs', "const sh = (c, a) => run(c, a);\nsh('npm', ['run', 'test:ci']);\n");
+    put('d_path.cjs', "require('child_process').execFileSync('./node_modules/.bin/vitest', ['run']);\n");
+    put('e_via_js.mjs', "import { spawnSync } from 'node:child_process';\nspawnSync('node', ['tools/a_spawn.mjs']);\n");
+    put('gate_runner.js', "require('child_process').spawnSync('node', ['tools/e_via_js.mjs']);\n");
+    put('f_git_only.mjs', "import { spawnSync } from 'node:child_process';\n// vitest and npm test are mentioned here only\nspawnSync('git', ['status']);\n");
+    put('g_text_only.mjs', "export const text = 'we run vitest in CI';\n");
+    const e = deriveEntryPoints(t); const got = [...e.shellScripts].map((x: string) => x.replace('app/tools/', '')).sort();
+    expect(got).toEqual(['a_spawn.mjs', 'b_npm_test.js', 'c_wrapper.mjs', 'd_path.cjs', 'e_via_js.mjs', 'gate_runner.js']); expect([...e.npmScripts]).toEqual(['gate']);
+    const w = (cmd: string, guard: boolean) => ({ 'x.yml': `on: push\njobs:\n  j:\n    runs-on: x\n    steps:\n${guard ? '      - uses: ./.github/actions/guard-file\n' : ''}      - run: ${cmd}\n` });
+    for (const cmd of ['node app/tools/a_spawn.mjs', 'node app/tools/b_npm_test.js', 'node app/tools/c_wrapper.mjs', 'node app/tools/d_path.cjs', 'node app/tools/e_via_js.mjs', 'npm run gate']) { expect(check(w(cmd, false), e).join('\n'), cmd).toContain('not preceded by the guard-file step'); expect(check(w(cmd, true), e), cmd).toEqual([]); }
+    for (const cmd of ['node app/tools/f_git_only.mjs', 'node app/tools/g_text_only.mjs']) expect(check(w(cmd, false), e), cmd).toEqual([]);
+  });
   for (const f of ['ci-core.yml', 'marketplace-readiness.yml', 'forge-app-repro-proof.yml', 'release-manual.yml']) {
     it(`NEGATIVE ${f}: removing the guard-file step (in a copy) is caught`, () => {
       const w = wf(); w[f] = w[f].replace(/      - name: Guard file for the tests[^\n]*\n        uses: \.\/\.github\/actions\/guard-file\n\n/g, '');
