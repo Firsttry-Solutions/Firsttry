@@ -13,7 +13,7 @@ test('glob matching', () => {
   assert.ok(globToRe('.github/workflows/forge-guarded-*.yml').test('.github/workflows/forge-guarded-a.yml')); assert.ok(!globToRe('.gitleaks.toml').test('xgitleaks.toml'));
 });
 test('a README-only change still requires the always-on check; a lockfile change requires the unit tests', () => {
-  assert.deepEqual(requiredFor(['README.md'], table, false, new Set(table.checks.map((c) => c.workflow))), ['Marketplace Readiness Audit', 'gitleaks full history', 'trufflehog verified detectors (history)', 'licences + SBOM (production dependencies)'], 'only the always-on checks');
+  assert.deepEqual(requiredFor(['README.md'], table, false, new Set(table.checks.map((c) => c.workflow))), ['Marketplace Readiness Audit', 'gitleaks full history', 'trufflehog verified detectors (history)', 'licences + SBOM (production dependencies)', 'integration', 'integration-candidate'], 'only the always-on checks');
   assert.ok(requiredFor(['atlassian/forge-app/package-lock.json'], table).includes('Forge App Unit Tests'));
   assert.ok(requiredFor(['.github/forge-guarded/x.mjs'], table).includes('cli-compat'));
   assert.equal(requiredFor(['README.md'], table, true, new Set(table.checks.map((c) => c.workflow))).length, table.checks.length, 'a truncated file list requires every check that exists on the base');
@@ -82,7 +82,7 @@ test('the table has an always-on check; every non-pending check names a workflow
   const { existsSync } = await import('node:fs'); assert.ok(table.checks.some((c) => c.always === true));
   for (const c of table.checks) if (!c.pending) assert.ok(existsSync(new URL(`../../.github/workflows/${c.workflow}`, import.meta.url)), c.workflow);
   for (const n of ['gitleaks full history', 'trufflehog verified detectors (history)', 'licences + SBOM (production dependencies)']) assert.equal(table.checks.find((c) => c.name === n).always, true, n);
-  assert.ok(table.checks.some((c) => c.name === 'integration' && c.pending === true));
+  for (const n of ['integration', 'integration-candidate']) assert.ok(table.checks.some((c) => c.name === n && c.always === true && c.pending !== true && c.workflow === 'forge-guarded-integration-selftests.yml'), n + ' must be required on every pull request (no path filter, not pending)');
 });
 test('the lockfile paths, scripts and tests are watched by the unit-test check', () => {
   assert.ok(requiredFor(['scripts/x.sh'], table).includes('Forge App Unit Tests')); assert.ok(requiredFor(['tests/x.mjs'], table).includes('Forge App Unit Tests'));

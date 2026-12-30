@@ -1,6 +1,7 @@
 // Executes the REAL deploy-job (and claim-job) shell steps of the workflow, in order, in a clean runner-equivalent environment (no global git config, fresh HOME, pinned ordering),
 // against a local file:// origin, the real built candidate, the real guard a6d6f2c6 (v6) with real SSH signatures, a local GraphQL mock for the guard's remote identity check, a local GitHub refs API mock
 // and a mock `forge` CLI. Needs CAND_DIR (built candidate) and GUARD_SRC (repository containing a6d6f2c6 and the candidate), plus ssh-keygen. Skipped otherwise.
+import { CAND_SHA as CANDIDATE_SHA, REL as CAND_REL } from '../candidate_under_test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -12,9 +13,9 @@ import { join } from 'node:path';
 
 const BUILD_TAG = 'itest-build-0001';   // guard v5+: the build tag is part of the signed approval and of every guard call
 const CAND = process.env.CAND_DIR, SRC = process.env.GUARD_SRC, skip = !CAND || !SRC;
-const CODE = 'a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd', CAND_SHA = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
+const CODE = 'a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd', CAND_SHA = CANDIDATE_SHA;
 const APP = '59d86182-c1c6-49ea-b2fb-6ee5be52b7fc', ENVID = '84a4fd46-1d6f-4df2-8e15-7fb9529974a0', DEVSPACE = '6d2abb3d-da15-44b9-b94d-61236ac2099c';
-const REL = 'atlassian/forge-app/tools/release/approvals/dev-staging-89d1026a.json', GUARD_REL = 'atlassian/forge-app/tools/release/ft_release_guard.mjs';
+const REL = CAND_REL, GUARD_REL = 'atlassian/forge-app/tools/release/ft_release_guard.mjs';
 const EMAIL = 'owner.secret@example.test', TOKEN = 'ATATT3xFfGF0SECRETSECRETSECRETSECRET1234567890', LONG = 'Zm9yZ2UtY3JlZGVudGlhbC1sb29raW5nLXN0cmluZy0xMjM0NTY3ODkw';
 const WFP = new URL('../../workflows/forge-guarded-staging-deploy.yml', import.meta.url).pathname, HELP = new URL('..', import.meta.url).pathname;
 const WF = readFileSync(WFP, 'utf8');

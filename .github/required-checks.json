@@ -92,11 +92,12 @@
     {
       "name": "integration",
       "workflow": "forge-guarded-integration-selftests.yml",
-      "pending": true,
-      "paths": [
-        ".github/forge-guarded/**",
-        ".github/workflows/forge-guarded-*.yml"
-      ]
+      "always": true
+    },
+    {
+      "name": "integration-candidate",
+      "workflow": "forge-guarded-integration-selftests.yml",
+      "always": true
     }
   ]
 }
