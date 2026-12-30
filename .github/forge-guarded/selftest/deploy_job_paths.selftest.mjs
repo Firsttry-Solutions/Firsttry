@@ -106,7 +106,7 @@ async function runJob(job, c, { mutate, skipSteps = [] } = {}) {
   const log = []; c.env = () => c.baseEnv; c.jobEnvVals = jobEnv(job, c); const envFile = join(c.tmp, 'github_env_' + job); writeFileSync(envFile, ''); const pathFile = join(c.tmp, 'github_path_' + job); writeFileSync(pathFile, '');
   let code = 0, ran = [];
   for (const s of jobSteps(job)) {
-    if (s.uses || !s.run || /pinned Node and npm/.test(s.name) || skipSteps.some((x) => s.name.includes(x))) continue; // toolchain pin is asserted separately; `uses:` steps are replaced by the harness
+    if (s.uses || !s.run || /pinned Node and npm/.test(s.name) || /integration_results_gate\.mjs/.test(s.run) || skipSteps.some((x) => s.name.includes(x))) continue; // results gate: see verifyOutputs; toolchain pin is asserted separately; `uses:` steps are replaced by the harness
     if (!condTrue(s.cond, c)) continue;
     const out = join(c.tmp, 'out_' + job + '_' + (s.env.__id || 'x')); writeFileSync(out, '');
     const loadEnv = () => { const e = {}; for (const f of [envFile]) for (const l of readFileSync(f, 'utf8').split('\n')) { const m = /^(\w+)=(.*)$/.exec(l); if (m) e[m[1]] = m[2]; } return e; };
@@ -144,7 +144,7 @@ async function withVerify(x) {
 }
 async function verifyOutputs(x) { // collect GITHUB_OUTPUT values of the verify job's steps (v and vc) by re-running them with a shared output file
   const vt = mkdtempSync(join(W, 'vrt-')); const outFile = join(vt, 'verify_outputs'); writeFileSync(outFile, ''); const envF = join(vt, 'venv'); writeFileSync(envF, ''); let log = ''; writeFileSync(join(vt, 'sum'), '');
-  for (const s of jobSteps('verify')) { if (s.uses || !s.run || /pinned Node and npm/.test(s.name)) continue;
+  for (const s of jobSteps('verify')) { if (s.uses || !s.run || /pinned Node and npm/.test(s.name) || /integration_results_gate\.mjs/.test(s.run)) continue;   // the results-gate step needs GitHub's API: covered by integration_results.selftest.mjs (recorded answers) and integration_gate_wiring.mjs (wiring); approval_integration.selftest.mjs asserts it is present in the verify job
     const script = s.run.replaceAll('https://github.com/${GITHUB_REPOSITORY}.git', 'file://' + x.origin).replace(/git (init|fetch|checkout)/g, 'git -c user.name=x -c user.email=x@x $1').replace(/git -c user.name=x -c user.email=x@x fetch/g, 'git -c protocol.file.allow=always fetch');
     const r = await run(script, { ...x.baseEnv, RUNNER_TEMP: vt, GITHUB_STEP_SUMMARY: join(vt, 'sum'), GITHUB_OUTPUT: outFile, GITHUB_ENV: envF }, vt); log += r.o; if (r.code !== 0) return { code: r.code, log, outs: {} }; }
   const outs = {}; for (const l of readFileSync(outFile, 'utf8').split('\n')) { const m = /^(\w+)=(.*)$/.exec(l); if (m) outs[m[1]] = m[2]; } return { code: 0, log, outs };

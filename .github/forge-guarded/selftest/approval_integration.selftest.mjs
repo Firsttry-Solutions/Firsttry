@@ -156,7 +156,9 @@ function jobRunBlocks(job) { // dependency-free extraction of `run: |` blocks of
   const txt = readFileSync(WF, 'utf8'); const start = txt.indexOf(`\n  ${job}:\n`); const rest = txt.slice(start + 1); const end = rest.slice(1).search(/\n  [a-z]+:\n/);
   const body = end < 0 ? rest : rest.slice(0, end + 1); const out = [];
   const re = /\n        run: \|\n((?:          .*\n?|\n)+)/g; let m; while ((m = re.exec(body))) out.push(m[1].replace(/^ {10}/gm, ''));
-  return out.filter((b) => !/unexpected toolchain/.test(b));
+  // The results-gate step reads GitHub's workflow-run API, which a local run cannot reach. It is exercised with recorded API answers by integration_results.selftest.mjs and its wiring (the step exists, runs first, with the right token and no continue-on-error) by integration_gate_wiring.mjs; here the step must be PRESENT in the verify job (never dropped silently), and only it is left out of the local replay.
+  if (job === 'verify') assert.equal(out.filter((b) => /integration_results_gate\.mjs/.test(b)).length, 1, 'the verify job must contain exactly one results-gate step');
+  return out.filter((b) => !/unexpected toolchain/.test(b) && !/integration_results_gate\.mjs/.test(b));
 }
 function mkOrigin(c, { tamperHelper = false, request }) {
   const origin = join(W, 'origin-' + Math.random().toString(16).slice(2, 8) + '.git'); sh(W, 'git', ['clone', '-q', '--bare', '--shared', SRC, origin]); sh(origin, 'git', ['config', 'uploadpack.allowAnySHA1InWant', 'true']); sh(guard, 'git', ['push', '-q', origin, TESTCODE + ':refs/heads/guard-test']);
