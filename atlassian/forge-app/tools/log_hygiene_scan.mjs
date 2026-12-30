@@ -3,6 +3,8 @@
 //   TENANT_RAW   a console.* argument that mentions a raw tenant/installation/site identifier (tenantKey, tenantAri, tenantId, cloudId, installationId, siteUrl, hostUrl)
 //   ERROR_RAW    a console.* argument that is a raw caught error (err/error/e/...), `${err}`, String(err), JSON.stringify(err), or err.message / err.stack / err.cause
 //   REQUEST_RAW  a console.* argument that is a raw request/payload/context object or JSON.stringify of one
+//   RESPONSE_RAW a console.* argument (or object property value, also shorthand) that is a whole reply / envelope / snapshot / result object, JSON.stringify of one, or a variable that was
+//                assigned JSON.stringify(...) of one earlier in the same file (so `const w = JSON.stringify(reply); console.log({ json: w })` is seen)
 //   HASH_MISLABEL an identifier/property named *hash* whose value is a substring/slice/substr of a tenant identifier (a prefix is not a hash)
 // No suppression comments are honoured: there is no ignore mechanism, by design.
 import ts from 'typescript';
@@ -14,14 +16,34 @@ const ERR = /^(e|e\d|err|err\d|error|ex|exc|exception|caught|cause|\w+Err|\w+Err
 const REQ = /^(req|request|payload|context|event|body|ctx)$/;
 const ERRTEXT = /^(errMsg|errorMsg|errorMessage|errMessage|backfillErrorMsg|errText)$/;
 const SANITISERS = new Set(['tenantRef', 'errorFields', 'redactHttpObject']);
+const RESP = /^(wireJson|wire|reply|replyJson|response|responseJson|res|envelope|envelopeJson|snapshot|snapshots|snap|result|results|dashboard|dashboardState|dashState|safe|normalized|handlerResult|raw|rawJson|body|bodyJson|json|serialized|serialised|dump|payloadJson)$/;
 const CONSOLE = new Set(['log', 'warn', 'error', 'info', 'debug']);
 
 export function scanSource(text, fileName = 'x.ts') {
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const found = { TENANT_RAW: 0, ERROR_RAW: 0, REQUEST_RAW: 0, HASH_MISLABEL: 0 };
+  const found = { TENANT_RAW: 0, ERROR_RAW: 0, REQUEST_RAW: 0, RESPONSE_RAW: 0, HASH_MISLABEL: 0 };
+  // names assigned a serialisation of a non-literal value anywhere in the file (a response turned into text in a variable first)
+  const TEXTED = new Set();
+  (function collect(n) {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && ts.isCallExpression(n.initializer) && n.initializer.expression.getText(sf) === 'JSON.stringify' && n.initializer.arguments[0] && !ts.isObjectLiteralExpression(n.initializer.arguments[0]) && !ts.isArrayLiteralExpression(n.initializer.arguments[0]) && !(ts.isCallExpression(n.initializer.arguments[0]) && ts.isIdentifier(n.initializer.arguments[0].expression) && SANITISERS.has(n.initializer.arguments[0].expression.text))) TEXTED.add(n.name.text);
+    ts.forEachChild(n, collect);
+  })(sf);
+  const respValue = (e) => {
+    if (!e) return false;
+    if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)) return respValue(e.expression);
+    if (ts.isIdentifier(e)) return RESP.test(e.text) || TEXTED.has(e.text);
+    if (ts.isCallExpression(e) && ['JSON.stringify', 'String', 'util.inspect', 'inspect'].includes(e.expression.getText(sf))) return e.arguments.length > 0 && respValue(e.arguments[0]);
+    if (ts.isTemplateExpression(e)) return e.templateSpans.some((sp) => respValue(sp.expression));
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) return respValue(e.left) || respValue(e.right);
+    if (ts.isBinaryExpression(e) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(e.operatorToken.kind)) return respValue(e.left) || respValue(e.right);
+    if (ts.isConditionalExpression(e)) return respValue(e.whenTrue) || respValue(e.whenFalse);
+    return false;
+  };
   const visit = (node) => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'console' && CONSOLE.has(node.expression.name.text)) {
       const flags = new Set();
+      const respHit = (a) => { if (ts.isCallExpression(a) && a.expression.getText(sf) === 'JSON.stringify' && a.arguments[0]) return respHit(a.arguments[0]); if (respValue(a)) return true; if (ts.isObjectLiteralExpression(a)) return a.properties.some((p) => (ts.isPropertyAssignment(p) && respValue(p.initializer)) || (ts.isShorthandPropertyAssignment(p) && (RESP.test(p.name.text) || TEXTED.has(p.name.text))) || (ts.isSpreadAssignment(p) && respValue(p.expression))); return false; };
+      if (node.arguments.some(respHit)) flags.add('RESPONSE_RAW');
       for (const arg of node.arguments) {
         // a bare identifier / template / call that mentions a sensitive name (property NAMES in object keys such as {tenantRef: ...} are not mentions)
         const ids = [];

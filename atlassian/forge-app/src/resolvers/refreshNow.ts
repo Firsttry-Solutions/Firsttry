@@ -17,7 +17,7 @@ import {
   ErrorCode,
 } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
-import { errorFields } from '../shared/safeLog';
+import { errorFields, safeToken } from '../shared/safeLog';
 
 export interface RefreshNowResult {
   ok: boolean;
@@ -39,7 +39,7 @@ export async function refreshNow_resolver(req: any): Promise<RefreshNowResult> {
   console.log(
     "REFRESH_NOW_INITIATED",
     JSON.stringify({
-      uiReqId,
+      uiReqId: safeToken(uiReqId, 'none'),
       ts: new Date().toISOString()
     })
   );
@@ -51,9 +51,9 @@ export async function refreshNow_resolver(req: any): Promise<RefreshNowResult> {
     console.log(
       "REFRESH_NOW_SUCCESS",
       JSON.stringify({
-        uiReqId,
-        snapshotId: snapshot.snapshotId,
-        tenantKeyHash: snapshot.tenantKeyHash,
+        uiReqId: safeToken(uiReqId, 'none'),
+        snapshotId: safeToken(snapshot.snapshotId, 'none'),
+        tenantKeyHash: safeToken(snapshot.tenantKeyHash, 'none'),
         buildSha: snapshot.buildSha,
         ts: new Date().toISOString()
       })
@@ -86,8 +86,8 @@ export async function refreshNow_resolver(req: any): Promise<RefreshNowResult> {
     console.error(
       "REFRESH_NOW_ERROR",
       JSON.stringify({
-        uiReqId,
-        errorCode,
+        uiReqId: safeToken(uiReqId, 'none'),
+        errorCode: safeToken(errorCode, 'none'),
         errorMessage: errorFields(err).errorClass,
         trace_id_stable: traceIdStable,
         trace_id_instance: traceIdInstance,

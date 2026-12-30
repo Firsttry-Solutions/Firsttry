@@ -14,7 +14,7 @@ The gadget bundle packages `@forge/bridge` **3.5.0** (its own lockfile), not the
 | Override | Resolved | Parent requirement | Assessment | Removal condition |
 |---|---|---|---|---|
 | glob 14.0.7 | 14.0.7 | `@forge/manifest` requires ^13.0.0 | OUTSIDE the parent range (major 14 vs 13). `@forge/manifest` is Forge validation tooling, not bundled into function code; not exercised in a runtime here | remove when `@forge/manifest` accepts glob >=14 or the patched 13.x exists |
-| minimatch 11.0.10 | 11.0.10 | `glob` requires ^11.0.5 | within range | remove with the glob override |
+| minimatch 11.0.25 | 11.0.25 | `glob` requires ^11.0.22 | within range | remove with the glob override |
 | prosemirror-view 1.44.0 | 1.44.0 | `@atlaskit/editor-prosemirror` pins exactly 1.41.5 | OUTSIDE the parent exact pin; editor-only package (UI Kit), not exercised | remove when atlaskit ships a patched pin |
 | ajv 8.18.0 | 8.18.0 | `@forge/manifest` ^8.18.0 | within range | keep (floor) |
 | rollup 4.59.0 | none | none resolves | STALE: no package in the tree uses it | remove |

@@ -36,7 +36,7 @@ import * as crypto from 'crypto';
 import { failClosed } from '../shared/failClosed';
 import { canonicalizeToJSON } from '../canonicalize';
 import { BACKEND_GIT_SHA_SHORT, BACKEND_APP_VERSION } from '../build/buildIdentityBackend.gen';
-import { errorFields } from '../shared/safeLog';
+import { errorFields, safeToken } from '../shared/safeLog';
 
 /**
  * Validate that a value is a full 64-character lowercase hex SHA-256.
@@ -79,7 +79,7 @@ export const handler = async (request: any): Promise<any> => {
   
   console.log(JSON.stringify({
     marker: '[FT_ACCESS_SCAN_START]',
-    correlationId,
+    correlationId: safeToken(correlationId, 'none'),
     timestamp: startTimestamp,
   }));
 
@@ -300,26 +300,26 @@ export const handler = async (request: any): Promise<any> => {
 
     // v7.50: Proof marker — snapshot totals persistence
     console.log("[FT_PROOF_BACKEND_SNAPSHOT_PERSIST_TOTALS]", JSON.stringify({
-      snapshotId,
+      snapshotId: safeToken(snapshotId, 'none'),
       hasTotals: !!snapshot?.totals,
       totalsKeys: snapshot?.totals ? Object.keys(snapshot.totals) : [],
       totalUsers: snapshot?.totals?.totalUsers ?? null,
     }));
 
-    console.log("[FT_PROOF_PHASE1_STORAGE_KEYS_WRITTEN] keys=ft:snapshot:last:v1,ft:snapshot:latest:governance payloadKey=" + snapshotId);
+    console.log("[FT_PROOF_PHASE1_STORAGE_KEYS_WRITTEN] keys=ft:snapshot:last:v1,ft:snapshot:latest:governance payloadKey=" + safeToken(snapshotId, 'none'));
     console.log(JSON.stringify({
       marker: "[FT_PROOF_PHASE1_META_POINTER]",
-      snapshotId,
+      snapshotId: safeToken(snapshotId, 'none'),
       snapshotKind: "GOVERNANCE",
       exportEligible: true,
       hasCanonicalHash: !!dashboardMeta.canonicalHash
     }));
 
-    console.log(`[FT_ACCESS_SCAN_COMPLETE] Snapshot saved: ${snapshotId}, hash: ${snapshot.canonicalHash}`);
+    console.log(`[FT_ACCESS_SCAN_COMPLETE] Snapshot saved: ${safeToken(snapshotId, 'none')}, hash: ${safeToken(snapshot.canonicalHash, 'none')}`);
 
     // Opportunistic retention housekeeping (no scheduled job): remove snapshot payloads written before TTLs existed that are now past retention.
     const purgeOutcome = await purgeExpiredSnapshotsOutcome();
-    if (purgeOutcome.status === 'FAILED') console.warn(JSON.stringify({ marker: '[FT_RETENTION_PURGE_OUTCOME]', status: purgeOutcome.status, code: purgeOutcome.code, removed: purgeOutcome.removed }));
+    if (purgeOutcome.status === 'FAILED') console.warn(JSON.stringify({ marker: '[FT_RETENTION_PURGE_OUTCOME]', status: safeToken(purgeOutcome.status, 'none'), code: safeToken(purgeOutcome.code, 'none'), removed: purgeOutcome.removed }));
 
     // Determine risk tier
     const riskTier = snapshot.riskModel.finalRiskScore > 0.7 ? 'HIGH' : snapshot.riskModel.finalRiskScore > 0.4 ? 'MEDIUM' : 'LOW';
@@ -328,7 +328,7 @@ export const handler = async (request: any): Promise<any> => {
     console.log(JSON.stringify({
       marker: '[PHASE1_ACCESS_SCAN_OK]',
       action: 'RUN_ACCESS_REVIEW',
-      snapshotId,
+      snapshotId: safeToken(snapshotId, 'none'),
       riskTier,
       totalUsers: users.length,
       projectsCount: projects.length,

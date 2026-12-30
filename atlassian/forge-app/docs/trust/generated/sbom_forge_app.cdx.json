@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:2d21f2ca-0c17-4161-809e-3138fd17efa2",
+  "serialNumber": "urn:uuid:bc1a8774-8bf1-480c-88f3-bcebf8955cfa",
   "version": 1,
   "metadata": {
     "component": {
@@ -13,7 +13,7 @@
     "properties": [
       {
         "name": "ft:lockfileSha256",
-        "value": "2d21f2ca0c17e161809e3138fd17efa2165746099bca410335f84d53a5356f35"
+        "value": "bc1a87748bf1e80c18f3bcebf8955cfa8b94c2e6a80ad789fe4254f7e443f60c"
       },
       {
         "name": "ft:lockfileVersion",
@@ -1540,10 +1540,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
+      "bom-ref": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.14?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
       "name": "@isaacs/nonrecursive-glob-match",
-      "version": "1.1.0",
-      "purl": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0",
+      "version": "1.1.14",
+      "purl": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.14",
       "licenses": [
         {
           "expression": "BlueOak-1.0.0"
@@ -1552,7 +1552,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "18f9bf0dbbe4e512e68519f15c86bb9d3a4ad31b65e04d308f432c96cb8d889d45211394fb6fbd960502fdd805ec4cb84025a17c4b20c6294c44c09d1cf7c37f"
+          "content": "7aa8f33663f0d40c8ba943a04be08f2cf098934e6f999d725d979483e32fd058366130ad3d6553f3bfcc7fd61b9a176fa78312a544287ec99ee39c3aa63fa9f5"
         }
       ],
       "properties": [
@@ -2436,10 +2436,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/brace-expansion@5.1.2?path=node_modules%2Fbrace-expansion",
+      "bom-ref": "pkg:npm/brace-expansion@5.1.6?path=node_modules%2Fbrace-expansion",
       "name": "brace-expansion",
-      "version": "5.1.2",
-      "purl": "pkg:npm/brace-expansion@5.1.2",
+      "version": "5.1.6",
+      "purl": "pkg:npm/brace-expansion@5.1.6",
       "licenses": [
         {
           "expression": "MIT"
@@ -2448,7 +2448,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "10b858dc911eac805b8605beae1d3ff2096464068caa7d71dc102fa77c9350b4841a8ccc2bfe4f4fa59374182c76f26ac309afecc01034ec9d7d86ef2b55607f"
+          "content": "e6510543e974c9cc329d191cedff429f2df63dedad981bc4d86eeab655d1f9b168dbbd23f4dd2fe69503b89403cdbcc53f05631048a3b3bd0531e027bf86ec4b"
         }
       ],
       "properties": [
@@ -3652,10 +3652,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/minimatch@11.0.10?path=node_modules%2Fminimatch",
+      "bom-ref": "pkg:npm/minimatch@11.0.25?path=node_modules%2Fminimatch",
       "name": "minimatch",
-      "version": "11.0.10",
-      "purl": "pkg:npm/minimatch@11.0.10",
+      "version": "11.0.25",
+      "purl": "pkg:npm/minimatch@11.0.25",
       "licenses": [
         {
           "expression": "BlueOak-1.0.0"
@@ -3664,7 +3664,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "2f7fdc8e143913a95fb74542a7fda63b721cef8467bad2b2debcfb886c29ffac3584a70edbada0dab6df69c172c3a7818a0e4e748d27bb93e9b80d3f590b3d4f"
+          "content": "3abbb40b823183e7f958e91c365680ddadd94ac2c5b82700950d162c0dfc5ed3cae79444245e47c07da753f736b82c1d0dfe2fa73ad7b1843f071e288a056554"
         }
       ],
       "properties": [
@@ -5170,7 +5170,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
+      "ref": "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.14?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
       "dependsOn": []
     },
     {
@@ -5323,7 +5323,7 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/brace-expansion@5.1.2?path=node_modules%2Fbrace-expansion",
+      "ref": "pkg:npm/brace-expansion@5.1.6?path=node_modules%2Fbrace-expansion",
       "dependsOn": [
         "pkg:npm/balanced-match@4.0.4?path=node_modules%2Fbalanced-match"
       ]
@@ -5427,7 +5427,7 @@
     {
       "ref": "pkg:npm/glob@15.0.10?path=node_modules%2Fglob",
       "dependsOn": [
-        "pkg:npm/minimatch@11.0.10?path=node_modules%2Fminimatch",
+        "pkg:npm/minimatch@11.0.25?path=node_modules%2Fminimatch",
         "pkg:npm/path-scurry@4.1.5?path=node_modules%2Fpath-scurry"
       ]
     },
@@ -5521,10 +5521,10 @@
       ]
     },
     {
-      "ref": "pkg:npm/minimatch@11.0.10?path=node_modules%2Fminimatch",
+      "ref": "pkg:npm/minimatch@11.0.25?path=node_modules%2Fminimatch",
       "dependsOn": [
-        "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.0?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
-        "pkg:npm/brace-expansion@5.1.2?path=node_modules%2Fbrace-expansion"
+        "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.14?path=node_modules%2F%40isaacs%2Fnonrecursive-glob-match",
+        "pkg:npm/brace-expansion@5.1.6?path=node_modules%2Fbrace-expansion"
       ]
     },
     {

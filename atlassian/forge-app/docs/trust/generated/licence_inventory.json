@@ -5,7 +5,7 @@
   "locks": [
     {
       "lock": "package-lock.json",
-      "lockfileSha256": "2d21f2ca0c17e161809e3138fd17efa2165746099bca410335f84d53a5356f35",
+      "lockfileSha256": "bc1a87748bf1e80c18f3bcebf8955cfa8b94c2e6a80ad789fe4254f7e443f60c",
       "counts": {
         "runtime": {
           "total": 147,
@@ -471,7 +471,7 @@
         {
           "path": "node_modules/@isaacs/nonrecursive-glob-match",
           "name": "@isaacs/nonrecursive-glob-match",
-          "version": "1.1.0",
+          "version": "1.1.14",
           "scope": "runtime",
           "license": "BlueOak-1.0.0",
           "verdict": "ALLOWED",
@@ -723,7 +723,7 @@
         {
           "path": "node_modules/brace-expansion",
           "name": "brace-expansion",
-          "version": "5.1.2",
+          "version": "5.1.6",
           "scope": "runtime",
           "license": "MIT",
           "verdict": "ALLOWED",
@@ -1065,7 +1065,7 @@
         {
           "path": "node_modules/minimatch",
           "name": "minimatch",
-          "version": "11.0.10",
+          "version": "11.0.25",
           "scope": "runtime",
           "license": "BlueOak-1.0.0",
           "verdict": "ALLOWED",

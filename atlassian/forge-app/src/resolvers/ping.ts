@@ -14,6 +14,7 @@
  * - If ui_req_id missing → return error envelope (FAIL CLOSED, NOT "ui_missing_")
  */
 
+import { safeToken } from '../shared/safeLog';
 import { emitResolverErrorLog, classifyError } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import {
@@ -75,7 +76,7 @@ export async function ping(
     JSON.stringify({
       marker: "FT_PING_ENTRY",
       trace_id_stable: traceIdStable,
-      ui_req_id: uiReqId || "MISSING",
+      ui_req_id: safeToken(uiReqId || "MISSING", 'none'),
       resolver_name: resolverName,
       timestamp_iso: nowIso,
     })
@@ -138,7 +139,7 @@ export async function ping(
     console.log(
       JSON.stringify({
         marker: "PING_OK",
-        ui_req_id: uiReqId,
+        ui_req_id: safeToken(uiReqId, 'none'),
         backend_build_sha: backendBuildSha,
         trace_id_stable: traceIdStable,
         timestamp_iso: nowIso,
@@ -149,7 +150,7 @@ export async function ping(
       JSON.stringify({
         marker: "FT_PING_OK",
         trace_id_stable: traceIdStable,
-        ui_req_id: uiReqId,
+        ui_req_id: safeToken(uiReqId, 'none'),
         resolver_name: resolverName,
         timestamp_iso: nowIso,
       })

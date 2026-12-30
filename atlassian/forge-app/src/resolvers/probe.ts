@@ -25,6 +25,7 @@
  * - Logs FT_PROBE_ENTRY, FT_PROBE_MARKER, FT_PROBE_OK/ERR for tracing
  */
 
+import { safeToken } from '../shared/safeLog';
 import * as crypto from 'crypto';
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import {
@@ -210,8 +211,8 @@ export async function probe(
     JSON.stringify({
       marker: "FT_PROBE_ENTRY",
       trace_id_stable: traceIdStable,
-      ui_req_id: uiReqId || "MISSING",
-      ui_local_probe_nonce: probeNonce || "none",
+      ui_req_id: safeToken(uiReqId || "MISSING", 'none'),
+      ui_local_probe_nonce: safeToken(probeNonce || "none", 'none'),
       timestamp_iso: nowIso,
     })
   );
@@ -270,11 +271,11 @@ export async function probe(
       JSON.stringify({
         marker: "FT_PROBE_MARKER",
         trace_id_stable: traceIdStable,
-        ui_req_id: uiReqId,
-        ui_local_probe_nonce: probeNonce || "none",  // UI-provided nonce (for grep)
-        backend_probe_nonce: backendProbeNonce,
+        ui_req_id: safeToken(uiReqId, 'none'),
+        ui_local_probe_nonce: safeToken(probeNonce || "none", 'none'),  // UI-provided nonce (for grep)
+        backend_probe_nonce: safeToken(backendProbeNonce, 'none'),
         backend_build_sha: backendBuildSha,
-        forge_env: forgeEnv,
+        forge_env: safeToken(forgeEnv, 'none'),
         timestamp_iso: nowIso,
       })
     );
@@ -283,8 +284,8 @@ export async function probe(
       JSON.stringify({
         marker: "FT_PROBE_OK",
         trace_id_stable: traceIdStable,
-        ui_req_id: uiReqId,
-        ui_local_probe_nonce: probeNonce || "none",  // Include nonce in OK marker too
+        ui_req_id: safeToken(uiReqId, 'none'),
+        ui_local_probe_nonce: safeToken(probeNonce || "none", 'none'),  // Include nonce in OK marker too
         timestamp_iso: nowIso,
       })
     );
