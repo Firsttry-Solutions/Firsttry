@@ -9,7 +9,7 @@ import { join, relative, sep, basename } from 'node:path';
 export const SETUP = './.github/actions/guard-file';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage']);
 const stripComments = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
-const DIRECT = /(?:^|[\s;&|(`\/"'])(?:npx\s+(?:--no-install\s+)?)?vitest(?:\.m?js)?(?=[\s"';&|)]|$)|\bnpm\s+(?:(?:--prefix|-C|--workspace|-w)\s+\S+\s+|--?[A-Za-z-]+\s+)*(?:run(?:-script)?\s+(?:--?[A-Za-z-]+\s+)*)?(?:test|t|tst)(?=\s|$|;|&|\||["'`)])|\b(?:yarn|pnpm)\s+(?:(?:--cwd|-C|--filter|-F|--dir)\s+\S+\s+|--?[A-Za-z-]+\s+)*(?:run(?:-script)?\s+(?:--?[A-Za-z-]+\s+)*)?(?:test|t|tst)(?=\s|$|;|&|\||["'`)])/;
+const DIRECT = /(?:^|[\s;&|(`/"'])(?:npx\s+(?:--no-install\s+)?)?vitest(?:\.m?js)?(?=[\s"';&|)]|$)|\bnpm\s+(?:(?:--prefix|-C|--workspace|-w)\s+\S+\s+|--?[A-Za-z-]+\s+)*(?:run(?:-script)?\s+(?:--?[A-Za-z-]+\s+)*)?(?:test|t|tst)(?=\s|$|;|&|\||["'`)])|\b(?:yarn|pnpm)\s+(?:(?:--cwd|-C|--filter|-F|--dir)\s+\S+\s+|--?[A-Za-z-]+\s+)*(?:run(?:-script)?\s+(?:--?[A-Za-z-]+\s+)*)?(?:test|t|tst)(?=\s|$|;|&|\||["'`)])/;
 const NPM_RUN = /\bnpm\s+(?:(?:--prefix|-C|--workspace|-w)\s+\S+\s+|--?[A-Za-z-]+\s+)*run(?:-script)?\s+(?:--?[A-Za-z-]+\s+)*([A-Za-z0-9:_.-]+)/g;
 
 // A JavaScript file starts the suite when it launches a child process (spawn/exec family) with vitest or `npm test` / `npm run test*` in it (as a string, an argument list or a path).
@@ -18,7 +18,7 @@ const JS_FILE = /\.(?:mjs|cjs|js|mts|cts|ts)$/;
 // (built from parts so that this checker's own source never reads as a file that starts the runner)
 const RUNNER_API = new RegExp(`\\b(?:${['start', 'create'].map((x) => x + 'Vitest').join('|')})\\b|(?:from\\s*|require\\s*\\(\\s*|import\\s*\\(\\s*)['"\`]${['vitest', 'node'].join('/')}['"\`]`);
 const LAUNCHES = /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)\s*\(/;
-const JS_STARTS_SUITE = /(?:^|[\s'"`,(\[\/])(?:npx\s+(?:--no-install\s+)?)?vitest(?:\.m?js)?(?=[\s'"`,)\]]|$)|['"`]npm(?:\.cmd)?['"`]\s*,\s*\[\s*(?:['"`]--?[A-Za-z-]+['"`]\s*,\s*)*(?:['"`]run(?:-script)?['"`]\s*,\s*)?['"`]test[A-Za-z0-9:_.-]*['"`]|\bnpm\s+(?:--?[A-Za-z-]+\s+)*(?:run\s+)?test(?=[:\s'"`)]|$)/;
+const JS_STARTS_SUITE = /(?:^|[\s'"`,([/])(?:npx\s+(?:--no-install\s+)?)?vitest(?:\.m?js)?(?=[\s'"`,)\]]|$)|['"`]npm(?:\.cmd)?['"`]\s*,\s*\[\s*(?:['"`]--?[A-Za-z-]+['"`]\s*,\s*)*(?:['"`]run(?:-script)?['"`]\s*,\s*)?['"`]test[A-Za-z0-9:_.-]*['"`]|\bnpm\s+(?:--?[A-Za-z-]+\s+)*(?:run\s+)?test(?=[:\s'"`)]|$)/;
 const stripJsComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, ' ').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
 // Only what a launch call is given counts (its next 400 characters): a file that merely talks about vitest, or that spawns git, is not an entry point.
 const launchWindows = (text) => { const t = stripJsComments(text); const out = []; for (const m of t.matchAll(new RegExp(LAUNCHES.source, 'g'))) out.push(t.slice(m.index, m.index + 400)); return out.join('\n'); };
