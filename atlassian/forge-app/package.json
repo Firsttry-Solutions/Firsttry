@@ -139,7 +139,7 @@
     },
     "parse5": "8.1.1",
     "rollup": "4.59.0",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.25",
     "prosemirror-view": "1.44.0"
   }
 }
