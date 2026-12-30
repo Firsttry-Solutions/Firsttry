@@ -21,5 +21,5 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   let tap = ''; try { tap = readFileSync(tapFile, 'utf8'); } catch { /* an unreadable report fails every count */ }
   const n = sources.length ? countDeclaredTests(sources.map((f) => readFileSync(f, 'utf8'))) : null;
   const v = evaluateTap(tap, rc, Number(expected), n);
-  console.log(v.ok ? `tap_gate=PASS tests=${expected}` : `tap_gate=FAIL ${v.why.join('; ')}`); process.exit(v.ok ? 0 : 1);
+  console.log(v.ok ? `tap_gate=PASS tests=${expected} skipped=0` : `tap_gate=FAIL ${v.why.join('; ')}`); process.exit(v.ok ? 0 : 1);
 }

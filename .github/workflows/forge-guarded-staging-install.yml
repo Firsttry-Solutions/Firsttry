@@ -60,6 +60,7 @@ jobs:
       REQUEST_JSON: ${{ toJSON(inputs) }}
     permissions:
       contents: read
+      actions: read
     outputs:
       mode: ${{ steps.v.outputs.mode }}
       approval_id: ${{ steps.v.outputs.approval_id }}
@@ -89,6 +90,13 @@ jobs:
             || { echo "workflow or helper code differs from main: only reviewed, merged code may run"; exit 1; }
           node .github/forge-guarded/install_cli.mjs validate "$RUNNER_TEMP/request.validated.json"
           for k in mode approval_id approval_commit candidate_sha; do echo "$k=$(node -p "require('$RUNNER_TEMP/request.validated.json').$k")" >> "$GITHUB_OUTPUT"; done
+      - name: Both guard integration results for the exact candidate commit (31 tests each, 0 skipped), before anything is consumed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CANDIDATE="$(node -p "require('$RUNNER_TEMP/request.validated.json').candidate_sha")"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/integration_results_gate.mjs" "$CANDIDATE"
       - name: Fetch approval commit and candidate; verify signature, expiry and exact install bindings (offline)
         id: vc
         run: |
