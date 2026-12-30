@@ -140,6 +140,31 @@ describe('shared guard setup runs before every test entry point', () => {
     for (const cmd of ['node app/tools/a_spawn.mjs', 'node app/tools/b_npm_test.js', 'node app/tools/c_wrapper.mjs', 'node app/tools/d_path.cjs', 'node app/tools/e_via_js.mjs', 'npm run gate']) { expect(check(w(cmd, false), e).join('\n'), cmd).toContain('not preceded by the guard-file step'); expect(check(w(cmd, true), e), cmd).toEqual([]); }
     for (const cmd of ['node app/tools/f_git_only.mjs', 'node app/tools/g_text_only.mjs']) expect(check(w(cmd, false), e), cmd).toEqual([]);
   });
+  it('NEGATIVE: the guard-file step carries NO if and NO continue-on-error key, whatever the value (false, empty text, an expression, true, false)', () => {
+    const w = (extra: string) => ({ 'x.yml': `on: push\njobs:\n  j:\n    runs-on: x\n    steps:\n      - uses: ./.github/actions/guard-file\n${extra}      - run: npm test\n` });
+    expect(check(w(''))).toEqual([]);
+    for (const extra of ['        if: false\n', "        if: ''\n", '        if: ${{ always() }}\n', '        if: true\n', '        continue-on-error: true\n', '        continue-on-error: false\n'])
+      expect(check(w(extra)).join('\n'), extra).toContain('must be unconditional and must fail the job');
+  });
+  it('every further step form that starts the suite is an entry point: bash -c "npm test", a bracketed (cd x && npm test), yarn / pnpm test and run test; npm ci, yarn install, pnpm build are not', () => {
+    for (const run of ['bash -c "npm test"', "sh -c 'npm test'", '(cd atlassian/forge-app && npm test)', 'yarn test', 'pnpm test', 'pnpm run test', 'yarn run test', 'yarn --cwd atlassian/forge-app test', 'pnpm --dir atlassian/forge-app test', 'pnpm --filter app run test'])
+      expect(isEntryRun(run, ENTRY), run).toBe(true);
+    for (const run of ['npm ci', 'yarn install', 'pnpm build', 'pnpm run build', 'yarn add vitest-reporter-x']) expect(isEntryRun(run, ENTRY), run).toBe(false);
+  });
+  it('NEGATIVE: a NEW .ts / .mts file that starts the suite through startVitest, createVitest or an import of vitest/node is an entry point; one that only mentions them in a comment or a string is not', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs'); const { tmpdir } = await import('node:os');
+    const t = mkdtempSync(join(tmpdir(), 'ft-entryts-')); mkdirSync(join(t, 'app/tools'), { recursive: true }); const put = (n: string, body: string) => writeFileSync(join(t, 'app/tools', n), body);
+    writeFileSync(join(t, 'app/package.json'), JSON.stringify({ scripts: { go: 'node --import tsx tools/a_api.ts' } }));
+    put('a_api.ts', "import { startVitest } from 'vitest/node';\nawait startVitest('test', []);\n");
+    put('b_create.mts', "const { createVitest } = await import('vitest/node');\nawait createVitest('test');\n");
+    put('c_spawn.ts', "import { spawnSync } from 'node:child_process';\nspawnSync('npx', ['vitest', 'run']);\n");
+    put('d_comment.ts', "// startVitest and vitest/node are only talked about here\nexport const x = 1;\n");
+    const e = deriveEntryPoints(t); const got = [...e.shellScripts].map((x: string) => x.replace('app/tools/', '')).sort();
+    expect(got).toEqual(['a_api.ts', 'b_create.mts', 'c_spawn.ts']); expect([...e.npmScripts]).toEqual(['go']);
+    const w = (cmd: string, guard: boolean) => ({ 'x.yml': `on: push\njobs:\n  j:\n    runs-on: x\n    steps:\n${guard ? '      - uses: ./.github/actions/guard-file\n' : ''}      - run: ${cmd}\n` });
+    for (const cmd of ['node --import tsx app/tools/a_api.ts', 'node --import tsx app/tools/b_create.mts', 'npm run go']) { expect(check(w(cmd, false), e).join('\n'), cmd).toContain('not preceded by the guard-file step'); expect(check(w(cmd, true), e), cmd).toEqual([]); }
+    expect(check(w('node app/tools/d_comment.ts', false), e)).toEqual([]);
+  });
   for (const f of ['ci-core.yml', 'marketplace-readiness.yml', 'forge-app-repro-proof.yml', 'release-manual.yml']) {
     it(`NEGATIVE ${f}: removing the guard-file step (in a copy) is caught`, () => {
       const w = wf(); w[f] = w[f].replace(/      - name: Guard file for the tests[^\n]*\n        uses: \.\/\.github\/actions\/guard-file\n\n/g, '');
