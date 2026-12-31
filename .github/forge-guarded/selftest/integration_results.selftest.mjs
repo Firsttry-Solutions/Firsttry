@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { evaluateIntegrationResults, statusFromGit, WORKFLOW_PATH } from '../integration_results_gate.mjs';
-import { gateWiringProblems } from '../integration_gate_wiring.mjs';
+import { gateWiringProblems, gateStepLines, GATE_RUN_TEXT, GATE_STEP_NAME, isReviewedGateStep } from '../integration_gate_wiring.mjs';
 
 const S = 'a'.repeat(40), O = 'b'.repeat(40);
 const TAP = '2026-12-30T00:00:00.0000000Z tap_gate=PASS tests=31 skipped=0\n';
@@ -129,4 +129,131 @@ test('RED wiring: each of "|| true", set +e, GITHUB_SHA for the candidate, conti
     'a step before switches errors off': (t) => t.replace('      - name: Both guard integration results', '      - run: set +e\n      - name: Both guard integration results'),
   };
   for (const n of flows) for (const [k, f] of Object.entries(muts)) { const t = f(text(n)); assert.notEqual(t, text(n), `${n}: mutation ${k} changed nothing`); assert.ok(gateWiringProblems(t, n).length > 0, `${n}: mutation "${k}" is not red`); }
+});
+
+// ---- the REAL gate process against recorded GitHub answers (fetch replaced by a preload; no network, no token value is real) ----
+import { spawnSync } from 'node:child_process';
+const GATE = join(import.meta.dirname, '..', 'integration_results_gate.mjs'), STUB = join(import.meta.dirname, 'fetch_stub.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'gate-cli-'));
+const apiRoutes = (o = {}) => {
+  const runs = o.runs ?? [run()]; const jobs = o.jobs ?? [job('integration'), job('integration-candidate')]; const logs = o.logs ?? { 1: TAP, 2: CAND() };
+  return [
+    ...(o.pre ?? []),
+    { match: '^repos/[^/]+/[^/]+/actions/runs\\?', json: { workflow_runs: runs } },
+    { match: '/compare/', json: { status: o.ancestry ?? 'ahead' } },
+    { match: '/actions/runs/\\d+/jobs', json: { jobs } },
+    { match: '/actions/jobs/1/logs', text: logs[1] }, { match: '/actions/jobs/2/logs', text: logs[2] },
+  ];
+};
+function gate(routes, { sha = S, token = 'stub-token-not-real', repo = REPO } = {}) {
+  const f = join(dir, 'r' + Math.random().toString(16).slice(2) + '.json'); writeFileSync(f, JSON.stringify({ routes }));
+  const env = { PATH: process.env.PATH, FT_STUB_FILE: f, GITHUB_REPOSITORY: repo }; if (token) env.GH_TOKEN = token;
+  const r = spawnSync(process.execPath, ['--import', STUB, GATE, sha], { encoding: 'utf8', env });
+  return { code: r.status, out: r.stdout + r.stderr };
+}
+test('CLI POSITIVE: both jobs green for the exact commit, 31 tests, 0 skipped, candidate line for the commit, commit in main: PASS, exit 0', () => { const r = gate(apiRoutes()); assert.equal(r.code, 0, r.out); assert.match(r.out, /integration_results_gate=PASS commit=a{40}/); });
+test('CLI NEGATIVE: wrong commit (runs exist only for another commit; candidate line names another commit)', () => {
+  let r = gate(apiRoutes({ runs: [run({ head_sha: O })] })); assert.equal(r.code, 1); assert.match(r.out, /no push run/);
+  r = gate(apiRoutes({ logs: { 1: TAP, 2: CAND(O) } })); assert.equal(r.code, 1); assert.match(r.out, /candidate_gate=PASS for commit/);
+});
+test('CLI NEGATIVE: missing checks (no run, no jobs, one job only, empty log)', () => {
+  let r = gate(apiRoutes({ runs: [] })); assert.equal(r.code, 1);
+  r = gate(apiRoutes({ jobs: [] })); assert.equal(r.code, 1); assert.match(r.out, /expected exactly 1/);
+  r = gate(apiRoutes({ jobs: [job('integration')] })); assert.equal(r.code, 1); assert.match(r.out, /integration-candidate: 0 results/);
+  r = gate(apiRoutes({ logs: { 1: '', 2: CAND() } })); assert.equal(r.code, 1); assert.match(r.out, /does not show tap_gate=PASS/);
+});
+test('CLI NEGATIVE: a failed job, a failed run, a gate line saying FAIL', () => {
+  let r = gate(apiRoutes({ jobs: [job('integration', { conclusion: 'failure' }), job('integration-candidate')] })); assert.equal(r.code, 1); assert.match(r.out, /failure/);
+  r = gate(apiRoutes({ runs: [run({ conclusion: 'failure' })] })); assert.equal(r.code, 1);
+  r = gate(apiRoutes({ logs: { 1: TAP + 'tap_gate=FAIL tests=30\n', 2: CAND() } })); assert.equal(r.code, 1); assert.match(r.out, /failed gate line/);
+});
+test('CLI NEGATIVE: cancellation and skips (a cancelled run or job, a skipped or cancelled step, tests reported skipped)', () => {
+  let r = gate(apiRoutes({ runs: [run({ conclusion: 'cancelled' })] })); assert.equal(r.code, 1); assert.match(r.out, /cancelled/);
+  r = gate(apiRoutes({ jobs: [job('integration', { conclusion: 'cancelled' }), job('integration-candidate')] })); assert.equal(r.code, 1);
+  r = gate(apiRoutes({ jobs: [job('integration', { steps: [{ name: 'Run the integration selftests', conclusion: 'skipped' }] }), job('integration-candidate')] })); assert.equal(r.code, 1); assert.match(r.out, /is skipped/);
+  r = gate(apiRoutes({ logs: { 1: '2026-12-30T00:00:00.0000000Z tap_gate=PASS tests=31 skipped=2\n', 2: CAND() } })); assert.equal(r.code, 1);
+});
+test('CLI NEGATIVE: authentication failure and API failure each stop the gate (never a pass): no token, 401, 403, 404, 500, a network error, a broken body', () => {
+  let r = gate(apiRoutes(), { token: '' }); assert.equal(r.code, 1); assert.match(r.out, /needs a 40-hex commit, GITHUB_REPOSITORY and GH_TOKEN/);
+  for (const status of [401, 403, 404, 500, 502]) { r = gate([{ match: '.', status, json: { message: 'x' } }]); assert.equal(r.code, 1, String(status)); assert.match(r.out, new RegExp('cannot read the results: .*-> ' + status)); }
+  r = gate([{ match: '.', fail: true }]); assert.equal(r.code, 1); assert.match(r.out, /cannot read the results/);
+  r = gate([{ match: '.', text: '<html>not json</html>' }]); assert.equal(r.code, 1); assert.match(r.out, /cannot read the results/);
+  r = gate(apiRoutes({ pre: [{ match: '/actions/jobs/2/logs', status: 500, text: 'x' }] })); assert.equal(r.code, 1);   // the logs of one job unreadable
+});
+test('CLI NEGATIVE: a commit that is not in main history, a non-40-hex argument, another repository', () => {
+  let r = gate(apiRoutes({ ancestry: 'diverged' })); assert.equal(r.code, 1); assert.match(r.out, /not in main|main history|ancestor/i);
+  r = gate(apiRoutes(), { sha: 'abc' }); assert.equal(r.code, 1);
+  r = gate(apiRoutes({ runs: [run({ head_repository: { full_name: 'someone/else' } })] })); assert.equal(r.code, 1);
+});
+test('CLI: pagination is followed and only the five-page window is read (a green run on page 2 counts; the LATEST run decides)', () => {
+  const many = Array.from({ length: 100 }, (_, i) => run({ id: 100 + i, path: 'other.yml' }));
+  const r = gate(apiRoutes({ runs: [...many, run({ id: 300 })] })); assert.equal(r.code, 0, r.out);
+  const red = gate(apiRoutes({ runs: [run({ id: 10 }), run({ id: 11, conclusion: 'failure' })] })); assert.equal(red.code, 1);
+});
+
+// ---- the REAL workflow step: its own shell text, taken from each real workflow file, run by bash the way the runner runs it (-e, pipefail), against recorded answers; the NEXT step must never be reached on a refusal ----
+import { mkdirSync, copyFileSync, existsSync } from 'node:fs';
+function runRealStep(wfName, routes, { token = 'stub-token-not-real', mutateText } = {}) {
+  const wt = mutateText ? mutateText(text(wfName)) : text(wfName); const lines = gateStepLines(wt); assert.ok(lines, `${wfName}: no single gate step`);
+  const i = lines.indexOf('        run: |'); assert.ok(i > 0, `${wfName}: gate step has no run block`);
+  const runText = lines.slice(i + 1).map((l) => l.slice(10)).join('\n') + '\n';
+  const tmp = mkdtempSync(join(dir, 'step-')); mkdirSync(join(tmp, 'val/.github/forge-guarded'), { recursive: true });
+  copyFileSync(GATE, join(tmp, 'val/.github/forge-guarded/integration_results_gate.mjs'));
+  writeFileSync(join(tmp, 'request.validated.json'), JSON.stringify({ candidate_sha: S })); const f = join(tmp, 'routes.json'); writeFileSync(f, JSON.stringify({ routes }));
+  const env = { PATH: process.env.PATH, RUNNER_TEMP: tmp, GITHUB_REPOSITORY: REPO, FT_STUB_FILE: f, NODE_OPTIONS: `--import ${STUB}` }; if (token) env.GH_TOKEN = token; // GH_TOKEN stands for ${{ github.token }}
+  const r = spawnSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', runText], { encoding: 'utf8', env });
+  // the runner starts the next step only if this one succeeded (no if:, no continue-on-error: both are refused by the wiring check)
+  const nextMarker = join(tmp, 'next-step-reached'); if (r.status === 0) writeFileSync(nextMarker, 'x');
+  return { code: r.status, out: r.stdout + r.stderr, nextReached: existsSync(nextMarker) };
+}
+for (const wf of flows) {
+  test(`REAL STEP (${wf}): its text is the reviewed text; success lets the next step run`, () => {
+    const lines = gateStepLines(text(wf)); assert.equal(lines[0], `      - name: ${GATE_STEP_NAME}`);
+    assert.equal(lines.slice(lines.indexOf('        run: |') + 1).map((l) => l.slice(10)).join('\n') + '\n', GATE_RUN_TEXT);
+    const r = runRealStep(wf, apiRoutes()); assert.equal(r.code, 0, r.out); assert.match(r.out, /integration_results_gate=PASS commit=a{40}/); assert.equal(r.nextReached, true);
+  });
+  const refusals = {
+    'wrong commit': apiRoutes({ runs: [run({ head_sha: O })] }),
+    'missing checks (no run)': apiRoutes({ runs: [] }),
+    'missing checks (one job)': apiRoutes({ jobs: [job('integration')] }),
+    'failed job': apiRoutes({ jobs: [job('integration', { conclusion: 'failure' }), job('integration-candidate')] }),
+    'failed run': apiRoutes({ runs: [run({ conclusion: 'failure' })] }),
+    'cancelled run': apiRoutes({ runs: [run({ conclusion: 'cancelled' })] }),
+    'cancelled job': apiRoutes({ jobs: [job('integration', { conclusion: 'cancelled' }), job('integration-candidate')] }),
+    'skipped step': apiRoutes({ jobs: [job('integration', { steps: [{ name: 'Run the integration selftests', conclusion: 'skipped' }] }), job('integration-candidate')] }),
+    'skipped tests': apiRoutes({ logs: { 1: '2026-12-30T00:00:00.0000000Z tap_gate=PASS tests=31 skipped=2\n', 2: CAND() } }),
+    'commit not in main': apiRoutes({ ancestry: 'diverged' }),
+    'API 401': [{ match: '.', status: 401, json: { message: 'Bad credentials' } }],
+    'API 403': [{ match: '.', status: 403, json: { message: 'forbidden' } }],
+    'API 500': [{ match: '.', status: 500, json: { message: 'x' } }],
+    'network failure': [{ match: '.', fail: true }],
+  };
+  for (const [k, routes] of Object.entries(refusals)) test(`REAL STEP (${wf}) REFUSES: ${k}; the next step is never reached`, () => { const r = runRealStep(wf, routes); assert.notEqual(r.code, 0, r.out); assert.equal(r.nextReached, false); });
+  test(`REAL STEP (${wf}) REFUSES: no token (authentication failure); the next step is never reached`, () => { const r = runRealStep(wf, apiRoutes(), { token: '' }); assert.notEqual(r.code, 0, r.out); assert.equal(r.nextReached, false); });
+  test(`REAL STEP (${wf}): a step changed to hide a refusal is caught by the wiring check AND by running it (mutants)`, () => {
+    const muts = { 'or true': (t) => t.replace('"$CANDIDATE"\n', '"$CANDIDATE" || true\n'), 'set +e': (t) => t.replace('set -euo pipefail\n          CANDIDATE=', 'set +e\n          CANDIDATE='), 'gate removed': (t) => t.replace('node "$RUNNER_TEMP/val/.github/forge-guarded/integration_results_gate.mjs" "$CANDIDATE"', 'true').replace(/integration_results_gate\.mjs/g, 'x') };
+    for (const [m, f] of Object.entries(muts)) { const t = f(text(wf)); assert.notEqual(t, text(wf), m); assert.ok(gateWiringProblems(t, wf).length > 0, `${wf}: ${m} not red in wiring`); }
+    // "|| true" hides a refusal when executed (the next step runs): that is exactly why the whole-step comparison exists and why it is red above; the unmutated step never lets it through
+    const hidden = runRealStep(wf, apiRoutes({ runs: [] }), { mutateText: muts['or true'] }); assert.equal(hidden.nextReached, true, 'the "|| true" mutant lets the next step run on a refusal');
+    assert.equal(runRealStep(wf, apiRoutes({ runs: [] })).nextReached, false);
+  });
+}
+test('a SECOND COPY of the gate step in another job (build, claim, deploy) or in the verify job turns the wiring red; so does a copy that is not the reviewed step', () => {
+  for (const wf of flows) {
+    const t = text(wf); const lines = gateStepLines(t); const step = lines.join('\n'); assert.equal(gateWiringProblems(t, wf).length, 0);
+    for (const job of [...t.matchAll(/^  ([a-z][a-z-]*):\n/gm)].map((m) => m[1]).filter((j) => !['on', 'permissions', 'env', 'jobs', 'defaults', 'concurrency'].includes(j))) {
+      const at = t.indexOf(`\n  ${job}:\n`); const stepsAt = t.indexOf('\n    steps:\n', at); if (stepsAt < 0) continue;
+      const withCopy = t.slice(0, stepsAt + '\n    steps:\n'.length) + step + '\n' + t.slice(stepsAt + '\n    steps:\n'.length);
+      assert.ok(gateWiringProblems(withCopy, wf).length > 0, `${wf}: a copy in job ${job} is not red`);
+    }
+  }
+});
+test('the replay helper leaves out ONLY the reviewed step of the verify job: another job, another name, another body or an extra env key is never left out', () => {
+  assert.equal(isReviewedGateStep('verify', GATE_STEP_NAME, GATE_RUN_TEXT, { GH_TOKEN: '${{ github.token }}' }), true);
+  assert.equal(isReviewedGateStep('build', GATE_STEP_NAME, GATE_RUN_TEXT, { GH_TOKEN: '${{ github.token }}' }), false);
+  assert.equal(isReviewedGateStep('verify', 'Another name', GATE_RUN_TEXT, { GH_TOKEN: '${{ github.token }}' }), false);
+  assert.equal(isReviewedGateStep('verify', GATE_STEP_NAME, GATE_RUN_TEXT + 'echo hi\n', { GH_TOKEN: '${{ github.token }}' }), false);
+  assert.equal(isReviewedGateStep('verify', GATE_STEP_NAME, GATE_RUN_TEXT.replace('pipefail', 'pipefail || true'), { GH_TOKEN: '${{ github.token }}' }), false);
+  assert.equal(isReviewedGateStep('verify', GATE_STEP_NAME, GATE_RUN_TEXT, { GH_TOKEN: '${{ github.token }}', X: '1' }), false);
+  assert.equal(isReviewedGateStep('verify', GATE_STEP_NAME, GATE_RUN_TEXT, { GH_TOKEN: 'x' }), false);
 });

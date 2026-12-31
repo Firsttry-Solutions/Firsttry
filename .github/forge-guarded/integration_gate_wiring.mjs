@@ -8,11 +8,25 @@ export const GATE_STEP_BODY = [
   '          CANDIDATE="$(node -p "require(\'$RUNNER_TEMP/request.validated.json\').candidate_sha")"',
   '          node "$RUNNER_TEMP/val/.github/forge-guarded/integration_results_gate.mjs" "$CANDIDATE"',
 ];
+export const GATE_STEP_NAME = 'Both guard integration results for the exact candidate commit (31 tests each, 0 skipped), before anything is consumed';
+/** the shell text of the reviewed step exactly as a runner would hand it to bash (the lines of GATE_STEP_BODY after `run: |`, indentation removed) */
+export const GATE_RUN_TEXT = GATE_STEP_BODY.slice(GATE_STEP_BODY.indexOf('        run: |') + 1).map((l) => l.slice(10)).join('\n') + '\n';
+/** The lines of the (single) step of a workflow that calls the gate, wherever it stands: [name line, ...body lines]; null if none or more than one. */
+export function gateStepLines(workflowText) {
+  const lines = workflowText.split('\n'); const idx = lines.reduce((a, l, i) => (l.includes('integration_results_gate.mjs') ? [...a, i] : a), []);
+  if (idx.length !== 1) return null;
+  let start = idx[0]; while (start >= 0 && !/^      - /.test(lines[start])) start--;
+  let end = idx[0] + 1; while (end < lines.length && !/^      - /.test(lines[end])) end++;
+  return lines.slice(start, end).filter((l, i, a) => !(i === a.length - 1 && l.trim() === ''));
+}
+/** the one step a replay may leave out: only in the verify job, only the whole reviewed step (name + body). Anything else that mentions the gate is NOT left out (it runs, and fails without GitHub). */
+export function isReviewedGateStep(job, name, run, env) { return job === 'verify' && name === GATE_STEP_NAME && run === GATE_RUN_TEXT && Object.keys(env ?? {}).length === 1 && env.GH_TOKEN === '${{ github.token }}'; }
 export const VERIFY_JOB_KEYS = ['name', 'if', 'runs-on', 'timeout-minutes', 'env', 'permissions', 'outputs', 'steps'];
 export function verifyJobText(t) { const a = t.indexOf('\n  verify:\n'); if (a < 0) return null; const m = /\n  [a-z-]+:\n/g; m.lastIndex = a + 12; const b = m.exec(t); return t.slice(a, b ? b.index : t.length); }
 /** Returns the list of problems (empty = wired as reviewed). */
 export function gateWiringProblems(workflowText, name = 'workflow') {
   const why = []; const v = verifyJobText(workflowText);
+  const whole = workflowText.split('\n').filter((l) => l.includes('integration_results_gate.mjs')).length; if (whole !== 1) why.push(`${name}: the gate script is named ${whole} times in the whole workflow, expected exactly once (a second copy in another job is not allowed)`);
   if (v === null) return [`${name}: no verify job`];
   const keys = [...v.matchAll(/^    ([a-z][a-z-]*):/gm)].map((m) => m[1]);
   for (const k of keys) if (!VERIFY_JOB_KEYS.includes(k)) why.push(`${name}: the verify job carries the key "${k}" that is not in the reviewed set (${VERIFY_JOB_KEYS.join(', ')})`);
@@ -23,7 +37,7 @@ export function gateWiringProblems(workflowText, name = 'workflow') {
   let start = idx[0]; while (start >= 0 && !/^      - /.test(lines[start])) start--;
   let end = idx[0] + 1; while (end < lines.length && !/^      - /.test(lines[end])) end++;
   const step = lines.slice(start, end).filter((l, i, a) => !(i === a.length - 1 && l.trim() === ''));
-  if (!/^      - name: Both guard integration results for the exact candidate commit/.test(step[0] ?? '')) why.push(`${name}: the gate step has another name or form`);
+  if (step[0] !== `      - name: ${GATE_STEP_NAME}`) why.push(`${name}: the gate step has another name or form`);
   const body = step.slice(1);
   if (body.length !== GATE_STEP_BODY.length || body.some((l, i) => l !== GATE_STEP_BODY[i])) why.push(`${name}: the gate step is not exactly the reviewed step (whole-step comparison)`);
   // nothing before the gate in the verify job may switch error handling off for the rest of the job

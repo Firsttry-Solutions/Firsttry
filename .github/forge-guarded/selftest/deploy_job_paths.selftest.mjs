@@ -17,8 +17,10 @@ const CODE = 'a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd', CAND_SHA = CANDIDATE_SH
 const APP = '59d86182-c1c6-49ea-b2fb-6ee5be52b7fc', ENVID = '84a4fd46-1d6f-4df2-8e15-7fb9529974a0', DEVSPACE = '6d2abb3d-da15-44b9-b94d-61236ac2099c';
 const REL = CAND_REL, GUARD_REL = 'atlassian/forge-app/tools/release/ft_release_guard.mjs';
 const EMAIL = 'owner.secret@example.test', TOKEN = 'ATATT3xFfGF0SECRETSECRETSECRETSECRET1234567890', LONG = 'Zm9yZ2UtY3JlZGVudGlhbC1sb29raW5nLXN0cmluZy0xMjM0NTY3ODkw';
+import { gateWiringProblems, isReviewedGateStep } from '../integration_gate_wiring.mjs';
 const WFP = new URL('../../workflows/forge-guarded-staging-deploy.yml', import.meta.url).pathname, HELP = new URL('..', import.meta.url).pathname;
 const WF = readFileSync(WFP, 'utf8');
+assert.deepEqual(gateWiringProblems(WF, 'forge-guarded-staging-deploy.yml'), [], 'the deploy workflow must be wired exactly as reviewed before any job is replayed');
 const sh = (cwd, cmd, args, env = {}) => execFileSync(cmd, args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', ...env }, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const iso = (ms) => new Date(Date.now() + ms).toISOString();
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -106,7 +108,7 @@ async function runJob(job, c, { mutate, skipSteps = [] } = {}) {
   const log = []; c.env = () => c.baseEnv; c.jobEnvVals = jobEnv(job, c); const envFile = join(c.tmp, 'github_env_' + job); writeFileSync(envFile, ''); const pathFile = join(c.tmp, 'github_path_' + job); writeFileSync(pathFile, '');
   let code = 0, ran = [];
   for (const s of jobSteps(job)) {
-    if (s.uses || !s.run || /pinned Node and npm/.test(s.name) || /integration_results_gate\.mjs/.test(s.run) || skipSteps.some((x) => s.name.includes(x))) continue; // results gate: see verifyOutputs; toolchain pin is asserted separately; `uses:` steps are replaced by the harness
+    if (s.uses || !s.run || /pinned Node and npm/.test(s.name) || isReviewedGateStep(job, s.name, s.run, s.env) || skipSteps.some((x) => s.name.includes(x))) continue; // results gate: see verifyOutputs; toolchain pin is asserted separately; `uses:` steps are replaced by the harness
     if (!condTrue(s.cond, c)) continue;
     const out = join(c.tmp, 'out_' + job + '_' + (s.env.__id || 'x')); writeFileSync(out, '');
     const loadEnv = () => { const e = {}; for (const f of [envFile]) for (const l of readFileSync(f, 'utf8').split('\n')) { const m = /^(\w+)=(.*)$/.exec(l); if (m) e[m[1]] = m[2]; } return e; };
@@ -144,7 +146,7 @@ async function withVerify(x) {
 }
 async function verifyOutputs(x) { // collect GITHUB_OUTPUT values of the verify job's steps (v and vc) by re-running them with a shared output file
   const vt = mkdtempSync(join(W, 'vrt-')); const outFile = join(vt, 'verify_outputs'); writeFileSync(outFile, ''); const envF = join(vt, 'venv'); writeFileSync(envF, ''); let log = ''; writeFileSync(join(vt, 'sum'), '');
-  for (const s of jobSteps('verify')) { if (s.uses || !s.run || /pinned Node and npm/.test(s.name) || /integration_results_gate\.mjs/.test(s.run)) continue;   // the results-gate step needs GitHub's API: covered by integration_results.selftest.mjs (recorded answers) and integration_gate_wiring.mjs (wiring); approval_integration.selftest.mjs asserts it is present in the verify job
+  for (const s of jobSteps('verify')) { if (s.uses || !s.run || /pinned Node and npm/.test(s.name) || isReviewedGateStep('verify', s.name, s.run, s.env)) continue;   // the results-gate step needs GitHub's API: covered by integration_results.selftest.mjs (recorded answers) and integration_gate_wiring.mjs (wiring); approval_integration.selftest.mjs asserts it is present in the verify job
     const script = s.run.replaceAll('https://github.com/${GITHUB_REPOSITORY}.git', 'file://' + x.origin).replace(/git (init|fetch|checkout)/g, 'git -c user.name=x -c user.email=x@x $1').replace(/git -c user.name=x -c user.email=x@x fetch/g, 'git -c protocol.file.allow=always fetch');
     const r = await run(script, { ...x.baseEnv, RUNNER_TEMP: vt, GITHUB_STEP_SUMMARY: join(vt, 'sum'), GITHUB_OUTPUT: outFile, GITHUB_ENV: envF }, vt); log += r.o; if (r.code !== 0) return { code: r.code, log, outs: {} }; }
   const outs = {}; for (const l of readFileSync(outFile, 'utf8').split('\n')) { const m = /^(\w+)=(.*)$/.exec(l); if (m) outs[m[1]] = m[2]; } return { code: 0, log, outs };
