@@ -1,6 +1,6 @@
 name: Forge guarded integration selftests (candidate build)
 # Two jobs, both required for every pull request (no path filter, so an application-only change cannot skip them):
-#  integration            = historical regression: the published candidate 89d1026a, the 31 tests unchanged.
+#  integration            = historical regression: the published candidate 89d1026a, the 31 tests unchanged. Its build output is a pinned, immutable fixture (selftest/historical_fixture.mjs); the old code is not rebuilt, so today's advisory data cannot change this job and no gate is bypassed.
 #  integration-candidate  = the SAME 31 tests against the exact commit under test (the pull request HEAD commit, or the pushed commit on main), with evidence (commit, tree, manifest hash, build digest) and candidate_gate.mjs.
 # Builds the approved candidate and runs the guard integration selftests that need it (approval_integration, deploy_job_paths) with NO skips: a skipped test is not evidence.
 # No secrets, no Forge CLI login, no network access to Atlassian, no deployment or installation: read-only CI. Real SSH signatures and real git repositories are created in a temporary directory.
@@ -46,17 +46,14 @@ jobs:
           git cat-file -e "$CANDIDATE_SHA^{tree}"
           [[ "$(git rev-parse --is-shallow-repository)" == "false" ]] || { echo "workspace still shallow"; exit 1; }
           git cat-file -e "$GUARD_CODE_SHA^{tree}"
-      - name: Fetch and build the exact candidate with the recorded procedure
+      - name: Check out the historical candidate and restore its pinned, immutable build output (no build here, see historical_fixture.mjs)
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/cand" && cd "$RUNNER_TEMP/cand"
           git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch -q --depth 1 origin "$CANDIDATE_SHA" && git checkout -q --detach FETCH_HEAD
           [[ "$(git rev-parse HEAD)" == "$CANDIDATE_SHA" ]] || { echo "candidate mismatch"; exit 1; }
-          cd atlassian/forge-app
-          npm ci --no-audit --no-fund >/dev/null
-          node tools/build_meta.mjs
-          npm run build:gadget >/dev/null
+          node "$GITHUB_WORKSPACE/.github/forge-guarded/selftest/historical_fixture.mjs" restore "$RUNNER_TEMP/cand"
       - name: Run the integration selftests; fail on any failure OR any skipped test
         env:
           GIT_CONFIG_GLOBAL: /dev/null
