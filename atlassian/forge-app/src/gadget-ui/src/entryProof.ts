@@ -1,3 +1,4 @@
+import { safeToken } from './uiSafeLog';
 import { safeHref, safeAssetName } from './safeHref';
 /**
  * L0.C: Runtime Entry Proof Detection
@@ -112,9 +113,9 @@ export function captureRuntimeEntryProof(
     };
 
     window.__FT_RUNTIME_ENTRY_PROOF__ = proof;
-    console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify(proof));
+    console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify({ marker: 'UI_ENTRY_RUNTIME_PROOF', ui_build_sha: safeToken(proof.ui_build_sha, 'none'), href: safeToken(proof.href, 'none'), iso: safeToken(proof.iso, 'none') }));
   } catch (err) {
-    console.error('[UI_ENTRY_RUNTIME_PROOF_ERR]', String(err));
+    console.error('[UI_ENTRY_RUNTIME_PROOF_ERR]', String(safeToken(err, 'none')));
   }
 }
 

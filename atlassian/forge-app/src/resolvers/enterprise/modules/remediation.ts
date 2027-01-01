@@ -12,6 +12,7 @@
  * or queue entries. Stored data holds ids and status snapshots only; every display re-reads the issue as the CURRENT viewer (see remediationDiscovery/service.ts).
  * Ports not wired (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import { attributionRefusal } from '../../../domain/enterprise/actionAttribution';
 import type { EnterpriseCall, EnterpriseDeps, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { isoFromMs, loadLedger, currentDecision } from '../../../domain/enterprise/decisions';
@@ -79,7 +80,7 @@ function actorAttestor(d: EnterpriseDeps): Attestor {
 }
 
 export function createRemediationModule(provider: RemediationJiraProvider = (r, d, o) => forgeRemediationJira()(r, d, o), opts: { emitAudit?: (events: readonly AuditEvent[]) => void; onReevaluation?: (triggers: readonly string[], itemId: string) => void } = {}): EnterpriseResolverModule {
-  const emit = opts.emitAudit ?? ((events: readonly AuditEvent[]) => { for (const e of events) console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef, actor: actorLogLabel(e.actor) })); });
+  const emit = opts.emitAudit ?? ((events: readonly AuditEvent[]) => { for (const e of events) emitEnterpriseAuditLine(e, actorLogLabel(e.actor)); });
   const stamp = (d: EnterpriseDeps) => isoFromMs(d.clock.nowMs());
   const refuse = (d: EnterpriseDeps, code: string, reasons: string[] = []): Envelope => ({ ok: false, code, message: code, reasons, generatedAtUtc: stamp(d) });
 

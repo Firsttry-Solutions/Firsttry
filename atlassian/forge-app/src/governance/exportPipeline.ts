@@ -23,6 +23,7 @@
 
 // FT_ECL_ENGINE: EXPORT_PIPELINE_V1
 
+import { safeToken } from '../shared/safeLog';
 import * as crypto from 'crypto';
 import { canonicalStringify } from '../utils/canonicalJson';
 import { DriftResult } from '../drift/riskEngine';
@@ -299,7 +300,7 @@ export function buildExportPayload(params: {
   const exportSha256 = sha256Hex(finalPayloadWithoutHash);
 
   console.log(
-    `[FT_PROOF] EXPORT_VERIFIER_READY=1 manifestHash=${exportManifestSha256.slice(0, 8)} payloadHash=${exportPayloadSha256.slice(0, 8)}`
+    `[FT_PROOF] EXPORT_VERIFIER_READY=1 manifestHash=${safeToken(exportManifestSha256.slice(0, 8), 'none')} payloadHash=${safeToken(exportPayloadSha256.slice(0, 8), 'none')}`
   );
   console.log('[FT_PROOF] EXPORT_SELF_HASH_STRIP_V1=1');
 

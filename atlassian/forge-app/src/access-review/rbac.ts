@@ -277,7 +277,7 @@ export function useDelegation(
   });
 
   console.log(
-    `[FT_RBAC_DELEGATION_USED] Delegation ${delegation.id} used by ${accountId}`
+    `[FT_RBAC_DELEGATION_USED] Delegation ${delegation.id} used`
   );
 }
 

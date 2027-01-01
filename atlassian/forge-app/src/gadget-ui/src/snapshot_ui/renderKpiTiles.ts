@@ -6,6 +6,7 @@
  * Uses the statusModel for consistent severity mapping.
  */
 
+import { safeToken } from '../uiSafeLog';
 import { createStatusBadge, StatusColor } from "./status";
 import { normalizeStatus } from "./statusModel";
 
@@ -103,7 +104,7 @@ export function renderKpiTiles(options: KpiTilesOptions = {}): HTMLElement | nul
     const container = document.getElementById(containerId);
 
     if (!container) {
-        console.warn(`[renderKpiTiles] Container #${containerId} not found`);
+        console.warn(`[renderKpiTiles] Container #${safeToken(containerId, 'none')} not found`);
         return null;
     }
 

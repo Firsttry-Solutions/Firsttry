@@ -36,9 +36,6 @@ jobs:
           set -euo pipefail
           npm ci --ignore-scripts --no-audit --no-fund
           node tools/gen_build_artifacts.mjs
-      - name: Guard file for the tests (fetch the pinned guard commit, verify its hash, export FT_GUARD_FILE)
-        uses: ./.github/actions/guard-file
-
       - name: Warning triage self-tests (TypeScript reader, register comparison, mutants)
         run: node --test .github/forge-guarded/selftest/phase8_triage.selftest.mjs
       - name: Static scan self-tests (real scanner, real tree, fail-closed handling, mutants; nothing is skipped)

@@ -30,6 +30,7 @@ const STYLE_TO_CLASS: Array<[RegExp, string]> = [
 export function classForStyle(style: string): string | null { for (const [re, c] of STYLE_TO_CLASS) if (re.test(style)) return c; return null; }
 /** Sets an attribute; a known legacy style string is applied as classes instead. */
 export function setAttrOrClass(e: Element, k: string, v: string): void {
+  if (/^(on|srcdoc$)/i.test(k)) return;   // an event-handler or srcdoc attribute is never set from a name that arrives as an argument
   if (k === 'style') { const c = classForStyle(v); if (c) { e.setAttribute('class', `${e.getAttribute('class') ? e.getAttribute('class') + ' ' : ''}${c}`); return; } }
   e.setAttribute(k, v);
 }

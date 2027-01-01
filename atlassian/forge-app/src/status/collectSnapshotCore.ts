@@ -17,7 +17,7 @@ import { kvs } from "@forge/kvs";
 import { resolveTenantKey } from "../security/resolveTenantKey";
 import { FT_BUILD_SHA } from "../shared/backend_build_meta";
 import { FT_BUILD_TIME_UTC } from "../shared/build_meta";
-import { errorFields, safeToken } from '../shared/safeLog';
+import { errorFields, safeToken, tenantRef } from '../shared/safeLog';
 
 export interface CollectedSnapshot {
   snapshotId: string;
@@ -185,9 +185,9 @@ export async function collectSnapshotCore(
       JSON.stringify({
         uiReqId: safeToken(uiReqId, 'none'),
         snapshotId: safeToken(snapshotId, 'none'),
-        tenantKeyHash: safeToken(tenantKeyHash, 'none'),
-        buildSha,
-        ts: nowUtc
+        tenantRef: tenantRef(tenantKeyHash),
+        buildSha: safeToken(buildSha, 'none'),
+        ts: safeToken(nowUtc, 'none')
       })
     );
 
@@ -208,9 +208,9 @@ export async function collectSnapshotCore(
       JSON.stringify({
         uiReqId: safeToken(uiReqId, 'none'),
         snapshotId: safeToken(snapshotId, 'none'),
-        tenantKeyHash: safeToken(tenantKeyHash, 'none'),
+        tenantRef: tenantRef(tenantKeyHash),
         verified: true,
-        ts: nowUtc
+        ts: safeToken(nowUtc, 'none')
       })
     );
 
@@ -238,10 +238,10 @@ export async function collectSnapshotCore(
       JSON.stringify({
         uiReqId: safeToken(uiReqId, 'none'),
         snapshotId: safeToken(snapshotId, 'none'),
-        tenantKeyHash: safeToken(tenantKeyHash, 'none'),
+        tenantRef: tenantRef(tenantKeyHash),
         snapshotCount: newCount,
         storageState: newCount > 0 ? "NON_EMPTY" : "EMPTY",
-        ts: nowUtc
+        ts: safeToken(nowUtc, 'none')
       })
     );
 
@@ -292,11 +292,11 @@ export async function collectSnapshotCore(
       "SNAPSHOT_COLLECTION_ERROR",
       JSON.stringify({
         uiReqId: safeToken(uiReqId, 'none'),
-        stage,
+        stage: safeToken(stage, 'none'),
         code: safeToken(errorCode, 'none'),
         message: errorFields(err).errorClass,
-        tenantKeyHash: safeToken(tenantKeyHash, 'none'),
-        ts: nowUtc
+        tenantRef: tenantRef(tenantKeyHash),
+        ts: safeToken(nowUtc, 'none')
       })
     );
 

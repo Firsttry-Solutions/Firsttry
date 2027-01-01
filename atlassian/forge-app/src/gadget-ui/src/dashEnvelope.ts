@@ -1,3 +1,4 @@
+import { errorFields, safeToken } from './uiSafeLog';
 /**
  * Dashboard Envelope Mapping & Validation Module
  * 
@@ -26,7 +27,7 @@ export function mapDashEnvelopeV1(resp: any): Record<string, any> {
     console.error('[DASH_ENVELOPE_INVALID_FAIL_CLOSED]', { 
       received: typeof resp, 
       isArray: Array.isArray(resp), 
-      value: resp 
+      value: safeToken(resp, 'none') 
     });
     throw new Error('DASH_ENVELOPE_INVALID_FAIL_CLOSED: resp must be object');
   }
@@ -34,7 +35,7 @@ export function mapDashEnvelopeV1(resp: any): Record<string, any> {
   // FAIL-CLOSED: Wrong schema version - STRICT, no normalization
   if (resp.schemaVersion !== 'v1') {
     console.error('[DASH_SCHEMA_VERSION_UNSUPPORTED_FAIL_CLOSED]', { 
-      schemaVersion: resp.schemaVersion 
+      schemaVersion: safeToken(resp.schemaVersion, 'none') 
     });
     throw new Error(`DASH_SCHEMA_VERSION_UNSUPPORTED_FAIL_CLOSED: expected v1, got ${resp.schemaVersion}`);
   }
@@ -42,7 +43,7 @@ export function mapDashEnvelopeV1(resp: any): Record<string, any> {
   // FAIL-CLOSED: Missing wrapper-only marker
   if (resp.envelopeKind !== 'FT_DASH_ENVELOPE_V1') {
     console.error('[DASH_ENVELOPE_MARKER_MISSING]', { 
-      envelopeKind: resp.envelopeKind,
+      envelopeKind: safeToken(resp.envelopeKind, 'none'),
       expectedMarker: 'FT_DASH_ENVELOPE_V1'
     });
     throw new Error(`DASH_ENVELOPE_MARKER_MISSING: expected FT_DASH_ENVELOPE_V1, got ${resp.envelopeKind}`);
@@ -51,8 +52,8 @@ export function mapDashEnvelopeV1(resp: any): Record<string, any> {
   // FAIL-CLOSED: Backend reported error
   if (resp.ok !== true) {
     console.warn('[DASH_ENVELOPE_BACKEND_ERROR]', { 
-      ok: resp.ok, 
-      error: resp.error 
+      ok: safeToken(resp.ok, 'none'), 
+      error: safeToken(resp.error, 'none') 
     });
     return {
       status: 'ERROR',
@@ -95,19 +96,19 @@ export function assertNonNullDashboardState(
 ): asserts state is Record<string, any> {
   if (!state || typeof state !== 'object' || Array.isArray(state)) {
     console.error('[BACKBONE_STATE_SET_FAIL]', {
-      ctx,
+      ctx: safeToken(ctx, 'none'),
       typeofState: typeof state,
       stateIsNull: state === null,
-      stateKeys: state && typeof state === 'object' ? Object.keys(state) : null,
-      stack: new Error().stack,
+      stateKeys: state && typeof state === 'object' ? safeToken(Object.keys(state).join(':'), 'none') : null,
+      stack: safeToken(new Error().stack, 'none'),
     });
     throw new Error('DASHBOARD_STATE_UNDEFINED_FAIL_CLOSED: state must be non-null object');
   }
 
   console.log('[BACKBONE_STATE_SET_OK]', {
-    ctx,
+    ctx: safeToken(ctx, 'none'),
     stateType: typeof state,
-    keys: Object.keys(state).slice(0, 60),
+    keys: safeToken(Object.keys(state).slice(0, 60).join(':'), 'none'),
     hasCanonicalMarker: !!state.canonical_envelope_applied,
   });
 }
@@ -119,15 +120,15 @@ export function assertNonNullDashboardState(
 export function logRawDashboardEnvelope(resp: any): void {
   try {
     console.log('[UI_DASH_RAW_ENVELOPE]', {
-      topKeys: resp && typeof resp === 'object' && !Array.isArray(resp) ? Object.keys(resp) : [],
-      ok: resp?.ok ?? null,
-      schemaVersion: resp?.schemaVersion ?? null,
+      topKeys: resp && typeof resp === 'object' && !Array.isArray(resp) ? safeToken(Object.keys(resp).join(':'), 'none') : 'none',
+      ok: safeToken(resp?.ok, 'none') ?? null,
+      schemaVersion: safeToken(resp?.schemaVersion, 'none') ?? null,
       hasData: !!resp?.data,
-      dataKeys: resp?.data && typeof resp.data === 'object' && !Array.isArray(resp.data) ? Object.keys(resp.data).slice(0, 60) : null,
-      mode: resp?.data?.mode ?? resp?.mode ?? null,
-      error: resp?.error ? { code: resp.error.code, message: resp.error.message } : null,
+      dataKeys: resp?.data && typeof resp.data === 'object' && !Array.isArray(resp.data) ? safeToken(Object.keys(resp.data).slice(0, 60), 'none') : null,
+      mode: safeToken(resp?.data?.mode, 'none') ?? safeToken(resp?.mode, 'none') ?? null,
+      error: resp?.error ? { code: safeToken(resp.error.code, 'none'), message: safeToken(resp.error.message, 'none') } : null,
     });
   } catch (e) {
-    console.error('[UI_DASH_RAW_ENVELOPE_ERROR]', e);
+    console.error('[UI_DASH_RAW_ENVELOPE_ERROR]', errorFields(e).errorClass);
   }
 }

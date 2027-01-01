@@ -13,6 +13,7 @@
  * - UI_BUNDLE_HASH derived at runtime from app.<hash>.js filename
  */
 
+import { errorFields, safeToken } from './uiSafeLog';
 import { safeHref, safeAssetName } from './safeHref';
 import { UI_GIT_SHA, UI_BUILD_TIME_UTC } from './ui_build_meta';
 
@@ -72,7 +73,7 @@ export function extractBundleHash(scriptSrcs?: string[]): BundleHashExtractionRe
       ).filter(Boolean);
     }
   } catch (e) {
-    console.error('[UI_IDENTITY] Failed to read script sources:', e);
+    console.error('[UI_IDENTITY] Failed to read script sources:', errorFields(e).errorClass);
   }
 
   // Step 1: Try app.<hex>.(js|mjs)
@@ -132,8 +133,8 @@ export function buildUiIdentity(): UiIdentity {
   // v7.51: Use structured extractor (never throws)
   const extraction = extractBundleHash();
   console.log(
-    `[UI_BUILD_IDENTITY_EARLY] ui_git_sha=${UI_GIT_SHA} (${UI_GIT_SHA.length} chars) | ` +
-    `ui_bundle_hash=${extraction.hash} (reason=${extraction.reason})`
+    `[UI_BUILD_IDENTITY_EARLY] ui_git_sha=${safeToken(UI_GIT_SHA, 'none')} (${UI_GIT_SHA.length} chars) | ` +
+    `ui_bundle_hash=${safeToken(extraction.hash, 'none')} (reason=${extraction.reason})`
   );
 
   // FATAL 1: Validate git SHA format (still fatal — build system is truly broken)
@@ -154,8 +155,8 @@ export function buildUiIdentity(): UiIdentity {
       JSON.stringify({
         reason: extraction.reason,
         pattern: 'app.<hex>.js|mjs',
-        entryUrl: extraction.entryUrl ? safeAssetName(extraction.entryUrl) : null,
-        href: typeof window !== 'undefined' ? safeHref() : 'unknown',
+        entryUrl: extraction.entryUrl ? safeToken(safeAssetName(extraction.entryUrl), 'none') : null,
+        href: typeof window !== 'undefined' ? safeToken(safeHref(), 'none') : 'unknown',
       })
     );
     bundleHash = 'UNAVAILABLE';
@@ -165,9 +166,9 @@ export function buildUiIdentity(): UiIdentity {
       '[FT_PROOF_UI_BUNDLE_HASH_UNAVAILABLE]',
       JSON.stringify({
         reason: 'INVALID_FORMAT',
-        rawHash: bundleHash,
+        rawHash: safeToken(bundleHash, 'none'),
         pattern: 'app.<hex>.js|mjs',
-        href: typeof window !== 'undefined' ? safeHref() : 'unknown',
+        href: typeof window !== 'undefined' ? safeToken(safeHref(), 'none') : 'unknown',
       })
     );
     bundleHash = 'UNAVAILABLE';
@@ -192,8 +193,8 @@ export function buildUiIdentity(): UiIdentity {
 
   // Log for verification
   console.log(
-    `[UI_BUILD_IDENTITY_CONFIRMED] git_sha=${identity.ui_git_sha} | ` +
-    `bundle_hash=${identity.ui_bundle_hash} | time=${identity.ui_git_time_iso}`
+    `[UI_BUILD_IDENTITY_CONFIRMED] git_sha=${safeToken(identity.ui_git_sha, 'none')} | ` +
+    `bundle_hash=${safeToken(identity.ui_bundle_hash, 'none')} | time=${safeToken(identity.ui_git_time_iso, 'none')}`
   );
 
   return identity;

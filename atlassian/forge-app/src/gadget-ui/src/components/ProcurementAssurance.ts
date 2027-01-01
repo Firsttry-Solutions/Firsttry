@@ -9,6 +9,8 @@
 
 // FT_ECL_UI_PROCUREMENT_BLOCK_V1
 
+import { html, setSafeHtml } from '../safe_dom';
+
 /**
  * Render the static Procurement Assurance Block.
  *
@@ -40,7 +42,7 @@ export function renderProcurementAssurance(): HTMLElement {
   block.style.lineHeight = '1.6';
 
   // All text is hardcoded — no dynamic inference
-  block.innerHTML = `
+  setSafeHtml(block, html`
     <p style="margin:0 0 10px 0"><strong>Read-Only Access:</strong>
     This application operates exclusively in read-only mode. It does not write, modify, or delete
     any Jira data. All data access is scoped to <code>read:jira-work</code> as declared in the
@@ -82,7 +84,7 @@ export function renderProcurementAssurance(): HTMLElement {
     Control mappings reference SOC 2 and ISO/IEC 27001 control identifiers by static rule for
     informational purposes only. This application does not constitute a certified audit report
     or a formal attestation of compliance. Engage a qualified auditor for certification.</p>
-  `;
+  `);
 
   section.appendChild(block);
 

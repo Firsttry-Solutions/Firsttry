@@ -220,9 +220,9 @@ export function canonicalMetricsRunJson(metricsRun: Omit<MetricsRun, 'canonical_
     computed_at: metricsRun.computed_at,
     status: metricsRun.status,
     completeness_percentage: metricsRun.completeness_percentage,
-    missing_inputs: metricsRun.missing_inputs.sort(), // stable order
+    missing_inputs: [...metricsRun.missing_inputs].sort(), // stable order (on a copy: the caller's array is not reordered)
     schema_version: metricsRun.schema_version,
-    metrics: metricsRun.metrics
+    metrics: [...metricsRun.metrics]
       .sort((a, b) => a.metric_key.localeCompare(b.metric_key)) // stable order
       .map(m => ({
         metric_key: m.metric_key,
@@ -235,8 +235,8 @@ export function canonicalMetricsRunJson(metricsRun: Omit<MetricsRun, 'canonical_
         confidence_score: m.confidence_score,
         confidence_label: m.confidence_label,
         completeness_percentage: m.completeness_percentage,
-        dependencies: m.dependencies.sort(), // stable order
-        disclosures: m.disclosures.sort(), // stable order
+        dependencies: [...m.dependencies].sort(), // stable order
+        disclosures: [...m.disclosures].sort(), // stable order
         bounded: m.bounded,
       })),
     hash_algorithm: metricsRun.hash_algorithm,

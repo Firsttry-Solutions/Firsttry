@@ -11,6 +11,7 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
 // ============================================================================
 // CSP VIOLATION LISTENER (INIT FIRST - must run before any other code)
 // ============================================================================
+import { errorFields, safeToken } from './uiSafeLog';
 import { mountMigrationReadiness } from './migrationReadiness';
 import { bootAuditorEntryIfApplicable } from './governance/auditorEntry';
 import { safeHref, safeAssetName } from './safeHref';
@@ -45,13 +46,13 @@ function ensureCorrelationId(): string {
   
   const newId = `correlation_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
   (window as any).__FT_CORRELATION_ID = newId;
-  console.info("[UI_CORRELATION_ID_SET]", { correlationId: newId });
+  console.info("[UI_CORRELATION_ID_SET]", { correlationId: safeToken(newId, 'none') });
   return newId;
 }
 
 // Call once at startup to set the initial correlation ID
 const FT_CORRELATION_ID_NONCE = ensureCorrelationId();
-console.log("[UI_CORRELATION_ID]", "nonce=" + FT_CORRELATION_ID_NONCE);
+console.log("[UI_CORRELATION_ID]", "nonce=" + safeToken(FT_CORRELATION_ID_NONCE, 'none'));
 
 // ============================================================================
 // L0 DUMB-READER MODE ENFORCEMENT (STRICT SINGLE-INVOKE)
@@ -142,9 +143,9 @@ console.log("[UI_CSP_PROOF] skip-inline-style-probe (no inline style attempted)"
   
   console.log('[UI_BUILD_IDENTITY_EARLY]', {
     marker: 'UI_BUILD_IDENTITY_EARLY',
-    ui_git_sha,
-    ui_bundle_hash,
-    ts: new Date().toISOString(),
+    ui_git_sha: safeToken(ui_git_sha, 'none'),
+    ui_bundle_hash: safeToken(ui_bundle_hash, 'none'),
+    ts: safeToken(new Date().toISOString(), 'none'),
   });
 })();
 
@@ -278,7 +279,7 @@ declare const __FT_BUILD_TIME__: string | undefined;
   };
 
   (window as any).__FT_RUNTIME_ENTRY_PROOF__ = proof;
-  console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify(proof));
+  console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify({ marker: 'UI_ENTRY_RUNTIME_PROOF', ui_git_sha: safeToken(proof.ui_git_sha, 'none'), ui_git_time: safeToken(proof.ui_git_time, 'none'), ui_entry_bundle_url: safeToken(proof.ui_entry_bundle_url, 'none'), ui_entry_bundle_hash: safeToken(proof.ui_entry_bundle_hash, 'none'), script_srcs: safeToken(proof.script_srcs, 'none'), href: safeToken(proof.href, 'none'), iso: safeToken(proof.iso, 'none') }));
 })();
 
 // Import invoke from @forge/bridge (now bundled, not injected as global)
@@ -418,6 +419,8 @@ export {
 } from './snapshotActionModel';
 import { normalizeSnapshotKind, computeActionModel, computeExportEligibilityFromBackend, resolveSelectedSnapshotId } from './snapshotActionModel';
 import type { EffectiveKind } from './snapshotActionModel';
+import { html, safeClass, setSafeHtml, clearElement, EMPTY_HTML, type SafeHtml } from './safe_dom';
+import { buildCssFailurePanel } from './render_panels';
 
 // ============================================================================
 // BUILD & PROOF MARKERS
@@ -448,14 +451,14 @@ const FT_UI_REQ_ID = `ui_${Date.now()}_${Math.random().toString(16).slice(2).sub
 let UI_IDENTITY: UiIdentity;
 try {
   UI_IDENTITY = buildUiIdentity();
-  console.log(`[UI_IDENTITY_RESOLVED] ${formatUiIdentity(UI_IDENTITY)}`);
+  console.log(`[UI_IDENTITY_RESOLVED] ${safeToken(formatUiIdentity(UI_IDENTITY), 'none')}`);
   
   // NOTE: Identity anchor is now embedded via block comment appended by postbuild.mjs
   // This ensures all anchor verification happens via provenance gates (strip_and_hash.mjs)
   // No inline anchor needed
   
 } catch (err) {
-  console.error('[FATAL_UI_IDENTITY]', err instanceof Error ? err.message : String(err));
+  console.error('[FATAL_UI_IDENTITY]', err instanceof Error ? safeToken(err.message, 'none') : String(safeToken(err, 'none')));
   // Fail closed: if identity cannot be built, show error and stop
   // CSS styles are already loaded from static ft_styles.css file
   const errPanel = document.createElement('div');
@@ -505,16 +508,16 @@ try {
     // Log single-line proof using DISTINGUISHED labels for git sha vs bundle hash
     // Format: [UI_BOOT_PROOF] UI_GIT_SHA=<git> UI_BUNDLE_HASH=<hash> time=<UTC> scripts=<urls>
     console.log(
-      `[UI_BOOT_PROOF] UI_GIT_SHA=${UI_IDENTITY.ui_git_sha} UI_BUNDLE_HASH=${UI_IDENTITY.ui_bundle_hash} ` +
-      `time=${UI_IDENTITY.ui_git_time_iso} scripts=[${scriptUrls.join('; ')}] uiReqId=${FT_UI_REQ_ID}`
+      `[UI_BOOT_PROOF] UI_GIT_SHA=${safeToken(UI_IDENTITY.ui_git_sha, 'none')} UI_BUNDLE_HASH=${safeToken(UI_IDENTITY.ui_bundle_hash, 'none')} ` +
+      `time=${safeToken(UI_IDENTITY.ui_git_time_iso, 'none')} scripts=[${safeToken(scriptUrls.join('; '), 'none')}] uiReqId=${safeToken(FT_UI_REQ_ID, 'none')}`
     );
     
     // Also log individual script URLs for easy inspection in browser DevTools
     for (let i = 0; i < scriptUrls.length; i++) {
-      console.log(`[UI_BOOT_SCRIPT_${i}] ${scriptUrls[i]}`);
+      console.log(`[UI_BOOT_SCRIPT_${i}] ${safeToken(scriptUrls[i], 'none')}`);
     }
   } catch (err) {
-    console.error('[UI_BOOT_PROOF] Error capturing boot proof:', err);
+    console.error('[UI_BOOT_PROOF] Error capturing boot proof:', errorFields(err).errorClass);
   }
 })();
 
@@ -675,7 +678,7 @@ function renderIdentityProofPanel(data: GovernanceStatusV1) {
     const identitySource = (!isPlaceholder(data.ui_build_sha) && isValidBuildSha(data.ui_build_sha)) ? "backend" : "fallback";
     
     // Log the proof panel values for E2E assertion
-    console.log(`[UI_IDENTITY_PROOF_PANEL] source=${identitySource} envelopeKind=${envelopeKind} schemaVersion=${schemaVersion} correlationId=${correlationId} backendSha=${backendBuildSha || '(not provided)'}`);
+    console.log(`[UI_IDENTITY_PROOF_PANEL] source=${identitySource} envelopeKind=${envelopeKind} schemaVersion=${schemaVersion} correlationId=${safeToken(correlationId, 'none')} backendSha=${safeToken(backendBuildSha, 'none') || '(not provided)'}`);
     
     // Update each proof field in the DOM
     setText('proof-envelope-kind', envelopeKind);
@@ -699,10 +702,10 @@ function setText(id: string, value: string): boolean {
     return true;
 }
 
-function setHTML(id: string, value: string): boolean {
+function setHTML(id: string, value: SafeHtml): boolean {
     const el = document.getElementById(id);
     if (!el) return false;
-    el.innerHTML = value;
+    setSafeHtml(el, value);
     return true;
 }
 
@@ -1015,34 +1018,34 @@ async function safeInvoke(resolver: string, payload: any, uiReqId: string): Prom
     : typeof payload;
 
   if (payload === null || payload === undefined || Array.isArray(payload) || typeof payload !== 'object' || typeof payload === 'function') {
-    console.log(`[FT_PROOF_UI_CLICK_INVALID_PAYLOAD] action=${resolver} uiReqId=${uiReqId} type=${payloadType}`);
+    console.log(`[FT_PROOF_UI_CLICK_INVALID_PAYLOAD] action=${safeToken(resolver, 'none')} uiReqId=${safeToken(uiReqId, 'none')} type=${payloadType}`);
     return { ok: false, status: 'ERROR', reason: 'Service temporarily unavailable. Please refresh.' };
   }
 
   // Pre-invoke proof marker
-  console.log('[FT_PROOF_UI_CLICK]', JSON.stringify({ action: resolver, uiReqId }));
+  console.log('[FT_PROOF_UI_CLICK]', JSON.stringify({ action: safeToken(resolver, 'none'), uiReqId: safeToken(uiReqId, 'none') }));
 
   try {
     const result = await invokeWithUiReqId(resolver, payload);
     console.log('[FT_PROOF_UI_CLICK_RESULT]', JSON.stringify({
-      action: resolver,
-      uiReqId,
+      action: safeToken(resolver, 'none'),
+      uiReqId: safeToken(uiReqId, 'none'),
       ok: !!(result as any)?.ok,
-      reason: (result as any)?.error?.message || (result as any)?.reason || ((result as any)?.ok ? 'success' : 'unknown'),
+      reason: safeToken((result as any)?.error?.message, 'none') || safeToken((result as any)?.reason, 'none') || ((result as any)?.ok ? 'success' : 'unknown'),
     }));
     return result;
   } catch (err: any) {
     const errMsg = err instanceof Error ? err.message : String(err);
     console.log('[FT_PROOF_UI_INVOKE_THROW]', JSON.stringify({
-      action: resolver,
-      uiReqId,
-      error: errMsg.slice(0, 200),
+      action: safeToken(resolver, 'none'),
+      uiReqId: safeToken(uiReqId, 'none'),
+      error: safeToken(errMsg.slice(0, 200), 'none'),
     }));
     console.log('[FT_PROOF_UI_CLICK_RESULT]', JSON.stringify({
-      action: resolver,
-      uiReqId,
+      action: safeToken(resolver, 'none'),
+      uiReqId: safeToken(uiReqId, 'none'),
       ok: false,
-      reason: errMsg.slice(0, 200),
+      reason: safeToken(errMsg.slice(0, 200), 'none'),
     }));
     return { ok: false, status: 'ERROR', reason: 'Service temporarily unavailable. Please refresh.' };
   }
@@ -1091,7 +1094,7 @@ async function loadStatus() {
 
         // If invoke is not available, show error and stop
         if (!INVOKE_AVAILABLE) {
-            const errorHtml = `
+            const errorHtml = html`
                 <div class="error-panel critical">
                     <div class="error-panel-section">CRITICAL: invoke() Not Available</div>
                     <div class="error-panel-details">
@@ -1108,13 +1111,8 @@ async function loadStatus() {
         // Step 1: CSS canary check
         if (!checkCSSCanary()) {
             const details = 'CSS canary check failed - CSS not applied or stripped';
-            document.body.innerHTML =
-                '<div class="error-panel">' +
-                '<strong>FATAL:</strong> UI CSS not applied (or stripped).<br/>' +
-                'This gadget is running without required styles.<br/><br/>' +
-                '<div class="muted">Diagnostics: ' + details + '</div><br/>' +
-                'Fix: Remove and re-add the gadget, hard refresh, or redeploy/upgrade.' +
-                '</div>';
+            clearElement(document.body);
+            document.body.appendChild(buildCssFailurePanel(document, details));
             throw new Error('CSS_NOT_APPLIED: ' + details);
         }
 
@@ -1145,7 +1143,7 @@ async function loadStatus() {
         } catch (e) {
             invokeError = e instanceof Error ? e.message : String(e);
             invokeErrorThrown = true;
-            console.error('Bridge.invoke threw exception:', invokeError);
+            console.error('Bridge.invoke threw exception:', errorFields(invokeError).errorClass);
         }
 
         // CRITICAL: Normalize data immediately after receiving it
@@ -1157,7 +1155,7 @@ async function loadStatus() {
             
             // PHASE 1: NEVER render fallback UNKNOWN state
             // Show error panel and exit
-            const errorHtml = `
+            const errorHtml = html`
                 <div class="error-panel error">
                     <div class="error-panel-section">Resolver Invocation Failed</div>
                     <div class="error-panel-details">
@@ -1249,9 +1247,9 @@ async function loadStatus() {
             viewModel = computeGovernanceViewModel(signals);
             
             // Log the view model state for diagnostics
-            console.log(`[TruthModel] State: ${viewModel.runtimeState}, isOperational: ${viewModel.isOperational}`);
+            console.log(`[TruthModel] State: ${safeToken(viewModel.runtimeState, 'none')}, isOperational: ${viewModel.isOperational === true}`);
         } catch (vmError) {
-            console.error('[TruthModel] Compute failed:', vmError);
+            console.error('[TruthModel] Compute failed:', errorFields(vmError).errorClass);
             // Fallback to BROKEN state
             viewModel = {
                 runtimeState: GovernanceRuntimeState.BROKEN,
@@ -1319,11 +1317,11 @@ async function loadStatus() {
                 _eclPanelEl.setAttribute('data-ft-ecl-proof-wire', FT_ECL_UI_PROOF_MARKER);
                 document.body.appendChild(_eclPanelEl);
             } catch (eclWireErr: any) {
-                console.error('[FT_ECL] CRITICAL: Enterprise Governance State Unavailable', eclWireErr);
+                console.error('[FT_ECL] CRITICAL: Enterprise Governance State Unavailable', errorFields(eclWireErr).errorClass);
                 const _eclErrBlock = document.createElement('div');
                 _eclErrBlock.className = 'ft-ecl-engine-halted';
                 _eclErrBlock.setAttribute('data-ft-proof', FT_ECL_UI_PROOF_MARKER);
-                _eclErrBlock.innerHTML = '<strong>Governance data is temporarily unavailable.</strong><br>Please refresh the page.';
+                setSafeHtml(_eclErrBlock, html`<strong>Governance data is temporarily unavailable.</strong><br>Please refresh the page.`);
                 document.body.appendChild(_eclErrBlock);
             }
 
@@ -1333,7 +1331,7 @@ async function loadStatus() {
                 unifiedStatus
             });
         } catch (snapshotUiError) {
-            console.warn('[Snapshot UI] Rendering error:', snapshotUiError);
+            console.warn('[Snapshot UI] Rendering error:', errorFields(snapshotUiError).errorClass);
             // Non-fatal: continue with legacy UI
         }
         // ===== END SNAPSHOT UI RENDERING =====
@@ -1348,7 +1346,7 @@ async function loadStatus() {
 
         // Step 5: Verify version match (CRITICAL)
         if (data.uiExpectedBuild && data.uiExpectedBuild !== UI_BUILD_VERSION) {
-            const warning = `
+            const warning = html`
                 <div class="error-panel">
                     <div class="error-header">UI Version Mismatch</div>
                     <div class="error-code">STALE_UI_CACHE</div>
@@ -1386,7 +1384,7 @@ async function loadStatus() {
             'STALLED': 'error',
             'ERROR': 'error'
         }[statusValue] || 'initializing';
-        setHTML('kpi-status', `<span class="status-pill ${pillClass}">${statusValue}</span>`);
+        setHTML('kpi-status', html`<span class="status-pill ${safeClass(pillClass)}">${statusValue}</span>`);
         
         setText('kpi-last-success', formatTimestampDisplay(data.lastSuccessAt));
         setText('kpi-last-check', formatTimestampDisplay(data.lastCheckAt));
@@ -1446,7 +1444,7 @@ async function loadStatus() {
             ? 'UNKNOWN'
             : (data.isStale === null ? 'UNKNOWN' : data.isStale ? 'STALE' : 'FRESH');
         
-        const opStatus = `
+        const opStatus = html`
             <div class="metrics-grid">
                 <div class="metric-row">
                     <div class="metric-label">Expected Schedule Interval</div>
@@ -1492,7 +1490,7 @@ async function loadStatus() {
         // Step 9.5: Jira Configuration Visibility (Phase 2)
         // This is fetched from scheduled snapshot storage if available
         // If not available yet, show "awaiting first snapshot"
-        let configVisibilityHtml = '';
+        let configVisibilityHtml: SafeHtml = EMPTY_HTML;
         if (data.configVisibility) {
             const cv = data.configVisibility;
             const metrics = cv.metrics || {};
@@ -1516,9 +1514,9 @@ async function loadStatus() {
                 }
             }
 
-            let metricsTableHtml = '<table class="config-visibility-table">';
-            metricsTableHtml += '<thead><tr><th>Metric</th><th>Value</th></tr></thead>';
-            metricsTableHtml += '<tbody>';
+            let metricsTableHtml: SafeHtml = html`<table class="config-visibility-table">`;
+            metricsTableHtml = html`${metricsTableHtml}<thead><tr><th>Metric</th><th>Value</th></tr></thead>`;
+            metricsTableHtml = html`${metricsTableHtml}<tbody>`;
 
             for (const row of tableRows) {
                 const displayValue = row.value !== null && row.value !== undefined ? String(row.value) : 'Not available';
@@ -1536,15 +1534,15 @@ async function loadStatus() {
                 
                 const reasonText = issueMap[metricKey] ? ` (${issueMap[metricKey]})` : '';
                 
-                metricsTableHtml += `<tr>`;
-                metricsTableHtml += `<td>${row.label}</td>`;
-                metricsTableHtml += `<td>${displayValue}${reasonText}</td>`;
-                metricsTableHtml += `</tr>`;
+                metricsTableHtml = html`${metricsTableHtml}<tr>`;
+                metricsTableHtml = html`${metricsTableHtml}<td>${row.label}</td>`;
+                metricsTableHtml = html`${metricsTableHtml}<td>${displayValue}${reasonText}</td>`;
+                metricsTableHtml = html`${metricsTableHtml}</tr>`;
             }
 
-            metricsTableHtml += '</tbody></table>';
+            metricsTableHtml = html`${metricsTableHtml}</tbody></table>`;
 
-            configVisibilityHtml = `
+            configVisibilityHtml = html`
                 <div>
                     ${metricsTableHtml}
                     <div class="metrics-container gap-top-small">
@@ -1570,16 +1568,16 @@ async function loadStatus() {
                 </div>
             `;
         } else {
-            configVisibilityHtml = '<div class="awaiting-snapshot">Awaiting first scheduled snapshot. The configuration visibility report will appear here once collected.</div>';
+            configVisibilityHtml = html`<div class="awaiting-snapshot">Awaiting first scheduled snapshot. The configuration visibility report will appear here once collected.</div>`;
         }
         setHTML('config-visibility-content', configVisibilityHtml);
 
         // Step 9.5: Performance & Reliability Signals (Phase 3)
-        let perfSignalsHtml = '';
+        let perfSignalsHtml: SafeHtml = EMPTY_HTML;
         const ps = data.perfSignals;
         if (ps) {
             // Build metrics table for perf signals
-            let perfMetricsTableHtml = '<table class="perf-metrics-table"><tbody>';
+            let perfMetricsTableHtml: SafeHtml = html`<table class="perf-metrics-table"><tbody>`;
             
             // Scheduler section
             const schedulerRows = [
@@ -1603,15 +1601,15 @@ async function loadStatus() {
             const allRows = [...schedulerRows, ...jiraApiRows];
             
             for (const row of allRows) {
-                perfMetricsTableHtml += `<tr>`;
-                perfMetricsTableHtml += `<td>${row.label}</td>`;
-                perfMetricsTableHtml += `<td>${row.value}</td>`;
-                perfMetricsTableHtml += `</tr>`;
+                perfMetricsTableHtml = html`${perfMetricsTableHtml}<tr>`;
+                perfMetricsTableHtml = html`${perfMetricsTableHtml}<td>${row.label}</td>`;
+                perfMetricsTableHtml = html`${perfMetricsTableHtml}<td>${row.value}</td>`;
+                perfMetricsTableHtml = html`${perfMetricsTableHtml}</tr>`;
             }
 
-            perfMetricsTableHtml += '</tbody></table>';
+            perfMetricsTableHtml = html`${perfMetricsTableHtml}</tbody></table>`;
 
-            perfSignalsHtml = `
+            perfSignalsHtml = html`
                 <div>
                     ${perfMetricsTableHtml}
                     <div class="perf-signals-container">
@@ -1632,19 +1630,19 @@ async function loadStatus() {
                 </div>
             `;
         } else {
-            perfSignalsHtml = '<div class="awaiting-snapshot">Awaiting first scheduled snapshot. Performance signals will appear here once collected.</div>';
+            perfSignalsHtml = html`<div class="awaiting-snapshot">Awaiting first scheduled snapshot. Performance signals will appear here once collected.</div>`;
         }
         setHTML('perf-signals-content', perfSignalsHtml);
 
         // Step 9.6: Phase 4 Change Awareness Timeline (Read-Only, Append-Only)
-        let phase4TimelineHtml = '';
+        let phase4TimelineHtml: SafeHtml = EMPTY_HTML;
         const phase4 = data.phase4Timeline;
         if (phase4 && phase4.isAvailable && phase4.events && phase4.events.length > 0) {
             // Render chronological timeline (most recent first)
-            phase4TimelineHtml = '<div class="phase4-timeline">';
+            phase4TimelineHtml = html`<div class="phase4-timeline">`;
             
             phase4.events.slice(0, 50).forEach((event: any, index: number) => {
-                phase4TimelineHtml += `
+                phase4TimelineHtml = html`${phase4TimelineHtml}
                     <div class="phase4-event">
                         <div class="phase4-event-content">
                             <div class="phase4-event-title">${event.description || 'Setting changed'}</div>
@@ -1664,21 +1662,21 @@ async function loadStatus() {
             });
 
             if (phase4.totalEventCount > 50) {
-                phase4TimelineHtml += `<div class="timeline-footer">Showing 50 of ${phase4.totalEventCount} events. All events are retained in storage.</div>`;
+                phase4TimelineHtml = html`${phase4TimelineHtml}<div class="timeline-footer">Showing 50 of ${phase4.totalEventCount} events. All events are retained in storage.</div>`;
             }
 
-            phase4TimelineHtml += '</div>';
+            phase4TimelineHtml = html`${phase4TimelineHtml}</div>`;
         } else if (phase4 && phase4.isAvailable) {
-            phase4TimelineHtml = '<div class="timeline-empty">No configuration changes detected yet. Timeline will populate once changes are detected by the daily scheduler.</div>';
+            phase4TimelineHtml = html`<div class="timeline-empty">No configuration changes detected yet. Timeline will populate once changes are detected by the daily scheduler.</div>`;
         } else {
-            phase4TimelineHtml = '<div class="timeline-empty">Timeline data not yet available. Scheduled detection begins after first daily run.</div>';
+            phase4TimelineHtml = html`<div class="timeline-empty">Timeline data not yet available. Scheduled detection begins after first daily run.</div>`;
         }
         setHTML('phase4-timeline-content', phase4TimelineHtml);
 
         // Step 10: Data Quality & Coverage Panel
         // SAFE DEFAULTS: All arrays are guaranteed by normalizeStatusV1
-        const coverageList = (data.coverageIncluded ?? []).map((item: string) => `<li>${item}</li>`).join('');
-        const dqStatus = `
+        const coverageList: SafeHtml[] = (data.coverageIncluded ?? []).map((item: string) => html`<li>${item}</li>`);
+        const dqStatus = html`
             <div class="metric-row">
                 <div class="metric-label">Completeness Status</div>
                 <div class="metric-value">${data.completenessStatus || 'Initializing'}</div>
@@ -1692,11 +1690,11 @@ async function loadStatus() {
             </div>
             <div class="metric-row">
                 <div class="metric-label">Coverage Excluded</div>
-                <ul class="coverage-list coverage-excluded">${(data.coverageExcluded ?? []).map((item: string) => `<li>${item}</li>`).join('')}</ul>
+                <ul class="coverage-list coverage-excluded">${(data.coverageExcluded ?? []).map((item: string) => html`<li>${item}</li>`)}</ul>
             </div>
             <div class="metric-row">
                 <div class="metric-label">Known Data Gaps</div>
-                <div>${((data.knownDataGaps ?? []).length === 0) ? '<em>None</em>' : '<ul class="coverage-list">' + (data.knownDataGaps ?? []).map((item: string) => `<li>${item}</li>`).join('') + '</ul>'}</div>
+                <div>${((data.knownDataGaps ?? []).length === 0) ? html`<em>None</em>` : html`<ul class="coverage-list">${(data.knownDataGaps ?? []).map((item: string) => html`<li>${item}</li>`)}</ul>`}</div>
             </div>
             <div class="metric-row">
                 <div class="metric-label">Retention Policy</div>
@@ -1708,10 +1706,10 @@ async function loadStatus() {
         // Step 11: Checks table
         if (data.checks && data.checks.length > 0) {
             const checksSection = document.getElementById('checks-section');
-            let tableHtml = '<div class="checks-table"><div class="table-header"><div class="th-name">Check Name</div><div class="th-status">Status</div><div class="th-lastRun">Last Run</div><div class="th-reason">Reason Code</div><div class="th-impact">Impact</div></div>';
+            let tableHtml: SafeHtml = html`<div class="checks-table"><div class="table-header"><div class="th-name">Check Name</div><div class="th-status">Status</div><div class="th-lastRun">Last Run</div><div class="th-reason">Reason Code</div><div class="th-impact">Impact</div></div>`;
             
             data.checks.slice(0, 20).forEach((check: any) => {
-                tableHtml += `
+                tableHtml = html`${tableHtml}
                     <div class="table-row">
                         <div class="td-name">${check.name || 'Unknown'}</div>
                         <div class="td-status">${check.status || 'Unknown'}</div>
@@ -1722,9 +1720,9 @@ async function loadStatus() {
                 `;
             });
             
-            tableHtml += '</div>';
+            tableHtml = html`${tableHtml}</div>`;
             if (data.checksTotalCount > 20) {
-                tableHtml += `<div class="showing-n-of">Showing 20 of ${data.checksTotalCount} checks</div>`;
+                tableHtml = html`${tableHtml}<div class="showing-n-of">Showing 20 of ${data.checksTotalCount} checks</div>`;
             }
             setHTML('checks-content', tableHtml);
             if (checksSection) {
@@ -1733,7 +1731,7 @@ async function loadStatus() {
         }
 
         // Step 12: Boundaries & Limitations
-        const boundariesHtml = `
+        const boundariesHtml = html`
             <div class="boundary-item"><span class="boundary-check">✓</span> No Jira writes are performed</div>
             <div class="boundary-item"><span class="boundary-check">✓</span> No configuration changes are made</div>
             <div class="boundary-item"><span class="boundary-check">✓</span> No enforcement actions are taken</div>
@@ -1817,7 +1815,7 @@ async function loadStatus() {
             storageImpact = 'First run pending';
         }
 
-        const signalsHtml = `
+        const signalsHtml = html`
             <div class="signal-item">
                 <span class="signal-label">Tenant Identity</span>
                 <span class="signal-badge ${tenantBadgeClass}">${tenantLabel}</span>
@@ -1847,10 +1845,10 @@ async function loadStatus() {
             if (debugInfo && debugInfo.ok) {
                 updateSnapshotProofPanel(debugInfo);
             } else if (debugInfo && debugInfo.error) {
-                console.warn('[ProofPanel] getSnapshotDebug error:', debugInfo.error.message);
+                console.warn('[ProofPanel] getSnapshotDebug error:', safeToken(debugInfo.error.message, 'none'));
             }
         } catch (debugErr) {
-            console.warn('[ProofPanel] Failed to load snapshot debug info:', debugErr);
+            console.warn('[ProofPanel] Failed to load snapshot debug info:', errorFields(debugErr).errorClass);
         }
 
     } catch (error) {
@@ -1860,7 +1858,7 @@ async function loadStatus() {
 }
 
 function showError(header: string, code: string, message: string) {
-    const errorHtml = `
+    const errorHtml = html`
         <div class="error-panel">
             <div class="error-header">${header}</div>
             <div class="error-code">${code}</div>
@@ -1868,8 +1866,8 @@ function showError(header: string, code: string, message: string) {
         </div>
     `;
     setHTML('operational-status', errorHtml);
-    setHTML('data-quality', '');
-    setHTML('availability-signals', '');
+    setHTML('data-quality', EMPTY_HTML);
+    setHTML('availability-signals', EMPTY_HTML);
 }
 
 // ============================================================================
@@ -2001,7 +1999,7 @@ function updateSnapshotProofPanel(debugInfo: any) {
 
         console.log('[ProofPanel] Updated from envelope meta/data');
     } catch (err) {
-        console.warn('[ProofPanel] Error updating panel:', err);
+        console.warn('[ProofPanel] Error updating panel:', errorFields(err).errorClass);
     }
 }
 
@@ -2014,8 +2012,8 @@ function downloadBlob(filename: string, mime: string, content: string): boolean 
     try {
         const blob = new Blob([content], { type: mime });
         const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');   // declared outside the try: the finally block's timer removes it
         try {
-            const a = document.createElement('a');
             a.href = url;
             a.download = filename;
             document.body.appendChild(a);
@@ -2267,7 +2265,7 @@ window.refreshNow = async function() {
                 legacyData: newSnapshot
             });
         } catch (renderErr) {
-            console.warn('[Refresh] UI re-render error:', renderErr);
+            console.warn('[Refresh] UI re-render error:', errorFields(renderErr).errorClass);
         }
 
         // PHASE 2: After refresh, call getSnapshotDebug to update proof panel
@@ -2277,10 +2275,10 @@ window.refreshNow = async function() {
                 updateSnapshotProofPanel(debugInfo);
             }
         } catch (debugErr) {
-            console.warn('[Refresh] getSnapshotDebug error:', debugErr);
+            console.warn('[Refresh] getSnapshotDebug error:', errorFields(debugErr).errorClass);
         }
     } catch (err) {
-        console.error('[Refresh] Error:', err);
+        console.error('[Refresh] Error:', errorFields(err).errorClass);
         showExportToast('err', `Refresh failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
         const btn = document.getElementById('refresh-now-btn');
@@ -2350,7 +2348,7 @@ window.downloadJSON = async function() {
 
         // Generate summary text using pure module (shows unknown fields explicitly)
         const summary = toSummaryTextFromPayload(payload);
-        console.log('Export Summary:', summary);
+        console.log('Export Summary:', safeToken(summary, 'none'));
 
         const json = toJSONText(payload);
         if (!json || json.length === 0) {
@@ -2459,7 +2457,7 @@ async function handleExportTrustSnapshot() {
 
         // Cache combined export JSON for offline verifier panel
         lastCombinedExportJson = response.jsonCanonicalText;
-        console.log('[FT_PROOF] UI_EXPORT_COMBINED_CACHED=1 snapshotId=' + response.snapshotId);
+        console.log('[FT_PROOF] UI_EXPORT_COMBINED_CACHED=1 snapshotId=' + safeToken(response.snapshotId, 'none'));
 
         // Download JSON
         const jsonBlob = new Blob([response.jsonCanonicalText], { type: 'application/json; charset=utf-8' });
@@ -2627,7 +2625,7 @@ function initScopeScreenExportProvenance(): void {
         errDiv.style.cssText = 'color:var(--ft-danger);font-size:11px;font-family:monospace;';
         errDiv.textContent = `Export provenance not available: ${errMsg}`;
         provCard.appendChild(errDiv);
-        console.log(`[FT_PROOF] UI_EXPORT_PROVENANCE_FAIL_CLOSED=1 reason=${errMsg.split(':')[0]}`);
+        console.log(`[FT_PROOF] UI_EXPORT_PROVENANCE_FAIL_CLOSED=1 reason=${safeToken(errMsg.split(':')[0], 'none')}`);
       }
     };
 
@@ -2635,7 +2633,7 @@ function initScopeScreenExportProvenance(): void {
     exportBtn.addEventListener('click', () => { setTimeout(renderProvCard, 500); });
     scopeSection.appendChild(provCard);
   } catch (outerErr: any) {
-    console.log('[FT_PROOF] UI_SCOPE_SCREEN_RENDERED=1 error=' + String(outerErr));
+    console.log('[FT_PROOF] UI_SCOPE_SCREEN_RENDERED=1 error=' + String(safeToken(outerErr, 'none')));
   }
 }
 
@@ -2680,18 +2678,21 @@ window.runProbe = async function() {
     const btnEl = document.getElementById('probe-run-btn');
     const panelEl = document.getElementById('probe-response-panel');
     const metricsEl = document.getElementById('probe-metrics');
+    // declared before the try: the error handler reports them, and a block-scoped constant is not visible there
+    let localUiReqId = '';
+    let localProbeNonce = '';
     
     try {
         if (statusEl) statusEl.textContent = 'Running probe...';
         if (btnEl) btnEl.disabled = true;
         if (panelEl) panelEl.classList.add('visible');
-        if (panelEl) panelEl.innerHTML = 'Invoking probe resolver...';
+        if (panelEl) panelEl.textContent = 'Invoking probe resolver...';
         
         // ================================================================
         // PHASE 1: Generate deterministic IDs client-side (IMMEDIATELY)
         // ================================================================
-        const localUiReqId = mkId('ui');         // UI-generated request ID
-        const localProbeNonce = mkId('probe');   // UI-generated probe nonce
+        localUiReqId = mkId('ui');         // UI-generated request ID
+        localProbeNonce = mkId('probe');   // UI-generated probe nonce
         
         // ================================================================
         // PHASE 2: Display IDs IMMEDIATELY in UI (before backend call)
@@ -2738,9 +2739,9 @@ window.runProbe = async function() {
         const invokeStartTs = new Date().toISOString();
         console.log(JSON.stringify({
           marker: '[UI_PROBE_INVOKE_START]',
-          ui_req_id: localUiReqId,
-          probe_nonce: localProbeNonce,
-          timestamp: invokeStartTs
+          ui_req_id: safeToken(localUiReqId, 'none'),
+          probe_nonce: safeToken(localProbeNonce, 'none'),
+          timestamp: safeToken(invokeStartTs, 'none')
         }));
         
         let response;
@@ -2748,24 +2749,21 @@ window.runProbe = async function() {
           response = await safeInvoke('probe', payload, FT_UI_REQ_ID);
           console.log(JSON.stringify({
             marker: '[UI_PROBE_INVOKE_OK]',
-            ui_req_id: localUiReqId,
-            probe_nonce: localProbeNonce,
-            timestamp: new Date().toISOString(),
+            ui_req_id: safeToken(localUiReqId, 'none'),
+            probe_nonce: safeToken(localProbeNonce, 'none'),
+            timestamp: safeToken(new Date().toISOString(), 'none'),
             result: response.ok ? 'success' : 'error'
           }));
         } catch (invokeErr) {
-          const errDetail = invokeErr instanceof Error ? {
-            errType: invokeErr.constructor.name,
-            errMessage: invokeErr.message,
-            errStack: invokeErr.stack?.substring(0, 200)
-          } : { errType: typeof invokeErr, raw: String(invokeErr) };
+          const errDetail = errorFields(invokeErr);
           
           console.error(JSON.stringify({
             marker: '[UI_PROBE_INVOKE_FAILED]',
-            ui_req_id: localUiReqId,
-            probe_nonce: localProbeNonce,
-            timestamp: new Date().toISOString(),
-            ...errDetail
+            ui_req_id: safeToken(localUiReqId, 'none'),
+            probe_nonce: safeToken(localProbeNonce, 'none'),
+            timestamp: safeToken(new Date().toISOString(), 'none'),
+            errType: safeToken(errDetail.errorClass, 'none'),
+            errCode: safeToken(errDetail.errorCode, 'none')
           }));
           throw invokeErr;
         }
@@ -2793,11 +2791,11 @@ window.runProbe = async function() {
         // ================================================================
         // Render response to panel with proper formatting
         if (panelEl) {
-            let htmlContent = '';
+            let htmlContent: SafeHtml = EMPTY_HTML;
             
             if (response.ok) {
                 // SUCCESS: Show raw JSON with proof lines
-                htmlContent = `
+                htmlContent = html`
 <strong class="text-success">✅ PROBE SUCCESS</strong>
 
 <strong>Correlation Proof (Local + Backend):</strong>
@@ -2825,7 +2823,7 @@ ${JSON.stringify(response, null, 2)}
                 // BACKBONE #3: Verify correlation - ui_req_id should match
                 const correlationMatch = uiReqIdEchoed === localUiReqId ? '✓ MATCHES' : '✗ MISMATCH';
                 
-                htmlContent = `
+                htmlContent = html`
 <strong class="text-error">❌ PROBE ERROR</strong>
 
 <strong>Correlation Proof:</strong>
@@ -2859,7 +2857,7 @@ ${JSON.stringify(response, null, 2)}
                 panelEl.classList.remove('text-success');
             }
             
-            panelEl.innerHTML = htmlContent;
+            setSafeHtml(panelEl, htmlContent);
         }
         
         // Update status with local IDs (proof of correlation)
@@ -2889,7 +2887,7 @@ ${JSON.stringify(response, null, 2)}
         
         // Display error but keep local IDs visible in metrics section
         if (panelEl) {
-            const localIdsPreserved = `
+            const localIdsPreserved = html`
 <strong class="text-error">❌ INVOKE ERROR</strong>
 
 <strong>Local Correlation IDs (preserved despite error):</strong>
@@ -2909,7 +2907,7 @@ Forge Env: UNKNOWN
 <strong>Error Code:</strong> ${normalized.code}
 <strong>Error Message:</strong> ${normalized.message}
 <strong>Trace ID:</strong> ${normalized.traceId}
-${normalized.stack ? `<strong>Stack:</strong> ${normalized.stack.substring(0, 500)}` : ''}
+${normalized.stack ? html`<strong>Stack:</strong> ${normalized.stack.substring(0, 500)}` : ''}
 
 <strong>Full Error JSON:</strong>
 <pre class="code-block-multi">
@@ -2918,7 +2916,7 @@ ${normalized.raw}
 
 <strong>Recovery:</strong> Check logs for backend execution (nonce grep commands are set above). If backend received the invoke, nonce should be in logs despite frontend error.
 `;
-            panelEl.innerHTML = localIdsPreserved;
+            setSafeHtml(panelEl, localIdsPreserved);
             panelEl.classList.add('text-error');
             panelEl.classList.remove('text-success');
             panelEl.classList.add('visible');
@@ -2926,7 +2924,7 @@ ${normalized.raw}
         
         // Status message includes local nonce and error code (essential for debugging)
         if (statusEl) statusEl.textContent = `❌ Invoke error: code=${normalized.code} | nonce: ${localProbeNonce}`;
-        console.error('[RunProbe_Error]', { normalized, localIds: { localUiReqId, localProbeNonce }, raw: err });
+        console.error('[RunProbe_Error]', { normalized: safeToken(normalized, 'none'), localIds: { localUiReqId: safeToken(localUiReqId, 'none'), localProbeNonce: safeToken(localProbeNonce, 'none') }, raw: safeToken(err, 'none') });
     } finally {
         if (btnEl) btnEl.disabled = false;
     }
@@ -2947,19 +2945,19 @@ function surfaceErrorInUI(errorType: string, errorMsg: string, stack?: string) {
             panelEl.classList.add('error-panel');
         }
     } catch (e) {
-        console.error('[UI] Failed to surface error:', e);
+        console.error('[UI] Failed to surface error:', errorFields(e).errorClass);
     }
 }
 
 // Global error handler: uncaught exceptions
 window.addEventListener('error', (event: ErrorEvent) => {
-    console.error('[GLOBAL_ERROR]', event.error);
+    console.error('[GLOBAL_ERROR]', errorFields(event.error).errorClass);
     surfaceErrorInUI('RUNTIME_ERROR', event.message, event.error?.stack);
 });
 
 // Global error handler: unhandled promise rejections
 window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
-    console.error('[UNHANDLED_REJECTION]', event.reason);
+    console.error('[UNHANDLED_REJECTION]', errorFields(event.reason).errorClass);
     const msg = event.reason instanceof Error ? event.reason.message : String(event.reason);
     surfaceErrorInUI('UNHANDLED_REJECTION', msg, event.reason?.stack);
 });
@@ -2984,10 +2982,10 @@ function wireExportButtons() {
             const req_id = `btn_req_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
             console.log(JSON.stringify({
                 marker: '[UI_BTN_CLICK]',
-                button: buttonName,
-                ui_req_id: req_id,
-                ts,
-                uiReqId: FT_UI_REQ_ID
+                button: safeToken(buttonName, 'none'),
+                ui_req_id: safeToken(req_id, 'none'),
+                ts: safeToken(ts, 'none'),
+                uiReqId: safeToken(FT_UI_REQ_ID, 'none')
             }));
             return req_id;
         };
@@ -3004,7 +3002,7 @@ function wireExportButtons() {
                     error_message: error?.message || String(error),
                     error_code: error?.code || 'UNKNOWN'
                   };
-            console.log(JSON.stringify(msg));
+            console.log(JSON.stringify({ marker: '[UI_BTN_DONE]', button: safeToken(msg.button, 'none'), ok: msg.ok === true, error_name: msg.ok ? undefined : safeToken((msg as any).error_name, 'none'), error_code: msg.ok ? undefined : safeToken((msg as any).error_code, 'none') }));
         };
 
         if (probeBtn) {
@@ -3016,7 +3014,7 @@ function wireExportButtons() {
                     logButtonDone('RunProbe', true);
                 } catch (err) {
                     logButtonDone('RunProbe', false, err);
-                    console.error('[UI] Probe click handler error:', err);
+                    console.error('[UI] Probe click handler error:', errorFields(err).errorClass);
                     const panelEl = document.getElementById('probe-response-panel');
                     if (panelEl) {
                         panelEl.classList.add('visible');
@@ -3088,7 +3086,7 @@ function wireExportButtons() {
         }
     } catch (e) {
         // Silent catch
-        console.error('[UI] wireExportButtons error:', e);
+        console.error('[UI] wireExportButtons error:', errorFields(e).errorClass);
     }
 }
 
@@ -3138,7 +3136,7 @@ function wireExportButtons() {
     code4.textContent = FT_UI_REQ_ID;
     banner.appendChild(code4);
   } catch (err) {
-    console.error('[UI_SERVE_PROOF_BANNER] Error:', err);
+    console.error('[UI_SERVE_PROOF_BANNER] Error:', errorFields(err).errorClass);
   }
 })();
 
@@ -3166,12 +3164,12 @@ function wireExportButtons() {
       scriptSrcs: Array.from(document.scripts).map(sc => sc.src || '').filter(Boolean),
     });
     if (result.status === 'MISMATCH') {
-      console.error('[UI_SERVE_MISMATCH]', { status: result.status, filenameCheck: result.filenameCheck, reason: result.reason, ui_req_id: FT_UI_REQ_ID });
+      console.error('[UI_SERVE_MISMATCH]', { status: safeToken(result.status, 'none'), filenameCheck: result.filenameCheck, reason: safeToken(result.reason, 'none'), ui_req_id: safeToken(FT_UI_REQ_ID, 'none') });
     } else {
-      console.log('[UI_SERVE_IDENTITY]', { status: result.status, filenameCheck: result.filenameCheck, ui_req_id: FT_UI_REQ_ID });
+      console.log('[UI_SERVE_IDENTITY]', { status: result.status, filenameCheck: result.filenameCheck, ui_req_id: safeToken(FT_UI_REQ_ID, 'none') });
     }
   } catch (err) {
-    console.error('[SERVE_MISMATCH_DETECTOR]', err);
+    console.error('[SERVE_MISMATCH_DETECTOR]', errorFields(err).errorClass);
   }
 })();
 
@@ -3206,16 +3204,16 @@ function logUiBuildIdentityProof() {
     })();
     
     console.log('[UI_BUILD_IDENTITY_PROOF]', {
-      repo_git_sha_short,
-      ui_bundle_hash,
-      executing_script_url: executing_script_url ? safeAssetName(executing_script_url) : null,
-      windowHref,
-      allScriptSrcs: allScriptSrcs.slice(0, 5), // Limit to first 5 for readability
-      identity_consistent,
-      timestamp: new Date().toISOString(),
+      repo_git_sha_short: safeToken(repo_git_sha_short, 'none'),
+      ui_bundle_hash: safeToken(ui_bundle_hash, 'none'),
+      executing_script_url: executing_script_url ? safeToken(safeAssetName(executing_script_url), 'none') : null,
+      windowHref: safeToken(windowHref, 'none'),
+      allScriptSrcs: safeToken(allScriptSrcs.slice(0, 5), 'none'), // Limit to first 5 for readability
+      identity_consistent: safeToken(identity_consistent, 'none'),
+      timestamp: safeToken(new Date().toISOString(), 'none'),
     });
   } catch (e) {
-    console.error('[UI_BUILD_IDENTITY_PROOF_ERROR]', e);
+    console.error('[UI_BUILD_IDENTITY_PROOF_ERROR]', errorFields(e).errorClass);
   }
 }
 
@@ -3260,7 +3258,7 @@ function onDOMReady() {
         if (await bootAuditorEntryIfApplicable(forgeView as any, (k: string, pl: Record<string, unknown>) => safeInvoke(k, pl, FT_UI_REQ_ID))) return;
         proceedWithBoot();
       } catch (err) {
-        console.error("[UI_BRIDGE_RUNTIME_CHECK] Error awaiting bridge probe:", err);
+        console.error("[UI_BRIDGE_RUNTIME_CHECK] Error awaiting bridge probe:", errorFields(err).errorClass);
         document.body.classList.add("ft-bridge-error");
         return; // Stop gracefully - NO THROW
       }
@@ -3286,7 +3284,7 @@ async function proceedWithBoot() {
     initTheme({ view: forgeView as any }).catch(() => undefined);
 
     initResizeHandler().catch((err) => {
-      console.warn("[UI_BOOT] Failed to initialize resize handler:", err);
+      console.warn("[UI_BOOT] Failed to initialize resize handler:", errorFields(err).errorClass);
       // Non-fatal - gadget continues to work
     });
     
@@ -3360,7 +3358,7 @@ async function proceedWithBoot() {
             }
           } catch (err) {
             // Fail gracefully - provenance fetch is non-critical
-            console.log('[PROVENANCE_FETCH_ERROR]', err);
+            console.log('[PROVENANCE_FETCH_ERROR]', errorFields(err).errorClass);
           }
         }
         
@@ -3373,9 +3371,9 @@ async function proceedWithBoot() {
         console.log(JSON.stringify({
           marker: '[FT_STATE]',
           status: stateStatus,
-          reason: stateReason,
-          uiReqId: FT_UI_REQ_ID,
-          ts: new Date().toISOString(),
+          reason: safeToken(stateReason, 'none'),
+          uiReqId: safeToken(FT_UI_REQ_ID, 'none'),
+          ts: safeToken(new Date().toISOString(), 'none'),
         }));
         
         // STEP 4: Render dashboard (AVAILABLE, NO_SNAPSHOT, INVALID_SNAPSHOT, or HARD_ERROR only)
@@ -3438,9 +3436,9 @@ async function proceedWithBoot() {
                 const _eclPanelEl = EnterpriseGovernancePanel();
                 _ftEclMount.appendChild(_eclPanelEl);
                 // R77 B12/B13/B16: limited migration readiness (two inventory files, names only). Render and call only; the server re-authorises every call and the switch is default OFF.
-                try { mountMigrationReadiness(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID)); } catch (mrErr: any) { console.error('[FT_MR] panel failed', mrErr); }
+                try { mountMigrationReadiness(_ftEclMount, (k, p) => safeInvoke(k, p, FT_UI_REQ_ID)); } catch (mrErr: any) { console.error('[FT_MR] panel failed', errorFields(mrErr).errorClass); }
             } catch (eclWireErr: any) {
-                console.error('[FT_ECL] CRITICAL: Enterprise Governance Panel instantiation failed', eclWireErr);
+                console.error('[FT_ECL] CRITICAL: Enterprise Governance Panel instantiation failed', errorFields(eclWireErr).errorClass);
             }
             // Collection guidance (UX-001): the server-built guidance of the newest active collection job. Render only; administrators only (a refusal renders nothing).
             try {
@@ -3708,7 +3706,7 @@ async function proceedWithBoot() {
             const newVariant = (e.target as HTMLSelectElement).value as "latest" | "seed";
             // [FT_PROOF_UI_SNAPSHOT_SELECTED] — proof marker on every variant change
             const _snapshotKind = normalizeSnapshotKind(newVariant);
-            console.log('[FT_PROOF_UI_SNAPSHOT_SELECTED]', JSON.stringify({ raw: newVariant, normalized: _snapshotKind, ts: new Date().toISOString() }));
+            console.log('[FT_PROOF_UI_SNAPSHOT_SELECTED]', JSON.stringify({ raw: safeToken(newVariant, 'none'), normalized: _snapshotKind, ts: safeToken(new Date().toISOString(), 'none') }));
             // v7.43.x: Record snapshot selection locally (no backend relay)
             recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_SELECTED]', { raw: newVariant, normalized: _snapshotKind });
             try {
@@ -3774,15 +3772,15 @@ async function proceedWithBoot() {
                     sealEnabled: _varModel.sealEnabled,
                   });
                 }
-                console.info("[UI_VARIANT_SELECT_OK]", { value: newVariant });
+                console.info("[UI_VARIANT_SELECT_OK]", { value: safeToken(newVariant, 'none') });
               } else {
                 // v7.45: Seed revert — revert select to lastGoodVariant, emit proof marker
-                console.error('[VARIANT_SELECT_ERROR]', 'Failed to fetch variant snapshot', variantResponse);
+                console.error('[VARIANT_SELECT_ERROR]', 'Failed to fetch variant snapshot', safeToken(variantResponse, 'none'));
                 console.log('[FT_PROOF_UI_SNAPSHOT_REVERTED]', JSON.stringify({
-                  attempted: newVariant,
-                  revertedTo: _lastGoodVariant,
+                  attempted: safeToken(newVariant, 'none'),
+                  revertedTo: safeToken(_lastGoodVariant, 'none'),
                   reason: 'getSnapshotVariant returned ok:false',
-                  ts: new Date().toISOString(),
+                  ts: safeToken(new Date().toISOString(), 'none'),
                 }));
                 recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
                   attempted: newVariant,
@@ -3793,12 +3791,12 @@ async function proceedWithBoot() {
               }
             } catch (err) {
               // v7.45: Seed revert on exception
-              console.error('[VARIANT_SELECT_EXCEPTION]', err);
+              console.error('[VARIANT_SELECT_EXCEPTION]', errorFields(err).errorClass);
               console.log('[FT_PROOF_UI_SNAPSHOT_REVERTED]', JSON.stringify({
-                attempted: newVariant,
-                revertedTo: _lastGoodVariant,
+                attempted: safeToken(newVariant, 'none'),
+                revertedTo: safeToken(_lastGoodVariant, 'none'),
                 reason: 'exception',
-                ts: new Date().toISOString(),
+                ts: safeToken(new Date().toISOString(), 'none'),
               }));
               recordUiProofMarker('[FT_PROOF_UI_SNAPSHOT_REVERTED]', {
                 attempted: newVariant,
@@ -3823,19 +3821,19 @@ async function proceedWithBoot() {
           messageCustomer?: string;
         } {
           if (!backendShort) {
-            console.log('[FT_PROOF_BUILD_COHERENCE]', JSON.stringify({ ok: false, reason: 'NO_BACKEND_SHA', uiShort, backendShort: backendShort || null }));
+            console.log('[FT_PROOF_BUILD_COHERENCE]', JSON.stringify({ ok: false, reason: 'NO_BACKEND_SHA', uiShort: safeToken(uiShort, 'none'), backendShort: safeToken(backendShort, 'none') || null }));
             return { ok: false, reason: 'NO_BACKEND_SHA', messageCustomer: 'Update in progress. Please refresh this page.' };
           }
           if (backendShort === 'unknown' || backendShort === 'UNKNOWN') {
-            console.log('[FT_PROOF_BUILD_COHERENCE]', JSON.stringify({ ok: false, reason: 'BACKEND_UNKNOWN', uiShort, backendShort }));
+            console.log('[FT_PROOF_BUILD_COHERENCE]', JSON.stringify({ ok: false, reason: 'BACKEND_UNKNOWN', uiShort: safeToken(uiShort, 'none'), backendShort: safeToken(backendShort, 'none') }));
             return { ok: false, reason: 'BACKEND_UNKNOWN', messageCustomer: 'Update in progress. Please refresh this page.' };
           }
           const coherent = uiShort === backendShort;
           if (!coherent) {
-            console.log('[FT_PROOF_BUILD_COHERENCE]', JSON.stringify({ ok: false, reason: 'MISMATCH', uiShort, backendShort }));
+            console.log('[FT_PROOF_BUILD_COHERENCE]', JSON.stringify({ ok: false, reason: 'MISMATCH', uiShort: safeToken(uiShort, 'none'), backendShort: safeToken(backendShort, 'none') }));
             return { ok: false, reason: 'MISMATCH', messageCustomer: 'Update in progress. Please refresh this page.' };
           }
-          console.log('[FT_PROOF_BUILD_COHERENCE]', JSON.stringify({ ok: true, reason: 'OK', uiShort, backendShort }));
+          console.log('[FT_PROOF_BUILD_COHERENCE]', JSON.stringify({ ok: true, reason: 'OK', uiShort: safeToken(uiShort, 'none'), backendShort: safeToken(backendShort, 'none') }));
           return { ok: true };
         }
 
@@ -3856,7 +3854,7 @@ async function proceedWithBoot() {
               const _smokeResult = await safeInvoke('ft_smokeIdentity_v1', {}, FT_UI_REQ_ID);
               if (_smokeResult?.ok && _smokeResult.backendGitShaShort && _smokeResult.backendGitShaShort !== 'unknown') {
                 _backendShortForCoherence = _smokeResult.backendGitShaShort;
-                console.log('[FT_SMOKE_IDENTITY_OK]', JSON.stringify({ attempt: _smokeAttempt, sha: _backendShortForCoherence }));
+                console.log('[FT_SMOKE_IDENTITY_OK]', JSON.stringify({ attempt: _smokeAttempt, sha: safeToken(_backendShortForCoherence, 'none') }));
                 break;
               }
             } catch (_smokeErr) {
@@ -3916,12 +3914,12 @@ async function proceedWithBoot() {
           // [FT_PROOF_UI_EFFECTIVE_KIND] — v7.46: includes eligibility source + backend reason code
           console.log('[FT_PROOF_UI_EFFECTIVE_KIND]', JSON.stringify({
             effectiveKind: _effectiveKind,
-            backendExportGateReasonCode: _eligibility.backendReasonCode || null,
+            backendExportGateReasonCode: safeToken(_eligibility.backendReasonCode, 'none') || null,
             computedEligibilityOk: _eligibility.eligibilityOk,
-            computedEligibilityReasonCode: _eligibility.reasonCode,
+            computedEligibilityReasonCode: safeToken(_eligibility.reasonCode, 'none'),
             eligibilitySource: _eligibility.source,
             selectedVariant: dashState.selectedVariant || 'latest',
-            ts: new Date().toISOString(),
+            ts: safeToken(new Date().toISOString(), 'none'),
           }));
 
           const _actionModel = computeActionModel({
@@ -3953,10 +3951,10 @@ async function proceedWithBoot() {
           };
 
           // R7: Emit on every render (including initial)
-          console.log('[FT_PROOF_UI_ACTION_MODEL]', JSON.stringify(_actionModelPayload));
+          console.log('[FT_PROOF_UI_ACTION_MODEL]', JSON.stringify({ effectiveKind: safeToken(_actionModelPayload.effectiveKind, 'none'), backendExportGateReasonCode: safeToken(_actionModelPayload.backendExportGateReasonCode, 'none'), computedEligibilityOk: _actionModelPayload.computedEligibilityOk === true, computedEligibilityReasonCode: safeToken(_actionModelPayload.computedEligibilityReasonCode, 'none'), eligibilitySource: safeToken(_actionModelPayload.eligibilitySource, 'none'), selectedVariant: safeToken(_actionModelPayload.selectedVariant, 'none'), runVisible: _actionModelPayload.runVisible === true, runEnabled: _actionModelPayload.runEnabled === true, sealVisible: _actionModelPayload.sealVisible === true, sealEnabled: _actionModelPayload.sealEnabled === true, exportVisible: _actionModelPayload.exportVisible === true, exportEnabled: _actionModelPayload.exportEnabled === true, reasons: safeToken(_actionModelPayload.reasons, 'none'), status: safeToken(_actionModelPayload.status, 'none'), ts: safeToken(_actionModelPayload.ts, 'none') }));
 
           // R1 + R7: Emit initial-load marker (fires once on first mount render)
-          console.log('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', JSON.stringify(_actionModelPayload));
+          console.log('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', JSON.stringify({ effectiveKind: safeToken(_actionModelPayload.effectiveKind, 'none'), backendExportGateReasonCode: safeToken(_actionModelPayload.backendExportGateReasonCode, 'none'), computedEligibilityOk: _actionModelPayload.computedEligibilityOk === true, computedEligibilityReasonCode: safeToken(_actionModelPayload.computedEligibilityReasonCode, 'none'), eligibilitySource: safeToken(_actionModelPayload.eligibilitySource, 'none'), selectedVariant: safeToken(_actionModelPayload.selectedVariant, 'none'), runVisible: _actionModelPayload.runVisible === true, runEnabled: _actionModelPayload.runEnabled === true, sealVisible: _actionModelPayload.sealVisible === true, sealEnabled: _actionModelPayload.sealEnabled === true, exportVisible: _actionModelPayload.exportVisible === true, exportEnabled: _actionModelPayload.exportEnabled === true, reasons: safeToken(_actionModelPayload.reasons, 'none'), status: safeToken(_actionModelPayload.status, 'none'), ts: safeToken(_actionModelPayload.ts, 'none') }));
 
           // v7.43.x: Record initial action model locally (no backend relay) (fires every page load)
           recordUiProofMarker('[FT_PROOF_UI_ACTION_MODEL_INITIAL]', {
@@ -3993,9 +3991,9 @@ async function proceedWithBoot() {
           // [FT_PROOF_UI_EXPORT_HIDDEN] — emitted whenever action model hides the export button
           if (!_actionModel.exportVisible) {
             console.log('[FT_PROOF_UI_EXPORT_HIDDEN]', JSON.stringify({
-              reasons: _actionModel.reasons,
+              reasons: safeToken(_actionModel.reasons, 'none'),
               effectiveKind: _effectiveKind,
-              ts: new Date().toISOString(),
+              ts: safeToken(new Date().toISOString(), 'none'),
             }));
           }
         }
@@ -4022,7 +4020,7 @@ async function proceedWithBoot() {
                   uiReqId: FT_UI_REQ_ID,
                   ts: new Date().toISOString(),
                 });
-                console.log(guardMarker);
+                console.log(safeToken(guardMarker, 'none'));
                 
                 runAccessButton.textContent = 'Snapshot required';
                 runAccessButton.style.backgroundColor = '#FFA500';
@@ -4032,15 +4030,15 @@ async function proceedWithBoot() {
               
               console.log('[FT_PROOF_UI_CLICK]', JSON.stringify({ action: 'RUN_ACCESS_REVIEW' }));
               const result = await safeInvoke('ft_getDashboardState_v1', { action: 'RUN_ACCESS_REVIEW' }, FT_UI_REQ_ID) as any;
-              console.log('[FT_PROOF_UI_CLICK_RESULT]', JSON.stringify({ action: 'RUN_ACCESS_REVIEW', ok: !!(result?.ok), reason: result?.error?.message || result?.reason || (result?.ok ? 'success' : 'unknown') }));
+              console.log('[FT_PROOF_UI_CLICK_RESULT]', JSON.stringify({ action: 'RUN_ACCESS_REVIEW', ok: !!(result?.ok), reason: safeToken(result?.error?.message, 'none') || safeToken(result?.reason, 'none') || (result?.ok ? 'success' : 'unknown') }));
               
               // Validate envelope schema (FAIL-CLOSED)
               if (!result || result.envelopeKind !== 'FT_ACTION_RESULT_V1') {
                 const traceIdForBreach = (result?.traceId || result?.error?.traceId || 'unknown');
                 console.error('[PHASE1_CONTRACT_BREACH_KIND]', {
-                  got: result?.envelopeKind,
+                  got: safeToken(result?.envelopeKind, 'none'),
                   expected: 'FT_ACTION_RESULT_V1',
-                  fullResponse: result,
+                  fullResponse: safeToken(result, 'none'),
                 });
                 runAccessButton.textContent = `Scan Failed: CONTRACT_BREACH wrong envelopeKind (traceId=${traceIdForBreach})`;
                 runAccessButton.style.backgroundColor = 'var(--ft-danger)';
@@ -4057,10 +4055,10 @@ async function proceedWithBoot() {
                   // Marker missing - fail-closed
                   const failMsg = 'PHASE1_MARKER_MISSING: Backend returned ok:true but no phase1Proof marker';
                   console.error('[PHASE1_CONTRACT_BREACH_MARKER]', {
-                    got: actionResult.phase1Proof,
+                    got: safeToken(actionResult.phase1Proof, 'none'),
                     expected: '[PHASE1_ACCESS_SCAN_OK] marker object',
-                    envelope: actionResult.envelopeKind,
-                    traceId: actionResult.traceId,
+                    envelope: safeToken(actionResult.envelopeKind, 'none'),
+                    traceId: safeToken(actionResult.traceId, 'none'),
                   });
                   runAccessButton.textContent = `Scan Failed: ${failMsg} (traceId=${actionResult.traceId})`;
                   runAccessButton.style.backgroundColor = 'var(--ft-danger)';
@@ -4072,9 +4070,9 @@ async function proceedWithBoot() {
                 if (actionResult.phase1Proof.marker !== '[PHASE1_ACCESS_SCAN_OK]') {
                   const failMsg = `PHASE1_MARKER_WRONG: Expected '[PHASE1_ACCESS_SCAN_OK]' but got '${actionResult.phase1Proof.marker}'`;
                   console.error('[PHASE1_CONTRACT_BREACH_MARKER_VALUE]', {
-                    got: actionResult.phase1Proof.marker,
+                    got: safeToken(actionResult.phase1Proof.marker, 'none'),
                     expected: '[PHASE1_ACCESS_SCAN_OK]',
-                    traceId: actionResult.traceId,
+                    traceId: safeToken(actionResult.traceId, 'none'),
                   });
                   runAccessButton.textContent = `Scan Failed: ${failMsg}`;
                   runAccessButton.style.backgroundColor = 'var(--ft-danger)';
@@ -4083,9 +4081,9 @@ async function proceedWithBoot() {
                 }
 
                 // Log the phase1Proof marker verbatim
-                console.log('[PHASE1_ACCESS_SCAN_OK]', JSON.stringify(actionResult.phase1Proof));
+                console.log('[PHASE1_ACCESS_SCAN_OK]', JSON.stringify(safeToken(actionResult.phase1Proof, 'none')));
                 
-                console.log('[PHASE1_ACCESS_SCAN_SUCCESS]', actionResult);
+                console.log('[PHASE1_ACCESS_SCAN_SUCCESS]', safeToken(actionResult, 'none'));
                 runAccessButton.textContent = 'Scan Complete!';
                 runAccessButton.style.backgroundColor = '#4CAF50';
                 
@@ -4107,10 +4105,10 @@ async function proceedWithBoot() {
                   uiReqId: FT_UI_REQ_ID,
                   ts: new Date().toISOString(),
                 });
-                console.error('[PHASE1_ACCESS_SCAN_FAILED]', failureMarker);
+                console.error('[PHASE1_ACCESS_SCAN_FAILED]', safeToken(failureMarker, 'none'));
                 
                 // Legacy error log for backward compatibility
-                console.error('[PHASE1_ACCESS_SCAN_FAILED_LEGACY]', actionResult);
+                console.error('[PHASE1_ACCESS_SCAN_FAILED_LEGACY]', safeToken(actionResult, 'none'));
                 
                 // Sanity check: error/build/reason/traceId fields must exist on failure
                 if (!actionResult.error || !actionResult.build || !actionResult.reason || !actionResult.traceId) {
@@ -4119,7 +4117,7 @@ async function proceedWithBoot() {
                     hasBuild: !!actionResult.build,
                     hasReason: !!actionResult.reason,
                     hasTraceId: !!actionResult.traceId,
-                    response: actionResult,
+                    response: safeToken(actionResult, 'none'),
                   });
                   runAccessButton.textContent = `Scan Failed: CONTRACT_BREACH missing fields (traceId=${actionResult.traceId || 'unknown'})`;
                 } else {
@@ -4130,7 +4128,7 @@ async function proceedWithBoot() {
                 runAccessButton.style.backgroundColor = 'var(--ft-danger)';
               }
             } catch (error: any) {
-              console.error('[PHASE1_ACCESS_SCAN_ERROR]', error);
+              console.error('[PHASE1_ACCESS_SCAN_ERROR]', errorFields(error).errorClass);
               runAccessButton.textContent = 'Error: ' + error.message;
               runAccessButton.style.backgroundColor = 'var(--ft-danger)';
             } finally {
@@ -4164,7 +4162,7 @@ async function proceedWithBoot() {
               const timestamp = reviewData.sealedTimestampUtc ? new Date(reviewData.sealedTimestampUtc).toLocaleString() : "Unknown time";
               const fullHash = reviewData.sealHash || "No hash available";
               
-              sealStatusDiv.innerHTML = `
+              setSafeHtml(sealStatusDiv, html`
                 <div style="color: var(--ft-link); font-weight: 600;">
                   🔒 SEALED by ${role}
                 </div>
@@ -4180,7 +4178,7 @@ async function proceedWithBoot() {
                 <div style="color: var(--ft-danger); margin-top: 5px; font-weight: 600;">
                   Sealed record (the seal is an application record, not a guarantee against change)
                 </div>
-              `;
+              `);
               sealReviewButton.style.display = "none";
             } else {
               // Review is not sealed - show button
@@ -4229,10 +4227,10 @@ async function proceedWithBoot() {
                 actorRole,
               }, FT_UI_REQ_ID) as any;
 
-              console.log('[FT_PROOF_UI_CLICK_RESULT]', JSON.stringify({ action: 'SEAL_REVIEW', ok: !!(result?.ok), reason: result?.error || result?.reason || (result?.ok ? 'success' : 'unknown') }));
+              console.log('[FT_PROOF_UI_CLICK_RESULT]', JSON.stringify({ action: 'SEAL_REVIEW', ok: !!(result?.ok), reason: safeToken(result?.error, 'none') || safeToken(result?.reason, 'none') || (result?.ok ? 'success' : 'unknown') }));
               if (result && result.ok) {
                 // Seal successful
-                console.log('[REVIEW_SEAL_SUCCESS]', result);
+                console.log('[REVIEW_SEAL_SUCCESS]', safeToken(result, 'none'));
                 
                 // Update status display
                 const sealedReviewData = {
@@ -4251,7 +4249,7 @@ async function proceedWithBoot() {
               } else {
                 // Seal failed
                 const errorMsg = result?.error || result?.reason || 'Unknown error';
-                console.error('[REVIEW_SEAL_ERROR]', result);
+                console.error('[REVIEW_SEAL_ERROR]', safeToken(result, 'none'));
                 
                 sealStatusDiv.textContent = 'Seal unavailable. Review state could not be updated.';
                 sealStatusDiv.style.color = "var(--ft-danger)";
@@ -4259,7 +4257,7 @@ async function proceedWithBoot() {
                 sealReviewButton.disabled = true; // sealing is not available in this release; the control stays disabled
               }
             } catch (error: any) {
-              console.error('[REVIEW_SEAL_EXCEPTION]', error);
+              console.error('[REVIEW_SEAL_EXCEPTION]', errorFields(error).errorClass);
               sealStatusDiv.textContent = 'Seal unavailable. Service error during seal operation.';
               sealStatusDiv.style.color = "var(--ft-danger)";
               sealReviewButton.textContent = originalText;
@@ -4415,21 +4413,21 @@ async function proceedWithBoot() {
 
           // EMIT [FT_PROOF_UI_EXPORT_GATE_EVALUATED] — v7.47: includes resolved snapshotId
           console.log('[FT_PROOF_UI_EXPORT_GATE_EVALUATED]', JSON.stringify({
-            exportAllowed,
-            reasonCode,
-            backendReasonCode: _exportEligibility.backendReasonCode || null,
+            exportAllowed: safeToken(exportAllowed, 'none'),
+            reasonCode: safeToken(reasonCode, 'none'),
+            backendReasonCode: safeToken(_exportEligibility.backendReasonCode, 'none') || null,
             eligibilitySource: _exportEligibility.source,
-            snapshotId: _exportSnapshotId,
+            snapshotId: safeToken(_exportSnapshotId, 'none'),
             snapshotIdSource: 'rawEnvelope',
           }));
           // Legacy marker kept for backward compatibility
-          console.log('[FT_UI_EXPORT_KIND_CONTRACT_OK]', JSON.stringify({ exportAllowed, reasonCode, snapshotId: _exportSnapshotId }));
+          console.log('[FT_UI_EXPORT_KIND_CONTRACT_OK]', JSON.stringify({ exportAllowed: safeToken(exportAllowed, 'none'), reasonCode: safeToken(reasonCode, 'none'), snapshotId: safeToken(_exportSnapshotId, 'none') }));
 
           if (!exportAllowed) {
             if (reasonCode === 'NOT_EXPORT_ELIGIBLE' || reasonCode === 'NO_SNAPSHOT' || reasonCode === 'NO_ENVELOPE') {
               // Hide button entirely — this snapshot type cannot be exported or no data exists
               exportAccessButton.style.display = 'none';
-              console.log('[PHASE1_EXPORT_BLOCKED_HIDDEN]', JSON.stringify({ snapshotId: _exportSnapshotId, reasonCode }));
+              console.log('[PHASE1_EXPORT_BLOCKED_HIDDEN]', JSON.stringify({ snapshotId: safeToken(_exportSnapshotId, 'none'), reasonCode: safeToken(reasonCode, 'none') }));
             } else {
               // v7.56: Derive customer message from reason code — buyer-safe, no "please try again"
               const reasonMessageCustomer = reasonCode === 'MISSING_CANONICAL_HASH'
@@ -4452,13 +4450,13 @@ async function proceedWithBoot() {
               _gateMsg.textContent = reasonMessageCustomer;
               exportAccessButton.parentNode?.insertBefore(_gateMsg, exportAccessButton.nextSibling);
 
-              console.log('[PHASE1_EXPORT_BLOCKED_RENDERED]', JSON.stringify({ snapshotId: _exportSnapshotId, reasonCode }));
+              console.log('[PHASE1_EXPORT_BLOCKED_RENDERED]', JSON.stringify({ snapshotId: safeToken(_exportSnapshotId, 'none'), reasonCode: safeToken(reasonCode, 'none') }));
 
               // Belt-and-suspenders: prevent any click from reaching resolver
               exportAccessButton.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                console.log('[PHASE1_EXPORT_BLOCKED]', JSON.stringify({ snapshotId: _exportSnapshotId, reasonCode }));
+                console.log('[PHASE1_EXPORT_BLOCKED]', JSON.stringify({ snapshotId: safeToken(_exportSnapshotId, 'none'), reasonCode: safeToken(reasonCode, 'none') }));
               });
             }
           } else if (!_exportEffectiveEnabled) {
@@ -4493,11 +4491,11 @@ async function proceedWithBoot() {
                 
                 // v7.47: EMIT [FT_PROOF_UI_EXPORT_INVOKE_PAYLOAD] BEFORE invoke
                 console.log('[FT_PROOF_UI_EXPORT_INVOKE_PAYLOAD]', JSON.stringify({
-                  resolver: exportResolverKey,
-                  action: exportActionType,
-                  snapshotId: _exportSnapshotId,
-                  selectedVariant: _selectedVariant,
-                  ts: new Date().toISOString(),
+                  resolver: safeToken(exportResolverKey, 'none'),
+                  action: safeToken(exportActionType, 'none'),
+                  snapshotId: safeToken(_exportSnapshotId, 'none'),
+                  selectedVariant: safeToken(_selectedVariant, 'none'),
+                  ts: safeToken(new Date().toISOString(), 'none'),
                 }));
                 
                 // INVOKE resolver — snapshotId is ALWAYS non-null here (guarded above)
@@ -4510,15 +4508,15 @@ async function proceedWithBoot() {
                 if (!result || result.envelopeKind !== 'FT_ACTION_RESULT_V1') {
                   const traceIdForBreach = (result?.traceId || result?.error?.traceId || 'unknown');
                   console.error('[PHASE1_CONTRACT_BREACH_KIND]', {
-                    got: result?.envelopeKind,
+                    got: safeToken(result?.envelopeKind, 'none'),
                     expected: 'FT_ACTION_RESULT_V1',
-                    fullResponse: result,
+                    fullResponse: safeToken(result, 'none'),
                   });
                   console.log('[FT_PROOF_UI_EXPORT_INVOKE_FAIL]', JSON.stringify({
-                    resolver: exportResolverKey,
-                    snapshotId: _exportSnapshotId,
+                    resolver: safeToken(exportResolverKey, 'none'),
+                    snapshotId: safeToken(_exportSnapshotId, 'none'),
                     reasonCode: 'CONTRACT_BREACH_ENVELOPE_KIND',
-                    message: `Expected FT_ACTION_RESULT_V1, got ${result?.envelopeKind}`,
+                    message: `Expected FT_ACTION_RESULT_V1, got ${safeToken(result?.envelopeKind, 'none')}`,
                   }));
                   exportAccessButton.textContent = `Export Failed: CONTRACT_BREACH wrong envelopeKind (traceId=${traceIdForBreach})`;
                   exportAccessButton.disabled = false;
@@ -4550,12 +4548,12 @@ async function proceedWithBoot() {
                   // v7.48: Render backend reasonCode/message VERBATIM — never replace with SNAPSHOT_NOT_FOUND
                   const backendReasonCode = actionResult.reasonCode || actionResult.exportGate.reasonCode || 'UNKNOWN';
                   const backendMessage = actionResult.exportGate.message || actionResult.reason || actionResult.error?.message || '';
-                  console.log('[PHASE1_EXPORT_BLOCKED]', JSON.stringify(actionResult.exportGate));
+                  console.log('[PHASE1_EXPORT_BLOCKED]', JSON.stringify(safeToken(actionResult.exportGate, 'none')));
                   console.log('[FT_PROOF_UI_EXPORT_INVOKE_FAIL]', JSON.stringify({
-                    resolver: exportResolverKey,
-                    snapshotId: _exportSnapshotId,
-                    reasonCode: backendReasonCode,
-                    message: backendMessage,
+                    resolver: safeToken(exportResolverKey, 'none'),
+                    snapshotId: safeToken(_exportSnapshotId, 'none'),
+                    reasonCode: safeToken(backendReasonCode, 'none'),
+                    message: safeToken(backendMessage, 'none'),
                   }));
                   exportAccessButton.textContent = `Export disabled: ${backendReasonCode}`;
                   exportAccessButton.title = backendMessage;
@@ -4566,14 +4564,14 @@ async function proceedWithBoot() {
                 if (exportData && exportData.ok && exportData.zipBase64) {
                   // v7.54: Success — UI contract passed, zip data present
                   console.log('[FT_PROOF_UI_EXPORT_SUCCESS_V1]', JSON.stringify({
-                    snapshotId: actionResult?.snapshotId || exportData?.snapshotId || _exportSnapshotId,
-                    exportId: actionResult?.snapshotId || exportData?.snapshotId || null,
-                    canonicalHash: actionResult?.canonicalHash || exportData?.canonicalHash || null,
-                    zipHash: exportData.zipHash || null,
-                    fileCount: exportData.fileCount || null,
-                    traceId: actionResult?.traceId || null,
+                    snapshotId: safeToken(actionResult?.snapshotId, 'none') || safeToken(exportData?.snapshotId, 'none') || safeToken(_exportSnapshotId, 'none'),
+                    exportId: safeToken(actionResult?.snapshotId, 'none') || safeToken(exportData?.snapshotId, 'none') || null,
+                    canonicalHash: safeToken(actionResult?.canonicalHash, 'none') || safeToken(exportData?.canonicalHash, 'none') || null,
+                    zipHash: safeToken(exportData.zipHash, 'none') || null,
+                    fileCount: safeToken(exportData.fileCount, 'none') || null,
+                    traceId: safeToken(actionResult?.traceId, 'none') || null,
                   }));
-                  console.log('[PHASE1_EXPORT_OK]', { hash: exportData.zipHash, fileCount: exportData.fileCount });
+                  console.log('[PHASE1_EXPORT_OK]', { hash: safeToken(exportData.zipHash, 'none'), fileCount: safeToken(exportData.fileCount, 'none') });
                   
                   // Create success marker (for test detection)
                   let successMarker = document.querySelector('[data-testid="ft-export-success"]');
@@ -4610,7 +4608,7 @@ async function proceedWithBoot() {
                   _completeChip.textContent = 'Download complete \u2713';
                   exportAccessButton.parentNode?.insertBefore(_completeChip, exportAccessButton);
                   // [FT_PROOF_UI_DOWNLOAD_TRIGGERED] \u2014 ZIP download initiated
-                  console.log('[FT_PROOF_UI_DOWNLOAD_TRIGGERED]', JSON.stringify({ snapshotId: _exportSnapshotId, ts: new Date().toISOString() }));
+                  console.log('[FT_PROOF_UI_DOWNLOAD_TRIGGERED]', JSON.stringify({ snapshotId: safeToken(_exportSnapshotId, 'none'), ts: safeToken(new Date().toISOString(), 'none') }));
                 } else if (actionResult?.ok === true || exportData?.ok === true) {
                   // v7.54: Backend returned ok:true but missing zipBase64 — data delivery failure
                   const missingFields: string[] = [];
@@ -4618,13 +4616,13 @@ async function proceedWithBoot() {
                   if (!exportData?.zipHash) missingFields.push('zipHash');
                   if (!exportData?.fileCount) missingFields.push('fileCount');
                   console.error('[FT_PROOF_UI_EXPORT_CONTRACT_FAIL_V1]', JSON.stringify({
-                    missingFields,
-                    traceId: actionResult?.traceId || 'unknown',
+                    missingFields: safeToken(missingFields, 'none'),
+                    traceId: safeToken(actionResult?.traceId, 'none') || 'unknown',
                     status: 'SUCCESS_BUT_NO_ZIP_DATA',
                     hasData: !!actionResult?.data,
-                    dataKeys: actionResult?.data ? Object.keys(actionResult.data) : [],
+                    dataKeys: actionResult?.data ? safeToken(Object.keys(actionResult.data), 'none') : 'none',
                   }));
-                  console.error('[PHASE1_EXPORT_FAIL]', { reason: 'ok:true but zipBase64 missing', missingFields });
+                  console.error('[PHASE1_EXPORT_FAIL]', { reason: 'ok:true but zipBase64 missing', missingFields: safeToken(missingFields, 'none') });
                   exportAccessButton.textContent = `Export Failed: missing zip data (${missingFields.join(', ')}) (traceId=${actionResult?.traceId || 'unknown'})`;
                 } else {
                   // v7.54: Backend returned ok:false — explicit failure with schema-valid envelope
@@ -4639,34 +4637,34 @@ async function proceedWithBoot() {
                       hasBuild: !!actionResult.build,
                       hasReason: !!actionResult.reason,
                       hasTraceId: !!actionResult.traceId,
-                      response: actionResult,
+                      response: safeToken(actionResult, 'none'),
                     });
                     exportAccessButton.textContent = `Export Failed: CONTRACT_BREACH missing fields (traceId=${traceId})`;
                   } else {
                     console.error('[PHASE1_EXPORT_FAIL]', {
-                      reasonCode: backendReasonCode,
-                      reason: failReason,
-                      traceId,
+                      reasonCode: safeToken(backendReasonCode, 'none'),
+                      reason: safeToken(failReason, 'none'),
+                      traceId: safeToken(traceId, 'none'),
                       hasError: !!actionResult?.error,
                       hasBuild: !!actionResult?.build,
                     });
                     console.log('[FT_PROOF_UI_EXPORT_INVOKE_FAIL]', JSON.stringify({
-                      resolver: exportResolverKey,
-                      snapshotId: _exportSnapshotId,
-                      reasonCode: backendReasonCode,
-                      message: failReason,
-                      traceId,
+                      resolver: safeToken(exportResolverKey, 'none'),
+                      snapshotId: safeToken(_exportSnapshotId, 'none'),
+                      reasonCode: safeToken(backendReasonCode, 'none'),
+                      message: safeToken(failReason, 'none'),
+                      traceId: safeToken(traceId, 'none'),
                     }));
                     exportAccessButton.textContent = `Export Failed: ${backendReasonCode} — ${failReason} (traceId=${traceId})`;
                   }
                 }
               } catch (error: any) {
-                console.error('[PHASE1_EXPORT_ERROR]', error);
+                console.error('[PHASE1_EXPORT_ERROR]', errorFields(error).errorClass);
                 console.log('[FT_PROOF_UI_EXPORT_INVOKE_FAIL]', JSON.stringify({
                   resolver: 'ft_getDashboardState_v1',
-                  snapshotId: _exportSnapshotId,
+                  snapshotId: safeToken(_exportSnapshotId, 'none'),
                   reasonCode: 'INVOKE_EXCEPTION',
-                  message: error?.message || String(error) || 'unexpected exception (no message)',
+                  message: safeToken(error?.message, 'none') || String(safeToken(error, 'none')) || 'unexpected exception (no message)',
                 }));
                 const exMsg = error?.message || String(error) || 'unexpected exception';
                 exportAccessButton.textContent = `Export Error: INVOKE_EXCEPTION — ${exMsg}`;
@@ -4690,15 +4688,15 @@ async function proceedWithBoot() {
         console.log('[L0_DASHBOARD_RENDERED]', {
           status: dashState.status,
           reasonCode: dashState.reasonCode,
-          snapshotId: dashState.snapshotId,
-          createdAtUtc: dashState.createdAtUtc,
+          snapshotId: safeToken(dashState.snapshotId, 'none'),
+          createdAtUtc: safeToken(dashState.createdAtUtc, 'none'),
         });
       } catch (err) {
         // Fatal invoke error - backend not responding
         const errorMsg = err instanceof Error ? err.message : String(err);
         // FT_PROOF marker: log the real error for backend tracing (console only, never in DOM)
-        console.log(`[FT_PROOF_UI_RENDER_CRASH] uiReqId=${FT_UI_REQ_ID} error=${errorMsg.substring(0, 120)}`);
-        console.error('[L0_DASHBOARD_FATAL]', errorMsg);
+        console.log(`[FT_PROOF_UI_RENDER_CRASH] uiReqId=${safeToken(FT_UI_REQ_ID, 'none')} error=${safeToken(errorMsg.substring(0, 120), 'none')}`);
+        console.error('[L0_DASHBOARD_FATAL]', safeToken(errorMsg, 'none'));
         
         // CUSTOMER-SAFE: Never render raw JS error text to customer.
         // Show a generic, professional message only.
@@ -4714,9 +4712,9 @@ async function proceedWithBoot() {
     // installation context and the bundle/identity details are support information, not customer content.
     try {
         const proof = (window as any).__FT_RUNTIME_ENTRY_PROOF__;
-        console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify({ ui_entry_bundle_hash: proof?.ui_entry_bundle_hash || 'UNKNOWN', ui_git_sha: proof?.ui_git_sha || 'UNSET' }));
+        console.log('[UI_ENTRY_RUNTIME_PROOF]', JSON.stringify({ ui_entry_bundle_hash: safeToken(proof?.ui_entry_bundle_hash, 'none') || 'UNKNOWN', ui_git_sha: safeToken(proof?.ui_git_sha, 'none') || 'UNSET' }));
     } catch (err) {
-        console.error('[UI_ENTRY_PROOF_ERROR]', err);
+        console.error('[UI_ENTRY_PROOF_ERROR]', errorFields(err).errorClass);
     }
     
     // Add build info footer (UI + Backend version proof)
@@ -4742,7 +4740,7 @@ async function proceedWithBoot() {
         // No legacy ping fallback, no LEGACY mode, deterministic end-to-end
         (async () => {
             try {
-                console.log(`[UI_FT_GETDASHBOARDSTATE_START] uiReqId=${FT_UI_REQ_ID}`);
+                console.log(`[UI_FT_GETDASHBOARDSTATE_START] uiReqId=${safeToken(FT_UI_REQ_ID, 'none')}`);
                 let stateResult: any = null;
                 let stateError: string | null = null;
                 
@@ -4760,7 +4758,7 @@ async function proceedWithBoot() {
                     validateResponseNoLegacyMode(stateResult);
                 } catch (invokeErr) {
                     stateError = invokeErr instanceof Error ? invokeErr.message : String(invokeErr);
-                    console.error(`[UI_FT_GETDASHBOARDSTATE_INVOKE_ERROR] uiReqId=${FT_UI_REQ_ID} error=${stateError}`);
+                    console.error(`[UI_FT_GETDASHBOARDSTATE_INVOKE_ERROR] uiReqId=${safeToken(FT_UI_REQ_ID, 'none')} error=${safeToken(stateError, 'none')}`);
                 }
                 
                 // If invoke threw, backend not responding
@@ -4768,7 +4766,7 @@ async function proceedWithBoot() {
                     const normalized = normalizeInvokeError(new Error(stateError));
                     const traceId = normalized.traceId;
                     
-                    console.error(`[UI_FT_GETDASHBOARDSTATE_INVOKE_FAILED] uiReqId=${FT_UI_REQ_ID} trace=${traceId} error=${stateError}`);
+                    console.error(`[UI_FT_GETDASHBOARDSTATE_INVOKE_FAILED] uiReqId=${safeToken(FT_UI_REQ_ID, 'none')} trace=${safeToken(traceId, 'none')} error=${safeToken(stateError, 'none')}`);
                     
                     const errorInfo = `Backend unreachable | trace: ${traceId}`;
                     const backendDisplay = `(${errorInfo.substring(0, 60)})`;
@@ -4790,7 +4788,7 @@ async function proceedWithBoot() {
                     console.error(JSON.stringify({
                       marker: 'UI_DASH_CONTRACT_FAIL_CLOSED',
                       reason: 'not_object',
-                      uiReqId: FT_UI_REQ_ID,
+                      uiReqId: safeToken(FT_UI_REQ_ID, 'none'),
                       received: typeof stateResult
                     }));
                     
@@ -4811,10 +4809,10 @@ async function proceedWithBoot() {
                     console.error(JSON.stringify({
                       marker: 'UI_DASH_CONTRACT_FAIL_CLOSED',
                       reason: 'missing_envelope_marker',
-                      uiReqId: FT_UI_REQ_ID,
+                      uiReqId: safeToken(FT_UI_REQ_ID, 'none'),
                       expected: 'FT_DASH_ENVELOPE_V1',
-                      received: stateResult.envelopeKind ?? 'NOT_FOUND',
-                      topKeys: Object.keys(stateResult).slice(0, 50)
+                      received: safeToken(stateResult.envelopeKind, 'none') ?? 'NOT_FOUND',
+                      topKeys: safeToken(Object.keys(stateResult).slice(0, 50), 'none')
                     }));
                     
                     const errorInfo = `Contract failure: missing envelope marker`;
@@ -4834,9 +4832,9 @@ async function proceedWithBoot() {
                     console.error(JSON.stringify({
                       marker: 'UI_DASH_CONTRACT_FAIL_CLOSED',
                       reason: 'wrong_schema_version',
-                      uiReqId: FT_UI_REQ_ID,
+                      uiReqId: safeToken(FT_UI_REQ_ID, 'none'),
                       expected: 'v1',
-                      received: stateResult.schemaVersion ?? 'NOT_FOUND'
+                      received: safeToken(stateResult.schemaVersion, 'none') ?? 'NOT_FOUND'
                     }));
                     
                     const errorInfo = `Contract failure: wrong schema version`;
@@ -4856,7 +4854,7 @@ async function proceedWithBoot() {
                     console.error(JSON.stringify({
                       marker: 'UI_DASH_CONTRACT_FAIL_CLOSED',
                       reason: 'ok_not_boolean',
-                      uiReqId: FT_UI_REQ_ID,
+                      uiReqId: safeToken(FT_UI_REQ_ID, 'none'),
                       received: typeof stateResult.ok
                     }));
                     
@@ -4880,7 +4878,7 @@ async function proceedWithBoot() {
                     console.error(JSON.stringify({
                       marker: 'UI_DASH_CONTRACT_FAIL_CLOSED',
                       reason: 'ok_true_missing_data',
-                      uiReqId: FT_UI_REQ_ID
+                      uiReqId: safeToken(FT_UI_REQ_ID, 'none')
                     }));
                     
                     const errorInfo = `Contract failure: ok=true but no data`;
@@ -4899,7 +4897,7 @@ async function proceedWithBoot() {
                     console.error(JSON.stringify({
                       marker: 'UI_DASH_CONTRACT_FAIL_CLOSED',
                       reason: 'ok_false_missing_error',
-                      uiReqId: FT_UI_REQ_ID
+                      uiReqId: safeToken(FT_UI_REQ_ID, 'none')
                     }));
                     
                     const errorInfo = `Contract failure: ok=false but no error`;
@@ -4930,7 +4928,7 @@ async function proceedWithBoot() {
                     console.error(JSON.stringify({
                       marker: 'UI_DASH_CONTRACT_FAIL_CLOSED',
                       reason: 'ok_true_missing_data',
-                      uiReqId: FT_UI_REQ_ID
+                      uiReqId: safeToken(FT_UI_REQ_ID, 'none')
                     }));
                     
                     const errorInfo = `Contract failure: ok=true but data is empty`;
@@ -4949,7 +4947,7 @@ async function proceedWithBoot() {
                     console.error(JSON.stringify({
                       marker: 'UI_DASH_CONTRACT_FAIL_CLOSED',
                       reason: 'ok_false_missing_error',
-                      uiReqId: FT_UI_REQ_ID
+                      uiReqId: safeToken(FT_UI_REQ_ID, 'none')
                     }));
                     
                     const errorInfo = `Contract failure: ok=false but error is empty`;
@@ -4967,21 +4965,21 @@ async function proceedWithBoot() {
                 // ✅ Contract validated - log proof envelope marker
                 console.log(JSON.stringify({
                   marker: '[UI_DASH_RAW_ENVELOPE]',
-                  schemaVersion: stateResult.schemaVersion,
-                  envelopeKind: stateResult.envelopeKind,
-                  ok: stateResult.ok,
-                  status: status,
-                  reason: reason,
+                  schemaVersion: safeToken(stateResult.schemaVersion, 'none'),
+                  envelopeKind: safeToken(stateResult.envelopeKind, 'none'),
+                  ok: safeToken(stateResult.ok, 'none'),
+                  status: safeToken(status, 'none'),
+                  reason: safeToken(reason, 'none'),
                   hasData: 'data' in stateResult,
                   hasError: 'error' in stateResult,
-                  dataKeys: stateResult.data ? Object.keys(stateResult.data).slice(0, 50) : null
+                  dataKeys: stateResult.data ? safeToken(Object.keys(stateResult.data).slice(0, 50), 'none') : null
                 }));
                 
                 // Success - show backend build SHA and status
-                console.log(`[UI_RESP_KEYS] ${JSON.stringify(Object.keys(stateResult))} hasStatus=${Object.prototype.hasOwnProperty.call(stateResult, 'status')} status=${status}`);
-                console.log(`[UI_RESP_JSON] ${JSON.stringify(stateResult)}`);
+                console.log(`[UI_RESP_KEYS] ${safeToken(Object.keys(stateResult), 'none')} hasStatus=${safeToken(Object.prototype.hasOwnProperty.call(stateResult, 'status'), 'none')} status=${safeToken(status, 'none')}`);
+                console.log(`[UI_RESP_JSON] ${JSON.stringify(safeToken(stateResult, 'none'))}`);
                 // BACKBONE FIX: Log deterministic status and reason (never undefined)
-                console.log(`[UI_FT_GETDASHBOARDSTATE_SUCCESS] uiReqId=${FT_UI_REQ_ID} status=${status} reason=${reason}`);
+                console.log(`[UI_FT_GETDASHBOARDSTATE_SUCCESS] uiReqId=${safeToken(FT_UI_REQ_ID, 'none')} status=${safeToken(status, 'none')} reason=${safeToken(reason, 'none')}`);
                 
                 // Extract backend build SHA from response (only available if ok=true)
                 const backendBuildSha = data?.ledger?.build_sha_last_seen_backend || data?.build_sha_backend || 'unknown';
@@ -4992,12 +4990,12 @@ async function proceedWithBoot() {
                 // ui_dist_stamp includes git SHA + build timestamp for deterministic identification
                 console.log('[FT_UI_IDENTITY_FINAL_CONSISTENT]', {
                   marker: 'UI_BUILD_IDENTITY_FINAL',
-                  ui_git_sha: UI_BUILD_MARKER,
-                  ui_dist_stamp: UI_DIST_STAMP,
+                  ui_git_sha: safeToken(UI_BUILD_MARKER, 'none'),
+                  ui_dist_stamp: safeToken(UI_DIST_STAMP, 'none'),
                   identity_source: 'ui_build_meta_confirmed',
-                  backend_build_sha: backendBuildSha,
-                  correlation_id: FT_CORRELATION_ID_NONCE,
-                  ts: new Date().toISOString(),
+                  backend_build_sha: safeToken(backendBuildSha, 'none'),
+                  correlation_id: safeToken(FT_CORRELATION_ID_NONCE, 'none'),
+                  ts: safeToken(new Date().toISOString(), 'none'),
                 });
                 
                 // Update footer with both UI and backend versions
@@ -5018,10 +5016,10 @@ async function proceedWithBoot() {
                 buildFooter.appendChild(proofEl);
                 
                 // BACKBONE FIX: Log deterministic status (never undefined)
-                console.log(`[UI_FT_GETDASHBOARDSTATE_FOOTER_UPDATED] status=${status} reason=${reason} resolve_ok=${resolverOK}`);
+                console.log(`[UI_FT_GETDASHBOARDSTATE_FOOTER_UPDATED] status=${safeToken(status, 'none')} reason=${safeToken(reason, 'none')} resolve_ok=${resolverOK}`);
             } catch (err) {
-                console.log(`[FT_PROOF_UI_RENDER_CRASH] uiReqId=${FT_UI_REQ_ID} error=${String(err).substring(0, 60)}`);
-                console.error(`[UI_OUTER_ERROR] uiReqId=${FT_UI_REQ_ID} error=${String(err).substring(0, 60)}`, err);
+                console.log(`[FT_PROOF_UI_RENDER_CRASH] uiReqId=${safeToken(FT_UI_REQ_ID, 'none')} error=${safeToken(String(err).substring(0, 60), 'none')}`);
+                console.error(`[UI_OUTER_ERROR] uiReqId=${safeToken(FT_UI_REQ_ID, 'none')} error=${safeToken(String(err).substring(0, 60), 'none')}`, safeToken(errorFields(err).errorClass, 'none'));
                 // Keep UI-only build info if outer error
                 buildFooter.textContent = `UI: ${uiBuild}`;
                 try {
@@ -5029,7 +5027,7 @@ async function proceedWithBoot() {
                     proofEl.textContent = `SERVE_PROOF: ${UI_DIST_STAMP} | UI_REQ_ID:${FT_UI_REQ_ID} | (outer_error:${String(err).substring(0, 40)})`;
                     buildFooter.appendChild(proofEl);
                 } catch (e) {
-                    console.error('[UI] Failed to render serve-proof element', e);
+                    console.error('[UI] Failed to render serve-proof element', errorFields(e).errorClass);
                 }
                 // FT_UI_ERROR_HANDLER_EXIT_V1
             }
@@ -5042,14 +5040,14 @@ async function proceedWithBoot() {
             loadStatus();
         } catch (fatalError) {
             // ErrorBoundary: root crash handler — emit proof marker and show customer-safe message
-            console.log('[FT_PROOF_UI_RENDER_CRASH]', fatalError);
+            console.log('[FT_PROOF_UI_RENDER_CRASH]', errorFields(fatalError).errorClass);
             const errorPanel = document.getElementById('operational-status');
             if (errorPanel) {
-                errorPanel.innerHTML = `
+                setSafeHtml(errorPanel, html`
                     <div class="error-panel error-panel.error">
                         <div class="error-panel-section">Service temporarily unavailable. Please refresh.</div>
                     </div>
-                `;
+                `);
             }
         }
     }
@@ -5107,10 +5105,10 @@ async function collectFirstEvidence(btn: HTMLButtonElement, statusEl: HTMLElemen
       return;
     }
     const ref = String(result?.traceId || result?.error?.traceId || '').slice(0, 40);
-    console.log('[FT_FIRST_RUN_COLLECT_FAILED]', JSON.stringify({ code: result?.error?.code || null, ui_req_id: FT_UI_REQ_ID }));
+    console.log('[FT_FIRST_RUN_COLLECT_FAILED]', JSON.stringify({ code: safeToken(result?.error?.code, 'none') || null, ui_req_id: safeToken(FT_UI_REQ_ID, 'none') }));
     say('Evidence collection did not complete. Select Refresh now to try again.' + (ref ? ` (reference ${ref})` : ''));
   } catch (e) {
-    console.log('[FT_FIRST_RUN_COLLECT_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    console.log('[FT_FIRST_RUN_COLLECT_EXCEPTION]', safeToken(String((e as any)?.message || e).slice(0, 120), 'none'));
     say('Evidence collection did not complete. Select Refresh now to try again.');
   }
   btn.disabled = false;
@@ -5145,7 +5143,7 @@ async function downloadEvidencePack(snapshotId: string, btn: HTMLButtonElement, 
       say(String(result?.reason || 'The evidence pack could not be prepared.').slice(0, 200));
     }
   } catch (e) {
-    console.log('[FT_PACK_DOWNLOAD_EXCEPTION]', String((e as any)?.message || e).slice(0, 120));
+    console.log('[FT_PACK_DOWNLOAD_EXCEPTION]', safeToken(String((e as any)?.message || e).slice(0, 120), 'none'));
     say('The evidence pack could not be prepared.');
   }
   btn.disabled = false;

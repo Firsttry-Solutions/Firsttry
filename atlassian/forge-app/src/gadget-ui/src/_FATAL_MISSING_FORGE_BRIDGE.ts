@@ -11,6 +11,7 @@
  * CSP NOTE: All styles use CSS classes (no inline style attributes).
  */
 
+import { errorFields, safeToken } from './uiSafeLog';
 import { safeHref } from './safeHref';
 import { invoke } from "@forge/bridge";
 
@@ -61,7 +62,7 @@ export async function probeForgeBridge(uiReqId: string): Promise<ForgeBridgePres
     hasIframeResizerScript: hasIframeResizerScript,
     inIframe,
   };
-  console.log("[BRIDGE_READINESS_PROOF]", JSON.stringify(bridgeReadiness));
+  console.log("[BRIDGE_READINESS_PROOF]", JSON.stringify({ marker: "BRIDGE_READINESS_PROOF", uiReqId: safeToken(bridgeReadiness.uiReqId, 'none'), ts: safeToken(bridgeReadiness.ts, 'none'), invokeAvailable: bridgeReadiness.invokeAvailable === true, hasGlobalBridgeScript: bridgeReadiness.hasGlobalBridgeScript === true, hasIframeResizerScript: bridgeReadiness.hasIframeResizerScript === true, inIframe: bridgeReadiness.inIframe === true }));
 
   const proofBase: ForgeBridgePresenceProof = {
     uiReqId,
@@ -110,7 +111,7 @@ export async function ensureForgeBridgeOrRenderFatal(container: HTMLElement): Pr
   const proof = await probeForgeBridge("ui-boot-check");
 
   // Always log the proof for diagnostics
-  console.log("[UI_BRIDGE_RUNTIME_PROOF]", proof);
+  console.log("[UI_BRIDGE_RUNTIME_PROOF]", { uiReqId: safeToken(proof.uiReqId, 'none'), ts: safeToken(proof.ts, 'none'), href: safeToken(proof.href, 'none'), inIframe: proof.inIframe === true, invokeType: safeToken(proof.invokeType, 'none'), hasForgeGlobalBridgeScript: proof.hasForgeGlobalBridgeScript === true, hasIframeResizerScript: proof.hasIframeResizerScript === true, pingAttempted: proof.pingAttempted === true, pingOk: proof.pingOk === true, pingErr: proof.pingErr === null ? null : safeToken(proof.pingErr, 'none') });
 
   if (proof.pingOk) {
     // Bridge is working - app can proceed
@@ -122,7 +123,7 @@ export async function ensureForgeBridgeOrRenderFatal(container: HTMLElement): Pr
 
   console.error(
     "[FORGE_BRIDGE_FATAL] Bridge unavailable. Fatal panel rendered.",
-    proof
+    { uiReqId: safeToken(proof.uiReqId, 'none'), invokeType: safeToken(proof.invokeType, 'none'), pingAttempted: proof.pingAttempted === true, pingOk: proof.pingOk === true, pingErr: proof.pingErr === null ? null : safeToken(proof.pingErr, 'none') }
   );
 
   // Return failure contract (no throw)
@@ -173,7 +174,7 @@ function renderBridgeFatalPanel(container: HTMLElement, proof: ForgeBridgePresen
         copyBtn.textContent = "📋 Copy diagnostics JSON";
       }, 2000);
     } catch (err) {
-      console.error("Failed to copy:", err);
+      console.error("Failed to copy:", errorFields(err).errorClass);
       const textArea = document.createElement("textarea");
       textArea.value = JSON.stringify(proof, null, 2);
       document.body.appendChild(textArea);

@@ -42,6 +42,20 @@ export function tenantRef(tenantKey: unknown): string {
   return createHmac('sha256', pseudonymKey()).update('ft-log-tenant-v1\0').update(tenantKey).digest('hex').slice(0, 12);
 }
 
+/**
+ * Fixed-length (12 hex) keyed pseudonym of a person or group reference, for audit lines that must say "the same subject" without naming it.
+ * Keyed with the same secret as tenantRef and separated by kind, so it is neither reversible nor linkable to an unkeyed hash of the account number or group name.
+ */
+export function subjectRef(kind: 'person' | 'group' | 'subject', value: unknown): string {
+  if (typeof value !== 'string' || value.length === 0) return 'none';
+  const ref = createHmac('sha256', pseudonymKey()).update(`ft-log-${kind}-v1\0`).update(value).digest('hex').slice(0, 12);
+  if (issuedRefs.size >= 20_000) issuedRefs.clear();
+  issuedRefs.add(ref);
+  return ref;
+}
+/** The keyed refs this process has issued: an audit line passes such a ref as it is (it is already a pseudonym) and keys every other value. */
+const issuedRefs = new Set<string>();
+
 /** A caller-supplied token reduced to a safe, length-capped identifier; anything else becomes "INVALID" (never echoed). */
 export function safeToken(v: unknown, fallback = 'none'): string {
   if (v === undefined || v === null || v === '') return fallback;
@@ -97,4 +111,26 @@ export function safeLog(level: SafeLogLevel, event: string, fields: Record<strin
 /** Convenience: log a caught error as class + code only, with an optional safe context. */
 export function safeLogError(event: string, e: unknown, fields: Record<string, unknown> = {}): void {
   safeLog('error', event, { ...fields, ...errorFields(e) });
+}
+
+/** The fields of an audit line (an AuditEvent has more; only these are ever written). A missing field stays missing, a null stays null, anything else is reduced by safeToken. */
+/** The only subjectRef values that are written as they are: fixed words of the product, never a name. Every other value (a run, a campaign, a review item, an account, a group, a project) is reduced to a keyed 12-hex pseudonym: a charset check alone would let an account number or a project key through. */
+const FIXED_SUBJECTS: ReadonlySet<string> = new Set(['schedule', 'collection-flags']);
+export function auditSubjectRef(v: unknown): string {
+  if (typeof v === 'string' && (FIXED_SUBJECTS.has(v) || issuedRefs.has(v))) return v;
+  return subjectRef('subject', v);
+}
+export interface AuditLogFields { readonly eventId?: unknown; readonly kind?: unknown; readonly outcome?: unknown; readonly capability?: unknown; readonly reasonCode?: unknown; readonly subjectRef?: unknown }
+/** THE one place that writes an enterprise audit line to the log: every value passes safeToken (a value outside [A-Za-z0-9_.:-]{0,64} becomes "INVALID" and is never echoed). `actor` is the already-reduced label of the actor. */
+export function emitEnterpriseAuditLine(e: AuditLogFields, actor?: string): void {
+  console.log(JSON.stringify({
+    marker: '[FT_ENTERPRISE_AUDIT]',
+    eventId: e.eventId === undefined ? undefined : e.eventId === null ? null : safeToken(e.eventId),
+    kind: e.kind === undefined ? undefined : e.kind === null ? null : safeToken(e.kind),
+    outcome: e.outcome === undefined ? undefined : e.outcome === null ? null : safeToken(e.outcome),
+    capability: e.capability === undefined ? undefined : e.capability === null ? null : safeToken(e.capability),
+    reasonCode: e.reasonCode === undefined ? undefined : e.reasonCode === null ? null : safeToken(e.reasonCode),
+    subjectRef: e.subjectRef === undefined ? undefined : e.subjectRef === null ? null : auditSubjectRef(e.subjectRef),
+    actor: actor === undefined ? undefined : safeToken(actor),
+  }));
 }

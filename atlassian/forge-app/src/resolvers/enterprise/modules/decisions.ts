@@ -14,6 +14,7 @@
  *  - Role slots: an administrator holds every slot implicitly; a delegate holds exactly the slots of his stored assignments. Separation of duties is enforced on ActorRefs across ALL slots.
  * Ports not wired in EnterpriseDeps (`governance`, `campaigns`) make a handler throw ENTERPRISE_ADAPTER_NOT_WIRED:<port> (the guard turns it into the error envelope).
  */
+import { emitEnterpriseAuditLine, safeToken } from '../../../shared/safeLog';
 import { evaluateCompliance, hasRiskAcceptance } from '../../../domain/enterprise/verificationPolicy';
 import { currentVerificationPolicy } from '../../../infra/enterprise/verificationPolicy';
 import { randomUUID } from 'node:crypto';
@@ -85,7 +86,7 @@ const refuse = (d: DecisionsDeps, code: string, reasons: string[] = []): Envelop
 const UNAVAILABLE_READER: AttributionReadPort | null = null;
 function attributionReader(d: DecisionsDeps, tenantId: string): AttributionReadPort | null {
   let reader: AttributionReadPort | null = null; let failed = false;
-  try { reader = d.attribution ? d.attribution(tenantId) : null; } catch (e) { failed = true; console.error(JSON.stringify({ marker: '[FT_DECISIONS_ATTRIBUTION_PROVIDER_FAILED]', errorName: e instanceof Error ? e.name : 'NON_ERROR' })); }
+  try { reader = d.attribution ? d.attribution(tenantId) : null; } catch (e) { failed = true; console.error(JSON.stringify({ marker: '[FT_DECISIONS_ATTRIBUTION_PROVIDER_FAILED]', errorName: e instanceof Error ? safeToken(e.name, 'none') : 'NON_ERROR' })); }
   return failed ? UNAVAILABLE_READER : reader;   // a failed provider is reported above and is UNAVAILABLE, never legacy
 }
 const plain = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v)) ? (v as Record<string, unknown>) : null);
@@ -97,7 +98,7 @@ function runtime(d: DecisionsDeps): DecisionRuntimeDeps & { governance: Governan
 
 async function adminCheck(d: DecisionsDeps): Promise<AdminCheck> {
   let out: unknown; let failed = false;
-  try { out = await d.permissions.administrator(); } catch (e) { failed = true; /* AUDIT-ALLOW: return error status (CHECK_FAILED) below */ console.error(JSON.stringify({ marker: '[FT_DECISIONS_ADMIN_PROBE_FAILED]', errorName: e instanceof Error ? e.name : 'NON_ERROR' })); }
+  try { out = await d.permissions.administrator(); } catch (e) { failed = true; /* AUDIT-ALLOW: return error status (CHECK_FAILED) below */ console.error(JSON.stringify({ marker: '[FT_DECISIONS_ADMIN_PROBE_FAILED]', errorName: e instanceof Error ? safeToken(e.name, 'none') : 'NON_ERROR' })); }
   if (failed) return 'CHECK_FAILED';   // return error status: reported above; an explicit state, a failed probe is never an allow
   return (typeof out === 'string' && ADMIN_CHECK_FROM_PROBE[out as 'GRANTED']) || 'MALFORMED';
 }
@@ -105,7 +106,7 @@ async function adminCheck(d: DecisionsDeps): Promise<AdminCheck> {
 export function createDecisionsModule(opts: DecisionsModuleOptions = {}): EnterpriseResolverModule {
   const identity: IdentityMode = opts.identity ?? { mode: 'FLAG' };
   const newInvocationId = opts.newInvocationId ?? (() => randomUUID());
-  const emit = opts.emitAudit ?? ((events: readonly AuditEvent[]) => { for (const e of events) console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef, actor: actorLogLabel(e.actor) })); });
+  const emit = opts.emitAudit ?? ((events: readonly AuditEvent[]) => { for (const e of events) emitEnterpriseAuditLine(e, actorLogLabel(e.actor)); });
   const configOf = async (d: DecisionsDeps) => (opts.config ? await opts.config(d) : ((await currentVerificationPolicy(d.kv)) ?? DEFAULT_DECISION_CONFIG));   // R76b: the installation's verification policy (DEFAULT or strictest fallback disclosed on each record)
 
   /** Person-attributed actor, or a refusal envelope. Nothing is read or written before this returns. */

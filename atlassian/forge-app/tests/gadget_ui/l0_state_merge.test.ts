@@ -7,8 +7,8 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { mergeDashboardState, __resetInvariantLogThrottle__ } from "../l0_state_merge";
-import type { L0DashboardState } from "../l0_snapshot_mapper";
+import { mergeDashboardState, __resetInvariantLogThrottle__ } from "../../src/gadget-ui/src/l0_state_merge";
+import type { L0DashboardState } from "../../src/gadget-ui/src/l0_snapshot_mapper";
 
 describe("L0 Dashboard State Merge Invariant Guard", () => {
   beforeEach(() => {
@@ -279,6 +279,24 @@ describe("L0 Dashboard State Merge Invariant Guard", () => {
         note: "Was good",
       };
 
+      const nextState: L0DashboardState = {
+        status: "HARD_ERROR",
+        reasonCode: "STATE_HARD_ERROR",
+        snapshotId: null,
+        createdAtUtc: null,
+        schemaVersion: "L0",
+        error: "BACKEND_STORAGE_CORRUPTED",
+        note: "Backend error",
+      };
+
+      const merged = mergeDashboardState(prevState, nextState);
+
+      // HARD_ERROR is allowed (explicit backend failure)
+      expect(merged.status).toBe("HARD_ERROR");
+    });
+  });
+
+
   // =========================================================================
   // TEST G: BLOCKS INITIALIZING - AVAILABLE with snapshot cannot reset
   // =========================================================================
@@ -446,33 +464,6 @@ describe("L0 Dashboard State Merge Invariant Guard", () => {
     });
   });
 
-      it("should allow AVAILABLE→HARD_ERROR (explicit backend error)", () => {
-      const prevState: L0DashboardState = {
-        status: "AVAILABLE",
-        reasonCode: "PROOF_OK",
-        snapshotId: "snap_was_ok",
-        createdAtUtc: "2026-01-24T16:00:00.000Z",
-        schemaVersion: "L0",
-        error: null,
-        note: "Was good",
-      };
-
-      const nextState: L0DashboardState = {
-        status: "HARD_ERROR",
-        reasonCode: "STATE_HARD_ERROR",
-        snapshotId: null,
-        createdAtUtc: null,
-        schemaVersion: "L0",
-        error: "BACKEND_STORAGE_CORRUPTED",
-        note: "Backend error",
-      };
-
-      const merged = mergeDashboardState(prevState, nextState);
-
-      // HARD_ERROR is allowed (explicit backend failure)
-      expect(merged.status).toBe("HARD_ERROR");
-    });
-  });
 
   // =========================================================================
   // TEST F: RANDOMIZED SEQUENCE TEST (deterministic seed)

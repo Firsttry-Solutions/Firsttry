@@ -17,7 +17,7 @@ import { BACKEND_BUILD_SHA } from "../build/backend_build";
 import { FT_RELEASE_VERSION } from "../release/release_version";
 import { isValidSnapshot } from "../lifecycle/seedSnapshot";
 import { readLive } from '../infra/retention';
-import { errorFields } from '../shared/safeLog';
+import { errorFields, safeToken } from '../shared/safeLog';
 
 /**
  * Debug endpoint: Returns snapshot state for testing/verification
@@ -67,12 +67,12 @@ export async function debugSnapshotState_resolver(): Promise<{
 
     console.log(JSON.stringify({
       marker: "[FT_DEBUG_SNAPSHOT_STATE]",
-      hasLastKey: result.hasLastKey,
-      valid: result.valid,
-      snapshotId: result.snapshotId,
-      validatorError: result.validatorError,
-      buildSha: result.buildSha,
-      appVersion: result.appVersion
+      hasLastKey: result.hasLastKey === true,
+      valid: result.valid === true,
+      snapshotId: safeToken(result.snapshotId, 'none'),
+      validatorError: safeToken(result.validatorError, 'none'),
+      buildSha: safeToken(result.buildSha, 'none'),
+      appVersion: safeToken(result.appVersion, 'none')
     }));
 
     return result;

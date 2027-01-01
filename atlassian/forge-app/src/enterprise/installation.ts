@@ -14,7 +14,7 @@
 
 import { kvs } from "@forge/kvs";
 import { sanitizeKey } from "../utils/sanitizeKey";
-import { tenantRef, errorFields } from '../shared/safeLog';
+import { tenantRef, errorFields, safeToken } from '../shared/safeLog';
 
 /**
  * Storage key for installation ID
@@ -64,7 +64,7 @@ export async function getOrCreateInstallationId(tenantKey: string): Promise<stri
   // Store it
   try {
     await kvs.set(key, newId);
-    console.log(`[installation] Created ID for ${tenantRef(tenantKey)}: ${newId.slice(0, 8)}...`);
+    console.log(`[installation] Created ID for ${tenantRef(tenantKey)}: ${safeToken(newId.slice(0, 8), 'none')}...`);
   } catch (err) {
     console.error(`[installation] Error storing ID: ${errorFields(err).errorClass}`);
     // Return generated ID even if storage fails

@@ -210,10 +210,10 @@ export async function probe(
   console.log(
     JSON.stringify({
       marker: "FT_PROBE_ENTRY",
-      trace_id_stable: traceIdStable,
+      trace_id_stable: safeToken(traceIdStable, 'none'),
       ui_req_id: safeToken(uiReqId || "MISSING", 'none'),
       ui_local_probe_nonce: safeToken(probeNonce || "none", 'none'),
-      timestamp_iso: nowIso,
+      timestamp_iso: safeToken(nowIso, 'none'),
     })
   );
 
@@ -225,10 +225,10 @@ export async function probe(
     console.log(
       JSON.stringify({
         marker: "FT_PROBE_ERR",
-        trace_id_stable: traceIdStable,
+        trace_id_stable: safeToken(traceIdStable, 'none'),
         ui_req_id: "MISSING",
         error_code: "MISSING_UI_REQ_ID",
-        timestamp_iso: nowIso,
+        timestamp_iso: safeToken(nowIso, 'none'),
       })
     );
 
@@ -270,23 +270,23 @@ export async function probe(
     console.log(
       JSON.stringify({
         marker: "FT_PROBE_MARKER",
-        trace_id_stable: traceIdStable,
+        trace_id_stable: safeToken(traceIdStable, 'none'),
         ui_req_id: safeToken(uiReqId, 'none'),
         ui_local_probe_nonce: safeToken(probeNonce || "none", 'none'),  // UI-provided nonce (for grep)
         backend_probe_nonce: safeToken(backendProbeNonce, 'none'),
         backend_build_sha: backendBuildSha,
         forge_env: safeToken(forgeEnv, 'none'),
-        timestamp_iso: nowIso,
+        timestamp_iso: safeToken(nowIso, 'none'),
       })
     );
 
     console.log(
       JSON.stringify({
         marker: "FT_PROBE_OK",
-        trace_id_stable: traceIdStable,
+        trace_id_stable: safeToken(traceIdStable, 'none'),
         ui_req_id: safeToken(uiReqId, 'none'),
         ui_local_probe_nonce: safeToken(probeNonce || "none", 'none'),  // Include nonce in OK marker too
-        timestamp_iso: nowIso,
+        timestamp_iso: safeToken(nowIso, 'none'),
       })
     );
 

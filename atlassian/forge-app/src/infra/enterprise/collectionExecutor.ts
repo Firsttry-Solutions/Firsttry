@@ -45,6 +45,7 @@ import type { TransportRecorder } from './transportPrincipalRecorder';
 import { buildAttestedManifestV2 } from '../../domain/enterprise/collection/attestationWriterV2';
 import { identityOfSealedDataset, principalOfIdentity } from '../../domain/enterprise/collection/authority';
 import type { AttestationKeyProvider } from '../../domain/enterprise/collection/attestationV2';
+import type { QuotaGovernor } from '../../domain/enterprise/collection/quotaGovernor';
 
 /**
  * G1 OWNER-DECISION DEPENDENCY, isolated here. A checkpoint written BEFORE G1 holds an UNKEYED received-order digest of the page's account ids in `lastChunkSha256`.
@@ -150,7 +151,7 @@ export function planForContext(contextKind: 'ADMIN_INITIATED' | 'SCHEDULED_APP',
   return { datasets, notAttempted };
 }
 
-type Outcome = Awaited<ReturnType<import('../../domain/enterprise/collection/quotaGovernor').QuotaGovernor['execute']>>;
+type Outcome = Awaited<ReturnType<QuotaGovernor['execute']>>;
 
 const CHUNK_PREFIX = KEY_FAMILIES.DATASET_CHUNK.prefix;
 const isAddressedChunkKey = (k: string): boolean => k.startsWith(CHUNK_PREFIX) && /:[0-9]{10}:[0-9a-f]{8}$/.test(k);

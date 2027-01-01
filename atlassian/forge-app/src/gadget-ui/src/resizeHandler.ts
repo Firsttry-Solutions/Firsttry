@@ -25,6 +25,7 @@
  * - No setInterval, no continuous observers
  */
 
+import { errorFields, safeToken } from './uiSafeLog';
 import { view } from "@forge/bridge";
 
 let resizeCapability: {
@@ -105,7 +106,7 @@ async function applyResizeOnce(): Promise<void> {
     console.log("[UI_RESIZE_APPLIED]", JSON.stringify({ height, kind: resizeCapability.kind, ts: new Date().toISOString() }));
   } catch (err) {
     resizeFailed = true;
-    console.log("[UI_RESIZE_FAILED]", JSON.stringify({ kind: resizeCapability.kind, err: String(err), ts: new Date().toISOString() }));
+    console.log("[UI_RESIZE_FAILED]", JSON.stringify({ kind: resizeCapability.kind, err: String(safeToken(err, 'none')), ts: safeToken(new Date().toISOString(), 'none') }));
   }
 }
 
@@ -170,7 +171,7 @@ export async function initResizeHandler(): Promise<void> {
     });
 
   } catch (err) {
-    console.error("[RESIZE_HANDLER] Initialization failed:", err);
+    console.error("[RESIZE_HANDLER] Initialization failed:", errorFields(err).errorClass);
     resizeFailed = true;
   } finally {
     // ====================================================================

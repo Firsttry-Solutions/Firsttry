@@ -279,7 +279,7 @@ export class ReviewWorkflowEngine {
 
     this.workflow.decisions[entityId].push(reviewDecision);
     console.log(
-      `[FT_REVIEW_DECISION_RECORDED] entityId=${entityId} decision=${decision} reviewer=${reviewerAccountId}`
+      `[FT_REVIEW_DECISION_RECORDED] entityId=${entityId} decision=${decision}`
     );
 
     // Recalculate progress and score

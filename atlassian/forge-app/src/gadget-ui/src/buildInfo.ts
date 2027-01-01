@@ -13,11 +13,3 @@ import { UI_GIT_SHA, UI_BUILD_TIME_UTC } from './ui_build_meta';
 export function getBuildIdentifier(): string {
   return `Build: ${UI_GIT_SHA} • ${UI_BUILD_TIME_UTC}`;
 }
-
-
-/**
- * Returns true if this is a development build
- */
-export function isDevBuild(): boolean {
-  return buildShaShort === 'dev' || buildTimeUtc === 'dev';
-}

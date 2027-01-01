@@ -1,3 +1,4 @@
+import { safeToken } from './uiSafeLog';
 import { invoke } from "@forge/bridge";
 
 export type InvokeOk<T> = { ok: true; value: T };
@@ -25,25 +26,25 @@ export async function forgeInvoke<T>(resolver: string, payload: any): Promise<In
 
     // Log invoke attempt
     // eslint-disable-next-line no-console
-    console.log("[UI_INVOKE]", { resolver, uiReqId, correlationId });
+    console.log("[UI_INVOKE]", { resolver: safeToken(resolver, 'none'), uiReqId: safeToken(uiReqId, 'none'), correlationId: safeToken(correlationId, 'none') });
 
     // Deterministic proof marker that bridge invocation path is being used
     // eslint-disable-next-line no-console
-    console.log("[UI_BRIDGE_PROOF] using @forge/bridge invoke resolver=", resolver);
+    console.log("[UI_BRIDGE_PROOF] using @forge/bridge invoke resolver=", safeToken(resolver, 'none'));
 
     const v = await invoke<T>(resolver, enhancedPayload);
 
     // Log successful invoke
     // eslint-disable-next-line no-console
-    console.log("[UI_INVOKE_OK]", { resolver, uiReqId, correlationId });
+    console.log("[UI_INVOKE_OK]", { resolver: safeToken(resolver, 'none'), uiReqId: safeToken(uiReqId, 'none'), correlationId: safeToken(correlationId, 'none') });
 
     return { ok: true, value: v };
   } catch (e) {
     // Log invoke error
     // eslint-disable-next-line no-console
     console.error("[UI_INVOKE_ERR]", {
-      resolver,
-      message: short(e),
+      resolver: safeToken(resolver, 'none'),
+      message: safeToken(short(e), 'none'),
     });
     return { ok: false, error: { code: "INVOKE_FAILED", message: short(e) } };
   }

@@ -45,6 +45,32 @@ import { resolveLicenceEvidence } from '../../domain/enterprise/licenceFreshness
 import { classifyEntitlement, paidFeaturesAllowed, readLicenseSnapshot, type EntitlementAssessment } from '../../domain/enterprise/entitlement';
 import { type LicenceEvidence, type LicenceWorkClass } from '../../domain/enterprise/licenceFreshness';
 import { lapseClassOfKey, licenceDenialCode, type LicenceDenialCode } from '../../domain/enterprise/licenceLapsePolicy';
+import type { AlertSecretPort } from '../../domain/enterprise/alerting/engine';
+import type { DeliveryPort } from '../../domain/enterprise/alerting/engine';
+import type { AttributionWriter } from '../../domain/enterprise/campaigns/attributionView';
+import type { JourneyPort } from '../../domain/enterprise/opintel/journey';
+import type { PresencePort } from '../../domain/enterprise/opintel/journeyItems';
+import type { ScopeDeclaration } from '../../domain/enterprise/reporting/packCoverage';
+import type { AccessRemovalWritePort } from '../../domain/enterprise/writes/accessRemoval';
+import type { ConfigRestoreWritePort } from '../../domain/enterprise/writes/configRestore';
+import type { TaskRecord } from '../../domain/enterprise/writes/createTask';
+import type { TaskWritePort } from '../../domain/enterprise/writes/createTask';
+import type { ChangeRecord as ChangeRecord_restoreField } from '../../domain/enterprise/writes/restoreField';
+import type { ChangeRecord as ChangeRecord_trashField } from '../../domain/enterprise/writes/trashField';
+import type { FieldRestoreWritePort } from '../../domain/enterprise/writes/writePort';
+import type { WriteChangeStore } from '../../domain/enterprise/writes/writePort';
+import type { AuditRetentionConfigStore } from '../../infra/enterprise/auditRetentionStore';
+import type { AuditStore } from '../../infra/enterprise/auditStore';
+import type { EvidenceRetentionConfigStore } from '../../infra/enterprise/evidenceRetentionStore';
+import type { PackCoverageDeps } from '../../infra/enterprise/exportSource';
+import type { IdentityExtras } from '../../infra/enterprise/identityWiring';
+import type { SigningKeyAdmin } from '../../infra/enterprise/packCoverageWiring';
+import type { SigningKeyView } from '../../infra/enterprise/packCoverageWiring';
+import type { JourneyWiring } from './modules/journeyKit';
+import type { OpsBackupWiring } from './modules/opsBackup';
+import type { DeployImportWiring } from './modules/opsDeployImport';
+import type { OpsLicenceWiring } from './modules/opsLicence';
+import type { RecertWiring } from './modules/opsRecert';
 /** R77-L3: the handler-visible entitlement: the state plus, when it is not entitled, the SAME bounded reason code the central refusal uses (never a raw licence field). */
 const authzOf = (adminCheck: AdminCheck, a: EntitlementAssessment): { adminCheck: AdminCheck; entitlement: EntitlementState; licenceCode?: LicenceDenialCode } => ({ adminCheck, entitlement: a.state, ...(paidFeaturesAllowed(a) ? {} : { licenceCode: licenceDenialCode(a) }) });
 export type { Authority, Attribution, AttributionClass, GuardedDecision } from './authority';
@@ -71,33 +97,33 @@ export interface EnterpriseDeps {
   readonly kv: KvStore;
   /** R77: the app's environment variables (feature flags), supplied only by the Forge shell (forgeRuntime.ts). Absent = every flag OFF. Runtime modules never read the process environment themselves. */
   /** R77 WRITE C2: the Jira write port and the change store of the restore-field capability. NEVER set by the Forge shell in this branch: absent = every write key answers ENTERPRISE_ADAPTER_NOT_WIRED. */
-  readonly writeRestore?: { readonly store: import('../../domain/enterprise/writes/writePort').WriteChangeStore<import('../../domain/enterprise/writes/restoreField').ChangeRecord>; readonly port: () => import('../../domain/enterprise/writes/writePort').FieldRestoreWritePort; readonly killSwitchAllows: () => Promise<boolean>; /** Installation kill switch write (default OFF per installation): returns the resulting state. */ readonly setSwitch: (enabled: boolean) => Promise<boolean>; /** The recorded proposer of a change (null when unknown): feeds the central separation-of-duties hook of the approve key. */ readonly proposerOf: (changeId: string) => Promise<import('../../domain/enterprise/actorRef').ActorRef | null> };
+  readonly writeRestore?: { readonly store: WriteChangeStore<ChangeRecord_restoreField>; readonly port: () => FieldRestoreWritePort; readonly killSwitchAllows: () => Promise<boolean>; /** Installation kill switch write (default OFF per installation): returns the resulting state. */ readonly setSwitch: (enabled: boolean) => Promise<boolean>; /** The recorded proposer of a change (null when unknown): feeds the central separation-of-duties hook of the approve key. */ readonly proposerOf: (changeId: string) => Promise<ActorRef | null> };
   readonly flagEnv?: () => Readonly<Record<string, string | undefined>>;
   /** LMR-03: alert destination secret port, flag environment and the optional egress adapter (absent adapter = external delivery cannot run). Absent entirely: the alerting keys answer ALERTING_NOT_WIRED. */
-  readonly alerting?: { readonly secrets: import('../../domain/enterprise/alerting/engine').AlertSecretPort; readonly env: () => Readonly<Record<string, string | undefined>>; readonly delivery?: import('../../domain/enterprise/alerting/engine').DeliveryPort };
+  readonly alerting?: { readonly secrets: AlertSecretPort; readonly env: () => Readonly<Record<string, string | undefined>>; readonly delivery?: DeliveryPort };
   /** R77 WC-C1 create-task: the governed create-task workflow's change store, Jira port (variant adapter) and installation switch. NEVER set by the Forge shell: absent = every ft_writeCreateTask key answers ENTERPRISE_ADAPTER_NOT_WIRED and nothing is read or written. */
-  readonly writeCreateTask?: { readonly store: import('../../domain/enterprise/writes/writePort').WriteChangeStore<import('../../domain/enterprise/writes/createTask').TaskRecord>; readonly port: () => import('../../domain/enterprise/writes/createTask').TaskWritePort; readonly killSwitchAllows: () => Promise<boolean>; readonly setSwitch: (enabled: boolean) => Promise<boolean>; readonly proposerOf: (changeId: string) => Promise<import('../../domain/enterprise/actorRef').ActorRef | null> };
+  readonly writeCreateTask?: { readonly store: WriteChangeStore<TaskRecord>; readonly port: () => TaskWritePort; readonly killSwitchAllows: () => Promise<boolean>; readonly setSwitch: (enabled: boolean) => Promise<boolean>; readonly proposerOf: (changeId: string) => Promise<ActorRef | null> };
   /** R77 OPS-JOURNEY: the journey port (reads + the single field-trash write, from a NON-SHIPPED variant adapter) and the change store of the governed trash workflow. NEVER set by the Forge shell in this branch: absent = every ft_opsJourney key answers ENTERPRISE_ADAPTER_NOT_WIRED and nothing is read or written. */
-  readonly opsJourney?: { /** READ-ONLY, schema-bound reader of the restore workflow's records (compensation link); the clean-up store itself never accepts another schema. Absent = a compensating proposal is refused. */ readonly restoreRecords?: { get(scope: string, changeId: string): Promise<{ readonly record: import('../../domain/enterprise/writes/restoreField').ChangeRecord; readonly version: number } | null> }; readonly store: import('../../domain/enterprise/writes/writePort').WriteChangeStore<import('../../domain/enterprise/writes/trashField').ChangeRecord>; readonly port: () => import('../../domain/enterprise/opintel/journey').JourneyPort; readonly killSwitchAllows: () => Promise<boolean>; readonly setSwitch: (on: boolean) => Promise<boolean>; readonly proposerOf: (changeId: string) => Promise<import('../../domain/enterprise/actorRef').ActorRef | null> };
+  readonly opsJourney?: { /** READ-ONLY, schema-bound reader of the restore workflow's records (compensation link); the clean-up store itself never accepts another schema. Absent = a compensating proposal is refused. */ readonly restoreRecords?: { get(scope: string, changeId: string): Promise<{ readonly record: ChangeRecord_restoreField; readonly version: number } | null> }; readonly store: WriteChangeStore<ChangeRecord_trashField>; readonly port: () => JourneyPort; readonly killSwitchAllows: () => Promise<boolean>; readonly setSwitch: (on: boolean) => Promise<boolean>; readonly proposerOf: (changeId: string) => Promise<ActorRef | null> };
   /** R77 OPS-RESTORE / OPS-ACCESS / OPS-RECERT journeys (ten keys each, over the C9 restore engine and the ACCESS_REMOVAL engine). NEVER set by the Forge shell in this branch: absent = every key answers ENTERPRISE_ADAPTER_NOT_WIRED and nothing is read or written. The recert member also carries the recertification data source (decision ledger events, presence observations). */
-  readonly opsRestore?: import('./modules/journeyKit').JourneyWiring<import('../../domain/enterprise/writes/configRestore').ConfigRestoreWritePort>;
-  readonly opsDeploy?: import('./modules/journeyKit').JourneyWiring<import('../../domain/enterprise/opintel/journeyItems').PresencePort>;
+  readonly opsRestore?: JourneyWiring<ConfigRestoreWritePort>;
+  readonly opsDeploy?: JourneyWiring<PresencePort>;
   /** R77 OPS-DEPLOY snapshot IMPORT (three keys): the imported-source store and the owner's source tenant and trust policy (default-deny when absent). NEVER set by the Forge shell in this branch. */
-  readonly opsDeployImport?: import('./modules/opsDeployImport').DeployImportWiring;
-  readonly opsAccess?: import('./modules/journeyKit').JourneyWiring<import('../../domain/enterprise/writes/accessRemoval').AccessRemovalWritePort>;
-  readonly opsRecert?: import('./modules/opsRecert').RecertWiring;
-  readonly opsBackup?: import('./modules/opsBackup').OpsBackupWiring;
-  readonly opsLicence?: import('./modules/opsLicence').OpsLicenceWiring;
+  readonly opsDeployImport?: DeployImportWiring;
+  readonly opsAccess?: JourneyWiring<AccessRemovalWritePort>;
+  readonly opsRecert?: RecertWiring;
+  readonly opsBackup?: OpsBackupWiring;
+  readonly opsLicence?: OpsLicenceWiring;
   /** R76F IDENT2: builds the attribution writer for one installation scope (secret storage + the ACTOR_LINK family). Absent: campaign writes naming a person are refused (ATTRIBUTION_STORE_UNAVAILABLE); legacy v1 is never written (R77). */
   /** R76F IDENT2: transformation + binding-key ports for the identity erasure of ONE installation (absent: hashed v1 references are reported INCOMPLETE). */
-  readonly identityExtras?: (installationId: string | null) => import('../../infra/enterprise/identityWiring').IdentityExtras;
-  readonly attribution?: (installationId: string) => import('../../domain/enterprise/campaigns/attributionView').AttributionWriter | null;
+  readonly identityExtras?: (installationId: string | null) => IdentityExtras;
+  readonly attribution?: (installationId: string) => AttributionWriter | null;
   /** R76G: composition of the format 6 coverage deps (installation digest, scope, signing key, pinned heads) of ONE installation. Absent or returning undefined: the export stays the disclosed format 5 (the ENTERPRISE_SIGNED_EXPORT flag is OFF by default). */
-  readonly packCoverage?: (installationId: string | null, scope: import('../../domain/enterprise/reporting/packCoverage').ScopeDeclaration) => import('../../infra/enterprise/exportSource').PackCoverageDeps | undefined;
+  readonly packCoverage?: (installationId: string | null, scope: ScopeDeclaration) => PackCoverageDeps | undefined;
   /** R76H: public signing-key view for an administrator (key id, fingerprint, environment, public key history); creates nothing, returns no secret. */
-  readonly signingKeys?: () => Promise<import('../../infra/enterprise/packCoverageWiring').SigningKeyView>;
+  readonly signingKeys?: () => Promise<SigningKeyView>;
   /** R77 B17: staging-only key lifecycle (revoke a recorded key, rotate an app-generated key); no secret is returned. Absent: the key is not manageable in this deployment. */
-  readonly signingKeyAdmin?: import('../../infra/enterprise/packCoverageWiring').SigningKeyAdmin;
+  readonly signingKeyAdmin?: SigningKeyAdmin;
   readonly clock: Clock;
   /** Provides the keyed-hash sealer for AuthContext sealing; called ONCE per invocation (a fresh per-invocation key); the secret stays behind this provider. */
   readonly sealer: () => AuthSealer;
@@ -128,10 +154,10 @@ export interface EnterpriseDeps {
   /** R77: wraps one whole enterprise handler invocation in the raw-evidence retention scope of THIS invocation (domain/evidenceTtl). Must never throw because of the setting. */
   readonly aroundInvocation?: <T>(fn: () => Promise<T>) => Promise<T>;
   /** R77: the raw-evidence retention setting store (absent: the default 90 is enforced and the setting cannot be changed). */
-  readonly evidenceRetention?: import('../../infra/enterprise/evidenceRetentionStore').EvidenceRetentionConfigStore;
-  readonly auditRetention?: import('../../infra/enterprise/auditRetentionStore').AuditRetentionConfigStore;
+  readonly evidenceRetention?: EvidenceRetentionConfigStore;
+  readonly auditRetention?: AuditRetentionConfigStore;
   /** R76 AUDITLOG: the persisted audit trail. Present: every key of MANDATORY_AUDIT_KEYS runs under the intent-first audit helper (fail closed before the mutation; COMPLETED_AUDIT_PENDING is never success). Absent: no persisted audit (doubles). */
-  readonly audit?: import('../../infra/enterprise/auditStore').AuditStore;
+  readonly audit?: AuditStore;
   /** G20: the delegated-auditor grant ledger store (fresh read per call) and the feature switch (default OFF: ENTERPRISE_AUDITOR_ACCESS exactly 'ON'). Absent store or switch = every auditor key refuses. */
   readonly auditors?: AuditorGrantStore;
   readonly auditorAccessEnabled?: () => boolean;

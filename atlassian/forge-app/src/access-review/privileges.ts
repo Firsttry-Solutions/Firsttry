@@ -70,7 +70,7 @@ export function enforcePrivilege(privilegeContext: PrivilegeContext): void {
 
   // Privilege sufficient
   console.log(
-    `[FT_PROOF_AR_PRIV_OK] ${privilegeContext.accountId} verified as administrator`
+    `[FT_PROOF_AR_PRIV_OK] administrator verified`
   );
 }
 

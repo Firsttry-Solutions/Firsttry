@@ -463,7 +463,7 @@ export async function resolveArExportTenantData(input: {
     );
 
     console.log(
-      `[FT_TENANT_LIFECYCLE_SELF_SERVICE] Exported tenant ${input.siteId} data: ${totalSize} bytes`
+      `[FT_TENANT_LIFECYCLE_SELF_SERVICE] Exported tenant data: ${totalSize} bytes`
     );
 
     return {
@@ -547,7 +547,7 @@ export async function resolveArRequestPurgeTenant(input: {
     };
 
     console.log(
-      `[FT_TENANT_LIFECYCLE_SELF_SERVICE] Purge ${purgeMode} requested for tenant ${input.siteId} (purgeId: ${purgeId})`
+      `[FT_TENANT_LIFECYCLE_SELF_SERVICE] Purge ${purgeMode} requested (purgeId: ${purgeId})`
     );
 
     // In production: Queue purge job + log to audit trail

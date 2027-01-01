@@ -41,7 +41,7 @@ import { computeCanonicalHash } from './canonicalization';
 import { createSnapshotLock } from './distributed_lock';
 import { appendLedgerBlock_v1 } from '../backbone/ledger';
 import { compareISOStrings } from './iso_utils';
-import { tenantRef, errorFields } from '../shared/safeLog';
+import { tenantRef, errorFields, safeToken } from '../shared/safeLog';
 
 /**
  * Helper: Fetch all keys matching a prefix (kvs.query with a BEGINS_WITH clause, see infra/list_by_prefix)
@@ -56,10 +56,7 @@ async function storageListByPrefixOutcome(
   try {
     return { ok: true, items: await listByPrefix(prefix) };
   } catch (error: any) {
-    console.error('[FT_STORAGE_LIST_FAILED]', {
-      prefix,
-      error: errorFields(error).errorClass || errorFields(error).errorClass,
-    });
+    console.error('[FT_STORAGE_LIST_FAILED]', { errorClass: errorFields(error).errorClass, errorCode: errorFields(error).errorCode });
     return { ok: false, code: errorFields(error).errorCode || 'LIST_FAILED' };
   }
 }
@@ -141,10 +138,7 @@ export class SnapshotRunStorage {
             runs.push(JSON.parse(data as string));
           }
         } catch (itemErr: any) {
-          console.error('[FT_STORAGE_ITEM_PARSE_FAILED]', {
-            key: item.key,
-            error: errorFields(itemErr).errorClass || errorFields(itemErr).errorClass,
-          });
+          console.error('[FT_STORAGE_ITEM_PARSE_FAILED]', { errorClass: errorFields(itemErr).errorClass, errorCode: errorFields(itemErr).errorCode });
           unreadable++;   // counted in the result; the other items are still returned
         }
       }
@@ -320,10 +314,7 @@ export class SnapshotStorage {
             snapshots.push(JSON.parse(data as string));
           }
         } catch (itemErr: any) {
-          console.error('[FT_STORAGE_SNAPSHOT_PARSE_FAILED]', {
-            key: item.key,
-            error: errorFields(itemErr).errorClass || errorFields(itemErr).errorClass,
-          });
+          console.error('[FT_STORAGE_SNAPSHOT_PARSE_FAILED]', { errorClass: errorFields(itemErr).errorClass, errorCode: errorFields(itemErr).errorCode });
           unreadable++;
         }
       }
@@ -590,16 +581,16 @@ export class RetentionEnforcer {
           marker = { ...marker, review_by: new Date(nowMs + RETENTION_RECONCILIATION_GRACE_DAYS * dayMs).toISOString() };
           await kvs.set(originKey, JSON.stringify(marker));
           reviewByMs = strictIsoMs(marker.review_by);
-          console.warn('[FT_RETENTION_MARKER_REPAIRED]', { tenantRef: tenantRef(this.tenantId), review_by: marker.review_by });
+          console.warn('[FT_RETENTION_MARKER_REPAIRED]', { tenantRef: tenantRef(this.tenantId), review_by: safeToken(marker.review_by, 'none') });
         }
         if (nowMs <= reviewByMs) {
           // Grace period: delete nothing (neither by age nor by record count).
-          console.warn('[FT_RETENTION_RECONCILE_REQUIRED]', { tenantRef: tenantRef(this.tenantId), state: marker.state, review_by: marker.review_by, action: 'no deletion during grace' });
+          console.warn('[FT_RETENTION_RECONCILE_REQUIRED]', { tenantRef: tenantRef(this.tenantId), state: safeToken(marker.state, 'none'), review_by: safeToken(marker.review_by, 'none'), action: 'no deletion during grace' });
           return { deleted_count: 0, reason: `Retention reconciliation grace period until ${marker.review_by}; no snapshots deleted` };
         }
         effectiveMaxDays = Math.max(policy.max_days, LEGACY_RETENTION_CEILING_DAYS);
         console.warn('[FT_RETENTION_RECONCILE_OVERDUE]', {
-          tenantRef: tenantRef(this.tenantId), state: marker.state, review_by: marker.review_by, default_days: policy.max_days, effective_days: effectiveMaxDays,
+          tenantRef: tenantRef(this.tenantId), state: safeToken(marker.state, 'none'), review_by: safeToken(marker.review_by, 'none'), default_days: policy.max_days, effective_days: effectiveMaxDays,
         });
       }
     } else {

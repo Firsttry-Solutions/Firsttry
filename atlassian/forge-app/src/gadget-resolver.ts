@@ -90,7 +90,7 @@ import { randomUUID } from 'node:crypto';
 import { withEnforcedEvidenceRetention } from './infra/enterprise/evidenceRetentionForge';
 import { ENTERPRISE_MODULES } from './resolvers/enterprise/modules';
 import { createForgeEnterpriseDeps } from './infra/enterprise/deps';
-import { safeLogError, errorFields, safeToken } from './shared/safeLog';
+import { safeLogError, errorFields, safeToken, tenantRef } from './shared/safeLog';
 import { forgePorts } from './infra/enterprise/forgeRuntime';
 import { createGuardHooks } from './infra/enterprise/guardHooks';
 import { readLive, liveHistory } from './infra/retention';
@@ -137,7 +137,7 @@ function safeResolver(name: string, handler: (req: any) => Promise<any>): (req: 
 function adminOnly(name: string, handler: (req: any) => Promise<any>): (req: any) => Promise<any> {
   return safeResolver(name, async (req: any) => {
     if (!(await isJiraAdmin())) {
-      console.log(`[FT_AUTHZ_DENIED] resolver=${name}`);
+      console.log(`[FT_AUTHZ_DENIED] resolver=${safeToken(name, 'none')}`);
       return forbiddenResult();
     }
     return handler(req);
@@ -261,9 +261,9 @@ resolver.define('ft_getEnterpriseGovernanceState_v1', safeResolver('ft_getEnterp
   console.log('[FT_PROOF] ECL_ENTERPRISE_RESOLVER_CALLED=1');
   try {
     const state = await aggregateGovernanceState();
-    console.log('[FT_PROOF] ECL_ENTERPRISE_STATE_KEYS=' + JSON.stringify(Object.keys(state).sort()));
+    console.log('[FT_PROOF] ECL_ENTERPRISE_STATE_KEYS=' + safeToken(Object.keys(state).sort().join(':'), 'none'));
     if (state && (state as any).ecl) {
-      console.log('[FT_PROOF] ECL_SECTIONS_PRESENT=' + JSON.stringify(Object.keys((state as any).ecl).sort()));
+      console.log('[FT_PROOF] ECL_SECTIONS_PRESENT=' + safeToken(Object.keys((state as any).ecl).sort().join(':'), 'none'));
     }
     return state;
   } catch (err: any) {
@@ -694,7 +694,7 @@ async function handlePhase1AccessReview(request: any): Promise<FtActionResultV1>
         ok: false,
         envelopeKind: 'FT_ACTION_RESULT_V1',
         traceId: safeToken(traceId, 'none'),
-        buildShaShort: build.buildShaShort,
+        buildShaShort: safeToken(build.buildShaShort, 'none'),
         code: safeToken(softFailureCode, 'none'),
         ts: new Date().toISOString(),
       }));
@@ -721,7 +721,7 @@ async function handlePhase1AccessReview(request: any): Promise<FtActionResultV1>
     console.log(JSON.stringify({
       marker: '[FT_DASH_ACTION_END]',
       action: 'RUN_ACCESS_REVIEW',
-      ok: handlerResult?.ok,
+      ok: handlerResult?.ok === true,
       ts: new Date().toISOString(),
     }));
 
@@ -731,7 +731,7 @@ async function handlePhase1AccessReview(request: any): Promise<FtActionResultV1>
       ok: handlerResult?.ok === true,
       envelopeKind: 'FT_ACTION_RESULT_V1',
       traceId: safeToken(traceId, 'none'),
-      buildShaShort: build.buildShaShort,
+      buildShaShort: safeToken(build.buildShaShort, 'none'),
       ts: new Date().toISOString(),
     }));
 
@@ -784,7 +784,7 @@ async function handlePhase1AccessReview(request: any): Promise<FtActionResultV1>
       ok: false,
       envelopeKind: 'FT_ACTION_RESULT_V1',
       traceId: safeToken(traceId, 'none'),
-      buildShaShort: build.buildShaShort,
+      buildShaShort: safeToken(build.buildShaShort, 'none'),
       code: safeToken(normalized.error.code, 'none'),
       ts: new Date().toISOString(),
     }));
@@ -974,7 +974,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
     console.log(JSON.stringify({
       marker: '[FT_DASH_ACTION_END]',
       action: 'EXPORT_PHASE1_PACK',
-      ok: handlerResult?.ok,
+      ok: handlerResult?.ok === true,
       ts: new Date().toISOString(),
     }));
 
@@ -1002,7 +1002,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
         ok: false,
         envelopeKind: 'FT_ACTION_RESULT_V1',
         traceId: safeToken(traceId, 'none'),
-        buildShaShort: build.buildShaShort,
+        buildShaShort: safeToken(build.buildShaShort, 'none'),
         code: safeToken(softFailureCode, 'none'),
         reasonCode: safeToken(handlerReasonCode, 'none'),
         ts: new Date().toISOString(),
@@ -1037,7 +1037,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
       traceId: safeToken(traceId, 'none'),
       status: safeToken(status, 'none'),
       reasonCode: safeToken(reasonCode, 'none'),
-      canonicalHash: handlerResult?.canonicalHash || null,
+      canonicalHash: handlerResult?.canonicalHash ? safeToken(handlerResult.canonicalHash, 'none') : null,
       ts: new Date().toISOString(),
     }));
 
@@ -1049,7 +1049,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
       reasonCode: safeToken(reasonCode, 'none'),
       envelopeKind: 'FT_ACTION_RESULT_V1',
       traceId: safeToken(traceId, 'none'),
-      buildShaShort: build.buildShaShort,
+      buildShaShort: safeToken(build.buildShaShort, 'none'),
       ts: new Date().toISOString(),
     }));
 
@@ -1101,7 +1101,7 @@ async function handlePhase1ExportPack(request: any): Promise<FtActionResultV1> {
       ok: false,
       envelopeKind: 'FT_ACTION_RESULT_V1',
       traceId: safeToken(traceId, 'none'),
-      buildShaShort: build.buildShaShort,
+      buildShaShort: safeToken(build.buildShaShort, 'none'),
       code: safeToken(normalized.error.code, 'none'),
       ts: new Date().toISOString(),
     }));
@@ -1270,9 +1270,9 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
     console.log(JSON.stringify({
       marker: '[FT_DASHBOARD_CONTEXT_CONTRACT_OK]',
       dashboardId: safeToken(dashboardContext.dashboardId, 'none'),
-      tenantHashPrefix: dashboardContext.tenantHashPrefix,
+      tenantRef: tenantRef(dashboardContext.tenantHashPrefix),
       dashboardPath: safeToken(dashboardContext.dashboardPath, 'none'),
-      contextReasonCode: dashboardContext.contextReasonCode,
+      contextReasonCode: safeToken(dashboardContext.contextReasonCode, 'none'),
       ts: new Date().toISOString(),
     }));
     
@@ -1281,7 +1281,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
     console.log(JSON.stringify({
       marker: "[FT_L0_DASHBOARD] VERSION_PROOF",
       release: FT_RELEASE_VERSION,
-      buildSha,
+      buildSha: safeToken(buildSha, 'none'),
       ts: new Date().toISOString(),
     }));
 
@@ -1617,7 +1617,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       // Return metadata only (dumb reader)
       console.log("[FT_L0_DASHBOARD] Returning valid snapshot meta", {
         snapshotId: safeToken(snapshot.snapshotId, 'none'),
-        createdAtUtc: snapshot.createdAtUtc,
+        createdAtUtc: safeToken(snapshot.createdAtUtc, 'none'),
         requestId: safeToken(requestId, 'none'),
       });
       
@@ -1888,7 +1888,7 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
         snapshotId: safeToken(selectedSnapshot?.snapshotId || null, 'none'),
         exportEligible: dashboardGateResult.exportEligible,
         hasTotalsOnSelected: !!(selectedSnapshot?.totals && typeof selectedSnapshot.totals === 'object'),
-        totalUsersOnSelected: selectedSnapshot?.totals?.totalUsers ?? null,
+        totalUsersOnSelected: typeof selectedSnapshot?.totals?.totalUsers === 'number' ? Number(selectedSnapshot.totals.totalUsers) : null,
         hasCanonicalHashOnSelected: !!selectedSnapshot?.canonicalHash,
         reasonCode: safeToken(dashboardGateResult.reasonCode, 'none'),
         hasTotals: dashboardGateResult.hasTotals,
@@ -1899,11 +1899,11 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
       console.log(JSON.stringify({
         marker: "[FT_ENTERPRISE_CONTRACT_BACKEND_OK]",
         dashboardId: safeToken(dashboardContext.dashboardId, 'none'),
-        tenantHashPrefix: dashboardContext.tenantHashPrefix,
+        tenantRef: tenantRef(dashboardContext.tenantHashPrefix),
         governanceSnapshotCount: governanceSnapshots.length,
-        lastCollectedUtc: evidenceFreshness.lastCollectedUtc,  // null for NO_GOVERNANCE
-        freshnessStatus: evidenceFreshness.status,
-        exportGateReasonCode,
+        lastCollectedUtc: evidenceFreshness.lastCollectedUtc === null ? null : safeToken(evidenceFreshness.lastCollectedUtc, 'none'),  // null for NO_GOVERNANCE
+        freshnessStatus: safeToken(evidenceFreshness.status, 'none'),
+        exportGateReasonCode: safeToken(exportGateReasonCode, 'none'),
         ts: new Date().toISOString(),
       }));
       
@@ -1950,9 +1950,9 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
     if (!raw || typeof raw !== 'object' || !raw.status) {
       console.error("[FT_L0_DASHBOARD] CRITICAL: __impl returned invalid response", {
         hasRaw: !!raw,
-        isObject: raw && typeof raw === 'object',
+        isObject: !!raw && typeof raw === 'object',
         hasStatus: raw?.status != null,
-        raw: raw ? { keys: Object.keys(raw).slice(0, 10) } : null,
+        raw: raw ? { keys: safeToken(Object.keys(raw).slice(0, 10).join(':'), 'none') } : null,
       });
       return hardErrorEnvelope(
         "FT_IMPL_RESPONSE_INVALID",
@@ -2029,12 +2029,12 @@ export async function ft_getDashboardState_v1(request: any): Promise<FtDashEnvel
     // Log WIRE-PROOF with all critical invariants
     console.log(JSON.stringify({
       marker: "[FT_DASH_V1_WIRE_PROOF]",
-      hasOwnStatus,
+      hasOwnStatus: hasOwnStatus === true,
       statusValue: safeToken(safe.status, 'none'),
-      hasDataKey: Object.prototype.hasOwnProperty.call(safe, 'data'),
-      hasErrorKey: Object.prototype.hasOwnProperty.call(safe, 'error'),
-      ok: safe.ok,
-      keys: Object.keys(safe),
+      hasDataKey: Object.prototype.hasOwnProperty.call(safe, 'data') === true,
+      hasErrorKey: Object.prototype.hasOwnProperty.call(safe, 'error') === true,
+      ok: safe.ok === true,
+      keys: safeToken(Object.keys(safe).join(':'), 'none'),
       jsonHasStatus,
       jsonHasData,
       jsonHasError: errorFields(jsonHasError),
@@ -2123,8 +2123,8 @@ export async function ft_contractProof_dashEnvelope_v1(request: any): Promise<Da
       envelopeKind: envelope.envelopeKind,
       envelopeVersion: envelope.envelopeVersion,
       schemaVersion: envelope.schemaVersion,
-      ok: envelope.ok,
-      ts_utc: now
+      ok: envelope.ok === true,
+      ts_utc: safeToken(now, 'none')
     }));
 
     // Log resolver OK marker for correlation tracking
@@ -2133,7 +2133,7 @@ export async function ft_contractProof_dashEnvelope_v1(request: any): Promise<Da
       resolver: 'ft_getDashboardState_v1',
       correlationId: safeToken(request?.correlation_id || request?.correlationId, 'unknown'),
       uiReqId: safeToken(request?.ui_req_id || request?.uiReqId, 'unknown'),
-      okType: (envelope as any).okType || 'unknown',
+      okType: safeToken((envelope as any).okType, 'unknown'),
       ts: new Date().toISOString(),
     }));
 
@@ -2245,7 +2245,7 @@ export async function ft_getRuntimeProof_v1(request: any): Promise<any> {
       forgeApi: apiShape,
     };
     
-    console.log("[FT_RUNTIME_PROOF_UI] UI_RENDERED", { ok: proof.ok, release: proof.release, buildSha: proof.buildSha });
+    console.log("[FT_RUNTIME_PROOF_UI] UI_RENDERED", { ok: proof.ok === true, release: safeToken(proof.release, 'none'), buildSha: safeToken(proof.buildSha, 'none') });
     return proof;
   } catch (e) {
     console.error("[FT_RUNTIME_PROOF_UI] ERROR", errorFields(e));

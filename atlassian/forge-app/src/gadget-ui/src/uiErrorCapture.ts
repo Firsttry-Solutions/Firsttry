@@ -1,3 +1,4 @@
+import { errorFields, safeToken } from './uiSafeLog';
 /**
  * Deterministic UI Error & Rejection Capture
  * 
@@ -48,9 +49,9 @@ export function initUIErrorCapture(): void {
           };
           window.__FT_LAST_UI_ERROR = errorEvent;
           window.__FT_UI_ERRORS!.push(errorEvent);
-          console.warn("[UI_ERROR]", errorEvent);
+          console.warn("[UI_ERROR]", { marker: safeToken(errorEvent.marker, 'none'), type: safeToken(errorEvent.type, 'none'), filename: safeToken(errorEvent.filename, 'none'), lineno: Number(errorEvent.lineno ?? 0), colno: Number(errorEvent.colno ?? 0), ts: safeToken(errorEvent.ts, 'none') });
         } catch (err) {
-          console.error("[UI_ERROR_CAPTURE_ERROR]", err);
+          console.error("[UI_ERROR_CAPTURE_ERROR]", errorFields(err).errorClass);
         }
       },
       true // capture phase
@@ -74,9 +75,9 @@ export function initUIErrorCapture(): void {
           };
           window.__FT_LAST_UI_ERROR = rejectionEvent;
           window.__FT_UI_ERRORS!.push(rejectionEvent);
-          console.warn("[UI_REJECTION]", rejectionEvent);
+          console.warn("[UI_REJECTION]", { marker: safeToken(rejectionEvent.marker, 'none'), type: safeToken(rejectionEvent.type, 'none'), ts: safeToken(rejectionEvent.ts, 'none') });
         } catch (err) {
-          console.error("[UI_ERROR_CAPTURE_ERROR]", err);
+          console.error("[UI_ERROR_CAPTURE_ERROR]", errorFields(err).errorClass);
         }
       },
       true // capture phase
@@ -84,7 +85,7 @@ export function initUIErrorCapture(): void {
 
     console.log("[UI_ERROR_CAPTURE_READY] enabled");
   } catch (err) {
-    console.error("[UI_ERROR_CAPTURE_INIT_ERROR]", err);
+    console.error("[UI_ERROR_CAPTURE_INIT_ERROR]", errorFields(err).errorClass);
   }
 }
 

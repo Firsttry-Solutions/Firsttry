@@ -20,6 +20,8 @@ console.log('[FT_SERVED_BUNDLE_CANARY]', 'FT_SERVED_BUNDLE_CANARY__2f77da01__202
  */
 
 // Import build identity for App Version display in provenance strip
+import { errorFields, safeToken } from './uiSafeLog';
+import { html, setSafeHtml, setLabelled } from './safe_dom';
 import { UI_APP_VERSION, UI_GIT_SHA_SHORT } from './build/buildIdentity.gen';
 
 // Import enterprise contract renderers
@@ -136,7 +138,7 @@ export interface L0DashboardState {
 export function mapL0SnapshotResponse(response: any): L0DashboardState {
   // CONTRACT ENFORCEMENT: Fail closed if response is invalid
   if (!response || typeof response !== 'object') {
-    console.log('[UI_STATE_MAPPED] response invalid', { responseExists: !!response, isObject: response && typeof response === 'object' });
+    console.log('[UI_STATE_MAPPED] response invalid', { responseExists: !!response, isObject: !!response && typeof response === 'object' });
     return {
       status: "HARD_ERROR",
       reasonCode: "ENVELOPE_NOT_OK",
@@ -177,8 +179,8 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
     // This is fail-closed: if either is missing, map to INVALID_SNAPSHOT instead
     if (!snapshotId || !createdAtUtc) {
       console.log('[UI_STATE_MAPPED]', { 
-        snapshotId, 
-        createdAtUtc, 
+        snapshotId: safeToken(snapshotId, 'none'), 
+        createdAtUtc: safeToken(createdAtUtc, 'none'), 
         status: 'INVALID_SNAPSHOT', 
         reason: 'AVAILABLE missing required fields',
         hasSnapshotId: !!snapshotId,
@@ -196,7 +198,7 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
     }
     
     // PROOF: Log mapped state before returning
-    console.log('[UI_STATE_MAPPED]', { snapshotId, createdAtUtc, status: 'AVAILABLE', reason: 'extracted from payload' });
+    console.log('[UI_STATE_MAPPED]', { snapshotId: safeToken(snapshotId, 'none'), createdAtUtc: safeToken(createdAtUtc, 'none'), status: 'AVAILABLE', reason: 'extracted from payload' });
     
     // PHASE C: Map build identity fields (prefer direct fields, fallback to metadata.provenance)
     // - backend_git_sha (direct) → backendBuildSha
@@ -242,7 +244,7 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
 
   // NO_SNAPSHOT path: Missing snapshot (non-fatal, user sees dashboard with no data)
   if (payload.status === "NO_SNAPSHOT") {
-    console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'NO_SNAPSHOT', reason: payload.error });
+    console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'NO_SNAPSHOT', reason: safeToken(payload.error, 'none') });
     return {
       status: "NO_SNAPSHOT",
       reasonCode: "STATE_NO_SNAPSHOT",
@@ -256,7 +258,7 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
 
   // INVALID_SNAPSHOT path: Snapshot failed validation (non-fatal, user sees dashboard with no data)
   if (payload.status === "INVALID_SNAPSHOT") {
-    console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'INVALID_SNAPSHOT', reason: payload.error });
+    console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'INVALID_SNAPSHOT', reason: safeToken(payload.error, 'none') });
     return {
       status: "INVALID_SNAPSHOT",
       reasonCode: "STATE_INVALID_SNAPSHOT",
@@ -299,7 +301,7 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
 
   // HARD ERROR path: Resolver returned explicit contract violation
   if (payload.status === "HARD_ERROR" || payload.status === "HARD ERROR") {
-    console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'HARD_ERROR', reason: payload.error });
+    console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'HARD_ERROR', reason: safeToken(payload.error, 'none') });
     return {
       status: "HARD_ERROR",
       reasonCode: "STATE_HARD_ERROR",
@@ -313,7 +315,7 @@ export function mapL0SnapshotResponse(response: any): L0DashboardState {
 
   // FALLBACK: If status field missing or unexpected value, fail-closed with explicit error
   // This should never happen if resolver is correct, but catch it anyway
-  console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'HARD_ERROR', reason: `unexpected status: ${payload.status}` });
+  console.log('[UI_STATE_MAPPED]', { snapshotId: null, createdAtUtc: null, status: 'HARD_ERROR', reason: `unexpected status: ${safeToken(payload.status, 'none')}` });
   return {
     status: "HARD_ERROR",
     reasonCode: "ENVELOPE_NOT_OK",
@@ -919,7 +921,7 @@ function createECL1TabNavigation(state: L0DashboardState): HTMLElement {
           driftItemDiv.style.border = "1px solid var(--ft-border)";
           driftItemDiv.style.borderRadius = "4px";
           driftItemDiv.style.padding = "12px";
-          driftItemDiv.style.marginbottom = "12px";
+          driftItemDiv.style.marginBottom = "12px";
           driftItemDiv.style.backgroundColor = "var(--ft-surface-subtle)";
 
           const driftIdLine = document.createElement("div");
@@ -1522,7 +1524,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
 
     const snapshotIdEl = document.createElement("p");
     snapshotIdEl.className = "l0-dashboard-detail-item";
-    snapshotIdEl.innerHTML = `<strong>Snapshot ID:</strong> <code>${escapeHtml(state.snapshotId || "N/A")}</code>`;
+    setLabelled(snapshotIdEl, "Snapshot ID:", state.snapshotId || "N/A", "code");
     details.appendChild(snapshotIdEl);
 
     // Add seed notice if applicable
@@ -1535,7 +1537,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
 
     const createdEl = document.createElement("p");
     createdEl.className = "l0-dashboard-detail-item";
-    createdEl.innerHTML = `<strong>Created:</strong> <code>${escapeHtml(state.createdAtUtc || "N/A")}</code>`;
+    setLabelled(createdEl, "Created:", state.createdAtUtc || "N/A", "code");
     details.appendChild(createdEl);
 
     const noteEl = document.createElement("p");
@@ -1570,7 +1572,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
       tech.appendChild(tabNav);
     } catch (_tabErr) {
       // [FT_PROOF_UI_SECTION_NOT_AVAILABLE] — fail-closed, buyer-safe
-      console.error('[FT_UI_TAB_RENDER_ERROR]', _tabErr);
+      console.error('[FT_UI_TAB_RENDER_ERROR]', errorFields(_tabErr).errorClass);
       const tabErrEl = document.createElement("div");
       tabErrEl.style.padding = "16px";
       tabErrEl.style.marginTop = "12px";
@@ -1601,7 +1603,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
 
     const errCode = document.createElement("p");
     errCode.className = "l0-dashboard-error-code";
-    errCode.innerHTML = `<strong>Reason:</strong> <code>${escapeHtml(state.error || "UNKNOWN")}</code>`;
+    setLabelled(errCode, "Reason:", state.error || "UNKNOWN", "code");
     message.appendChild(errCode);
 
     content.appendChild(message);
@@ -1638,7 +1640,7 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
 
     const errorCode = document.createElement("p");
     errorCode.className = "l0-dashboard-detail-item";
-    errorCode.innerHTML = `<strong>Error:</strong> <code>${escapeHtml(state.error || "UNKNOWN")}</code>`;
+    setLabelled(errorCode, "Error:", state.error || "UNKNOWN", "code");
     error.appendChild(errorCode);
 
     const errorNote = document.createElement("p");
@@ -1973,12 +1975,6 @@ export function renderL0Dashboard(state: L0DashboardState): HTMLElement {
   return container;
 }
 
-function escapeHtml(text: string): string {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
-}
-
 /**
  * Render snapshot metadata blocks (dumb reader pattern)
  * Displays all metadata verbatim with explicit messages for missing declarations
@@ -2000,24 +1996,24 @@ function renderMetadataBlocks(
   // Always show: Snapshot Type, Schema Version, Read-Only Status
   const essentialsBlock = document.createElement("div");
   essentialsBlock.className = "l0-dashboard-metadata-block";
-  essentialsBlock.innerHTML = `
+  setSafeHtml(essentialsBlock, html`
     <div class="l0-dashboard-metadata-label">Snapshot Type:</div>
     <div class="l0-dashboard-metadata-value">${baseInfo.snapshotType}</div>
     <div class="l0-dashboard-metadata-label">Schema Version:</div>
     <div class="l0-dashboard-metadata-value">${baseInfo.schemaVersion || "(Not specified in snapshot)"}</div>
     <div class="l0-dashboard-metadata-label">Read-Only:</div>
     <div class="l0-dashboard-metadata-value">Yes (no Jira mutations)</div>
-  `;
+  `);
   section.appendChild(essentialsBlock);
 
   // For seed snapshots, show explicit notice about governance evidence
   if (isSeedSnapshot) {
     const seedMetadataNotice = document.createElement("div");
     seedMetadataNotice.className = "l0-dashboard-metadata-block l0-seed-metadata-notice";
-    seedMetadataNotice.innerHTML = `
+    setSafeHtml(seedMetadataNotice, html`
       <div class="l0-dashboard-metadata-label">Evidence Status:</div>
       <div class="l0-dashboard-metadata-value">Seed placeholder - No governance snapshots yet. Evidence will be collected on first check.</div>
-    `;
+    `);
     section.appendChild(seedMetadataNotice);
   }
 

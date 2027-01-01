@@ -127,7 +127,7 @@ export const handler = async (request: any): Promise<any> => {
     const zipSha256 = require('crypto').createHash('sha256').update(pack.zip).digest('hex');
     const createdAtUtc = new Date().toISOString();
     // Sanitised audit trail: hashes and sizes only, so a downloaded pack can be matched to this export. No evidence content is logged.
-    console.log(JSON.stringify({ marker: '[FT_EVIDENCE_PACK_GENERATED]', correlationId: safeToken(correlationId, 'none'), snapshotKey: safeToken(key, 'none'), bytes: pack.zip.length, zipSha256, evidenceSha256: pack.evidenceHash, files: pack.manifest.files, ts: createdAtUtc }));
+    console.log(JSON.stringify({ marker: '[FT_EVIDENCE_PACK_GENERATED]', correlationId: safeToken(correlationId, 'none'), snapshotKey: safeToken(key, 'none'), bytes: Number(pack.zip.length), zipSha256: safeToken(zipSha256, 'none'), evidenceSha256: safeToken(pack.evidenceHash, 'none'), files: Array.isArray(pack.manifest.files) ? Number(pack.manifest.files.length) : null, ts: safeToken(createdAtUtc, 'none') }));
     return {
       ok: true,
       status: 'SUCCESS',

@@ -10,6 +10,7 @@
  *  ft_declinePolicyUpgrade_v1     ADMIN_LICENSED CONFIGURE  {expectedSelection, offeredPolicyHash}   records the decline (attributed when a person may be persisted) so the notice returns only for a newer offer.
  * Nothing here rewrites a stored selection, policy version or evaluation; an explicit selection is never replaced without the confirmation above.
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { attributionRefusal } from '../../../domain/enterprise/actionAttribution';
 import { NO_ACTOR } from '../../../domain/enterprise/actorRef';
@@ -44,7 +45,7 @@ const auditOf = (c: EnterpriseCall, kind: string, subject: string, outcome: Audi
   const occurredAtUtc = at(c); const body = { kind, occurredAtUtc, subject, outcome, reason };
   return { eventId: sha256Hex(canonicalJson(body)).slice(0, 32), occurredAtUtc, kind, actor: c.attribution?.persistable ? c.attribution.storedActor : NO_ACTOR, capability: 'CONFIGURE', outcome, subjectRef: subject, evidenceContentHash: null, reasonCode: reason };
 };
-const emit = (e: AuditEvent) => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent) => emitEnterpriseAuditLine(e);
 
 const notice: EnterpriseHandler = async (request, call) => {
   if (Object.keys(payloadOf(request)).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);

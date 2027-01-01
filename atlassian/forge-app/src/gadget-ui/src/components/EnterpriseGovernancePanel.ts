@@ -17,6 +17,7 @@
 
 // FT_ECL_UI_RENDER_GUARD_V1
 
+import { errorFields, safeToken } from '../uiSafeLog';
 import { invoke } from '@forge/bridge';
 
 /** Invoke key — must match resolver.define() key in gadget-resolver.ts */
@@ -424,7 +425,7 @@ function renderGovernanceState(container: HTMLElement, state: EclEnterpriseState
     notReadyDiv.style.fontFamily = 'monospace';
     notReadyDiv.textContent = `Export provenance not available: ${errMsg}`;
     provSection.appendChild(notReadyDiv);
-    console.log(`[FT_PROOF] UI_EXPORT_PROVENANCE_FAIL_CLOSED=1 reason=${errMsg.split(':')[0]}`);
+    console.log(`[FT_PROOF] UI_EXPORT_PROVENANCE_FAIL_CLOSED=1 reason=${safeToken(errMsg.split(':')[0], 'none')}`);
   }
 
   container.appendChild(provSection);
@@ -498,7 +499,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
     } catch (invokeErr: any) {
       console.log('[FT_PROOF] UI_ECL_ENTERPRISE_INVOKE_FAIL=1');
       console.log('[FT_PROOF] UI_ECL_PANEL_LOAD_FAILED=1 REASON=INVOKE_THROW');
-      console.error('[FT_ECL_UI_RENDER_GUARD_V1] invoke threw:', invokeErr);
+      console.error('[FT_ECL_UI_RENDER_GUARD_V1] invoke threw:', errorFields(invokeErr).errorClass);
       renderEngineFailed(container, `INVOKE_THROW: ${invokeErr instanceof Error ? invokeErr.message : String(invokeErr)}`);
       return;
     }
@@ -515,7 +516,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
     //      those are rendered as red/amber rows in the controls table.
     if (resp.ok !== true && resp.status === 'ERROR') {
       const reason = resp.reason ?? resp.error ?? 'UNKNOWN';
-      console.log(`[FT_PROOF] UI_ECL_PANEL_LOAD_FAILED=1 REASON=SYSTEM_ERROR resp_reason=${reason}`);
+      console.log(`[FT_PROOF] UI_ECL_PANEL_LOAD_FAILED=1 REASON=SYSTEM_ERROR resp_reason=${safeToken(reason, 'none')}`);
       renderEngineFailed(container, `SYSTEM_ERROR: ${reason}`);
       return;
     }
@@ -654,7 +655,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
 
     // C4) Validate: marker must be FT_ECL_ENTERPRISE_STATE_V1
     if (resp.marker !== 'FT_ECL_ENTERPRISE_STATE_V1') {
-      console.log(`[FT_PROOF] UI_ECL_PANEL_LOAD_FAILED=1 REASON=SCHEMA_MISMATCH marker=${resp.marker}`);
+      console.log(`[FT_PROOF] UI_ECL_PANEL_LOAD_FAILED=1 REASON=SCHEMA_MISMATCH marker=${safeToken(resp.marker, 'none')}`);
       renderEngineFailed(container, `SCHEMA_MISMATCH: expected marker FT_ECL_ENTERPRISE_STATE_V1, got ${resp.marker}`);
       return;
     }
@@ -668,7 +669,7 @@ export function renderEnterpriseGovernancePanel(): HTMLElement {
     }
     const _missingEcl = ECL_KEYS.filter(k => !Object.prototype.hasOwnProperty.call(_ecl, k));
     if (_missingEcl.length > 0) {
-      console.log(`[FT_PROOF] UI_ECL_PANEL_LOAD_FAILED=1 REASON=SCHEMA_MISMATCH missing_ecl_keys=${_missingEcl.join(',')}`);
+      console.log(`[FT_PROOF] UI_ECL_PANEL_LOAD_FAILED=1 REASON=SCHEMA_MISMATCH missing_ecl_keys=${safeToken(_missingEcl.join(','), 'none')}`);
       renderEngineFailed(container, `SCHEMA_MISMATCH: ecl missing keys: ${_missingEcl.join(', ')}`);
       return;
     }

@@ -25,7 +25,7 @@ import {
   ErrorCode,
 } from "./backbone_error_handling";
 import { BACKEND_BUILD_SHA } from "../build/backend_build";
-import { errorFields, safeLog, tenantRef } from '../shared/safeLog';
+import { errorFields, safeLog, tenantRef, safeToken } from '../shared/safeLog';
 
 export interface SnapshotDebugInfo {
   ok: boolean;
@@ -56,8 +56,8 @@ export async function getSnapshotDebug_resolver(req: any): Promise<SnapshotDebug
     // TENANT_PROOF: log on entry
     console.log("TENANT_PROOF", JSON.stringify({
       resolver: "getSnapshotDebug",
-      tenantKeyHash,
-      source: tenantInfo.source,
+      tenantRef: tenantRef(tenantKeyHash),
+      source: safeToken(tenantInfo.source, 'none'),
       ts: new Date().toISOString()
     }));
   } catch (err) {
@@ -92,7 +92,7 @@ export async function getSnapshotDebug_resolver(req: any): Promise<SnapshotDebug
     if (!snapshot) {
       // No snapshot written yet
       console.log("SNAPSHOT_READ_PROOF", JSON.stringify({
-        tenantKeyHash,
+        tenantRef: tenantRef(tenantKeyHash),
         snapshotCount: 0,
         storageState: "EMPTY",
         ts: new Date().toISOString()
@@ -122,9 +122,9 @@ export async function getSnapshotDebug_resolver(req: any): Promise<SnapshotDebug
     // SNAPSHOT_READ_PROOF: log proof of read
     const storageState = snapshotCount > 0 ? "NON_EMPTY" : "EMPTY";
     console.log("SNAPSHOT_READ_PROOF", JSON.stringify({
-      tenantKeyHash,
+      tenantRef: tenantRef(tenantKeyHash),
       snapshotCount,
-      storageState,
+      storageState: safeToken(storageState, 'none'),
       ts: new Date().toISOString()
     }));
 

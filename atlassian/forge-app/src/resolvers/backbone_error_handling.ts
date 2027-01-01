@@ -185,20 +185,18 @@ export function emitResolverErrorLog(
     );
   }
 
-  const logObject = {
+  console.error(JSON.stringify({
     level: "error",
     component: "resolver",
-    resolver: resolverName,
-    trace_id_stable: traceIdStable,
-    trace_id_instance: traceIdInstance || undefined,
-    error_code: errorCode,
+    resolver: safeToken(resolverName, "unknown"),
+    trace_id_stable: safeToken(traceIdStable, "unknown"),
+    trace_id_instance: traceIdInstance ? safeToken(traceIdInstance, "unknown") : undefined,
+    error_code: safeToken(errorCode, "unknown"),
     // LMR-01: the free-text message is never logged (it can carry tenant keys, e-mail addresses or user input); error_code classifies it.
     ui_req_id: safeToken(uiReqId, "unknown"),
-    backend_build_sha: backendBuildSha, // Never "unknown" due to enforcement above
+    backend_build_sha: safeToken(backendBuildSha, "unknown"), // Never "unknown" due to enforcement above
     timestamp_iso: new Date().toISOString(),
-  };
-
-  console.error(JSON.stringify(logObject));
+  }));
 }
 
 /**
