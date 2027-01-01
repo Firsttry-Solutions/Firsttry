@@ -1,0 +1,68 @@
+{
+ "_doc": "The exact set of Phase 9 cases. The runner is red on a missing, extra, skipped or todo case and on a case that is not in this list. open_cases are requirements that are NOT met and are not counted; the runner lists them in its summary and a run is never reported as complete evidence for them.",
+ "cases": [
+  "P9-01-large-site",
+  "P9-02-429-with-waiting-time",
+  "P9-03-429-without-waiting-time",
+  "P9-04-storage-write-errors",
+  "P9-06-empty-answer-in-the-middle",
+  "P9-07-damaged-answer",
+  "P9-08-truncated-answer",
+  "P9-09-oversized-value",
+  "P9-10-stop-in-the-middle",
+  "P9-11-export-raw-data-missing",
+  "P9-12-export-page-fails-then-completes",
+  "P9-13-export-unknown-run-and-bad-page",
+  "P9-14-memory-does-not-grow",
+  "P9-15-stored-evidence-equals-the-tenant",
+  "P9-16-medium-site-memory",
+  "P9-17-ten-429-in-a-row",
+  "P9-18-429-for-ever",
+  "P9-19-500-once",
+  "P9-20-503-for-ever",
+  "P9-21-no-answer-once",
+  "P9-22-no-answer-for-ever",
+  "P9-23-entry-twice-between-pages",
+  "P9-24-401-on-one-source",
+  "P9-25-403-on-one-source",
+  "P9-26-reads-fail-in-a-row",
+  "P9-27-storage-hangs-from-the-first-call",
+  "P9-28-same-message-twice-two-workers",
+  "P9-29-48-hours-idle-and-48-hours-hanging",
+  "P9-30-storage-refuses-for-too-many-calls",
+  "P9-31-failing-lists-and-transactions",
+  "P9-32-export-at-the-size-limit",
+  "P9-33-export-during-a-collection",
+  "P9-34-fifty-exports-in-a-row",
+  "P9-35-export-through-the-gadget-resolver-handler",
+  "P9-36-burst-429-once",
+  "P9-37-burst-429-for-ever",
+  "P9-42-while-lists-fail-nothing-is-reported-as-empty-or-deleted",
+  "P9-43-store-refusal-is-bounded",
+    "P9-45-every-write-refused-after-the-job-is-running",
+    "P9-46-delete-all-with-lists_failing-in-the-middle",
+    "P9-47-large-site-memory-does-not-grow"
+ ],
+ "open_cases": [
+  {
+   "id": "P9-05-own-limit-ends-a-hanging-run",
+   "why": "The app has no time limit of its own for a store that hangs; only the platform ends the run. Not built."
+  },
+  {
+   "id": "P9-38-largest-site-pack-exports-completely",
+   "why": "The pack of the largest site is refused (nothing partial is handed out); it cannot be exported completely yet."
+  },
+  {
+   "id": "P9-39-administrator-collection-continues-when-the-page-is-closed",
+   "why": "An administrator's collection started from the page is not yet shown to continue when the page is closed; no case proves it."
+  },
+  {
+   "id": "P9-40-largest-administrator-collection-finishes-in-its-time",
+   "why": "No case shows the largest administrator-started collection finishing inside its time limit."
+  },
+  {
+   "id": "P9-41-scheduled-collection-restarts-after-an-outage-of-days",
+   "why": "No case shows the hourly collection starting again after an outage of several days at the largest size."
+  }
+ ]
+}
