@@ -112,6 +112,12 @@
       "name": "integration-candidate",
       "workflow": "forge-guarded-integration-selftests.yml",
       "always": true
+    },
+    {
+      "name": "static-scan-selftests",
+      "workflow": "static-scan-selftests.yml",
+      "pending": true,
+      "always": true
     }
   ]
 }

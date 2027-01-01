@@ -15,24 +15,46 @@ rules:
 
   - id: ft-hardcoded-api-tokens
     message: |
-      Possible hardcoded API token or key detected. 
-      Pattern matches common API token formats (Bearer, Basic, API keys).
+      Possible hardcoded API token or key detected: a provider-format token, or a 32-64 character hex string assigned to a
+      variable whose name says secret, token, key or password. Hex digests that are not secrets (git SHAs, genesis hashes) are not matched.
       Never commit credentials to source control.
     severity: ERROR
-    languages: [javascript, typescript, python, go, java]
+    languages: [javascript, typescript]
     patterns:
       - pattern-either:
-          - pattern: |
-              const $VAR = "$TOKEN"
-          - pattern: |
-              var $VAR = "$TOKEN"
-          - pattern: |
-              let $VAR = "$TOKEN"
-          - pattern: |
-              $VAR = "$TOKEN"
-      - metavariable-regex:
-          metavariable: $TOKEN
-          regex: '(AIza[0-9A-Za-z\-_]{35}|xox[baprs]-[0-9A-Za-z-]{10,}|sk-[0-9A-Za-z]{20,}|ATBB[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{36}|[0-9a-f]{32,64})'
+          - patterns:
+              - pattern-either:
+                  - pattern: const $VAR = "$TOKEN"
+                  - pattern: var $VAR = "$TOKEN"
+                  - pattern: let $VAR = "$TOKEN"
+                  - pattern: $VAR = "$TOKEN"
+                  - pattern: 'const $VAR: $T = "$TOKEN"'
+                  - pattern: 'let $VAR: $T = "$TOKEN"'
+                  - pattern: $OBJ.$VAR = "$TOKEN"
+                  - pattern: $OBJ[$VAR] = "$TOKEN"
+                  - pattern: '{ ..., $VAR: "$TOKEN", ... }'
+                  - pattern: '{ ..., "$VAR": "$TOKEN", ... }'
+              - metavariable-regex:
+                  metavariable: $TOKEN
+                  regex: '^(AIza[0-9A-Za-z\-_]{35}|xox[baprs]-[0-9A-Za-z-]{10,}|sk-[0-9A-Za-z]{20,}|ATBB[0-9A-Za-z]{20,}|ghp_[0-9A-Za-z]{36})'
+          - patterns:
+              - pattern-either:
+                  - pattern: const $VAR = "$TOKEN"
+                  - pattern: var $VAR = "$TOKEN"
+                  - pattern: let $VAR = "$TOKEN"
+                  - pattern: $VAR = "$TOKEN"
+                  - pattern: 'const $VAR: $T = "$TOKEN"'
+                  - pattern: 'let $VAR: $T = "$TOKEN"'
+                  - pattern: $OBJ.$VAR = "$TOKEN"
+                  - pattern: $OBJ[$VAR] = "$TOKEN"
+                  - pattern: '{ ..., $VAR: "$TOKEN", ... }'
+                  - pattern: '{ ..., "$VAR": "$TOKEN", ... }'
+              - metavariable-regex:
+                  metavariable: $VAR
+                  regex: '(?i).*(secret|token|api_?key|password|passwd|credential|private_?key|seed|signing_?key|sign_?key|hmac|encryption_?key|enc_?key|master_?key|crypt|auth_?key|access_?key|client_?key|shared_?key|salt)'
+              - metavariable-regex:
+                  metavariable: $TOKEN
+                  regex: '^[0-9a-f]{32,64}$'
     metadata:
       cwe: "CWE-798: Use of Hard-coded Credentials"
       category: security
@@ -43,7 +65,7 @@ rules:
       Private key detected in source code (RSA, EC, OpenSSH format).
       All private keys must be stored in secure vaults, never in code.
     severity: ERROR
-    languages: [javascript, typescript, python, go, java, yaml, json]
+    languages: [javascript, typescript, yaml, json]
     patterns:
       - pattern-regex: '-----BEGIN (RSA|EC|OPENSSH|DSA|PGP) PRIVATE KEY-----'
     metadata:
@@ -56,7 +78,7 @@ rules:
       AWS access key detected. AWS credentials must never be hardcoded.
       Use IAM roles or environment variables with secret management.
     severity: ERROR
-    languages: [javascript, typescript, python, go, java, yaml, json]
+    languages: [javascript, typescript, yaml, json]
     patterns:
       - pattern-regex: 'AKIA[0-9A-Z]{16}'
     metadata:
@@ -69,7 +91,7 @@ rules:
       JWT token detected in code (eyJ, eyI prefix).
       JWTs contain bearer credentials and must never be hardcoded.
     severity: ERROR
-    languages: [javascript, typescript, python, go, java]
+    languages: [javascript, typescript]
     patterns:
       - pattern-regex: 'eyJ[A-Za-z0-9-_=]+\.eyJ[A-Za-z0-9-_=]+\.?[A-Za-z0-9-_.+/=]*'
     metadata:
@@ -126,14 +148,197 @@ rules:
 
   - id: ft-child-process-exec
     message: |
-      child_process.exec() with potential user input detected.
+      child_process.exec()/execSync() with potential user input detected (module reached by import, require, dynamic import or rename).
       Use execFile() or spawn() with argument arrays to avoid shell injection.
     severity: ERROR
     languages: [javascript, typescript]
     patterns:
       - pattern-either:
-          - pattern: $CP.exec($CMD, ...)
-          - pattern: $CP.execSync($CMD, ...)
+          - patterns:
+              - pattern: exec($CMD, ...)
+              - pattern-inside: |
+                  import { ..., exec, ... } from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: exec($CMD, ...)
+              - pattern-inside: |
+                  const { ..., exec, ... } = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: exec($CMD, ...)
+              - pattern-inside: |
+                  const { ..., exec, ... } = await import("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: $X($CMD, ...)
+              - pattern-inside: |
+                  import { ..., exec as $X, ... } from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: $X($CMD, ...)
+              - pattern-inside: |
+                  const { ..., exec: $X, ... } = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: $X($CMD, ...)
+              - pattern-inside: |
+                  const { ..., exec: $X, ... } = await import("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: execSync($CMD, ...)
+              - pattern-inside: |
+                  import { ..., execSync, ... } from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: execSync($CMD, ...)
+              - pattern-inside: |
+                  const { ..., execSync, ... } = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: execSync($CMD, ...)
+              - pattern-inside: |
+                  const { ..., execSync, ... } = await import("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: $X($CMD, ...)
+              - pattern-inside: |
+                  import { ..., execSync as $X, ... } from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: $X($CMD, ...)
+              - pattern-inside: |
+                  const { ..., execSync: $X, ... } = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern: $X($CMD, ...)
+              - pattern-inside: |
+                  const { ..., execSync: $X, ... } = await import("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: $CP.exec($CMD, ...)
+                  - pattern: $CP.execSync($CMD, ...)
+              - pattern-inside: |
+                  import $CP from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: $CP.exec($CMD, ...)
+                  - pattern: $CP.execSync($CMD, ...)
+              - pattern-inside: |
+                  import * as $CP from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: $CP.exec($CMD, ...)
+                  - pattern: $CP.execSync($CMD, ...)
+              - pattern-inside: |
+                  const $CP = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: $CP.exec($CMD, ...)
+                  - pattern: $CP.execSync($CMD, ...)
+              - pattern-inside: |
+                  const $CP = await import("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: $CP.exec($CMD, ...)
+                  - pattern: $CP.execSync($CMD, ...)
+              - pattern-inside: |
+                  let $CP = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: $CP.exec($CMD, ...)
+                  - pattern: $CP.execSync($CMD, ...)
+              - pattern-inside: |
+                  var $CP = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: $CP.exec($CMD, ...)
+                  - pattern: $CP.execSync($CMD, ...)
+              - pattern-inside: |
+                  import $CP = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: require("$MOD").exec($CMD, ...)
+                  - pattern: require("$MOD").execSync($CMD, ...)
+                  - pattern: (await import("$MOD")).exec($CMD, ...)
+                  - pattern: (await import("$MOD")).execSync($CMD, ...)
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+          - patterns:
+              - pattern-either:
+                  - pattern: import("$MOD").then(($M) => $M.exec($CMD, ...))
+                  - pattern: import("$MOD").then(($M) => $M.execSync($CMD, ...))
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(node:)?child_process$'
+      - pattern-not: exec("...", ...)
+      - pattern-not: execSync("...", ...)
+      - pattern-not: $X("...", ...)
       - pattern-not: $CP.exec("...", ...)
       - pattern-not: $CP.execSync("...", ...)
     metadata:
@@ -147,7 +352,7 @@ rules:
     severity: WARNING
     languages: [javascript, typescript]
     patterns:
-      - pattern: $CP.spawn($CMD, $ARGS, {shell: true, ...})
+      - pattern: '$CP.spawn($CMD, $ARGS, {shell: true, ...})'
     metadata:
       cwe: "CWE-78"
       category: security
@@ -158,7 +363,7 @@ rules:
 
   - id: ft-sql-string-concatenation
     message: |
-      SQL query using string concatenation detected.
+      SQL query using string concatenation or interpolation detected.
       Use parameterized queries to prevent SQL injection.
     severity: ERROR
     languages: [javascript, typescript]
@@ -166,8 +371,8 @@ rules:
       - pattern-either:
           - pattern: $DB.query($SQL + $VAR, ...)
           - pattern: $DB.execute($SQL + $VAR, ...)
-          - pattern: $DB.query(`${$SQL}${$VAR}`, ...)
-          - pattern: $DB.execute(`${$SQL}${$VAR}`, ...)
+          - pattern: $DB.query(`...${$VAR}...`, ...)
+          - pattern: $DB.execute(`...${$VAR}...`, ...)
     metadata:
       cwe: "CWE-89: SQL Injection"
       category: security
@@ -258,7 +463,7 @@ rules:
       Weak or broken cryptographic algorithm detected (MD5, SHA1, DES, RC4).
       Use SHA-256 or newer for hashing, AES-256-GCM for encryption.
     severity: ERROR
-    languages: [javascript, typescript, python, go, java]
+    languages: [javascript, typescript]
     patterns:
       - pattern-either:
           - pattern: crypto.createHash("md5")
@@ -276,7 +481,7 @@ rules:
       Insecure cipher mode detected (ECB has no IV, vulnerable to pattern analysis).
       Use AES-GCM, AES-CBC with random IV, or ChaCha20-Poly1305.
     severity: ERROR
-    languages: [javascript, typescript, python, go, java]
+    languages: [javascript, typescript]
     patterns:
       - pattern-regex: 'aes-\d+-ecb'
     metadata:
@@ -289,15 +494,21 @@ rules:
 
   - id: ft-console-log-in-production
     message: |
-      console.log() in production code may leak sensitive data to logs.
+      console output (log, error, warn, info, debug, trace) in production code may leak sensitive data to logs.
       Use structured logging with log level controls and PII redaction.
     severity: WARNING
     languages: [javascript, typescript]
     patterns:
-      - pattern: console.log(...)
+      - pattern-either:
+          - pattern: console.log(...)
+          - pattern: console.error(...)
+          - pattern: console.warn(...)
+          - pattern: console.info(...)
+          - pattern: console.debug(...)
+          - pattern: console.trace(...)
     paths:
       include:
-        - "src/**"
+        - "**/src/**"
       exclude:
         - "**/*.test.*"
         - "**/__tests__/**"
@@ -368,12 +579,13 @@ rules:
 
   - id: ft-regex-dos
     message: |
-      Complex regex pattern with nested quantifiers detected (ReDoS risk).
-      Test regex against malicious input or use safe-regex library.
+      Regex with a quantified group that itself contains a quantifier, or a quantified alternation whose branches overlap (ReDoS risk).
+      Covers regex literals in any position and RegExp("...") strings. Test the regex against malicious input or use a linear-time construction.
     severity: WARNING
     languages: [javascript, typescript]
-    patterns:
-      - pattern-regex: '/[\(\+\*]+.*[\+\*\)]+/'
+    pattern-either:
+      - pattern-regex: '(?m)^(?!\s*(?://|\*|/\*))[^\n]*?(?:^|[=(:,;!&|?{}\[>]|\b(?:return|case|typeof|else|do|in|of|yield|await|void))\s*/(?![/*])(?:[^/\\\n]|\\.)*(?:\((?=(?:[^()\n]|\([^()\n]*\))*?(?:[+*]|\{\d+,\}|\([^()\n]*(?:[+*]|\{\d+,\})[^()\n]*\)))(?:(?:[^()\\\n]|\\.)|\((?:[^()\\\n]|\\.)*\))*\)(?:[+*]|\{\d+,\d*\})|\((?:[^()|\\\n]*\|)*?(?=[^()\n]*?\|(?<A>[^()|\\\n]+)[|)])\k<A>[^()|\\\n]*(?:\|[^()|\\\n]*)*\)(?:[+*]|\{\d+,\d*\})|\((?:[^()|\\\n]*\|)*?(?<P>[^()|\\\n]+)(?:\|[^()|\\\n]*)*?\|\k<P>[^()|\\\n]*(?:\|[^()|\\\n]*)*\)(?:[+*]|\{\d+,\d*\}))(?:[^/\\\n]|\\.)*/[dgimsuy]*'
+      - pattern-regex: '(?m)^(?!\s*(?://|\*|/\*))[^\n]*?\bRegExp\(\s*([\"''`])(?:[^\"''`\\\n]|\\.)*(?:\((?=(?:[^()\n]|\([^()\n]*\))*?(?:[+*]|\{\d+,\}|\([^()\n]*(?:[+*]|\{\d+,\})[^()\n]*\)))(?:(?:[^()\\\n]|\\.)|\((?:[^()\\\n]|\\.)*\))*\)(?:[+*]|\{\d+,\d*\})|\((?:[^()|\\\n]*\|)*?(?=[^()\n]*?\|(?<A>[^()|\\\n]+)[|)])\k<A>[^()|\\\n]*(?:\|[^()|\\\n]*)*\)(?:[+*]|\{\d+,\d*\})|\((?:[^()|\\\n]*\|)*?(?<P>[^()|\\\n]+)(?:\|[^()|\\\n]*)*?\|\k<P>[^()|\\\n]*(?:\|[^()|\\\n]*)*\)(?:[+*]|\{\d+,\d*\}))(?:[^\"''`\\\n]|\\.)*\1'
     metadata:
       cwe: "CWE-1333: Inefficient Regular Expression Complexity"
       category: security
@@ -384,16 +596,115 @@ rules:
 
   - id: ft-unsafe-yaml-load
     message: |
-      yaml.load() without safeLoad detected.
-      Use yaml.safeLoad() to prevent arbitrary code execution.
+      yaml load() on a module imported from js-yaml/yaml/yamljs without a safe schema detected (any import, require, dynamic import or rename).
+      Use a safe loader to prevent arbitrary code execution.
     severity: ERROR
-    languages: [javascript, typescript, python]
-    patterns:
-      - pattern-either:
-          - pattern: yaml.load(...)
-          - pattern: $YAML.load(...)
-      - pattern-not: yaml.safeLoad(...)
-      - pattern-not: $YAML.safeLoad(...)
+    languages: [javascript, typescript]
+    pattern-either:
+          - patterns:
+              - pattern: $Y.load(...)
+              - pattern-inside: |
+                  import $Y from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: $Y.load(...)
+              - pattern-inside: |
+                  import * as $Y from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: $Y.load(...)
+              - pattern-inside: |
+                  const $Y = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: $Y.load(...)
+              - pattern-inside: |
+                  const $Y = await import("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: $Y.load(...)
+              - pattern-inside: |
+                  let $Y = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: $Y.load(...)
+              - pattern-inside: |
+                  var $Y = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: load(...)
+              - pattern-inside: |
+                  import { ..., load, ... } from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: load(...)
+              - pattern-inside: |
+                  const { ..., load, ... } = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: load(...)
+              - pattern-inside: |
+                  const { ..., load, ... } = await import("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: $L(...)
+              - pattern-inside: |
+                  import { ..., load as $L, ... } from "$MOD";
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: $L(...)
+              - pattern-inside: |
+                  const { ..., load: $L, ... } = require("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern: $L(...)
+              - pattern-inside: |
+                  const { ..., load: $L, ... } = await import("$MOD");
+                  ...
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
+          - patterns:
+              - pattern-either:
+                  - pattern: require("$MOD").load(...)
+                  - pattern: (await import("$MOD")).load(...)
+                  - pattern: import("$MOD").then(($M) => $M.load(...))
+              - metavariable-regex:
+                  metavariable: $MOD
+                  regex: '^(js-yaml|yaml|yamljs|js_yaml)$'
     metadata:
       cwe: "CWE-502: Deserialization of Untrusted Data"
       category: security
@@ -407,7 +718,7 @@ rules:
       Hardcoded password detected in variable name.
       Never hardcode passwords. Use environment variables or secret vaults.
     severity: ERROR
-    languages: [javascript, typescript, python, go, java]
+    languages: [javascript, typescript]
     patterns:
       - pattern-either:
           - pattern: |

@@ -13,7 +13,7 @@ test('glob matching', () => {
   assert.ok(globToRe('.github/workflows/forge-guarded-*.yml').test('.github/workflows/forge-guarded-a.yml')); assert.ok(!globToRe('.gitleaks.toml').test('xgitleaks.toml'));
 });
 test('a README-only change still requires the always-on check; a lockfile change requires the unit tests', () => {
-  assert.deepEqual(requiredFor(['README.md'], table, false, new Set(table.checks.map((c) => c.workflow))), ['Marketplace Readiness Audit', 'gitleaks full history', 'trufflehog verified detectors (history)', 'licences + SBOM (production dependencies)', 'integration', 'integration-candidate'], 'only the always-on checks');
+  assert.deepEqual(requiredFor(['README.md'], table, false, new Set(table.checks.map((c) => c.workflow))), ['Marketplace Readiness Audit', 'gitleaks full history', 'trufflehog verified detectors (history)', 'licences + SBOM (production dependencies)', 'integration', 'integration-candidate', 'static-scan-selftests'], 'only the always-on checks');
   assert.ok(requiredFor(['atlassian/forge-app/package-lock.json'], table).includes('Forge App Unit Tests'));
   assert.ok(requiredFor(['.github/forge-guarded/x.mjs'], table).includes('cli-compat'));
   assert.equal(requiredFor(['README.md'], table, true, new Set(table.checks.map((c) => c.workflow))).length, table.checks.length, 'a truncated file list requires every check that exists on the base');

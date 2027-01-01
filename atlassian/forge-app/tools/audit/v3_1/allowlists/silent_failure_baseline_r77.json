@@ -268,12 +268,6 @@
     "catch_silent_failure": 1
    }
   },
-  "src/phase6/snapshot_storage.ts": {
-   "reachable": true,
-   "findings": {
-    "catch_silent_failure": 2
-   }
-  },
   "src/phase7/drift_storage.ts": {
    "reachable": false,
    "findings": {

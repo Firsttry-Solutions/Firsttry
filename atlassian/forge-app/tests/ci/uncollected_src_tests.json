@@ -1,0 +1,152 @@
+{
+  "_note": "Tracked test-shaped files under src/ that no command collects must be listed in 'files' with a reason, the last run and the file's sha256. All earlier entries were repaired and moved under tests/ (list in 'moved'); 'files' is empty on purpose.",
+  "files": {},
+  "moved": {
+    "src/__tests__/DashboardSnapshotV1.test.ts": {
+      "to": "tests/legacy_src/DashboardSnapshotV1.test.ts",
+      "lastRunBefore": "cannot find module ../src/shared/DashboardSnapshotV1 (0 tests ran)",
+      "behaviour": "Dashboard snapshot v1 shape, UUID source and resolver source checks",
+      "reachedFromRuntime": "imported by the resolvers (src/shared)",
+      "coveringTest": "tests/legacy_src/DashboardSnapshotV1.test.ts"
+    },
+    "src/__tests__/DashboardSnapshotV1BuildIdentityFallback.test.ts": {
+      "to": "tests/legacy_src/DashboardSnapshotV1BuildIdentityFallback.test.ts",
+      "lastRunBefore": "cannot find ./build/buildIdentity.gen (0 tests ran)",
+      "behaviour": "Build identity fallback shown by the real renderL0Dashboard (jsdom)",
+      "reachedFromRuntime": "imported by the gadget UI",
+      "coveringTest": "tests/legacy_src/DashboardSnapshotV1BuildIdentityFallback.test.ts"
+    },
+    "src/__tests__/ReviewerGate_NoFreezeOverride.test.ts": {
+      "to": "tests/legacy_src/ReviewerGate_NoFreezeOverride.test.ts",
+      "lastRunBefore": "12 tests, 2 failed",
+      "behaviour": "Reviewer gate script refuses a freeze override (reads the script text)",
+      "reachedFromRuntime": "script in the repo, not shipped to Forge",
+      "coveringTest": "tests/legacy_src/ReviewerGate_NoFreezeOverride.test.ts"
+    },
+    "src/__tests__/RuntimeProofpackV2_NoSimulation.test.ts": {
+      "to": "tests/legacy_src/RuntimeProofpackV2_NoSimulation.test.ts",
+      "lastRunBefore": "18 tests, 1 failed",
+      "behaviour": "Runtime proofpack script has no simulated results (reads the script text)",
+      "reachedFromRuntime": "script in the repo, not shipped to Forge",
+      "coveringTest": "tests/legacy_src/RuntimeProofpackV2_NoSimulation.test.ts"
+    },
+    "src/__tests__/ft_getDashboardState_v1.envelope.test.ts": {
+      "to": "tests/legacy_src/ft_getDashboardState_v1.envelope.test.ts",
+      "lastRunBefore": "20 tests, 3 failed",
+      "behaviour": "Resolver response envelope: error envelopes carry no data; context fields never missing strings",
+      "reachedFromRuntime": "resolver, shipped",
+      "coveringTest": "tests/legacy_src/ft_getDashboardState_v1.envelope.test.ts"
+    },
+    "src/gadget-ui/src/__tests__/correlation-buffer.test.ts": {
+      "to": "tests/legacy_src/gadget_ui__correlation-buffer.test.ts",
+      "lastRunBefore": "6 tests, 6 failed",
+      "behaviour": "ensureCorrelationId from main.ts (cut out of the real source) returns and reuses an id",
+      "reachedFromRuntime": "gadget UI main.ts, shipped",
+      "coveringTest": "tests/legacy_src/gadget_ui__correlation-buffer.test.ts"
+    },
+    "src/gadget-ui/src/__tests__/fatal_bridge_guard_contract.test.ts": {
+      "to": "tests/legacy_src/gadget_ui__fatal_bridge_guard_contract.test.ts",
+      "lastRunBefore": "3 tests, 1 failed",
+      "behaviour": "Fatal bridge guard returns { ok, probe } and never throws",
+      "reachedFromRuntime": "gadget UI, shipped",
+      "coveringTest": "tests/legacy_src/gadget_ui__fatal_bridge_guard_contract.test.ts"
+    },
+    "src/gadget-ui/src/__tests__/l0_snapshot_mapper.test.ts": {
+      "to": "tests/legacy_src/gadget_ui__l0_snapshot_mapper.test.ts",
+      "lastRunBefore": "cannot find ./build/buildIdentity.gen (0 tests ran)",
+      "behaviour": "Snapshot mapper error codes, missing fields and git sha validation",
+      "reachedFromRuntime": "gadget UI, shipped",
+      "coveringTest": "tests/legacy_src/gadget_ui__l0_snapshot_mapper.test.ts"
+    },
+    "src/gadget-ui/src/entryProof.test.ts": {
+      "to": "tests/legacy_src/gadget_ui__entryProof.test.ts",
+      "lastRunBefore": "7 tests, 7 failed",
+      "behaviour": "Entry proof is UNKNOWN, never NONE, when not proven (jsdom)",
+      "reachedFromRuntime": "gadget UI, shipped",
+      "coveringTest": "tests/legacy_src/gadget_ui__entryProof.test.ts"
+    },
+    "src/gadget-ui/src/truthModel.test.ts": {
+      "to": "tests/legacy_src/gadget_ui__truthModel.test.ts",
+      "lastRunBefore": "cannot find module ../truthModel (0 tests ran)",
+      "behaviour": "Truth model statements",
+      "reachedFromRuntime": "gadget UI, shipped",
+      "coveringTest": "tests/legacy_src/gadget_ui__truthModel.test.ts"
+    },
+    "src/phase4/phase4_evidence_backfill.test.ts": {
+      "to": "tests/legacy_src/phase4__phase4_evidence_backfill.test.ts",
+      "lastRunBefore": "cannot find package @jest/globals (0 tests ran)",
+      "behaviour": "Phase 4 evidence backfill (in-memory kv)",
+      "reachedFromRuntime": "imported by src/scheduled/phase5_scheduler.ts",
+      "coveringTest": "tests/legacy_src/phase4__phase4_evidence_backfill.test.ts"
+    },
+    "src/phase4/timeline.test.ts": {
+      "to": "tests/legacy_src/phase4__timeline.test.ts",
+      "lastRunBefore": "cannot find module /src/src/phase4/timeline (0 tests ran)",
+      "behaviour": "Phase 4 timeline read, change detection, append-only (in-memory @forge/kvs)",
+      "reachedFromRuntime": "imported by scheduler, governance_status, panels",
+      "coveringTest": "tests/legacy_src/phase4__timeline.test.ts"
+    },
+    "src/phase8/metrics_compute.test.ts": {
+      "to": "tests/legacy_src/phase8__metrics_compute.test.ts",
+      "lastRunBefore": "25 tests, 2 failed",
+      "behaviour": "Phase 8 metrics computation, pagination, errors",
+      "reachedFromRuntime": "not reached at runtime: imported by metrics_storage, which only the admin metrics page imports, and no manifest handler reaches that page",
+      "coveringTest": "tests/legacy_src/phase8__metrics_compute.test.ts"
+    },
+    "src/phase9/determinism.test.ts": {
+      "to": "tests/legacy_src/phase9__determinism.test.ts",
+      "lastRunBefore": "cannot find package @jest/globals (0 tests ran)",
+      "behaviour": "Phase 9 MetricsRun canonical JSON and hash determinism (golden hash), input not mutated",
+      "reachedFromRuntime": "imported by src/ops/index.ts; names itself in the procurement packet",
+      "coveringTest": "tests/legacy_src/phase9__determinism.test.ts"
+    },
+    "src/phase9/truth_enforcement.test.ts": {
+      "to": "tests/legacy_src/phase9__truth_enforcement.test.ts",
+      "lastRunBefore": "cannot find package @jest/globals (0 tests ran)",
+      "behaviour": "Phase 9 truth enforcement of claims",
+      "reachedFromRuntime": "NOT imported by runtime code (only by its test)",
+      "coveringTest": "tests/legacy_src/phase9__truth_enforcement.test.ts"
+    },
+    "src/phase9_5a/counterfactual_ledger.test.ts": {
+      "to": "tests/legacy_src/phase9_5a__counterfactual_ledger.test.ts",
+      "lastRunBefore": "32 tests, 2 failed",
+      "behaviour": "Counterfactual ledger proof, hash, UI section, report",
+      "reachedFromRuntime": "imported by src/phase9/procurement_packet.ts",
+      "coveringTest": "tests/legacy_src/phase9_5a__counterfactual_ledger.test.ts"
+    },
+    "src/security/canonicalJson.selftest.ts": {
+      "to": "tests/legacy_src/canonicalJson_selftest.test.ts (runs the function; the function file stays in src)",
+      "lastRunBefore": "not run by any command (0 tests; exports a function only)",
+      "behaviour": "Canonical JSON self-test function, called by the phase 4 bundle CLI",
+      "reachedFromRuntime": "CLI only, not a Forge function",
+      "coveringTest": "tests/legacy_src/canonicalJson_selftest.test.ts"
+    },
+    "src/validators.test.ts": {
+      "to": "tests/legacy_src/validators.test.ts",
+      "lastRunBefore": "no test suite found in the file",
+      "behaviour": "validateEventV1 accepts a valid event, rejects unknown/forbidden fields",
+      "reachedFromRuntime": "imported by src/ingest.ts",
+      "coveringTest": "tests/legacy_src/validators.test.ts"
+    }
+  },
+  "retired": {
+    "src/gadget-ui/src/__tests__/ui_build_meta.test.ts": {
+      "sha256WhenRetired": "b3bab5017cdb311d68f82edcbcb7fc21543917e2db18f295af780f14d7c90a96",
+      "reason": "It imported src/gadget-ui/src/ui_build_meta.ts, which is a generated, git-ignored file (written by the build), so the test could only pass on a machine that had already built; it checked a value the build injects, not source. Retired, not repaired.",
+      "replacement": "tests/no_runtime_build_meta_import.test.ts (runtime code does not import the generated file) and the gadget build + the build identity checks in the release gate.",
+      "mustNotExistAt": [
+        "src/gadget-ui/src/__tests__/ui_build_meta.test.ts",
+        "tests/legacy_src/gadget_ui__ui_build_meta.test.ts"
+      ]
+    },
+    "src/phase9_5b/blind_spot_map.test.ts": {
+      "sha256WhenRetired": "25e693bd0dc33452976fa9f1fb0168592fe8d4547a818e0ac4f0c6acb8931cda",
+      "reason": "The 16 tests of this copy are the same tests that tests/phase9_5b/blind_spot_map.test.ts runs; keeping both counted one check twice. The module is imported by no runtime code (only by its tests): it is not reached at runtime.",
+      "replacement": "tests/phase9_5b/blind_spot_map.test.ts",
+      "mustNotExistAt": [
+        "src/phase9_5b/blind_spot_map.test.ts",
+        "tests/legacy_src/phase9_5b__blind_spot_map.test.ts"
+      ]
+    }
+  }
+}
