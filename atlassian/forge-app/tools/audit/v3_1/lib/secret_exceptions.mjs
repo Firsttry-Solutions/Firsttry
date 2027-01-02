@@ -6,7 +6,7 @@ const CLASSES = ['SYNTHETIC_FIXTURE', 'RESOLVER_OR_SYMBOL_NAME_MATCH', 'EXPIRED_
 const NEVER = ['GENUINE_CREDENTIAL', 'UNRESOLVED'];
 const KEYS = ['kind', 'object', 'path', 'lineSha256', 'class', 'reason'];
 const HEX40 = /^[0-9a-f]{40}$/, HEX64 = /^[0-9a-f]{64}$/;
-const [, , findsFile, excFile, outFile] = process.argv;
+const [, , findsFile, excFile, outFile, reportFile] = process.argv;
 const bad = [], key = (k, o, p, h) => [k, o, p, h].join('\u0001');
 const entries = excFile && excFile !== '-' && existsSync(excFile) ? (() => { try { return JSON.parse(readFileSync(excFile, 'utf8')); } catch { bad.push('exceptions file is not valid JSON'); return { entries: [] }; } })() : { entries: [] };
 if (!entries || typeof entries !== 'object' || !Array.isArray(entries.entries) || Object.keys(entries).some((k) => k !== 'schema' && k !== 'entries')) bad.push('exceptions file must be {schema, entries:[...]}');
@@ -27,7 +27,7 @@ list.forEach((e, i) => {
   if (byKey.has(k)) bad.push(`${at}: double entry (same find as entry ${byKey.get(k) + 1})`); else byKey.set(k, i);
 });
 const finds = new Map();
-for (const l of readFileSync(findsFile, 'utf8').split('\n')) { if (!l) continue; const [kind, object, path = '', sha = ''] = l.split('\t'); finds.set(key(kind, object, path, sha), { kind, object, path, sha }); }
+for (const l of readFileSync(findsFile, 'utf8').split('\n')) { if (!l) continue; const [kind, object, path = '', sha = '', pat = ''] = l.split('\t'); finds.set(key(kind, object, path, sha), { kind, object, path, sha, pat }); }
 const uncovered = [], used = new Set(); const perClass = {};
 for (const [k, f] of finds) {
   const i = byKey.get(k);
@@ -36,6 +36,7 @@ for (const [k, f] of finds) {
   used.add(i); perClass[e.class] = (perClass[e.class] ?? 0) + 1;
 }
 const summary = { finds: finds.size, covered: used.size, uncovered: uncovered.length, entries: list.length, entriesWithoutFind: list.length - used.size, bad: bad.length, perClass, uncoveredFirst: uncovered.slice(0, 20).map((f) => `${f.kind} ${f.object.slice(0, 12)} ${f.path} ${f.sha.slice(0, 12)}`), badFirst: bad.slice(0, 20) };
+if (reportFile) { const cov = (k) => (byKey.has(k) && !NEVER.includes(list[byKey.get(k)]?.class) && CLASSES.includes(list[byKey.get(k)]?.class) ? 'covered' : 'NOT COVERED'); (await import('node:fs')).writeFileSync(reportFile, [...finds].map(([k, f]) => `${f.kind} ${f.object} ${f.path || '(message)'} pattern ${f.pat || '?'} sha256 ${f.sha} ${cov(k)}`).join('\n') + '\n'); }
 if (outFile) (await import('node:fs')).writeFileSync(outFile, JSON.stringify(summary, null, 1));
 console.log(`finds ${summary.finds}, covered by an entry ${summary.covered}, without entry ${summary.uncovered}, bad entries ${summary.bad}, entries that cover no find ${summary.entriesWithoutFind}`);
 process.exit(uncovered.length === 0 && bad.length === 0 ? 0 : 1);

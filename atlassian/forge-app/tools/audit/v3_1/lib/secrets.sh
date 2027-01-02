@@ -59,32 +59,6 @@ print(round(e,4))
 " 2>/dev/null || echo "0.0"
   }
 
-  _scan_content() {
-    local content_cmd="$1"
-    local source_label="$2"
-    local findings=()
-
-    # Pattern scan with placeholder filtering
-    for pat in "${patterns[@]}"; do
-      local hits
-      hits=$(eval "$content_cmd" | rg -P --no-filename -e "$pat" 2>/dev/null || true)
-      if [[ -n "$hits" ]]; then
-        # Filter out placeholders
-        local filtered_hits
-        filtered_hits=$(echo "$hits" | rg -P -v -i "$placeholder_patterns" 2>/dev/null || echo "$hits")
-        if [[ -n "$filtered_hits" ]]; then
-          echo "[SECRET PATTERN] ${source_label}: ${pat}" >> "$out_txt"
-          echo "$filtered_hits" | head -5 >> "$out_txt"
-          findings+=("$pat")
-          found=1
-        fi
-      fi
-    done
-
-    # Base64/high-entropy heuristic (disabled for precision - too many false positives on hashes/UUIDs)
-    # Keeping placeholder for future enhancement with trufflehog
-  }
-
   # ── A: Working tree scan (precision: literal-only) ─────────────────────────
   echo "[02] Scanning working tree for secrets..." | tee -a "$out_txt"
   # Scan all non-binary files, skip node_modules and build outputs
@@ -92,22 +66,19 @@ print(round(e,4))
   wt_files=$(find "${repo_dir}/src" -type f -not -path "*/node_modules/*" -not -path "*/dist/*" -not -path "*/build/*" \
     \( -name "*.ts" -o -name "*.js" -o -name "*.json" -o -name "*.yml" -o -name "*.yaml" -o -name "*.env" \) 2>/dev/null || true)
 
+  # Every match is a find: no word filter and no cut. It is reported by file, line, pattern number and sha256 of the line, never by its text; nothing under src can be excepted.
   if [[ -n "$wt_files" ]]; then
+    source "${BASH_SOURCE[0]%/*}/secret_find_lines.sh"; FT_PATS=("${patterns[@]}"); FT_ARGS=(); for pat in "${patterns[@]}"; do FT_ARGS+=(-e "$pat"); done
     for f in $wt_files; do
-      for pat in "${patterns[@]}"; do
-        local hits
-        hits=$(rg -P --no-filename -e "$pat" "$f" 2>/dev/null || true)
-        if [[ -n "$hits" ]]; then
-          # Filter out placeholders
-          local filtered_hits
-          filtered_hits=$(echo "$hits" | rg -P -v -i "$placeholder_patterns" 2>/dev/null || echo "$hits")
-          if [[ -n "$filtered_hits" ]]; then
-            echo "[WT SECRET] ${f}: ${pat}" >> "$out_txt"
-            echo "$filtered_hits" | head -3 >> "$out_txt"
-            found=1
-          fi
-        fi
-      done
+      local wt_hits wl wn wt
+      wt_hits=$(rg -a -n -P --no-filename "${FT_ARGS[@]}" "$f" 2>/dev/null || true)
+      if [[ -n "$wt_hits" ]]; then
+        while IFS= read -r wl; do
+          wn="${wl%%:*}"; wt="${wl#*:}"
+          echo "[WT SECRET] ${f#${repo_dir}/}:${wn} pattern $(ft_patnums "$wt") sha256 $(ft_linehash "$wt") NOT COVERED (no exception is possible under src)" >> "$out_txt"
+        done <<< "$wt_hits"
+        found=1
+      fi
     done
   fi
 
@@ -172,26 +143,14 @@ print(round(e,4))
   local finds_file="${e}/PHASE_02_finds.tsv"; : > "$finds_file"
   (
     CURRENT_PHASE=02 E="${e}" timeout "${phase2_timeout}s" bash -c '
-      repo_dir="$1"; pattern_file="$2"; finds="$3"; commits_file="$4"
-      args=(); while IFS= read -r pat; do args+=(-e "$pat"); done < "$pattern_file"
-      txt=$(mktemp)
-      emit() { # kind object: the text is in $txt; one line per find
-        local out l n t p h
-        out=$(rg -n -P --no-filename "${args[@]}" "$txt" 2>/dev/null) || true
-        [ -n "$out" ] || return 0
-        while IFS= read -r l; do
-          n="${l%%:*}"; t="${l#*:}"
-          p=$(awk -v n="$n" "/^diff --git /{p=\$0; sub(/^.* b\\//,\"\",p)} NR==n{print p; exit}" "$txt")
-          h=$(printf "%s" "$t" | sha256sum | cut -d" " -f1)
-          printf "%s\t%s\t%s\t%s\n" "$1" "$2" "$p" "$h" >> "$finds"
-        done <<< "$out"
-      }
+      repo_dir="$1"; pattern_file="$2"; finds="$3"; commits_file="$4"; lib="$5"
+      source "$lib"; mapfile -t FT_PATS < "$pattern_file"; FT_ARGS=(); for pat in "${FT_PATS[@]}"; do FT_ARGS+=(-e "$pat"); done
+      txt=$(mktemp); trap "rm -f \"$txt\"" EXIT TERM INT
       while IFS= read -r commit; do
         if ! git -C "${repo_dir}" show "${commit}" --no-color > "$txt" 2>/dev/null; then printf "rc=git|show %s\n" "${commit}" >> "${E}/.search_failed_02"; continue; fi
-        emit commit "$commit"
+        ft_emit_finds commit "$commit" "$txt" "$finds"
       done < "$commits_file"
-      rm -f "$txt"
-    ' -- "${repo_dir}" "${pattern_file}" "${finds_file}" "${commits_file}"
+    ' -- "${repo_dir}" "${pattern_file}" "${finds_file}" "${commits_file}" "${BASH_SOURCE[0]%/*}/secret_find_lines.sh"
   ) || scan_exit=$?
 
   # Check if timeout occurred (exit code 124 from timeout command)
@@ -200,8 +159,9 @@ print(round(e,4))
     echo "[02] FAIL: History scan timed out after ${phase2_timeout}s" | tee -a "$out_txt"
     phase_fail "02" "Git history scan timed out after ${phase2_timeout}s (${scan_limit} commits). Use FT_AUDIT_PHASE2_TIMEOUT_SEC to increase or FT_AUDIT_PHASE2_MAX_COMMITS to reduce scope." "$out_txt"
   elif [[ "$scan_exit" -ne 0 ]]; then
-    echo "[02] WARNING: History scan exited with code ${scan_exit}" | tee -a "$out_txt"
-    phase_flag "02" "MEDIUM" "History scan exited non-zero (code ${scan_exit}); results may be incomplete" "$out_txt"
+    echo "[02] FAIL: History scan did not finish (exit ${scan_exit})" | tee -a "$out_txt"
+    printf 'rc=%s|history search did not finish\n' "$scan_exit" >> "${e}/.search_failed_02"; cp "${e}/.search_failed_02" "${e}/PHASE_02_searches_not_run.txt"
+    phase_fail "02" "Git history search did not finish (exit ${scan_exit}); a half-finished search is not a result" "$out_txt"
   fi
 
   # Tag objects: the message of every annotated tag (the commits a tag points to are searched above). No limit on the number of tags.
@@ -209,35 +169,37 @@ print(round(e,4))
   local tag_scan_exit=0
   (
     CURRENT_PHASE=02 E="${e}" timeout 30s bash -c '
-      repo_dir="$1"; pattern_file="$2"; finds="$3"
-      args=(); while IFS= read -r pat; do args+=(-e "$pat"); done < "$pattern_file"
-      txt=$(mktemp)
+      repo_dir="$1"; pattern_file="$2"; finds="$3"; lib="$4"
+      source "$lib"; mapfile -t FT_PATS < "$pattern_file"; FT_ARGS=(); for pat in "${FT_PATS[@]}"; do FT_ARGS+=(-e "$pat"); done
+      txt=$(mktemp); trap "rm -f \"$txt\"" EXIT TERM INT
       git -C "${repo_dir}" for-each-ref --format="%(objecttype) %(objectname)" refs/tags | while read -r typ tag; do
         [ "$typ" = "tag" ] || continue
         if ! git -C "${repo_dir}" cat-file -p "${tag}" > "$txt" 2>/dev/null; then printf "rc=git|cat-file tag %s\n" "${tag}" >> "${E}/.search_failed_02"; continue; fi
-        out=$(rg -n -P --no-filename "${args[@]}" "$txt" 2>/dev/null) || true
-        [ -n "$out" ] || continue
-        while IFS= read -r l; do h=$(printf "%s" "${l#*:}" | sha256sum | cut -d" " -f1); printf "tag\t%s\t\t%s\n" "$tag" "$h" >> "$finds"; done <<< "$out"
+        ft_emit_finds tag "$tag" "$txt" "$finds"
       done
-      rm -f "$txt"
-    ' -- "${repo_dir}" "${pattern_file}" "${finds_file}"
+    ' -- "${repo_dir}" "${pattern_file}" "${finds_file}" "${BASH_SOURCE[0]%/*}/secret_find_lines.sh"
   ) || tag_scan_exit=$?
-  if [[ "$tag_scan_exit" -eq 124 ]]; then
-    echo "[02] WARNING: Tag scan timed out after 30s" | tee -a "$out_txt"
-    phase_flag "02" "LOW" "Tag object scan timed out" "$out_txt"
+  if [[ "$tag_scan_exit" -ne 0 ]]; then
+    echo "[02] FAIL: Tag scan did not finish (exit ${tag_scan_exit})" | tee -a "$out_txt"
+    printf 'rc=%s|tag search did not finish\n' "$tag_scan_exit" >> "${e}/.search_failed_02"; cp "${e}/.search_failed_02" "${e}/PHASE_02_searches_not_run.txt"
+    phase_fail "02" "Tag object search did not finish (exit ${tag_scan_exit}); a half-finished search is not a result" "$out_txt"
   fi
 
   # Exceptions: ONE file, one entry per find (kind, full object, path, sha256 of the whole line, one class, one reason); see secret_exceptions.mjs. A find without an entry, a bad or
   # double entry, or a class that may never be excepted ends the phase FAIL. The file must not hold secret-like text itself.
   local exc_file="${FT_AUDIT_SECRET_EXCEPTIONS:-}"
   if [[ -z "$exc_file" ]]; then local top; top=$(git -C "${repo_dir}" rev-parse --show-toplevel 2>/dev/null || echo "${repo_dir}"); exc_file="${top}/tools/security/secret_scan_history_exceptions.json"; fi
+  local own_exc; own_exc="$(git -C "${repo_dir}" rev-parse --show-toplevel 2>/dev/null || echo "${repo_dir}")/tools/security/secret_scan_history_exceptions.json"
+  local exc_sha="none (no file)"; [[ -f "$exc_file" ]] && exc_sha=$(sha256sum "$exc_file" | cut -d' ' -f1)
+  echo "[02] exceptions file used: ${exc_file} (sha256 ${exc_sha})" | tee -a "$out_txt"
+  if [[ "$exc_file" != "$own_exc" ]]; then phase_open "02" "the exceptions file used is not the repository's own file (${exc_file}, sha256 ${exc_sha})" "NOT RUN"; fi
   local exc_sum="${e}/PHASE_02_exceptions_summary.json" exc_rc=0
   if [[ -f "$exc_file" ]]; then
     for pat in "${patterns[@]}"; do
       if rg -P -q -e "$pat" "$exc_file" 2>/dev/null; then echo "[02] the exceptions file holds secret-like text: ${exc_file}" | tee -a "$out_txt"; found=1; break; fi
     done
   fi
-  node "${BASH_SOURCE[0]%/*}/secret_exceptions.mjs" "$finds_file" "${exc_file}" "$exc_sum" >> "$out_txt" 2>&1 || exc_rc=$?
+  node "${BASH_SOURCE[0]%/*}/secret_exceptions.mjs" "$finds_file" "${exc_file}" "$exc_sum" "${e}/PHASE_02_finds_report.txt" >> "$out_txt" 2>&1 || exc_rc=$?
   if [[ "$exc_rc" -ne 0 ]]; then
     echo "[02] HISTORY SECRETS FOUND or bad exception entries (exit ${exc_rc}); see ${exc_sum}" | tee -a "$out_txt"; head -c 3000 "$exc_sum" >> "$out_txt" 2>/dev/null || true; found=1
   else

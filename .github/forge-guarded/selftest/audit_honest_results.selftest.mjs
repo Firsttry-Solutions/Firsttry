@@ -117,7 +117,7 @@ test('phase 02 exceptions: a planted key after ten covered lines is found (no cu
   const all = runPhase('run_secrets', 'secrets.sh', { repo, exc: excFile([...ten, entryOf(commit, 'docs/n.md', lines[10], { class: 'STRUCTURALLY_INVALID_NON_CREDENTIAL' })]) });
   assert.deepEqual(end(all, '02'), ['OPEN'], all.r.stdout.slice(-400)); assert.equal(summaryOf(all).covered, 11); assert.match(all.r.stdout, /"covered":11/);
   // MUTANT: the old cut of ten lines hides the eleventh find
-  const cut = runPhase('run_secrets', 'secrets.sh', { repo, exc: excFile(ten), lib: libWith('secrets.sh', '"$txt" 2>/dev/null) || true', '"$txt" 2>/dev/null | head -10) || true') }); assert.notDeepEqual(end(cut, '02'), ['FAIL'], 'MUTANT: with the cut the planted key is not reported');
+  const cut = runPhase('run_secrets', 'secrets.sh', { repo, exc: excFile(ten), lib: libWith('secret_find_lines.sh', '"${FT_ARGS[@]}" "$3" 2>/dev/null) || true', '"${FT_ARGS[@]}" "$3" 2>/dev/null | head -10) || true') }); assert.notDeepEqual(end(cut, '02'), ['FAIL'], 'MUTANT: with the cut the planted key is not reported');
 });
 test('phase 02 exceptions: a covered line with one character changed, and the same line in a new commit, are finds again', () => {
   const { repo, commit } = planted(COVERED); const ex = excFile(COVERED.map((l) => entryOf(commit, 'docs/n.md', l)));
@@ -141,16 +141,61 @@ test('phase 02 exceptions: a bad entry, a double entry, a class that may never b
   };
   for (const [name, entries] of Object.entries(variants)) assert.deepEqual(end(runPhase('run_secrets', 'secrets.sh', { repo, exc: excFile(entries) }), '02'), ['FAIL'], name);
 });
+// ---- no raw value in the evidence folder or the output; the search of src has no word filter and no cut; all tags are searched ----
+const everyFileText = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).map((d) => readFileSync(join(d.parentPath ?? d.path, d.name), 'utf8')).join('\n');
+const withTagAndOldCommit = (key) => { const repo = cleanRepo(); writeFileSync(join(repo, 'src/k.ts'), `const a = "${key}";\n`); gitIn(repo, 'add', '.'); gitIn(repo, 'commit', '-qm', 'add'); gitIn(repo, 'rm', '-q', 'src/k.ts'); gitIn(repo, 'commit', '-qm', 'remove'); gitIn(repo, 'tag', '-a', 'v1', '-m', `tag text ${key}`); writeFileSync(join(repo, 'src/k.ts'), `const b = "${key}";\n`); return repo; };
+test('phase 02 evidence: a planted key in src, in an old commit and in a tag message: its text stands in no file of the evidence folder and not in the output; the places, pattern numbers and hashes do', () => {
+  const KEY = SAMPLES[2]; const repo = withTagAndOldCommit(KEY); const r = runPhase('run_secrets', 'secrets.sh', { repo }); assert.deepEqual(end(r, '02'), ['FAIL']);
+  const all = everyFileText(r.E) + '\n' + r.r.stdout + r.r.stderr; assert.ok(!all.includes(KEY), 'the key text is in the evidence or the output'); assert.ok(!all.includes(KEY.slice(0, 16)), 'the start of the key is in the evidence or the output');
+  const report = readFileSync(join(r.E, 'PHASE_02_finds_report.txt'), 'utf8'); assert.match(report, /^commit [0-9a-f]{40} \S+ pattern \d+ sha256 [0-9a-f]{64} NOT COVERED$/m); assert.match(report, /^tag [0-9a-f]{40} \(message\) pattern \d+ sha256 [0-9a-f]{64} NOT COVERED$/m);
+  assert.match(readFileSync(join(r.E, 'PHASE_02_secrets_findings.txt'), 'utf8'), /^\[WT SECRET\] src\/k\.ts:1 pattern \d+ sha256 [0-9a-f]{64} NOT COVERED/m);
+  // MUTANT: a raw line written again is found by the same check
+  const raw = runPhase('run_secrets', 'secrets.sh', { repo, lib: libWith('secret_find_lines.sh', "printf '%s\\t%s\\t%s\\t%s\\t%s\\n' \"$1\" \"$2\" \"$p\" \"$(ft_linehash \"$t\")\" \"$(ft_patnums \"$t\")\" >> \"$4\"", "printf '%s\\t%s\\t%s\\t%s\\t%s\\n' \"$1\" \"$2\" \"$p\" \"$(ft_linehash \"$t\")\" \"$(ft_patnums \"$t\")\" >> \"$4\"; printf '%s\\n' \"$t\" >> \"$4.raw\"") });
+  assert.ok(everyFileText(raw.E).includes(KEY), 'MUTANT with a raw line written must be visible to the check');
+});
+test('phase 02 src search: no word filter and no cut: a key with the word EXAMPLE and a fifth match in one file are both finds; all tags are searched', () => {
+  const repo = cleanRepo(); const lines = Array.from({ length: 6 }, (_, i) => `const k${i} = "${'AK' + 'IA' + 'Q1W2E3R4T5Y6U7I' + i}";`); writeFileSync(join(repo, 'src/k.ts'), lines.join('\n') + '\nconst ex = "' + SAMPLES[2] + '_EXAMPLE";\n');
+  const r = runPhase('run_secrets', 'secrets.sh', { repo }); assert.deepEqual(end(r, '02'), ['FAIL']); const n = (readFileSync(join(r.E, 'PHASE_02_secrets_findings.txt'), 'utf8').match(/^\[WT SECRET\] src\/k\.ts:\d+ /gm) ?? []).length; assert.ok(n >= 7, `all matches are reported, got ${n}`);
+  const many = cleanRepo(); for (let i = 0; i < 101; i++) gitIn(many, 'tag', '-a', `t${i}`, '-m', `m${i}`); writeFileSync(join(many, 'note.txt'), 'x\n'); gitIn(many, 'add', '.'); gitIn(many, 'commit', '-qm', 'n'); gitIn(many, 'tag', '-a', 'last', '-m', `m ${SAMPLES[2]}`);
+  const t = runPhase('run_secrets', 'secrets.sh', { repo: many }); assert.deepEqual(end(t, '02'), ['FAIL'], 'the tag after the hundredth is searched'); assert.match(readFileSync(join(t.E, 'PHASE_02_finds_report.txt'), 'utf8'), /^tag /m);
+});
+// ---- a search that stops half way, merge commits, NUL bytes, the exceptions file named ----
+const killAfterFirst = (kind) => libWith('secret_find_lines.sh', 'ft_emit_finds() {', `ft_emit_finds() { if [ "$1" = ${kind} ]; then if [ -e "$4.k" ]; then kill -9 $$; fi; : > "$4.k"; fi;`);
+test('phase 02: a history search or a tag search killed half way (exit 137) is a FAIL that names it; with the kill taken out the phase is not FAIL', () => {
+  const repo = cleanRepo(); for (const n of ['a', 'b']) { writeFileSync(join(repo, `${n}.txt`), `${n}\n`); gitIn(repo, 'add', '.'); gitIn(repo, 'commit', '-qm', n); }
+  const h = runPhase('run_secrets', 'secrets.sh', { repo, lib: killAfterFirst('commit') }); assert.deepEqual(end(h, '02'), ['FAIL']); assert.match(readFileSync(join(h.E, 'PHASE_02_searches_not_run.txt'), 'utf8'), /^rc=137\|history search did not finish/m);
+  gitIn(repo, 'tag', '-a', 't1', '-m', 'one'); gitIn(repo, 'tag', '-a', 't2', '-m', 'two');
+  const t = runPhase('run_secrets', 'secrets.sh', { repo, lib: killAfterFirst('tag') }); assert.deepEqual(end(t, '02'), ['FAIL']); assert.match(readFileSync(join(t.E, 'PHASE_02_searches_not_run.txt'), 'utf8'), /^rc=137\|tag search did not finish/m);
+  assert.notDeepEqual(end(runPhase('run_secrets', 'secrets.sh', { repo }), '02'), ['FAIL'], 'without the kill the same repository is not FAIL');
+});
+test('phase 02: a find in a merge commit ("diff --cc") has the path of its file; a NUL byte in a src file does not hide later lines (rg -a)', () => {
+  const repo = cleanRepo(); const br = () => spawnSync('git', ['-C', repo, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).stdout.trim(); const main = br();
+  writeFileSync(join(repo, 'm.txt'), 'base\n'); gitIn(repo, 'add', '.'); gitIn(repo, 'commit', '-qm', 'base'); gitIn(repo, 'checkout', '-qb', 'side'); writeFileSync(join(repo, 'm.txt'), 'side\n'); gitIn(repo, 'commit', '-qam', 'side');
+  gitIn(repo, 'checkout', '-q', main); writeFileSync(join(repo, 'm.txt'), 'main\n'); gitIn(repo, 'commit', '-qam', 'main'); spawnSync('git', ['-C', repo, 'merge', '--no-edit', 'side'], { encoding: 'utf8' });
+  writeFileSync(join(repo, 'm.txt'), `resolved\nk = "${SAMPLES[2]}"\n`); gitIn(repo, 'add', '.'); gitIn(repo, 'commit', '-qm', 'merge');
+  const r = runPhase('run_secrets', 'secrets.sh', { repo }); assert.deepEqual(end(r, '02'), ['FAIL']); const rep = readFileSync(join(r.E, 'PHASE_02_finds_report.txt'), 'utf8');
+  assert.match(rep, /^commit [0-9a-f]{40} m\.txt pattern \d+ /m, rep.slice(0, 300)); assert.ok(!/^commit [0-9a-f]{40} \(message\) pattern/m.test(rep), 'a commit find with an empty path');
+  const m = runPhase('run_secrets', 'secrets.sh', { repo, lib: libWith('secret_find_lines.sh', '/^diff --(git|cc|combined) /', '/^diff --git /') }); assert.match(readFileSync(join(m.E, 'PHASE_02_finds_report.txt'), 'utf8'), /^commit [0-9a-f]{40} \(message\) pattern/m, 'MUTANT: --cc not read gives an empty path');
+  const nul = cleanRepo(); writeFileSync(join(nul, 'src/n.ts'), Buffer.concat([Buffer.from(`k = "${SAMPLES[2]}"\n`), Buffer.from('a\0\n'), Buffer.from(`j = "${SAMPLES[2]}"\n`)]));
+  const wtLines = (x) => (readFileSync(join(x.E, 'PHASE_02_secrets_findings.txt'), 'utf8').match(/^\[WT SECRET\] src\/n\.ts:\d+ /gm) ?? []).length;
+  const withA = runPhase('run_secrets', 'secrets.sh', { repo: nul }); assert.deepEqual(end(withA, '02'), ['FAIL']); assert.equal(wtLines(withA), 2, 'the line after the NUL byte is a find too');
+  const noA = runPhase('run_secrets', 'secrets.sh', { repo: nul, lib: libWith('secrets.sh', 'rg -a -n -P', 'rg -n -P') }); assert.ok(wtLines(noA) < 2, 'MUTANT without -a hides the line after the NUL byte');
+});
+test('phase 02: the exceptions file used and its sha256 are printed; a file that is not the repository\'s own is an open part (NOT RUN)', () => {
+  const { repo, commit } = planted(COVERED); const f = excFile(COVERED.map((l) => entryOf(commit, 'docs/n.md', l))); const r = runPhase('run_secrets', 'secrets.sh', { repo, exc: f });
+  assert.ok(r.r.stdout.includes(`exceptions file used: ${f} (sha256 ${sha(readFileSync(f))})`)); assert.match(readFileSync(join(r.E, 'PHASE_OPEN.txt'), 'utf8'), /exceptions file used is not the repository's own file/);
+  const own = runPhase('run_secrets', 'secrets.sh', { repo: cleanRepo() }); assert.doesNotMatch(readFileSync(join(own.E, 'PHASE_OPEN.txt'), 'utf8'), /not the repository's own file/); assert.match(own.r.stdout, /exceptions file used: .*secret_scan_history_exceptions\.json \(sha256 none/);
+});
 test('phase 02 MUTANTS: the old loop put back (only the first pattern searched) or the old -e-less call leaves planted finds unnoticed and the tests above red', () => {
-  const lib = libWith('secrets.sh', 'args+=(-e "$pat")', '[ ${#args[@]} -eq 0 ] && args+=(-e "$pat")');
+  const lib = libWith('secrets.sh', 'FT_ARGS+=(-e "$pat")', '[ ${#FT_ARGS[@]} -eq 0 ] && FT_ARGS+=(-e "$pat")');
   const missed = SAMPLES.map((sample, i) => { const old = cleanRepo(); writeFileSync(join(old, 'src/k.ts'), sample + '\n'); gitIn(old, 'add', '.'); gitIn(old, 'commit', '-qm', 'add'); gitIn(old, 'rm', '-q', 'src/k.ts'); gitIn(old, 'commit', '-qm', 'remove'); return end(runPhase('run_secrets', 'secrets.sh', { repo: old, lib }), '02')[0] !== 'FAIL' ? i + 1 : 0; }).filter(Boolean);
   assert.deepEqual(missed, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 'with only the first pattern searched, the old commits of patterns 3 to 15 go unnoticed (pattern 2 contains a JWT, which pattern 1 finds)');
   const repo = cleanRepo(); writeFileSync(join(repo, 'src/k.ts'), SAMPLES[2] + '\n');
-  const old = runPhase('run_secrets', 'secrets.sh', { repo, lib: libWith('secrets.sh', '-e "$pat" "$f"', '"$pat" "$f"') }); assert.deepEqual(end(old, '02'), ['FAIL']); assert.match(JSON.stringify(old.res), /did not run/, 'MUTANT: the old call is refused as a search that did not run');
+  const old = runPhase('run_secrets', 'secrets.sh', { repo, lib: libWith('secrets.sh', 'rg -a -n -P --no-filename "${FT_ARGS[@]}" "$f" 2>/dev/null', 'rg -a -n -P --no-filename "${FT_ARGS[@]}" "$f.gone" 2>/dev/null') }); assert.deepEqual(end(old, '02'), ['FAIL']); assert.match(JSON.stringify(old.res), /did not run/, 'MUTANT: a src search that errors is refused as a search that did not run');
 });
 test('phase 02: a history search that does not run (ripgrep answers 2) is a FAIL that lists the history search; a git show that fails is listed too', () => {
   const bad = runPhase('run_secrets', 'secrets.sh', { repo: cleanRepo(), path: brokenRg() }); assert.deepEqual(end(bad, '02'), ['FAIL']);
-  assert.match(readFileSync(join(bad.E, 'PHASE_02_searches_not_run.txt'), 'utf8'), /^rc=2\|-n -P --no-filename -e .* -e .* -e /m, 'a line of the history loop (one call with all the patterns)');
+  assert.match(readFileSync(join(bad.E, 'PHASE_02_searches_not_run.txt'), 'utf8'), /^rc=2\|-a -n -P --no-filename -e .* -e .* -e /m, 'a line of the history loop (one call with all the patterns)');
   const lib = libWith('secrets.sh', 'git -C "${repo_dir}" show "${commit}" --no-color > "$txt"', 'git -C "${repo_dir}" show "${commit}-none" --no-color > "$txt"');
   const g = runPhase('run_secrets', 'secrets.sh', { repo: cleanRepo(), lib }); assert.deepEqual(end(g, '02'), ['FAIL']); assert.match(readFileSync(join(g.E, 'PHASE_02_searches_not_run.txt'), 'utf8'), /^rc=git\|show /m);
 });
