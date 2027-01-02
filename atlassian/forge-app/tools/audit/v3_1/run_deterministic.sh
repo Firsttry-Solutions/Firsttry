@@ -383,6 +383,8 @@ if [[ -f "$AUDIT_DIR/FINAL_REPORT.md" ]]; then
   echo "[DETERMINISTIC] Copied: FINAL_REPORT.md"
 fi
 
+# Bind this result to the exact commit and this run: a result from another commit, or one left in a folder by an earlier run, must never satisfy a release gate.
+{ echo "commit=$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || echo UNKNOWN)"; echo "evidence_root=${EROOT}"; } > "$EROOT/artifacts/RUN_BINDING.txt"
 if [[ -f "$AUDIT_DIR/99_FINAL_DECISION.txt" ]]; then
   cp "$AUDIT_DIR/99_FINAL_DECISION.txt" "$EROOT/artifacts/"
   echo "[DETERMINISTIC] Copied: 99_FINAL_DECISION.txt"

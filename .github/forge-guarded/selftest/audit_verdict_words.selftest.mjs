@@ -2,7 +2,7 @@
 // Run: node --test --test-force-exit .github/forge-guarded/selftest/audit_verdict_words.selftest.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, cpSync, rmSync, chmodSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, cpSync, rmSync, chmodSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,11 +46,16 @@ test('the old line is gone from the script, and the old block put back turns the
   assert.match(r.stdout, /VERDICT: PASS/, 'the mutant really prints PASS'); assert.throws(() => assert.doesNotMatch(r.stdout, /VERDICT: PASS/));
 });
 // the release script: a conditional, open or missing decision is not release acceptance
-const gate = (decision, results) => {
+const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const gate = (decision, results, o = {}) => {
   const T = mkdtempSync(join(tmpdir(), 'ft-e2e-')); const AUD = join(T, 'aud'); mkdirSync(join(AUD, 'artifacts'), { recursive: true }); mkdirSync(join(T, 'E/01_gates'), { recursive: true }); mkdirSync(join(T, 'E/99_verdict'), { recursive: true });
+  const mark = join(T, 'mark'); writeFileSync(mark, '');
+  const old = new Date(Date.now() - 3_600_000); const fresh = new Date(Date.now() + 5_000);
   writeFileSync(join(AUD, 'artifacts/results.json'), JSON.stringify({ results })); if (decision !== null) writeFileSync(join(AUD, 'artifacts/99_FINAL_DECISION.txt'), decision + '\nmore\n');
-  const block = slice(e2e, 'cp "$AUDIT_DIR/artifacts/results.json"', 'FAIL_COUNT=');
-  const r = spawnSync('bash', ['-c', `set -u; E="${join(T, 'E')}"; AUDIT_DIR="${AUD}"; log_error() { echo "ERR $*"; }; ${block}\necho CONTINUED`], { encoding: 'utf8' });
+  if (o.binding !== 'missing') writeFileSync(join(AUD, 'artifacts/RUN_BINDING.txt'), `commit=${o.binding === 'othercommit' ? 'f'.repeat(40) : COMMIT}\nevidence_root=${o.binding === 'otherroot' ? '/tmp/some_other_run' : AUD}\n`);
+  utimesSync(join(AUD, 'artifacts/results.json'), o.stale ? old : fresh, o.stale ? old : fresh); utimesSync(mark, new Date(), new Date());
+  const block = slice(e2e, '# Stale or foreign results are refused', 'FAIL_COUNT=');
+  const r = spawnSync('bash', ['-c', `set -u; E="${join(T, 'E')}"; AUDIT_DIR="${AUD}"; AUDIT_START_MARK="${mark}"; AUDIT_EXPECTED_COMMIT="${o.expected ?? COMMIT}"; log_error() { echo "ERR $*"; }; ${block}\necho CONTINUED`], { encoding: 'utf8' });
   let v = ''; try { v = readFileSync(join(T, 'E/99_verdict/FINAL_VERDICT.txt'), 'utf8'); } catch { /* none written */ }
   return { rc: r.status, out: r.stdout, v };
 };
@@ -114,4 +119,15 @@ test('stale evidence: a PASS left by an earlier run does not survive an interrup
 test('stale evidence: the release script refuses to run outside the guarded route, and never reuses facts of an earlier run', () => {
   const r = spawnSync('bash', [join(APP, 'tools/marketplace/release_marketplace_ready_e2e.sh')], { encoding: 'utf8' }); assert.equal(r.status, 78); assert.match(r.stderr, /REFUSED/);
   const part = slice(e2e, '# 1.4 - Claims consistency', 'V="$TF_DIR/verifiers"'); assert.ok(part.indexOf('regenerate_trust_facts.sh') > 0 && part.indexOf('regenerate_trust_facts.sh') < part.indexOf('TF_DIR=')); assert.doesNotMatch(part, /not found, regenerating/);
+});
+test('release script: a result from another commit, from another run, an older file left in the folder, or with no binding is refused even when it says ACCEPT with no open part; the matching, fresh one continues', () => {
+  const okRes = [{ phase: '01', status: 'PASS' }];
+  for (const [name, o] of [['another commit', { binding: 'othercommit' }], ['another run folder', { binding: 'otherroot' }], ['no binding file', { binding: 'missing' }], ['older than this run', { stale: true }], ['unknown current commit', { expected: 'UNKNOWN' }]]) {
+    const g = gate('ACCEPT', okRes, o); assert.equal(g.rc, 1, `${name}: ${g.out}`); assert.match(g.v, /^FAIL: Audit result not bound/, name); assert.doesNotMatch(g.out, /CONTINUED/, name);
+  }
+  const ok = gate('ACCEPT', okRes); assert.equal(ok.rc, 0, ok.out); assert.match(ok.out, /CONTINUED/);
+});
+test('the runner writes the binding (commit and evidence root) and the release script reads this run\'s folder from its own log, not from the shared latest link', () => {
+  const det = readFileSync(join(APP, 'tools/audit/v3_1/run_deterministic.sh'), 'utf8'); assert.match(det, /RUN_BINDING\.txt/); assert.match(det, /commit=\$\(git -C/);
+  assert.doesNotMatch(e2e, /readlink -f \/tmp\/ft_audit_deterministic_latest/); assert.match(e2e, /\^  Evidence: /);
 });

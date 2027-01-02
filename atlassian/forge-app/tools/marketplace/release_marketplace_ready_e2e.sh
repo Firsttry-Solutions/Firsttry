@@ -2187,19 +2187,27 @@ log_success "Realworld gates: PASS"
 
 # 1.2 - Deterministic audit
 log_info "[2/6] Running deterministic audit..."
+AUDIT_START_MARK=$(mktemp); AUDIT_EXPECTED_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo UNKNOWN)
 if ! FT_REALWORLD_GATES=1 bash tools/audit/v3_1/run_deterministic.sh 2>&1 | tee "$E/01_gates/audit.log"; then
   log_error "Audit failed"
   echo "FAIL: Audit" > "$E/99_verdict/FINAL_VERDICT.txt"
   exit 1
 fi
 
-AUDIT_DIR=$(readlink -f /tmp/ft_audit_deterministic_latest 2>/dev/null || echo "")
+# The folder of THIS run, named in its own log (never the shared "latest" link, which may point at an earlier run or another commit).
+AUDIT_DIR=$(sed -n 's/^  Evidence: //p' "$E/01_gates/audit.log" | head -n 1)
 if [ -z "$AUDIT_DIR" ] || [ ! -f "$AUDIT_DIR/artifacts/results.json" ]; then
   log_error "Audit results.json not found"
   echo "FAIL: Audit results missing" > "$E/99_verdict/FINAL_VERDICT.txt"
   exit 1
 fi
 
+# Stale or foreign results are refused: the result must be bound to this exact commit and this run, and written after this run started.
+if ! grep -qx "commit=${AUDIT_EXPECTED_COMMIT}" "$AUDIT_DIR/artifacts/RUN_BINDING.txt" 2>/dev/null || [ "$AUDIT_EXPECTED_COMMIT" = "UNKNOWN" ] || ! grep -qx "evidence_root=${AUDIT_DIR}" "$AUDIT_DIR/artifacts/RUN_BINDING.txt" 2>/dev/null || [ ! "$AUDIT_DIR/artifacts/results.json" -nt "$AUDIT_START_MARK" ]; then
+  log_error "Audit result is not bound to this commit and this run (stale, foreign or unbound)"
+  echo "FAIL: Audit result not bound to commit ${AUDIT_EXPECTED_COMMIT} and this run" > "$E/99_verdict/FINAL_VERDICT.txt"
+  exit 1
+fi
 cp "$AUDIT_DIR/artifacts/results.json" "$E/01_gates/results.json"
 
 # A conditional audit decision, open parts, or a decision that is missing or unreadable is NOT release acceptance (verify_release_mode.sh accepts exactly ACCEPT).
