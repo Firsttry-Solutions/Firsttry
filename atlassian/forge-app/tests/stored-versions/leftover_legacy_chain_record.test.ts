@@ -1,5 +1,5 @@
 /**
- * The old single-record chain (stored under the pre-v2 key) can be left behind when a migration is killed after the chain head is written (a finding of REL-24, pre-existing).
+ * The old single-record chain (stored under the pre-v2 key) can be left behind when a migration is killed after the chain head is written.
  * This test does not change it. It answers: with that record left behind, does the shipped delete-all reach it, does the retention sweep, and does any page or export show it?
  * Uninstall is a platform behaviour (Forge removes the app's storage) and is not reproducible here: see the note at the end of the file.
  */
