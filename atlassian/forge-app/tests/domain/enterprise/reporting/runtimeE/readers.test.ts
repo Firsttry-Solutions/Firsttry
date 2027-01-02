@@ -215,12 +215,16 @@ describe('collection status reader', () => {
     seedJob(w, { request: 'req-0000001', nowMs: t0, state: 'FAILED' }); seedJob(w, { request: 'req-0000002', nowMs: t0 + DAY, state: 'PARTIAL' });
     expect((await reader(w).health())!.consecutiveFailures).toBe(0);
   });
-  it('a corrupt job record or a malformed flags record is an explicit failure, never a default', async () => {
+  it('a corrupt job record or a malformed flags record is NAMED in the answer (count and closed codes), never hidden, never a healthy default, and never a throw that hides every other record', async () => {
     const w = mkWorldE(); seedJob(w, { request: 'req-0000001', nowMs: T('2026-12-01T00:00:00Z'), state: 'COMMITTED' });
     w.kvs.rawSet(`ft:gov:v1:ejob:${sha('x')}`, { junk: true });
-    await expect(reader(w).health()).rejects.toThrow('COLLECTION_JOB_RECORD_CORRUPT');
+    const h1 = await reader(w).health();
+    expect(h1!.unreadable).toEqual({ jobs: 1, records: [], codes: ['DAMAGED'] });
+    expect(h1!.recentRuns.length, 'the readable job is still shown').toBe(1);
     const w2 = mkWorldE(); w2.kvs.rawSet('ft:gov:v1:ectl:flags', { scheduleEnabled: 'yes' });
-    await expect(reader(w2).health()).rejects.toThrow('COLLECTION_FLAGS_MALFORMED');
+    const h2 = await reader(w2).health();
+    expect(h2!.unreadable).toEqual({ jobs: 0, records: ['FLAGS'], codes: ['DAMAGED'] });
+    expect(h2!.scheduleEnabled, 'an unreadable settings record is never read as enabled').toBe(false);
   });
 });
 

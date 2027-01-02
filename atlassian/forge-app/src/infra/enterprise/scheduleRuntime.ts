@@ -35,6 +35,9 @@ import { transitionJob } from '../../domain/enterprise/collection/jobStateMachin
 import { healControl } from '../../domain/enterprise/collection/runner';
 import { isTerminalState, type JobRecord } from '../../domain/enterprise/collection/jobModel';
 import type { EntityJobStore } from './jobEntityStore';
+import { unreadableIsDead } from '../../domain/enterprise/collection/jobStore';
+import { isStoredSchemaIncompatible } from './jobEntityStore';
+import { DEFAULT_FLAGS } from '../../domain/enterprise/collection/controlFlags';
 import { isAlreadyExists } from '../kvlock';
 import { featuresOf, type FeatureSwitches } from '../../domain/enterprise/collection/controlFlags';
 
@@ -66,7 +69,7 @@ export interface ScheduleDeps {
 /** R76: what the administrator allowed this invocation. `optedIn: false` = the installation never opted in to scheduled monitoring (or the collection kill switch is on): ONLY essential maintenance may run. */
 export interface MaintenanceMode { readonly optedIn: boolean; readonly features: FeatureSwitches }
 
-export type PumpOutcomeName = 'KILL_SWITCH' | 'NOT_OPTED_IN' | 'UNLICENSED' | 'DELETION_IN_PROGRESS' | 'RAN';
+export type PumpOutcomeName = 'KILL_SWITCH' | 'NOT_OPTED_IN' | 'UNLICENSED' | 'DELETION_IN_PROGRESS' | 'STORED_SCHEMA_INCOMPATIBLE' | 'RAN';
 export interface SchedulePumpReport {
   readonly outcome: PumpOutcomeName;
   readonly woken: number;
@@ -82,6 +85,8 @@ export interface SchedulePumpReport {
   readonly licenceContext?: 'ABSENT_RECORDED' | 'ABSENT_UNCHANGED' | 'ABSENT_RECORD_FAILED';
   /** R76f: a licence value was seen in the scheduled context: the recorded condition was RECOVERED (cleared), or the recovery write failed (the condition stays visible and is retried next pump). */
   readonly licenceContextRecovery?: 'RECOVERED' | 'RECOVERY_FAILED';
+  /** Job records this version cannot read (code only, one entry per record seen this run). They were skipped and never written; the run went on. */
+  readonly unreadable?: ReadonlyArray<{ readonly code: string }>;
 }
 const report = (o: PumpOutcomeName, extra: Partial<SchedulePumpReport> = {}): SchedulePumpReport => ({ outcome: o, woken: 0, expired: 0, admission: null, slot: null, health: null, ledgerRecords: 0, queueBlocked: false, audit: [], ...extra });
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -187,7 +192,9 @@ export async function previousCommittedRunId(ledger: RunLedger, nowMs: number, t
 
 export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpReport> {
   const now = msOf(d.clock);
-  const flags = await d.store.getFlags();
+  // REL-24: the ONE installation control record and the ONE flags record (no lifetime, never replaced) written by another version: start nothing and write nothing, say so (code only), and go on with the essential maintenance of what is already held (retention, expiry; export and delete-all never needed these records).
+  let flags: Awaited<ReturnType<typeof d.store.getFlags>> = DEFAULT_FLAGS; let incompatible: string | null = null;
+  try { flags = await d.store.getFlags(); } catch (e) { if (!isStoredSchemaIncompatible(e)) throw e; incompatible = /FLAGS/.test((e as Error).message) ? 'FLAGS_UNREADABLE_BY_THIS_VERSION' : 'CONTROL_UNREADABLE_BY_THIS_VERSION'; }
   const features = featuresOf(flags);
   // R76: a deletion in progress stops EVERYTHING that writes, including the licence-lapse ledger record and ALL maintenance (essential included), so it is checked before any of them.
   if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
@@ -197,6 +204,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   // R76: an installation that never opted in (or whose collection kill switch is on) gets NO optional work: no collection, no Jira call, no job, no ledger record, no notification, no analysis. ESSENTIAL maintenance
   // (retention, recovery of interrupted publications, exception expiry, history anchoring: data it already holds) still runs, behind cheap idle probes, so stored evidence keeps being looked after.
   const essentialOnly = async (outcome: PumpOutcomeName): Promise<SchedulePumpReport> => { const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: false, features }) : undefined; return report(outcome, maintenance ? { maintenance } : {}); };
+  if (incompatible !== null) { const r0 = await essentialOnly('STORED_SCHEMA_INCOMPATIBLE'); return { ...r0, unreadable: [{ code: incompatible }] }; }
   if (!flags.collectionEnabled) return essentialOnly('KILL_SWITCH');
   if (!flags.scheduleEnabled) return essentialOnly('NOT_OPTED_IN');
 
@@ -230,10 +238,12 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
 
   // 4. job upkeep (scheduled jobs only are woken: an administrator job needs an administrator driver; every job may expire)
   const jobs = await d.store.listActiveJobs(200);
-  const events: WakeEvent[] = []; let expired = 0;
+  const events: WakeEvent[] = []; let expired = 0; const unreadable: Array<{ code: string }> = [];
   for (const a of planPump(jobs, now, 50)) {
     if (a.type === 'WAKE') { const j = jobs.find((x) => x.jobId === a.event.jobId); if (j && j.contextKind === 'SCHEDULED_APP') events.push(a.event); continue; }
-    const job = await d.store.getJob(a.jobId);
+    const insp = await d.store.inspectJob(a.jobId);
+    if (insp.status === 'CORRUPT') { unreadable.push({ code: insp.code }); continue; }   // one unreadable record never stops the rest: skipped, named by its code only, never written
+    const job = insp.status === 'OK' ? insp.job as JobRecord : null;
     if (job === null) continue;
     const r = transitionJob(job, { type: 'EXPIRE', nowMs: now, expectedSeq: job.seq });
     if (r.status !== 'APPLIED' || !(await d.store.casJob(job.seq, r.job)).ok) continue;
@@ -242,7 +252,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
     await releaseActiveSlot(d.store, r.job);
   }
   await push(events);
-  await healControl(d.store);
+  try { await healControl(d.store, now); } catch (e) { if (!isStoredSchemaIncompatible(e)) throw e; const r1 = await essentialOnly('STORED_SCHEMA_INCOMPATIBLE'); return { ...r1, unreadable: [{ code: 'CONTROL_UNREADABLE_BY_THIS_VERSION' }] }; }
   const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: true, features }) : undefined;
 
   // 5/6. ledger upkeep, health, slot admission
@@ -255,7 +265,14 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
       const slot = slotIdOf(probe); const head = (await ledger.chain(slot))[0];
       const p = head ? (head.payload as unknown as RunLedgerPayload) : null;
       if (!p || (p.status !== 'STARTED' && p.status !== 'PLANNED') || p.jobId === null) continue;
-      const job = await d.store.getJob(p.jobId);
+      const insp = await d.store.inspectJob(p.jobId);
+      if (insp.status === 'CORRUPT') {
+        // An unreadable job is named once (its code only) and skipped; when its own row says it is over and the execution slot is no longer held for it, its slot closes as INTERRUPTED(JOB_UNREADABLE). The job record is never written.
+        unreadable.push({ code: insp.code });
+        if (p.status === 'STARTED' && unreadableIsDead(insp, p.jobId, await d.store.getControl(), now) && (await ledger.append(slot, 'INTERRUPTED', { reason: 'JOB_UNREADABLE', jobId: p.jobId }))) ledgerRecords++;
+        continue;
+      }
+      const job = insp.status === 'OK' ? (insp.job as JobRecord) : null;
       if (job === null || !isTerminalState(job.state)) continue;
       if (await closeLedgerFor(ledger, job)) ledgerRecords++;
     }
@@ -288,5 +305,5 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   }
   // Recommended ledger records (INTERRUPTED, MISSED_SLOT) are applied AFTER admission and never for the slot admitted now: a first run after opt-in must not be pre-empted by a MISSED record.
   for (const r of health.recommended) if (r.slotStartUtc !== slot && (await ledger.append(r.slotStartUtc, r.status, { reason: r.reason }))) ledgerRecords++;
-  return report('RAN', { woken: events.length, expired, admission, slot, health, ledgerRecords, queueBlocked, audit, ...(maintenance ? { maintenance } : {}), ...(recovery ? { licenceContextRecovery: recovery } : {}) });
+  return report('RAN', { unreadable, woken: events.length, expired, admission, slot, health, ledgerRecords, queueBlocked, audit, ...(maintenance ? { maintenance } : {}), ...(recovery ? { licenceContextRecovery: recovery } : {}) });
 }

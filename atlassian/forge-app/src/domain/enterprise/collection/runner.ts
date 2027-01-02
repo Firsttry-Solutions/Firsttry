@@ -26,7 +26,7 @@ import { acquireExec, quotaAt, releaseExec, releaseStale, setQuota, type Install
 import { isTerminalState, sealedCount, type JobRecord } from './jobModel';
 import type { AuthDecision } from '../sharedContracts';
 import { deriveRunCompleteness, transitionJob, type HolderRef, type JobCommand, type TransitionResult } from './jobStateMachine';
-import type { JobStore } from './jobStore';
+import { unreadableIsDead, type JobStore } from './jobStore';
 import { COLLECTION_POLICY, SIZE_CLASS_POLICY, msOf, type CollectionPlatformLimits, type SizeClassName } from './policy';
 const STORE_REFUSAL_FIRST_MS = 90_000;            // up to this long without progress a refusal is a first, short one
 const STORE_REFUSAL_MAX_DELAY_MS = 60 * 60_000;    // longest delay before the next start
@@ -179,8 +179,14 @@ export class CollectionRunner {
       return { outcome: 'LOST_RACE', jobId: job.jobId, batches: 0, audit };
     }
 
+    // Only the job that the active slot NAMES may take the execution lock. A job whose slot was given to another (its slot was freed while a newer version still held it unreadable, and the new run started) ends by name, in every version from the first release on: it must never commit after the newer run and become the newest evidence.
     // Single execution slot.
-    const slot = await updateControl(this.d.store, c => acquireExec(c, job.jobId, this.d.holderId, now, COLLECTION_POLICY.leaseMs));
+    const slot = await updateControl(this.d.store, c => (c.active[job.contextKind] !== job.jobId ? { ok: false as const, reason: 'NOT_NAMED_BY_SLOT' } : acquireExec(c, job.jobId, this.d.holderId, now, COLLECTION_POLICY.leaseMs)));   // same single control read as before: the slot-naming check rides on it
+    if (!slot.ok && slot.reason === 'NOT_NAMED_BY_SLOT') {
+      const a = await this.applyTransition(job, { type: 'ABANDON', reason: 'SUPERSEDED', nowMs: now, expectedSeq: job.seq }, audit);
+      if (a.applied) { await this.finishTerminal(a.job, null); return { outcome: 'ABANDONED', jobId: job.jobId, batches: 0, audit, detail: 'SUPERSEDED' }; }
+      return { outcome: 'LOST_RACE', jobId: job.jobId, batches: 0, audit };
+    }
     if (!slot.ok) {
       // a new message is pushed only while the hop count is within the job attempt limit; beyond it the job is left to the scheduled pump (the durable job record continues from there)
       const hop = (eventIn as WakeEvent).hop + 1;
@@ -417,7 +423,7 @@ export async function runPump(d: PumpDeps): Promise<PumpReport> {
     await releaseActiveSlot(d.store, r.job);
   }
   for (let i = 0; i < events.length; i += d.limits.queueEventsPerPush) await d.queue.push(events.slice(i, i + d.limits.queueEventsPerPush));
-  await healControl(d.store);
+  await healControl(d.store, msOf(d.clock));
   return { woken: events.length, expired, audit, corrupt: await d.store.listCorruptJobIds(50) };
 }
 
@@ -427,7 +433,7 @@ export async function runPump(d: PumpDeps): Promise<PumpReport> {
  * CORRUPT can never be released by that job any more (the invocation died between the terminal write and the release). They are released here, each with a
  * compare-and-set, so a crash at that exact point never leaves the installation waiting for a stale lease or a dangling claim.
  */
-export async function healControl(store: JobStore): Promise<{ releasedActive: number; releasedExec: boolean }> {
+export async function healControl(store: JobStore, nowMs: number): Promise<{ releasedActive: number; releasedExec: boolean }> {
   for (let i = 0; i < 4; i++) {
     const c = await store.getControl();
     const active: Array<{ kind: 'ADMIN_INITIATED' | 'SCHEDULED_APP'; jobId: string }> = [];
@@ -435,12 +441,12 @@ export async function healControl(store: JobStore): Promise<{ releasedActive: nu
       const id = c.active[kind];
       if (id === null) continue;
       const j = await store.inspectJob(id);
-      if (j.status !== 'OK' || isTerminalState((j.job as JobRecord).state)) active.push({ kind, jobId: id });
+      if (j.status === 'CORRUPT' ? unreadableIsDead(j, id, c, nowMs) : j.status !== 'OK' || isTerminalState((j.job as JobRecord).state)) active.push({ kind, jobId: id });
     }
     let exec: { holderId: string; generation: number } | null = null;
     if (c.exec) {
       const j = await store.inspectJob(c.exec.jobId);
-      if (j.status !== 'OK' || isTerminalState((j.job as JobRecord).state)) exec = { holderId: c.exec.holderId, generation: c.exec.generation };
+      if (j.status === 'CORRUPT' ? unreadableIsDead(j, c.exec.jobId, c, nowMs) : j.status !== 'OK' || isTerminalState((j.job as JobRecord).state)) exec = { holderId: c.exec.holderId, generation: c.exec.generation };
     }
     if (active.length === 0 && exec === null) return { releasedActive: 0, releasedExec: false };
     const r = releaseStale(c, { active, exec });

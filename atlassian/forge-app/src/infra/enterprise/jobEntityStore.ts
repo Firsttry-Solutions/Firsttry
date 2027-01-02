@@ -18,7 +18,7 @@
 import { cloneJson } from '../../domain/enterprise/canonical';
 import { validateJobRecord, isTerminalState, type JobRecord } from '../../domain/enterprise/collection/jobModel';
 import { initialControl, validateControl, type InstallationControl } from '../../domain/enterprise/collection/installationControl';
-import type { CasControlResult, CasJobResult, CreateResult, InspectResult, JobStore } from '../../domain/enterprise/collection/jobStore';
+import { unreadableCodeOf, type CasControlResult, type CasJobResult, type CreateResult, type InspectResult, type JobStore } from '../../domain/enterprise/collection/jobStore';
 import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
 import { DEFAULT_FLAGS, FEATURE_SWITCHES, MIN_POINTS_PER_HOUR, type FlagsRecord } from '../../domain/enterprise/collection/controlFlags';
 import { controlRecordKey, jobEntityKey, ttlOrNull } from '../../domain/enterprise/storageKeys';
@@ -89,7 +89,7 @@ export type CasFlagsResult = { readonly ok: true; readonly current?: undefined }
  * R77-L4: a stored control record stamped with a schema version this bundle does not know (written by a NEWER bundle, or a rolled-back install) is a PERSISTENT condition, not an outage: retrying cannot help, only upgrading
  * the app can. The reader refuses it (never coerces it) with an Error whose message is `STORED_FLAGS_CORRUPT:FLAGS_SCHEMA_VERSION`; this is the ONE place that recognises it, so callers can answer with the typed envelope.
  */
-export const isStoredSchemaIncompatible = (e: unknown): boolean => e instanceof Error && /^STORED_FLAGS_CORRUPT:FLAGS_SCHEMA_VERSION$/.test(e.message);
+export const isStoredSchemaIncompatible = (e: unknown): boolean => e instanceof Error && /^STORED_(FLAGS|CONTROL)_CORRUPT:(FLAGS_SCHEMA_VERSION|FLAGS_INVALID_FIELDS|SCHEMA:\/:additionalProperties.*|SCHEMA:\/schemaVersion:const)$/.test(e.message);   // REL-24: a newer version's record (higher number or a field this version does not know), for BOTH single records
 
 export class EntityJobStore implements JobStore {
   constructor(private readonly port: JobEntityPort) {
@@ -112,7 +112,7 @@ export class EntityJobStore implements JobStore {
     const row = await this.port.get(jobEntityKey(jobId));
     if (row === undefined) return { status: 'MISSING' };
     const v = validateJobRecord(row.record);
-    return v.ok ? { status: 'OK', job: v.value } : { status: 'CORRUPT', errors: (v.errors ?? []).slice(0, 5) };
+    return v.ok ? { status: 'OK', job: v.value } : { status: 'CORRUPT', errors: (v.errors ?? []).slice(0, 5), code: unreadableCodeOf(v.errors ?? []), leaseExpiresAtMs: typeof row.leaseExpiresAt === 'number' && row.leaseExpiresAt > 0 ? row.leaseExpiresAt : null };
   }
 
   async getJob(jobId: string): Promise<JobRecord | null> {

@@ -51,7 +51,28 @@ export type CasJobResult = { readonly ok: true; readonly current?: undefined } |
 export type CasControlResult = { readonly ok: true; readonly current?: undefined } | { readonly ok: false; readonly current: InstallationControl };
 
 /** A stored record that fails validation is reported, never trusted and never silently skipped: callers decide (admission replaces a dangling claim, the runner reports it). */
-export type InspectResult = { readonly status: 'MISSING'; readonly job?: undefined; readonly errors?: undefined } | { readonly status: 'CORRUPT'; readonly errors: string[]; readonly job?: undefined } | { readonly status: 'OK'; readonly job: JobRecord; readonly errors?: undefined };
+/** Why a stored job record cannot be read by THIS version. A closed list of codes: never content. UNKNOWN_FIELD = only keys this version does not know; HIGHER_VERSION = a newer schema number; UNKNOWN_VALUE = only enum/const values it does not know; DAMAGED = anything else (still refused). */
+export type UnreadableCode = 'UNKNOWN_FIELD' | 'UNKNOWN_VALUE' | 'HIGHER_VERSION' | 'DAMAGED';
+export function unreadableCodeOf(errors: readonly string[]): UnreadableCode {
+  if (errors.length === 0) return 'DAMAGED';
+  if (errors.some((e) => e === 'SCHEMA:/schemaVersion:const' || e === 'SCHEMA:/schemaVersion:enum')) return errors.every((e) => e.startsWith('SCHEMA:/schemaVersion:')) ? 'HIGHER_VERSION' : 'DAMAGED';
+  if (errors.every((e) => e.startsWith('SCHEMA:/:additionalProperties'))) return 'UNKNOWN_FIELD';
+  if (errors.every((e) => /^SCHEMA:[^:]*:(enum|const)$/.test(e))) return 'UNKNOWN_VALUE';
+  return 'DAMAGED';
+}
+/** A stored record that fails validation is reported, never trusted and never silently skipped: callers decide (admission replaces a dangling claim, the runner reports it). `leaseExpiresAtMs` is the lease expiry the ROW carries beside the record (readable without it); null = none. */
+export type InspectResult = { readonly status: 'MISSING'; readonly job?: undefined; readonly errors?: undefined } | { readonly status: 'CORRUPT'; readonly errors: string[]; readonly code: UnreadableCode; readonly leaseExpiresAtMs: number | null; readonly job?: undefined } | { readonly status: 'OK'; readonly job: JobRecord; readonly errors?: undefined };
+
+/**
+ * An unreadable job counts as DEAD only when its own row says its lease is over AND the installation's execution slot is not held for it any more. A newer version may still be working on it: taking its slot or its execution lock away would let two jobs run.
+ */
+export function unreadableIsDead(j: { readonly leaseExpiresAtMs: number | null }, jobId: string, control: { readonly exec: { readonly jobId: string; readonly expiresAtMs: number } | null }, nowMs: number): boolean {
+  if (j.leaseExpiresAtMs !== null && j.leaseExpiresAtMs > nowMs) return false;
+  if (control.exec && control.exec.jobId === jobId && control.exec.expiresAtMs > nowMs) return false;
+  return true;
+}
+/** Lease expiry of a raw stored record, for the in-memory store only (the entity store reads its row column). */
+export const rawLeaseExpiry = (raw: unknown): number | null => { const l = (raw as { lease?: { expiresAtMs?: unknown } } | null)?.lease; return l && typeof l.expiresAtMs === 'number' && Number.isFinite(l.expiresAtMs) ? l.expiresAtMs : null; };
 
 export interface JobStore {
   createJob(job: JobRecord): Promise<CreateResult>;
@@ -103,8 +124,9 @@ export class InMemoryJobStore implements JobStore {
     this.gate.assertAlive();
     const s = this.jobs.get(jobId);
     if (s === undefined) return { status: 'MISSING' };
-    const v = validateJobRecord(JSON.parse(s));
-    return v.ok ? { status: 'OK', job: v.value } : { status: 'CORRUPT', errors: (v.errors ?? []).slice(0, 5) };
+    const raw = JSON.parse(s);
+    const v = validateJobRecord(raw);
+    return v.ok ? { status: 'OK', job: v.value } : { status: 'CORRUPT', errors: (v.errors ?? []).slice(0, 5), code: unreadableCodeOf(v.errors ?? []), leaseExpiresAtMs: rawLeaseExpiry(raw) };
   }
 
   async listCorruptJobIds(limit: number): Promise<string[]> {
