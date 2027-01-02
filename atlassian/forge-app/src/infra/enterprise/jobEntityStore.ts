@@ -22,6 +22,7 @@ import { unreadableCodeOf, type CasControlResult, type CasJobResult, type Create
 import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
 import { DEFAULT_FLAGS, FEATURE_SWITCHES, MIN_POINTS_PER_HOUR, type FlagsRecord } from '../../domain/enterprise/collection/controlFlags';
 import { controlRecordKey, jobEntityKey, ttlOrNull } from '../../domain/enterprise/storageKeys';
+import { classifyStoredVersion, VERSION_INVALID_ERROR } from '../../domain/enterprise/collection/storedVersion';
 import { isAlreadyExists } from '../kvlock';
 
 export const JOB_ENTITY_NAME = 'ftjob';
@@ -71,7 +72,7 @@ export function validateFlagsRecord(input: unknown): { ok: true; value: FlagsRec
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['FLAGS_INVALID_SHAPE'] };
   const f = input as Record<string, unknown>;
   const errors: string[] = [];
-  if ('schemaVersion' in f && f.schemaVersion !== 1) errors.push('FLAGS_SCHEMA_VERSION');   // first (a record with no number at all is a damaged one): what another schema number changed inside is not for this version to judge
+  if ('schemaVersion' in f) { const vc = classifyStoredVersion(f.schemaVersion, { legacyNewerLooking: true }); if (vc === 'NEWER') errors.push('FLAGS_SCHEMA_VERSION'); else if (vc !== 'CURRENT') errors.push(VERSION_INVALID_ERROR); }   // first (a record with no number at all is a damaged one): what another schema number changed inside is not for this version to judge
   const BASE = ['collectionEnabled', 'maxPointsPerHour', 'scheduleEnabled', 'schemaVersion', 'version']; let unknown = Object.keys(f).some((k) => k !== 'features' && !BASE.includes(k));
   if (BASE.some((k) => !(k in f))) errors.push('FLAGS_INVALID_FIELDS');
   if ('features' in f) {

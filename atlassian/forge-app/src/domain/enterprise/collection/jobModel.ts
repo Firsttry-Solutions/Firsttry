@@ -14,6 +14,7 @@ import { JOB_STATES, TERMINAL_JOB_STATES, type JobStateName } from '../sharedCon
 import type { CollectionContext } from '../evidenceRef';
 import { validateCheckpoint, PROGRESS_KEYS, type Checkpoint, type ProgressKey } from './checkpoint';
 import { COLLECTION_POLICY } from './policy';
+import { classifyStoredVersion, versionOf, VERSION_INVALID_ERROR } from './storedVersion';
 import { authorisationSchema, type QueuedAuthorisation } from './queuedAuthorisation';
 
 export { JOB_STATES, TERMINAL_JOB_STATES };
@@ -111,6 +112,7 @@ export const contextOfTrigger = (t: JobTrigger): CollectionContext => (t.kind ==
 /** Validate a stored or received job record (shape, internal consistency, embedded checkpoint). Returns a frozen copy; never echoes the rejected value. */
 export function validateJobRecord(input: unknown): Validation<JobRecord> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('JOB_INVALID_SHAPE');
+  if (classifyStoredVersion(versionOf(input)) === 'INVALID') return fail(VERSION_INVALID_ERROR);   // REL-24: a missing or invalid schema number is a damaged record, never a newer one
   const errors = checkSchema(input);
   if (errors.length > 0) return fail(...errors);
   const j = cloneJson(input) as JobRecord;

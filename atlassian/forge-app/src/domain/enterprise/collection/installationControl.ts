@@ -13,6 +13,7 @@
  */
 import { cloneJson, compileStrict, deepFreeze, fail, type Validation } from '../canonical';
 import { utcHourKey } from './policy';
+import { classifyStoredVersion, versionOf, VERSION_INVALID_ERROR } from './storedVersion';
 
 export interface ExecSlot { readonly jobId: string; readonly holderId: string; readonly generation: number; readonly expiresAtMs: number }
 export interface QuotaState {
@@ -57,6 +58,7 @@ export const initialControl = (defaultConcurrency: number): InstallationControl 
 
 export function validateControl(input: unknown): Validation<InstallationControl> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('CONTROL_INVALID_SHAPE');
+  if (classifyStoredVersion(versionOf(input)) === 'INVALID') return fail(VERSION_INVALID_ERROR);   // REL-24: a missing or invalid schema number is a damaged record, never a newer one
   const errors = check(input);
   if (errors.length > 0) return fail(...errors);
   const c = cloneJson(input) as InstallationControl;
