@@ -58,7 +58,7 @@ export const initialControl = (defaultConcurrency: number): InstallationControl 
 
 export function validateControl(input: unknown): Validation<InstallationControl> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('CONTROL_INVALID_SHAPE');
-  if (classifyStoredVersion(versionOf(input)) === 'INVALID') return fail(VERSION_INVALID_ERROR);   // REL-24: a number that is present but not usable (no number at all is left to the schema check: damaged)
+  if (classifyStoredVersion(versionOf(input)) === 'INVALID') return fail(VERSION_INVALID_ERROR);   // a number that is present but not usable (no number at all is left to the schema check: damaged)
   const errors = check(input);
   if (errors.length > 0) return fail(...errors);
   const c = cloneJson(input) as InstallationControl;

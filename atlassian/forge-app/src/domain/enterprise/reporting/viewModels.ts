@@ -36,7 +36,7 @@ export interface CampaignsDto { page: Page<CampaignRowDto>; activeTotal: number 
 export interface ExceptionsDto { page: Page<ExceptionRowDto>; expiryWarningDays: number }
 export interface RemediationDto { page: Page<RemediationRowDto>; verifiedMaxAgeMs: number }
 export interface CollectionHealthDto { scheduleEnabled: boolean; expectedIntervalMs: number | null; lastSuccessAtUtc: string | null; lastFailureAtUtc: string | null; lastFailureCode: string | null; consecutiveFailures: number; recentRuns: Array<{ state: JobStateName; startedAtUtc: string }>; evidence: EvidenceRef | null;
-  /** REL-24: stored collection records THIS version cannot read (a newer or otherwise different version wrote them): how many, and the closed codes. Never empty, finished or complete: the page says it. */
+  /** stored collection records THIS version cannot read (a newer or otherwise different version wrote them): how many, and the closed codes. Never empty, finished or complete: the page says it. */
   unreadable?: { jobs: number; records: string[]; codes: string[] } }
 export interface AuditAvailabilityDto { available: boolean; oldestEventAtUtc: string | null; newestEventAtUtc: string | null; totalEvents: number | null; retentionDays: number; exportable: boolean; chainLinksVerified: boolean | null }
 export interface DashboardInput {

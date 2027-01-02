@@ -1,4 +1,4 @@
-// REL-24 points 4 and 6: every registered entry point is called with an unreadable record of each kind in the store (a job, the installation control record, the settings record). None throws; each answers with a value that names the condition; committed evidence still exports. LOCAL, SIMULATED.
+// every registered entry point is called with an unreadable record of each kind in the store (a job, the installation control record, the settings record). None throws; each answers with a value that names the condition; committed evidence still exports. LOCAL, SIMULATED.
 import { describe, expect, it } from 'vitest';
 import { makeAcceptance } from '../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../support/scale/index.mts';
@@ -26,7 +26,7 @@ const setup = async (kind: 'JOB' | 'CONTROL' | 'FLAGS', later: (record: any) => 
   expect(planted, 'the later field is really stored').toBeGreaterThan(0);
   return { a, runRef };
 };
-describe('REL-24 every entry point with an unreadable record', () => {
+describe('every entry point with an unreadable record', () => {
   for (const kind of ['JOB', 'CONTROL', 'FLAGS'] as const) {
     it(`${kind}: no entry point throws and the pump goes on`, async () => {
       const { a, runRef } = await setup(kind);

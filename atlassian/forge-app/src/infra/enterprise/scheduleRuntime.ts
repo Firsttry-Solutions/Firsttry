@@ -192,7 +192,7 @@ export async function previousCommittedRunId(ledger: RunLedger, nowMs: number, t
 
 export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpReport> {
   const now = msOf(d.clock);
-  // REL-24: the ONE installation control record and the ONE flags record (no lifetime, never replaced) written by another version: start nothing and write nothing, say so (code only), and go on with the essential maintenance of what is already held (retention, expiry; export and delete-all never needed these records).
+  // the ONE installation control record and the ONE flags record (no lifetime, never replaced) written by another version: start nothing and write nothing, say so (code only), and go on with the essential maintenance of what is already held (retention, expiry; export and delete-all never needed these records).
   let flags: Awaited<ReturnType<typeof d.store.getFlags>> = DEFAULT_FLAGS; let incompatible: string | null = null;
   try { flags = await d.store.getFlags(); } catch (e) { if (!isSingleRecordUnreadable(e)) throw e; incompatible = /FLAGS/.test((e as Error).message) ? 'FLAGS_UNREADABLE_BY_THIS_VERSION' : 'CONTROL_UNREADABLE_BY_THIS_VERSION'; }
   const features = featuresOf(flags);

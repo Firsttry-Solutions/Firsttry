@@ -30,4 +30,23 @@ describe('deletion over the real job store (STRICT)', () => {
     expect(rt.jobKeys()).toEqual([]);
 
   }, 120000);
+
+  it('a stored job this version cannot read (a later schema number, or damaged) is enumerated and removed by delete-all too', async () => {
+    for (const mode of ['FULL', 'TRANCHE'] as const) for (const spoil of [(r: any) => { r.record.schemaVersion = 99; }, (r: any) => { r.record = 'damaged'; }]) {
+      const rt = makeRuntime({ pool: new JiraQuotaPool(60), tenant });
+      const first = await rt.call('ft_startCollectionJob_v1', { clientRequestId: 'del-unread-00001', collectionKind: 'FULL' });
+      const key = `ft:gov:v1:ejob:${first.data.job.jobId}`; const kvs = rt.world.kvs as any;
+      const row = JSON.parse(JSON.stringify(kvs.entityRaw('ftjob', key))); spoil(row); kvs.entityRawSet('ftjob', key, row);
+      const m = kvsModuleOf(() => rt.world.kvs) as any;
+      const ent = buildEnterpriseRuntime({ kvs: withEntityQuery(rt.world.kvs), WhereConditions: m.WhereConditions, MetadataField: { EXPIRE_TIME: 'EXPIRE_TIME' }, Filter: m.Filter, FilterConditions: m.FilterConditions } as never);
+      const out = await rt.world.runAsync(async () => {
+        const pv = await previewEnterprise(ent); expect(pv, 'delete-all can still be reviewed').not.toBeNull();
+        const auth = { ...pv!.auth, mode };   // FULL empties the store; TRANCHE is the run-by-run way of a very large store
+        let st = await deleteEnterpriseStep(ent, auth, { maxKeys: 100 });
+        for (let i = 0; i < 8 && !st.done; i++) st = await deleteEnterpriseStep(ent, auth, { maxKeys: 100 });
+        return st;
+      });
+      expect(out.value.done).toBe(true); expect(rt.jobKeys(), `${mode}: the unreadable job record is gone`).toEqual([]);
+    }
+  }, 120000);
 });

@@ -316,7 +316,7 @@ export function createCollectionStatusReader(deps: Pick<ReaderDeps, 'kv' | 'cloc
     async health(): Promise<CollectionHealthDto | null> {
       const flagsRaw = recordOfRow(await deps.kv.get(controlRecordKey('flags')));
       const unreadable = { jobs: 0, records: [] as string[], codes: [] as string[] };
-      // REL-24: the SAME checks as the collection itself: while either single record cannot be read no collection starts, so the page must never say "current" without a word.
+      // the SAME checks as the collection itself: while either single record cannot be read no collection starts, so the page must never say "current" without a word.
       const flagErrors = flagsRaw === undefined ? [] : ((v) => (v.ok ? [] : v.errors))(validateFlagsRecord(flagsRaw) as { ok: boolean; errors: string[] });
       const flagsUnreadable = flagErrors.length > 0;
       if (flagsUnreadable) { unreadable.records.push('FLAGS'); unreadable.codes.push(flagErrors[0] === 'FLAGS_SCHEMA_VERSION' ? 'HIGHER_VERSION' : flagErrors[0] === 'SCHEMA_VERSION_INVALID' ? 'INVALID_VERSION' : flagErrors.every((e) => e === 'FLAGS_UNKNOWN_FIELDS') ? 'UNKNOWN_FIELD' : 'DAMAGED'); }

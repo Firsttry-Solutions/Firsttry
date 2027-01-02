@@ -1,4 +1,4 @@
-// REL-24 point 9: a person's erasure cannot finish by key alone. With a stored record this version cannot read (a field a later version added), the erasure is never VERIFIED: it says it is not complete, with the NUMBER of unreadable records. LOCAL, SIMULATED.
+// a person's erasure cannot finish by key alone. With a stored record this version cannot read (a field a later version added), the erasure is never VERIFIED: it says it is not complete, with the NUMBER of unreadable records. LOCAL, SIMULATED.
 import { describe, expect, it } from 'vitest';
 import { world } from '../support/runtime/governanceWorld.mts';
 const DAY = 86_400_000; const iso = (ms: number) => new Date(ms).toISOString();
@@ -12,7 +12,7 @@ async function setup(plantUnreadable: boolean) {
   return { a, as, planted };
 }
 const run = async (as: any) => { const pv = await as('ft_privacyErasePreview_v1', { target: 'ALL' }); let r = await as('ft_privacyEraseConfirm_v1', { confirmationToken: pv.data.confirmationToken, typedConfirmation: 'ERASE' }); for (let i = 0; i < 60 && r?.ok && r.data.status === 'IN_PROGRESS'; i++) r = await as('ft_privacyEraseContinue_v1', {}); return { pv, r }; };
-describe('REL-24 erasure with an unreadable stored record', () => {
+describe('erasure with an unreadable stored record', () => {
   it('control: nothing unreadable: the count is 0 and the outcome is not NOT_FULLY_ENUMERATED', async () => {
     const { as } = await setup(false); const { pv, r } = await run(as);
     expect(pv.data.unreadableRecords).toBe(0); expect(r.data.unreadableRecords).toBe(0); expect(r.data.outcome).not.toBe('NOT_FULLY_ENUMERATED');

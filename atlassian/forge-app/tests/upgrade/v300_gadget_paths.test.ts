@@ -151,7 +151,7 @@ describe('3.0.0 store: new collection on top of legacy records', () => {
     const { interrupted } = await importInterruptedAtEachWrite();
     expect(interrupted, 'the import was really interrupted at several different writes').toBeGreaterThanOrEqual(3);
   });
-  // UNRESOLVED acceptance failure (it.fails: passes while the defect exists, FAILS when fixed so it gets turned into a plain test): an import killed after the head was written and before the old record was removed leaves the old record behind for good, because the import is only tried while there is no head. The old record has no expiry.
+  // KNOWN LIMIT, not a pass (it.fails: green only while the limit exists, red once it is fixed): an import stopped after the head was written and before the old record was removed leaves the old record in place, because the import is only tried while there is no head. It holds hashes, times and record keys, no person data; delete-all removes it; the released versions never wrote this record.
   it.fails('the old record is removed after an interruption at any write, once the next run has completed', async () => {
     const { leftovers } = await importInterruptedAtEachWrite();
     expect(leftovers, 'interruption points after which the old record is still stored').toEqual([]);

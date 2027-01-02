@@ -112,7 +112,7 @@ export const contextOfTrigger = (t: JobTrigger): CollectionContext => (t.kind ==
 /** Validate a stored or received job record (shape, internal consistency, embedded checkpoint). Returns a frozen copy; never echoes the rejected value. */
 export function validateJobRecord(input: unknown): Validation<JobRecord> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('JOB_INVALID_SHAPE');
-  if (classifyStoredVersion(versionOf(input)) === 'INVALID') return fail(VERSION_INVALID_ERROR);   // REL-24: a number that is present but not usable (no number at all is left to the schema check: damaged)
+  if (classifyStoredVersion(versionOf(input)) === 'INVALID') return fail(VERSION_INVALID_ERROR);   // a number that is present but not usable (no number at all is left to the schema check: damaged)
   const errors = checkSchema(input);
   if (errors.length > 0) return fail(...errors);
   const j = cloneJson(input) as JobRecord;

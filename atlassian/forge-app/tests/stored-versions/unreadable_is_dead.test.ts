@@ -1,4 +1,4 @@
-// REL-24 point 1: an unreadable job is dead only when BOTH its own row lease and the execution lock held for it have run out. Each condition is tested alone, so neither can hide the other.
+// an unreadable job is dead only when BOTH its own row lease and the execution lock held for it have run out. Each condition is tested alone, so neither can hide the other.
 import { describe, expect, it } from 'vitest';
 import { unreadableIsDead } from '../../src/domain/enterprise/collection/jobStore';
 const NOW = 1_000_000;

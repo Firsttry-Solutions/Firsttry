@@ -1,11 +1,11 @@
-// REL-24 points 1, 2 and 5 end to end (LOCAL, SIMULATED, the rig's real validator and handlers): a job that a LATER version wrote with a field this version does not know. This version skips it (0 failures of the hourly run), the next due collection starts, and when the later version comes back the job that lost its slot ends by name (ABANDONED / SUPERSEDED): it never runs or commits beside the newer run.
+// End to end (LOCAL, SIMULATED, the rig's real validator and handlers): a job that a LATER version wrote with a field this version does not know. This version skips it (0 failures of the hourly run), the next due collection starts, and when the later version comes back the job that lost its slot ends by name (ABANDONED / SUPERSEDED): it never runs or commits beside the newer run.
 import { describe, expect, it } from 'vitest';
 import { makeAcceptance } from '../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../support/scale/index.mts';
 const HOUR = 3_600_000, MIN = 60_000;
 const SPEC = customSpec('small', { name: 'rel24-two', users: 120, projects: 25, hiddenFromApp: 3, schemes: 3, shortPageRate: 0 });
 
-describe('REL-24 the job of a later version, then the later version returns', () => {
+describe('the job of a later version, then the later version returns', () => {
   for (const [BACK, JIRA] of [[30, 32], [30, 20]]) {
     it(`this version runs from 20 min to ${BACK} h; Jira answers again at ${JIRA} h`, async () => {
       const a: any = makeAcceptance({ identity: 'ON', tenant: SPEC as never }); await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });

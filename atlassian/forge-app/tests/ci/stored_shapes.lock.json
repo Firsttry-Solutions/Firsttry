@@ -691,7 +691,6 @@
  "checkers": [
   {
    "file": "src/domain/enterprise/actorLink.ts",
-   "line": 17,
    "kind": "hand-written",
    "name": "validateActorLink",
    "versionField": [],
@@ -699,7 +698,6 @@
   },
   {
    "file": "src/domain/enterprise/alerting/model.ts",
-   "line": 28,
    "kind": "hand-written",
    "name": "validateAlertEvent",
    "versionField": [],
@@ -707,7 +705,6 @@
   },
   {
    "file": "src/domain/enterprise/alerting/model.ts",
-   "line": 66,
    "kind": "hand-written",
    "name": "validateWebhookUrl",
    "versionField": [
@@ -717,7 +714,6 @@
   },
   {
    "file": "src/domain/enterprise/assurance/costGuard.ts",
-   "line": 285,
    "kind": "hand-written",
    "name": "validateKillSwitchConfig",
    "versionField": [],
@@ -725,7 +721,6 @@
   },
   {
    "file": "src/domain/enterprise/assurance/licensing.ts",
-   "line": 45,
    "kind": "hand-written",
    "name": "validateLicensingConfig",
    "versionField": [],
@@ -733,7 +728,6 @@
   },
   {
    "file": "src/domain/enterprise/attestation/ledger.ts",
-   "line": 61,
    "kind": "hand-written",
    "name": "validateAttestationEntry",
    "versionField": [
@@ -743,7 +737,6 @@
   },
   {
    "file": "src/domain/enterprise/attributionBinding.ts",
-   "line": 68,
    "kind": "hand-written",
    "name": "validateStoredLink",
    "versionField": [],
@@ -751,7 +744,6 @@
   },
   {
    "file": "src/domain/enterprise/auditEvent.ts",
-   "line": 39,
    "kind": "hand-written",
    "name": "validateAuditInput",
    "versionField": [],
@@ -759,7 +751,6 @@
   },
   {
    "file": "src/domain/enterprise/auditRetention.ts",
-   "line": 122,
    "kind": "hand-written",
    "name": "validateRetentionRecord",
    "versionField": [],
@@ -767,7 +758,6 @@
   },
   {
    "file": "src/domain/enterprise/auditorGrants.ts",
-   "line": 48,
    "kind": "hand-written",
    "name": "validateAuditorLedger",
    "versionField": [
@@ -777,7 +767,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/assignment.ts",
-   "line": 40,
    "kind": "hand-written",
    "name": "validateAssignee",
    "versionField": [],
@@ -785,7 +774,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/evidenceDescriptor.ts",
-   "line": 54,
    "kind": "compileStrict",
    "name": "checkShape",
    "versionField": [],
@@ -793,7 +781,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/payloads.ts",
-   "line": 104,
    "kind": "compileStrict",
    "name": "instanceSchema",
    "versionField": [],
@@ -801,7 +788,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/payloads.ts",
-   "line": 105,
    "kind": "compileStrict",
    "name": "instanceSchemaV2",
    "versionField": [],
@@ -809,7 +795,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/payloads.ts",
-   "line": 112,
    "kind": "compileStrict",
    "name": "auditSchema",
    "versionField": [],
@@ -817,7 +802,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/payloads.ts",
-   "line": 116,
    "kind": "compileStrict",
    "name": "templateSchema",
    "versionField": [],
@@ -825,7 +809,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/payloads.ts",
-   "line": 126,
    "kind": "compileStrict",
    "name": "itemSchema",
    "versionField": [],
@@ -833,7 +816,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/recurrence.ts",
-   "line": 19,
    "kind": "compileStrict",
    "name": "check",
    "versionField": [],
@@ -841,7 +823,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/scope.ts",
-   "line": 22,
    "kind": "compileStrict",
    "name": "checkScope",
    "versionField": [],
@@ -849,7 +830,6 @@
   },
   {
    "file": "src/domain/enterprise/campaigns/template.ts",
-   "line": 29,
    "kind": "compileStrict",
    "name": "check",
    "versionField": [],
@@ -857,7 +837,6 @@
   },
   {
    "file": "src/domain/enterprise/changes/changesSinceReview.ts",
-   "line": 47,
    "kind": "hand-written",
    "name": "validateBaselineEntry",
    "versionField": [
@@ -867,7 +846,6 @@
   },
   {
    "file": "src/domain/enterprise/changes/changesSinceReview.ts",
-   "line": 59,
    "kind": "hand-written",
    "name": "validateAckEntry",
    "versionField": [
@@ -877,7 +855,6 @@
   },
   {
    "file": "src/domain/enterprise/collection/attestationV2.ts",
-   "line": 48,
    "kind": "compileStrict",
    "name": "checkAttestation",
    "versionField": [],
@@ -885,7 +862,6 @@
   },
   {
    "file": "src/domain/enterprise/collection/checkpoint.ts",
-   "line": 95,
    "kind": "compileStrict",
    "name": "checkSchema",
    "versionField": [
@@ -895,7 +871,6 @@
   },
   {
    "file": "src/domain/enterprise/collection/controlFlags.ts",
-   "line": 28,
    "kind": "compileStrict",
    "name": "check",
    "versionField": [],
@@ -903,7 +878,6 @@
   },
   {
    "file": "src/domain/enterprise/collection/installationControl.ts",
-   "line": 51,
    "kind": "compileStrict",
    "name": "check",
    "versionField": [
@@ -913,7 +887,6 @@
   },
   {
    "file": "src/domain/enterprise/collection/jobModel.ts",
-   "line": 105,
    "kind": "compileStrict",
    "name": "checkSchema",
    "versionField": [
@@ -923,7 +896,6 @@
   },
   {
    "file": "src/domain/enterprise/collection/queueAdapter.ts",
-   "line": 30,
    "kind": "hand-written",
    "name": "validateWakeEvent",
    "versionField": [],
@@ -931,7 +903,6 @@
   },
   {
    "file": "src/domain/enterprise/collection/scheduling.ts",
-   "line": 58,
    "kind": "compileStrict",
    "name": "checkInput",
    "versionField": [],
@@ -939,7 +910,6 @@
   },
   {
    "file": "src/domain/enterprise/decisions/config.ts",
-   "line": 66,
    "kind": "compileStrict",
    "name": "check",
    "versionField": [],
@@ -947,7 +917,6 @@
   },
   {
    "file": "src/domain/enterprise/decisions/ledger.ts",
-   "line": 37,
    "kind": "compileStrict",
    "name": "checkHead",
    "versionField": [
@@ -957,7 +926,6 @@
   },
   {
    "file": "src/domain/enterprise/decisions/linkEventPayload.ts",
-   "line": 55,
    "kind": "compileStrict",
    "name": "check",
    "versionField": [],
@@ -965,7 +933,6 @@
   },
   {
    "file": "src/domain/enterprise/decisions/payloads.ts",
-   "line": 54,
    "kind": "compileStrict",
    "name": "checkDecision",
    "versionField": [],
@@ -973,7 +940,6 @@
   },
   {
    "file": "src/domain/enterprise/decisions/payloads.ts",
-   "line": 82,
    "kind": "compileStrict",
    "name": "checkApproval",
    "versionField": [],
@@ -981,7 +947,6 @@
   },
   {
    "file": "src/domain/enterprise/decisions/payloads.ts",
-   "line": 120,
    "kind": "compileStrict",
    "name": "checkException",
    "versionField": [],
@@ -989,7 +954,6 @@
   },
   {
    "file": "src/domain/enterprise/decisions/payloads.ts",
-   "line": 160,
    "kind": "compileStrict",
    "name": "checkRemediation",
    "versionField": [],
@@ -997,7 +961,6 @@
   },
   {
    "file": "src/domain/enterprise/decisions/payloads.ts",
-   "line": 206,
    "kind": "compileStrict",
    "name": "checkVerification",
    "versionField": [],
@@ -1005,7 +968,6 @@
   },
   {
    "file": "src/domain/enterprise/drift/comparableSubset.ts",
-   "line": 75,
    "kind": "compileStrict",
    "name": "checkSubset",
    "versionField": [
@@ -1015,7 +977,6 @@
   },
   {
    "file": "src/domain/enterprise/drift/comparableSubset.ts",
-   "line": 76,
    "kind": "compileStrict",
    "name": "checkDescriptor",
    "versionField": [],
@@ -1023,7 +984,6 @@
   },
   {
    "file": "src/domain/enterprise/evidenceRef.ts",
-   "line": 78,
    "kind": "compileStrict",
    "name": "checkSchema",
    "versionField": [],
@@ -1031,7 +991,6 @@
   },
   {
    "file": "src/domain/enterprise/evidenceRetention.ts",
-   "line": 33,
    "kind": "hand-written",
    "name": "validateEvidenceRecord",
    "versionField": [],
@@ -1039,7 +998,6 @@
   },
   {
    "file": "src/domain/enterprise/exceptions/escalation.ts",
-   "line": 39,
    "kind": "hand-written",
    "name": "validateEscalationPolicy",
    "versionField": [
@@ -1049,7 +1007,6 @@
   },
   {
    "file": "src/domain/enterprise/governanceRecord.ts",
-   "line": 106,
    "kind": "compileStrict",
    "name": "checkSchema",
    "versionField": [
@@ -1059,7 +1016,6 @@
   },
   {
    "file": "src/domain/enterprise/historyPages.ts",
-   "line": 46,
    "kind": "compileStrict",
    "name": "checkIndex",
    "versionField": [
@@ -1069,7 +1025,6 @@
   },
   {
    "file": "src/domain/enterprise/identityConsent.ts",
-   "line": 54,
    "kind": "hand-written",
    "name": "validateConsentRecord",
    "versionField": [],
@@ -1077,7 +1032,6 @@
   },
   {
    "file": "src/domain/enterprise/inventory/views.ts",
-   "line": 27,
    "kind": "hand-written",
    "name": "validateViews",
    "versionField": [
@@ -1087,7 +1041,6 @@
   },
   {
    "file": "src/domain/enterprise/inventory/views.ts",
-   "line": 45,
    "kind": "hand-written",
    "name": "validateViewsEntry",
    "versionField": [
@@ -1097,7 +1050,6 @@
   },
   {
    "file": "src/domain/enterprise/keyHistory.ts",
-   "line": 21,
    "kind": "hand-written",
    "name": "validateKeyHistory",
    "versionField": [
@@ -1107,7 +1059,6 @@
   },
   {
    "file": "src/domain/enterprise/policyDefaults.ts",
-   "line": 54,
    "kind": "hand-written",
    "name": "validateSodConfig",
    "versionField": [],
@@ -1115,7 +1066,6 @@
   },
   {
    "file": "src/domain/enterprise/policyDefaults.ts",
-   "line": 132,
    "kind": "hand-written",
    "name": "validateReviewIntervalDays",
    "versionField": [],
@@ -1123,7 +1073,6 @@
   },
   {
    "file": "src/domain/enterprise/policyDefaults.ts",
-   "line": 138,
    "kind": "hand-written",
    "name": "validateRemediationDeadlines",
    "versionField": [],
@@ -1131,7 +1080,6 @@
   },
   {
    "file": "src/domain/enterprise/policySelection.ts",
-   "line": 20,
    "kind": "compileStrict",
    "name": "check",
    "versionField": [
@@ -1141,7 +1089,6 @@
   },
   {
    "file": "src/domain/enterprise/policyVersion.ts",
-   "line": 45,
    "kind": "compileStrict",
    "name": "checkSchema",
    "versionField": [
@@ -1151,7 +1098,6 @@
   },
   {
    "file": "src/domain/enterprise/remediationHistory/history.ts",
-   "line": 39,
    "kind": "compileStrict",
    "name": "checkHead",
    "versionField": [
@@ -1161,7 +1107,6 @@
   },
   {
    "file": "src/domain/enterprise/roleAssignments.ts",
-   "line": 42,
    "kind": "hand-written",
    "name": "validateRoleLedger",
    "versionField": [
@@ -1171,7 +1116,6 @@
   },
   {
    "file": "src/domain/enterprise/runManifest.ts",
-   "line": 29,
    "kind": "compileStrict",
    "name": "checkSchema",
    "versionField": [
@@ -1181,7 +1125,6 @@
   },
   {
    "file": "src/domain/enterprise/shardedEvidence.ts",
-   "line": 128,
    "kind": "compileStrict",
    "name": "checkSchema",
    "versionField": [
@@ -1191,7 +1134,6 @@
   },
   {
    "file": "src/domain/enterprise/shardedEvidence.ts",
-   "line": 130,
    "kind": "compileStrict",
    "name": "checkSchemaV2",
    "versionField": [],
@@ -1199,7 +1141,6 @@
   },
   {
    "file": "src/domain/enterprise/verificationPolicy/policy.ts",
-   "line": 43,
    "kind": "hand-written",
    "name": "validateVerificationPolicy",
    "versionField": [],
@@ -1207,7 +1148,6 @@
   },
   {
    "file": "src/domain/enterprise/writes/groupMemberPreimage.ts",
-   "line": 62,
    "kind": "hand-written",
    "name": "validateMemberPreimage",
    "versionField": [],
@@ -1215,7 +1155,6 @@
   },
   {
    "file": "src/domain/enterprise/writes/groupMemberRestorableTier.ts",
-   "line": 55,
    "kind": "hand-written",
    "name": "validateRestorableEnvelopeShape",
    "versionField": [],
@@ -1223,7 +1162,6 @@
   },
   {
    "file": "src/export/phase1CanonicalFixture.ts",
-   "line": 23,
    "kind": "hand-written",
    "name": "validatePhase1Schema",
    "versionField": [
@@ -1233,7 +1171,6 @@
   },
   {
    "file": "src/export/reviewPackCanonical.ts",
-   "line": 29,
    "kind": "hand-written",
    "name": "validateReviewPackSchema",
    "versionField": [
@@ -1243,7 +1180,6 @@
   },
   {
    "file": "src/exports/phase5_export_json.ts",
-   "line": 96,
    "kind": "hand-written",
    "name": "validateJSONExportEqualsReport",
    "versionField": [],
@@ -1251,7 +1187,6 @@
   },
   {
    "file": "src/exports/phase5_export_json.ts",
-   "line": 117,
    "kind": "hand-written",
    "name": "validateJSONHasNoExtraKeys",
    "versionField": [],
@@ -1259,7 +1194,6 @@
   },
   {
    "file": "src/governance/hashChain.ts",
-   "line": 67,
    "kind": "hand-written",
    "name": "validateRunManifestChainPayload",
    "versionField": [],
@@ -1267,7 +1201,6 @@
   },
   {
    "file": "src/governance/snapshotSchema.ts",
-   "line": 120,
    "kind": "hand-written",
    "name": "validateSnapshotPayload",
    "versionField": [
@@ -1277,7 +1210,6 @@
   },
   {
    "file": "src/infra/enterprise/entityStore.ts",
-   "line": 15,
    "kind": "hand-written",
    "name": "validateFtjobValue",
    "versionField": [],
@@ -1285,7 +1217,6 @@
   },
   {
    "file": "src/infra/enterprise/jobEntityStore.ts",
-   "line": 70,
    "kind": "hand-written",
    "name": "validateFlagsRecord",
    "versionField": [
@@ -1295,7 +1226,6 @@
   },
   {
    "file": "src/milestone1/engines/export-engine.ts",
-   "line": 339,
    "kind": "hand-written",
    "name": "validateExportManifest",
    "versionField": [
@@ -1305,7 +1235,6 @@
   },
   {
    "file": "src/phase9/export_truth.ts",
-   "line": 231,
    "kind": "hand-written",
    "name": "validateExportSchema",
    "versionField": [
@@ -1315,7 +1244,6 @@
   },
   {
    "file": "src/resolvers/enterprise/registry.ts",
-   "line": 206,
    "kind": "hand-written",
    "name": "validateEnterpriseModules",
    "versionField": [],
@@ -1323,7 +1251,6 @@
   },
   {
    "file": "src/shared/DashboardSnapshotV1.ts",
-   "line": 155,
    "kind": "hand-written",
    "name": "validateDashboardSnapshotV1",
    "versionField": [
@@ -1333,7 +1260,6 @@
   },
   {
    "file": "src/validators.ts",
-   "line": 61,
    "kind": "hand-written",
    "name": "validateEventV1",
    "versionField": [],

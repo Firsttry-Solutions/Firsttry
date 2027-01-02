@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// REL-24: the stored-shape inventory, MADE BY A PROGRAM FROM THE CODE (nothing is listed by hand). Run from atlassian/forge-app.
+// the stored-shape inventory, MADE BY A PROGRAM FROM THE CODE (nothing is listed by hand). Run from atlassian/forge-app.
 //   node tools/stored_shapes_inventory.mjs            print JSON
 //   node tools/stored_shapes_inventory.mjs --write    write tests/ci/stored_shapes.lock.json (the committed lock; a test compares it with a fresh run)
 // What it finds: (A) key families (storageKeys.ts), each with every file that reads or writes it, through its prefix, its key functions, or recordKey(kind); (B) strict checkers: compileStrict call sites AND hand-written key-set / validate*Record checks; (C) entity rows (manifest.yml);
@@ -24,19 +24,19 @@ for (const m of sk.matchAll(/^\s{2}([A-Z_]+): (?:rec\('(\w+)', '(\w+)'|\{ prefix
   const users = [...text].filter(([f, t]) => f !== KEYS && pats.some((p) => p.test(t))).map(([f]) => f);
   families.push({ id, prefix: `ft:gov:v1:${prefix}:`, lifetime: ttl, recordKind, keyFunctions: fns, files: users });
 }
-// (B) checkers
+// (B) checkers (by file and name; no line numbers, so that only a changed shape or checker turns the lock red, not a moved line)
 const checkers = [];
 for (const [f, t] of text) {
   for (const m of t.matchAll(/(?:const|let)\s+(\w+)\s*=\s*compileStrict\(([^)]*)\)/g)) {
-    const line = t.slice(0, m.index).split('\n').length; const arg = m[2].trim(); let body = arg;
+    const arg = m[2].trim(); let body = arg;
     const sch = /^\w+$/.test(arg) ? new RegExp(`(?:const|let)\\s+${arg}\\s*(?::[^=]+)?=\\s*\\{`).exec(t) : null; if (sch) body = t.slice(sch.index, sch.index + 4000);
     const version = [...new Set([...body.matchAll(/\b(schemaVersion|formatVersion|version|v)\s*:\s*\{\s*(?:const|enum)/g)].map((x) => x[1]))].sort();
-    checkers.push({ file: f, line, kind: 'compileStrict', name: m[1], versionField: version, additionalPropertiesFalse: /additionalProperties:\s*false/.test(body) });
+    checkers.push({ file: f, kind: 'compileStrict', name: m[1], versionField: version, additionalPropertiesFalse: /additionalProperties:\s*false/.test(body) });
   }
   for (const m of t.matchAll(/export function (validate\w*)\s*\(/g)) {
     if (/compileStrict/.test(t)) { if (checkers.some((c) => c.file === f)) continue; }
     const body = t.slice(m.index, m.index + 2500); if (!/Object\.keys\(|sort\(\)\.join\(','\)|!== 1\b|schemaVersion/.test(body)) continue;
-    checkers.push({ file: f, line: t.slice(0, m.index).split('\n').length, kind: 'hand-written', name: m[1], versionField: /schemaVersion|\bversion\b/.test(body) ? ['(in code)'] : [], additionalPropertiesFalse: /Object\.keys\(/.test(body) });
+    checkers.push({ file: f, kind: 'hand-written', name: m[1], versionField: /schemaVersion|\bversion\b/.test(body) ? ['(in code)'] : [], additionalPropertiesFalse: /Object\.keys\(/.test(body) });
   }
 }
 // (C) entity rows

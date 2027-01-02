@@ -1,4 +1,4 @@
-// REL-24: the stored schema number is sorted into four classes by ONE helper (supported older / current / newer / invalid) for the settings, control and job records. Newer = "update the app"; invalid = contact support, never "update the app". A failed storage read is temporary and retryable and is never reported as a damaged record; a record that was read and does not validate is never temporary.
+// the stored schema number is sorted into four classes by ONE helper (supported older / current / newer / invalid) for the settings, control and job records. Newer = "update the app"; invalid = contact support, never "update the app". A failed storage read is temporary and retryable and is never reported as a damaged record; a record that was read and does not validate is never temporary.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { makeAcceptance } from '../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../support/scale/index.mts';

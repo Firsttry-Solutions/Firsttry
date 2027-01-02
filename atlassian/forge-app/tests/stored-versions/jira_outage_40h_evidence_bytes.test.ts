@@ -1,4 +1,4 @@
-// REL-24 24-3 "40 hours without Jira" and 24-4 "evidence bytes before / during / after": every Jira call fails for 40 virtual hours while the hourly run and the worker keep going,
+// Forty hours without Jira, evidence bytes before, during and after: every Jira call fails for 40 virtual hours while the hourly run and the worker keep going,
 // then Jira answers again. Evidence already committed must be byte-identical at the three moments; nothing throws; at most one job runs; the settings and control records stay readable; new evidence is committed after the outage.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { customSpec } from '../support/scale/index.mts';
 const SPEC = customSpec('small', { name: 'rel24-outage', users: 120, projects: 25, hiddenFromApp: 3, schemes: 3, shortPageRate: 0 });
 const HOUR = 3_600_000, MIN = 60_000;
 
-describe('REL-24 forty hours without Jira', () => {
+describe('forty hours without Jira', () => {
   it('nothing throws, no evidence changes, the control stays readable, and collection resumes when Jira is back; committed evidence bytes are identical before, during and after', async () => {
     const a: any = makeAcceptance({ identity: 'ON', tenant: SPEC as never }); await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });
     const w = a.rt.world; const port: any = (a.rt.store as any).port; const og = port.get.bind(port);

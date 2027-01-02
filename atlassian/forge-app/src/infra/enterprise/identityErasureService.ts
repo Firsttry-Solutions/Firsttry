@@ -144,7 +144,7 @@ export async function previewErasure(p: ErasurePorts, i: { adminId: string; targ
 // ---- CONFIRM / CONTINUE ------------------------------------------------------------------------------------------------------------------------------------
 
 export interface RunResult {
-  ok: true; status: 'IN_PROGRESS' | 'COMPLETED' | 'ALREADY_COMPLETED'; /** REL-24: stored records this version could not read while verifying: the erasure is then NOT_FULLY_ENUMERATED, never verified */ unreadableRecords?: number; phase?: JobPhase; round?: number; counters?: JobCounters; outcome?: JobOutcome;
+  ok: true; status: 'IN_PROGRESS' | 'COMPLETED' | 'ALREADY_COMPLETED'; /** stored records this version could not read while verifying: the erasure is then NOT_FULLY_ENUMERATED, never verified */ unreadableRecords?: number; phase?: JobPhase; round?: number; counters?: JobCounters; outcome?: JobOutcome;
   /** Present only in the response of the call that closed the job; never persisted. */
   receipt?: DeletionReceipt; audit?: AuditEvent[]; replayed?: boolean;
 }

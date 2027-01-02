@@ -1,11 +1,11 @@
-// REL-24 points 1 and 5: a job record this version cannot read (a field a later version added). While its own ROW says its lease is live, or the execution slot is still held for it, its claim and its execution lock stay; only after both have run out are they freed. LOCAL, SIMULATED.
+// a job record this version cannot read (a field a later version added). While its own ROW says its lease is live, or the execution slot is still held for it, its claim and its execution lock stay; only after both have run out are they freed. LOCAL, SIMULATED.
 import { describe, expect, it } from 'vitest';
 import { makeAcceptance } from '../support/runtime/acceptanceWorld.mts';
 import { customSpec } from '../support/scale/index.mts';
 import { healControl } from '../../src/domain/enterprise/collection/runner';
 const SPEC = customSpec('small', { name: 'rel24-lease', users: 120, projects: 25, hiddenFromApp: 3, schemes: 3, shortPageRate: 0 });
 
-describe('REL-24 an unreadable job with a live lease keeps its slot', () => {
+describe('an unreadable job with a live lease keeps its slot', () => {
   for (const withField of [false, true]) {
     it(`job record with a later field: ${withField}`, async () => {
       const a: any = makeAcceptance({ identity: 'ON', tenant: SPEC as never }); await a.call('ft_setCollectionFlags_v1', { expectedVersion: 0, scheduleEnabled: true });
