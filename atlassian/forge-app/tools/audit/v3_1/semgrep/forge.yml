@@ -45,11 +45,12 @@ rules:
   # ── Rule 4: child_process import ─────────────────────────────────────────
   - id: forge-no-child-process
     patterns:
-      - pattern: require('child_process')
-      - pattern: require("child_process")
-      - pattern: import $X from 'child_process'
-      - pattern: import $X from "child_process"
-      - pattern: import * as $X from 'child_process'
+      - pattern-either:
+          - pattern: require('child_process')
+          - pattern: require("child_process")
+          - pattern: import $X from 'child_process'
+          - pattern: import $X from "child_process"
+          - pattern: import * as $X from 'child_process'
     message: |
       `child_process` module is forbidden in Forge apps. Forge runs in a
       sandboxed environment; spawning child processes is a security violation.
@@ -62,15 +63,13 @@ rules:
   # ── Rule 5: SSRF via URL construction from user-controlled data ──────────
   - id: forge-ssrf-url-construction
     patterns:
-      - pattern: |
-          fetch($URL + $USER_INPUT)
-      - pattern: |
-          fetch(`${$URL}${$USER_INPUT}`)
-      - pattern: |
-          new URL($USER_INPUT)
+      - pattern-either:
+          - pattern: fetch(new URL($USER_INPUT), ...)
+          - pattern: fetch($URL + $USER_INPUT, ...)
+          - pattern: fetch(`${$URL}${$USER_INPUT}`, ...)
     message: |
-      Potential SSRF: URL construction from potentially user-controlled data.
-      Ensure all outbound URLs are validated against an allowlist before use.
+      Potential SSRF: fetch() is called with a URL built from non-literal data (constructed, concatenated or interpolated).
+      Parsing a URL for validation alone is not matched. Ensure all outbound URLs are validated against an allowlist before use.
       In Forge, use only `requestJira`/`requestConfluence` which are URL-locked.
     languages: [typescript, javascript]
     severity: ERROR
@@ -102,16 +101,22 @@ rules:
   # ── Rule 7: console.log in production code ────────────────────────────────
   - id: forge-no-console-log-in-prod
     patterns:
-      - pattern: console.log(...)
+      - pattern-either:
+          - pattern: console.log(...)
+          - pattern: console.error(...)
+          - pattern: console.warn(...)
+          - pattern: console.info(...)
+          - pattern: console.debug(...)
+          - pattern: console.trace(...)
     paths:
       include:
-        - "src/**"
+        - "**/src/**"
       exclude:
         - "**/*.test.ts"
         - "**/__tests__/**"
         - "**/test*"
     message: |
-      `console.log()` in production code may leak tenant data or PII into
+      console output (log, error, warn, info, debug, trace) in production code may leak tenant data or PII into
       Atlassian's log infrastructure. Use a structured safe logger instead.
     languages: [typescript, javascript]
     severity: WARNING
@@ -139,9 +144,19 @@ rules:
   # ── Rule 9: Direct Storage without tenant key ─────────────────────────────
   - id: forge-storage-static-key-no-tenant
     patterns:
-      - pattern: storage.get("$KEY")
-      - pattern: storage.set("$KEY", ...)
-      - pattern: storage.delete("$KEY")
+      - pattern-either:
+          - pattern: storage.get("$KEY")
+          - pattern: storage.set("$KEY", ...)
+          - pattern: storage.delete("$KEY")
+          - pattern: storage.getSecret("$KEY")
+          - pattern: storage.setSecret("$KEY", ...)
+          - pattern: storage.deleteSecret("$KEY")
+          - pattern: kvs.get("$KEY")
+          - pattern: kvs.set("$KEY", ...)
+          - pattern: kvs.delete("$KEY")
+          - pattern: kvs.getSecret("$KEY")
+          - pattern: kvs.setSecret("$KEY", ...)
+          - pattern: kvs.deleteSecret("$KEY")
     message: |
       Static storage key `$KEY` detected. Without tenant context binding
       (e.g., cloudId, installationId), all tenants share the same storage slot.

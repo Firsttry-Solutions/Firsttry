@@ -67,33 +67,56 @@ describe('weak-check ratchet (counts may only go down)', () => {
   });
 });
 
-// Test files that the default suite (vitest include tests/**/*.ts) never executes. Each is listed with its status so a NEW unexecuted file cannot appear silently.
-const SRC_ROOT = join(ROOT, 'src');
-const isTestName = (f: string) => /\.(test|spec|selftest)\.[cm]?[jt]s$/.test(f);
-const unexecuted = walk(SRC_ROOT).filter((f) => isTestName(f) && !f.includes('/gadget-ui/')).map((f) => relative(ROOT, f)).sort();
-export const KNOWN_UNEXECUTED = [
-  "src/__tests__/DashboardSnapshotV1.test.ts",
-  "src/__tests__/DashboardSnapshotV1BuildIdentityFallback.test.ts",
-  "src/__tests__/ReviewerGate_NoFreezeOverride.test.ts",
-  "src/__tests__/RuntimeProofpackV2_NoSimulation.test.ts",
-  "src/__tests__/ft_getDashboardState_v1.envelope.test.ts",
-  "src/continuous-drift/__tests__/phase2.unit.test.ts",
-  "src/gadget-resolver.test.ts",
-  "src/phase4/phase4_evidence_backfill.test.ts",
-  "src/phase4/timeline.test.ts",
-  "src/phase8/metrics_compute.test.ts",
-  "src/phase9/determinism.test.ts",
-  "src/phase9/truth_enforcement.test.ts",
-  "src/phase9_5a/counterfactual_ledger.test.ts",
-  "src/phase9_5b/blind_spot_map.test.ts",
-  "src/security/canonicalJson.selftest.ts",
-  "src/validators.test.ts"
-];
+// Test files that the default suite (vitest include tests/**/*.ts) never executes. They are registered one by one (tests/ci/uncollected_src_tests.json: reason, last run, sha256 of the reviewed file) so a NEW
+// unexecuted file cannot appear silently and a changed one is reviewed again. The list comes from git (tracked files under src/), gadget-ui included. The milestone-1 scripts are run by tests/legacy_src/milestone1_scripts.test.ts.
+// @ts-ignore
+import { checkUncollected, isTestShaped } from '../../tools/ci/uncollected_tests.mjs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { basename } from 'node:path';
+const register = JSON.parse(readFileSync(join(__dirname, 'uncollected_src_tests.json'), 'utf8'));
+const tracked: string[] = execFileSync('git', ['ls-files', '-z', '--', 'src'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);   // a checkout without git FAILS here
+const shaOf = (p: string) => { try { return createHash('sha256').update(readFileSync(join(ROOT, p))).digest('hex'); } catch { return null; } };
+const wrapper = readFileSync(join(ROOT, 'tests', 'legacy_src', 'milestone1_scripts.test.ts'), 'utf8');
+// A file counts as collected when the milestone-1 wrapper names it, or when a file under tests/ (the tree vitest runs) imports it.
+const testSources: string[] = (execFileSync('git', ['ls-files', '-z', '--', 'tests'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter((p) => /\.(?:ts|mjs)$/.test(p)))
+  .concat(execFileSync('git', ['ls-files', '-z', '--others', '--exclude-standard', '--', 'tests'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter((p) => /\.(?:ts|mjs)$/.test(p)))
+  .map((p) => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return ''; } });
+const importedByATest = (p: string) => { const stem = p.replace(/\.(?:ts|mjs)$/, ''); return testSources.some((t) => new RegExp(`from\\s+['"][^'"]*/${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`).test(t)); };
+const collected = (p: string) => (p.startsWith('src/milestone1/__tests__/') && new RegExp(`'${basename(p).replace(/\.mjs$/, '')}'`).test(wrapper)) || importedByATest(p);
 describe('unexecuted test files (src tree)', () => {
-  it('no new test file appears outside the executed tests/ tree without being listed', () => {
-    expect(unexecuted.filter((f) => !KNOWN_UNEXECUTED.includes(f))).toEqual([]);
-  });
+  it('no new test file appears outside the executed tests/ tree without being registered, and every entry is accurate (reason, last run, unchanged file)', () => { expect(checkUncollected(tracked, register, shaOf, collected)).toEqual([]); });
   it('the list contains no stale entries (a file moved into tests/ or removed must be dropped from the list)', () => {
-    expect(KNOWN_UNEXECUTED.filter((f) => !unexecuted.includes(f))).toEqual([]);
+    expect(Object.keys(register.files).filter((f) => !tracked.includes(f))).toEqual([]);
+  });
+  it('the wrapper names every milestone-1 script that exists', () => { const sc = tracked.filter((p) => p.startsWith('src/milestone1/__tests__/')); expect(sc.length).toBe(7); for (const p of sc) expect(collected(p), p).toBe(true); });
+  it('NEGATIVE: a new test-shaped file under src/ that nothing collects is red, also in gadget-ui and as a selftest or a script under __tests__', () => {
+    for (const p of ['src/new/thing.test.ts', 'src/x/__tests__/y.mjs', 'src/a.spec.tsx', 'src/gadget-ui/src/new.test.ts', 'src/z/q.selftest.ts', 'src/milestone1/__tests__/run_new_script.mjs']) expect(checkUncollected([...tracked, p], register, shaOf, collected).join('\n'), p).toContain(`${p}: a tracked test file`);
+  });
+  it('NEGATIVE: an entry with no reason, no last run, a changed file, a missing file, or a file that is collected now is red', () => {
+    // The register is empty now (every earlier entry was repaired and moved), so the negative checks use a synthetic entry for a file that is tracked and test-shaped.
+    const f = 'src/synthetic.test.ts'; const base = { disposition: 'quarantined', reason: 'a reason that is long enough to pass', lastRun: '3 tests, 1 failed', sha256: 'a'.repeat(64) };
+    const tracked2 = [...tracked, f]; const shaOf2 = (p: string) => (p === f ? base.sha256 : shaOf(p));
+    const v = (over: object) => checkUncollected(tracked2, { files: { ...register.files, [f]: { ...base, ...over } } }, shaOf2, collected).join('\n');
+    expect(v({ reason: 'short' })).toContain('reason of at least 20'); expect(v({ lastRun: '' })).toContain('result of the last run'); expect(checkUncollected(tracked2, { files: { [f]: { ...base, sha256: '0'.repeat(64) } } }, shaOf2, collected).join('\n')).toContain('changed since it was reviewed'); expect(v({ disposition: 'ok' })).toContain('quarantined');
+    expect(checkUncollected(tracked, { files: { ...register.files, 'src/gone.test.ts': base } }, shaOf, collected).join('\n')).toContain('not tracked any more');
+    expect(checkUncollected(tracked2, { files: { [f]: base } }, shaOf2, (p: string) => p === f || collected(p)).join('\n')).toContain('collected now');
+    // and the real canonical JSON self-test is collected because a test imports it (so it needs no entry)
+    expect(collected('src/security/canonicalJson.selftest.ts')).toBe(true);
+  });
+  it('retired test files are really gone, with a reason and a replacement', () => {
+    for (const [f, e] of Object.entries<any>(register.retired ?? {})) { expect(e.reason.length, f).toBeGreaterThan(40); expect(e.replacement.length, f).toBeGreaterThan(20); for (const gone of e.mustNotExistAt) expect(shaOf(gone), `${gone} must not exist`).toBeNull(); }
+    expect(Object.keys(register.retired ?? {})).toContain('src/gadget-ui/src/__tests__/ui_build_meta.test.ts');
+  });
+  it('every registered file is test-shaped', () => { for (const p of Object.keys(register.files)) expect(isTestShaped(p), p).toBe(true); });
+});
+
+describe('every moved legacy test is described and its covering test exists', () => {
+  it('has behaviour, runtime reachability and a covering test that exists (or is retired)', () => {
+    for (const [f, e] of Object.entries<any>(register.moved)) {
+      expect(e.behaviour.length, f).toBeGreaterThan(15); expect(e.reachedFromRuntime.length, f).toBeGreaterThan(5);
+      expect(shaOf(e.coveringTest), `${f}: covering test ${e.coveringTest} is missing`).not.toBeNull();
+      if (f.endsWith('.test.ts')) expect(shaOf(f), `${f} must be gone from src/`).toBeNull();
+    }
   });
 });

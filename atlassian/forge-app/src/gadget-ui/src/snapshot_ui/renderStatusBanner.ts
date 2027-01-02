@@ -5,6 +5,8 @@
  * Shows message, impact, recommended action, and reasonCode.
  */
 
+import { safeToken } from '../uiSafeLog';
+import { setLabelled } from '../safe_dom';
 import { createStatusLozenge, StatusColor } from "./status";
 
 export interface StatusBannerOptions {
@@ -81,7 +83,7 @@ export function renderStatusBanner(options: StatusBannerOptions = {}): HTMLEleme
     const container = document.getElementById(containerId);
 
     if (!container) {
-        console.warn(`[renderStatusBanner] Container #${containerId} not found`);
+        console.warn(`[renderStatusBanner] Container #${safeToken(containerId, 'none')} not found`);
         return null;
     }
 
@@ -128,11 +130,11 @@ export function renderStatusBanner(options: StatusBannerOptions = {}): HTMLEleme
 
     const impactEl = document.createElement("div");
     impactEl.className = "status-banner-impact";
-    impactEl.innerHTML = `<strong>Impact:</strong> ${getImpactDescription(color, legacyData)}`;
+    setLabelled(impactEl, "Impact:", getImpactDescription(color, legacyData), null);
 
     const actionEl = document.createElement("div");
     actionEl.className = "status-banner-action";
-    actionEl.innerHTML = `<strong>Recommended:</strong> ${getRecommendedAction(color, legacyData)}`;
+    setLabelled(actionEl, "Recommended:", getRecommendedAction(color, legacyData), null);
 
     detailsEl.appendChild(messageEl);
     detailsEl.appendChild(impactEl);

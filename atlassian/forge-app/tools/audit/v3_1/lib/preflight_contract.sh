@@ -163,22 +163,21 @@ _check_dependencies() {
 
 # ══════════════════════════════════════════════════════════════════════════════
 # CHECK 5: Semgrep Version
-# Must be available as fixed version. Enforce exact version match if VERSION.txt exists.
+# Must be available as the fixed version in tools/audit/v3_1/semgrep/VERSION.txt (always enforced).
 # ══════════════════════════════════════════════════════════════════════════════
 _check_semgrep() {
   if ! command -v semgrep &>/dev/null; then
     if [[ "${FT_AUDIT_NO_INSTALL:-0}" == "1" ]]; then
       _preflight_fail \
         "semgrep not found and FT_AUDIT_NO_INSTALL=1" \
-        "Install semgrep: pip3 install semgrep==1.45.0 (or version in tools/audit/v3_1/semgrep/VERSION.txt)"
+        "Install semgrep: pip3 install semgrep==$(cat tools/audit/v3_1/semgrep/VERSION.txt)"
     fi
     
     # Try to install semgrep via pip
     echo -e "${_PC_YLW}[PREFLIGHT]${_PC_RST} semgrep not found, attempting pip install..."
-    local expected_version="1.45.0"
-    if [[ -f "tools/audit/v3_1/semgrep/VERSION.txt" ]]; then
-      expected_version=$(cat tools/audit/v3_1/semgrep/VERSION.txt)
-    fi
+    local expected_version
+    expected_version=$(tr -d '[:space:]' < tools/audit/v3_1/semgrep/VERSION.txt 2>/dev/null || true)
+    [[ "$expected_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || _preflight_fail "tools/audit/v3_1/semgrep/VERSION.txt is missing or is not a version number" "Restore it from the repository"
     
     if ! pip3 install "semgrep==${expected_version}" 2>&1 | tee "${E:-/tmp}/semgrep_install.log"; then
       _preflight_fail \
@@ -190,10 +189,11 @@ _check_semgrep() {
   local semgrep_version
   semgrep_version=$(semgrep --version 2>/dev/null | head -1 || echo "unknown")
   
-  # Check version if VERSION.txt exists
-  if [[ -f "tools/audit/v3_1/semgrep/VERSION.txt" ]]; then
+  # the version is checked always (VERSION.txt is the single source; a missing file is a failure, not a pass)
+  if true; then
     local expected_version
-    expected_version=$(cat tools/audit/v3_1/semgrep/VERSION.txt)
+    expected_version=$(tr -d '[:space:]' < tools/audit/v3_1/semgrep/VERSION.txt 2>/dev/null || true)
+    [[ "$expected_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || _preflight_fail "tools/audit/v3_1/semgrep/VERSION.txt is missing or is not a version number" "Restore it from the repository"
     
     # Extract version number (handle "semgrep 1.45.0" or just "1.45.0")
     local actual_version

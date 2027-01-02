@@ -1,0 +1,35 @@
+{
+  "_note": "Tests that PASS but exercise no production code: they define or copy the logic they check. They are listed here so that their pass is never read as evidence. Each entry: how many tests, why it is vacuous, what a real test would import, and the sha256 of the file as reviewed (a changed file must be reviewed again; a file that starts importing production code must leave this list). Total 27 tests.",
+  "files": {
+    "tests/legacy_src/gadget_resolver.test.ts": {
+      "tests": 6,
+      "whyVacuous": "Defines its own copy of the storage-wrapper function inside the tests (readLatestSnapshotPointer) and checks that copy against a mocked storage; it imports no production module, so it passes whatever ft_getDashboardState_v1 does.",
+      "wouldNeed": "Import the real resolver (src/resolvers/ft_getDashboardState_v1 / its storage helper) and drive it with a fake KVS.",
+      "sha256": "1a5631934c55c75cdcc72a43f5a3d3d158d579abd92f9cff72c643f9230b2d0b"
+    },
+    "tests/legacy_src/continuous_drift_phase2.unit.test.ts": {
+      "tests": 18,
+      "whyVacuous": "Declares its own mock types and its own drift-detection helpers in the file (the header says 'in real implementation, import from types.ts') and tests those; it imports no production module.",
+      "wouldNeed": "Import the real continuous-drift phase 2 module and its types and run the same cases against them.",
+      "sha256": "d18accfb394427ab43a3e9bfb07ad08abe5a7ccf9c3e61d8a80fa7f4bd098bb7"
+    },
+    "src/milestone1/__tests__/run_access_determinism_test.mjs": {
+      "tests": 1,
+      "whyVacuous": "Self-contained script: its header says it has no external dependencies and 'in production this would import from the compiled modules'; it hashes its own copy of the canonicalisation.",
+      "wouldNeed": "Import the compiled access-intelligence module and hash its real output.",
+      "sha256": "797611b1b02c008c89047640b87bcf25b074c6b1a1373f3bf4b4cb0c1a3e566b"
+    },
+    "src/milestone1/__tests__/run_dependency_graph_stability_test.mjs": {
+      "tests": 1,
+      "whyVacuous": "Self-contained script (imports only node crypto); it builds and hashes its own graph structure, not the product's dependency graph code.",
+      "wouldNeed": "Import the compiled dependency-graph module.",
+      "sha256": "affa131dbd2c044589631065ad2a3e325551ce2e0384196bd3d489bb349880bc"
+    },
+    "src/milestone1/__tests__/run_privilege_context_test.mjs": {
+      "tests": 1,
+      "whyVacuous": "Self-contained script (no import of product code, starts with its own canonicalizeValue); it checks its own copy of the logic.",
+      "wouldNeed": "Import the compiled privilege-context code.",
+      "sha256": "62d994be319f2704fa727f0e951d25dc12f8940bf1e8fb57c36b482ecc9394f2"
+    }
+  }
+}

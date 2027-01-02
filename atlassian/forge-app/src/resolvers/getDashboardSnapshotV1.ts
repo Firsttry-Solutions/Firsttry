@@ -27,7 +27,7 @@ import {
 import { BACKEND_GIT_SHA, BACKEND_GIT_SHA_SHORT, BACKEND_BUILD_TIME_UTC, BACKEND_APP_VERSION } from '../build/buildIdentityBackend.gen';
 import { UI_GIT_SHA, UI_GIT_SHA_SHORT, UI_BUILD_TIME_UTC } from '../gadget-ui/src/build/buildIdentity.gen';
 import { randomUUID } from 'crypto';
-import { errorFields } from '../shared/safeLog';
+import { errorFields, safeToken } from '../shared/safeLog';
 
 /**
  * Main resolver function
@@ -45,7 +45,7 @@ export async function getDashboardSnapshotV1_resolver(
   const startTime = Date.now();
 
   console.log('[getDashboardSnapshotV1] START', {
-    correlationId,
+    correlationId: safeToken(correlationId, 'none'),
     timestamp: new Date().toISOString(),
   });
 
@@ -129,8 +129,8 @@ export async function getDashboardSnapshotV1_resolver(
     const validation = validateDashboardSnapshotV1(contract);
     if (!validation.valid) {
       console.error('[getDashboardSnapshotV1] Contract validation failed', {
-        correlationId,
-        errors: validation.errors,
+        correlationId: safeToken(correlationId, 'none'),
+        errorCount: validation.errors.length,
       });
 
       return createFailStateContract(
@@ -141,9 +141,9 @@ export async function getDashboardSnapshotV1_resolver(
     }
 
     console.log('[getDashboardSnapshotV1] SUCCESS', {
-      correlationId,
-      state: contract.state,
-      latencyMs: contract.health.resolverLatencyMs,
+      correlationId: safeToken(correlationId, 'none'),
+      state: safeToken(contract.state, 'none'),
+      latencyMs: Number(contract.health.resolverLatencyMs),
       timestamp: new Date().toISOString(),
     });
 
@@ -151,7 +151,7 @@ export async function getDashboardSnapshotV1_resolver(
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error);
     console.error('[getDashboardSnapshotV1] EXCEPTION', {
-      correlationId,
+      correlationId: safeToken(correlationId, 'none'),
       error: errorFields(error).errorClass,
       stack: error instanceof Error ? errorFields(error).errorClass : undefined,
       timestamp: new Date().toISOString(),

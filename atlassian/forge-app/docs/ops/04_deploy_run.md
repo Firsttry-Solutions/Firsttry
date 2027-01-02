@@ -266,12 +266,13 @@ forge install --upgrade
 bash tools/audit/v3_1/run_stability_5x.sh
 audit_exit=$?
 
-# Only deploy if audit passes
-if [ $audit_exit -eq 0 ]; then
+# Exit 0 means CONDITIONAL_ACCEPT: open parts may remain. It does NOT release anything.
+# Only deploy if the audit did not fail AND the release gate accepts this exact commit.
+if [ $audit_exit -eq 0 ] && bash tools/release/verify_release_mode.sh --mode release --pr "$PR" --release-sha "$(git rev-parse HEAD)" --approval-comment-id "$APPROVAL_COMMENT_ID"; then
   forge deploy
   forge install --upgrade --site firsttry.atlassian.net
 else
-  echo "Audit failed, deployment blocked"
+  echo "Audit failed or release gate not satisfied, deployment blocked"
   exit 1
 fi
 ```
@@ -285,7 +286,7 @@ After deployment, proceed to:
 
 ## Notes
 
-- **Production deployments require audit pass.** Run stability 5x harness before deploy.
+- **Production deployments require the release gate.** The stability 5x harness must not fail, and `tools/release/verify_release_mode.sh --mode release` must accept the exact commit. A CONDITIONAL_ACCEPT audit alone never allows a deployment.
 - **Storage persists across deployments.** Data survives upgrades but is deleted on uninstall.
 - **Manifest changes trigger reinstall.** Scope changes require user re-consent.
 - **Log retention is 7 days.** Download logs immediately after incidents.

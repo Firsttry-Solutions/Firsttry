@@ -33,6 +33,9 @@ SUMMARY_FILE="${AUDIT_DIR}/ENTERPRISE_AUDIT_SUMMARY.txt"
 
 OVERALL_EXIT=0
 
+# Fail-closed: a PASS left by an earlier run in the same directory must not survive a run that is interrupted.
+echo "FAIL" > "${VERDICT_FILE}"
+
 {
   echo "ENTERPRISE AUDIT RUNNER - CR7/CR8 CLOSURE"
   echo "========================================="
@@ -61,14 +64,15 @@ else
   OVERALL_EXIT=1
 fi
 
-# Step 3: Scope Justification (optional - informational)
+# Step 3: Scope Justification (a step that did not run is not a pass)
 echo "[STEP 3] Generating scope justification table..."
 SCOPE_PASS=1
 if FT_PROD_READY_E="${AUDIT_ROOT}" node "${TOOLS_PROD}/generate_scope_justification.mjs" "${REPO_ROOT}" > /dev/null 2>&1; then
   echo "✅ Scope justification: GENERATED"
 else
-  echo "⚠️  Scope justification: SKIPPED (optional)"
+  echo "❌ Scope justification: NOT GENERATED"
   SCOPE_PASS=0
+  OVERALL_EXIT=1
 fi
 
 # Generate final verdict
@@ -81,15 +85,15 @@ echo "============="
   echo "FINAL VERDICT"
   echo "============="
   echo ""
-  if [[ ${REQ_PASS} -eq 1 ]] && [[ ${EGR_PASS} -eq 1 ]]; then
+  if [[ ${REQ_PASS} -eq 1 ]] && [[ ${EGR_PASS} -eq 1 ]] && [[ ${SCOPE_PASS} -eq 1 ]]; then
     echo "ENTERPRISE_AUDIT_VERDICT: PASS"
     echo ""
-    echo "All enterprise blockers closed:"
-    echo "  ✅ requestJira classification complete"
-    echo "  ✅ Zero external egress verified"
-    echo "  ✅ Threat model documented"
+    echo "The three static checks of this script passed:"
+    echo "  ✅ No requestJira write call found (unclassified calls are listed in the summary)"
+    echo "  ✅ No external URL or HTTP client found in the source"
+    echo "  ✅ Scope justification table generated"
     echo ""
-    echo "Ready for marketplace submission."
+    echo "This is a source scan only. It is not release, Marketplace or production acceptance."
   else
     echo "ENTERPRISE_AUDIT_VERDICT: FAIL"
     echo ""
@@ -99,6 +103,9 @@ echo "============="
     fi
     if [[ ${EGR_PASS} -eq 0 ]]; then
       echo "  ❌ Egress audit failed"
+    fi
+    if [[ ${SCOPE_PASS} -eq 0 ]]; then
+      echo "  ❌ Scope justification was not generated"
     fi
     echo ""
     echo "See ${AUDIT_DIR} for detailed evidence."

@@ -10,6 +10,7 @@
  * Return previousState and attach reason="INVARIANT_BLOCKED_DOWNGRADE_AVAILABLE_TO_NO_SNAPSHOT".
  */
 
+import { safeToken } from './uiSafeLog';
 import { L0DashboardState } from "./l0_snapshot_mapper";
 
 /**
@@ -73,7 +74,7 @@ export function mergeDashboardState(
         if (now - lastInvariantBlockLogTime > INVARIANT_LOG_THROTTLE_MS) {
           console.warn(
             "[UI_INVARIANT_BLOCK] AVAILABLE→NO_SNAPSHOT downgrade blocked.",
-            { snapshotId: prev.snapshotId, createdAtUtc: prev.createdAtUtc }
+            { snapshotId: safeToken(prev.snapshotId, 'none'), createdAtUtc: safeToken(prev.createdAtUtc, 'none') }
           );
           lastInvariantBlockLogTime = now;
         }
@@ -90,7 +91,7 @@ export function mergeDashboardState(
       if (now - lastInvariantBlockLogTime > INVARIANT_LOG_THROTTLE_MS) {
         console.warn(
           "[UI_INVARIANT_BLOCK] AVAILABLE→INITIALIZING reset blocked.",
-          { snapshotId: prev.snapshotId, createdAtUtc: prev.createdAtUtc }
+          { snapshotId: safeToken(prev.snapshotId, 'none'), createdAtUtc: safeToken(prev.createdAtUtc, 'none') }
         );
         lastInvariantBlockLogTime = now;
       }

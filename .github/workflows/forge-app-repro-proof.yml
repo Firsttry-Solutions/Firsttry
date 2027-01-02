@@ -44,6 +44,9 @@ jobs:
             echo "relevant=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Guard file for the tests (fetch the pinned guard commit, verify its hash, export FT_GUARD_FILE)
+        uses: ./.github/actions/guard-file
+
       - name: Run Forge App Repro Proof
         if: steps.changes.outputs.relevant == 'true'
         working-directory: atlassian/forge-app

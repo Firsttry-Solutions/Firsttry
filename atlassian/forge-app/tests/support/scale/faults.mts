@@ -9,13 +9,15 @@
  * A rule that never fires is reported by `unfired()`, so a test cannot pass because its fault silently never happened.
  */
 export type JiraFaultAction =
-  | { kind: '429'; retryAfterSec?: number; reason?: string }
+  | { kind: '429'; retryAfterSec?: number; reason?: string; /** answer 429 WITHOUT a Retry-After header */ noRetryAfter?: boolean }
   | { kind: '5xx'; status?: number }
   | { kind: 'timeout'; afterMs?: number }
   | { kind: 'truncated' }
   | { kind: 'malformed' }
   | { kind: 'duplicate' }
-  | { kind: 'emptyNotLast' };
+  | { kind: 'emptyNotLast' }
+  /** one row of the page carries a string field of this many bytes (a value far above what one stored value may hold) */
+  | { kind: 'oversized'; bytes: number };
 
 export interface JiraFaultMatch {
   path?: RegExp;
@@ -35,6 +37,10 @@ export interface KvsFaultRule {
   nth: number;
   when: 'before' | 'after';
   ops?: KvsWriteOpName[];
+  /** READ rules only: the rule fires only for these kinds of read (for example 'query' = a list, 'entityGet'); absent = every read. */
+  readOps?: string[];
+  /** persistent rules only: stop after this many firings (absent = no end). */
+  times?: number;
   error?: Error;
   /** From the Nth operation on, EVERY matching operation fires (a fault that stays until the test clears it). */
   persistent?: boolean;
@@ -75,8 +81,8 @@ export class FaultPlan {
     return this;
   }
   /** Every write from the Nth on fails (a permanent store error, or with `error.status` 503 a store that stays unavailable). `when: 'after'` applies the write and still reports an error. */
-  failWritesFrom(nth: number, opts: { when?: 'before' | 'after'; error?: Error; name?: string } = {}): this {
-    this.kvs.push({ name: opts.name ?? `failWritesFrom#${nth}`, kind: 'fail', target: 'write', nth, when: opts.when ?? 'before', error: opts.error, persistent: true, fired: 0 });
+  failWritesFrom(nth: number, opts: { when?: 'before' | 'after'; error?: Error; name?: string; ops?: KvsWriteOpName[] } = {}): this {
+    this.kvs.push({ name: opts.name ?? `failWritesFrom#${nth}`, kind: 'fail', target: 'write', nth, when: opts.when ?? 'before', ops: opts.ops, error: opts.error, persistent: true, fired: 0 });
     return this;
   }
   /** From the Nth write on, the invocation is killed right after EVERY applied write (the work is done, the answer never arrives). */
@@ -85,6 +91,11 @@ export class FaultPlan {
     return this;
   }
   /** Every read from the Nth on never answers within the invocation (a hanging store call). */
+  /** From the Nth read on, every read of these kinds (e.g. ['query'] for lists) fails, `times` times in all (absent: until cleared). */
+  failReadKindsFrom(readOps: string[], nth: number, opts: { times?: number; error?: Error; name?: string } = {}): this {
+    this.kvs.push({ name: opts.name ?? `failReadKindsFrom#${readOps.join('+')}#${nth}`, kind: 'fail', target: 'read', nth, when: 'before', readOps, times: opts.times, error: opts.error, persistent: true, fired: 0 });
+    return this;
+  }
   hangReadsFrom(nth: number, name?: string): this {
     this.kvs.push({ name: name ?? `hangReadsFrom#${nth}`, kind: 'hang', target: 'read', nth, when: 'before', persistent: true, fired: 0 });
     return this;

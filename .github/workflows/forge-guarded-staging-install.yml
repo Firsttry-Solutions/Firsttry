@@ -1,5 +1,5 @@
 # FirstTry GUARDED Forge INSTALL-ONLY operation: one fresh installation of the already-deployed DEV app staging version 3.0.0 onto ONE named site (Jira). It is a separate workflow from the deploy workflow, which stays deploy-only and keeps its no-install contract.
-# Same trust model as the guarded deploy: workflow_dispatch only on refs/heads/forge-guarded/run, five inputs, reviewed code identical to main, signed approval commit (parent = release guard b13b39af, exactly one install-*.json file) verified OFFLINE against the pinned owner signer,
+# Same trust model as the guarded deploy: workflow_dispatch only on refs/heads/forge-guarded/run, five inputs, reviewed code identical to main, signed approval commit (parent = release guard a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd (file SHA-256 99baf3d44281a809c9ff024ce93d1827681679fcc2a64c3eb17df3b8e64edaf4), exactly one install-*.json file) verified OFFLINE against the pinned owner signer,
 # durable create-only claim before any credential, claim re-derivation in the credential job, one receipt, no rerun (attempt 1 only), protected environments firsttry-guarded-claim / firsttry-guarded-deploy, shared concurrency group with the deploy workflow.
 # An install approval is NOT a deploy approval: it carries operation "install", the site, product and deployed version, and the deploy verifier refuses its unknown fields; this verifier refuses a deploy approval. No deploy, upgrade, uninstall, production, other site/app/environment, licence change or spend is expressible.
 # Only fixed result codes are published; raw Forge CLI output is never printed. Dry run performs the read-only checks and installs nothing.
@@ -44,6 +44,7 @@ env:
   FORGE_PKG_SHA256: "84a9c3fe1bdad105a5c237071945b12c8f88f444e9daac66a56ee4b8a8353783"
   FORGE_LOCK_SHA256: "2985c404e073b3768a7897fe12e7e266ba311da4931e054c52964481b26e6eec"
   GUARD_CODE_SHA: "a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd"
+  GUARD_FILE_SHA256: "99baf3d44281a809c9ff024ce93d1827681679fcc2a64c3eb17df3b8e64edaf4"
   ALLOWED_SIGNERS_SHA256: "7b66d06a84449b8037771615f362e5bf95939f4324b02eed38b955fe41d0970d"
   SIGNER_FINGERPRINT: "SHA256:nGAjhLmESjDMqo+7lvXX/DsWlgGSVUXVgeiZFmCrAWo"
   DEV_APP_ID: "59d86182-c1c6-49ea-b2fb-6ee5be52b7fc"
@@ -60,6 +61,7 @@ jobs:
       REQUEST_JSON: ${{ toJSON(inputs) }}
     permissions:
       contents: read
+      actions: read
     outputs:
       mode: ${{ steps.v.outputs.mode }}
       approval_id: ${{ steps.v.outputs.approval_id }}
@@ -89,6 +91,13 @@ jobs:
             || { echo "workflow or helper code differs from main: only reviewed, merged code may run"; exit 1; }
           node .github/forge-guarded/install_cli.mjs validate "$RUNNER_TEMP/request.validated.json"
           for k in mode approval_id approval_commit candidate_sha; do echo "$k=$(node -p "require('$RUNNER_TEMP/request.validated.json').$k")" >> "$GITHUB_OUTPUT"; done
+      - name: Both guard integration results for the exact candidate commit (31 tests each, 0 skipped), before anything is consumed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CANDIDATE="$(node -p "require('$RUNNER_TEMP/request.validated.json').candidate_sha")"
+          node "$RUNNER_TEMP/val/.github/forge-guarded/integration_results_gate.mjs" "$CANDIDATE"
       - name: Fetch approval commit and candidate; verify signature, expiry and exact install bindings (offline)
         id: vc
         run: |

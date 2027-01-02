@@ -178,7 +178,7 @@ export class FakeKvs {
     this.ctx.runner.assertAlive();
     const readSeq = ++this.readSeq;
     const rec = this.record(op, keys, 0, false);
-    const f = this.ctx.faults.kvs.find((r) => r.target === 'read' && (r.nth === readSeq || (r.persistent === true && readSeq >= r.nth)));
+    const f = this.ctx.faults.kvs.find((r) => r.target === 'read' && (!r.readOps || r.readOps.includes(op)) && (r.times === undefined || r.fired < r.times) && (r.nth === readSeq || (r.persistent === true && readSeq >= r.nth)));
     if (f?.kind === 'hang') { f.fired++; rec.outcome = 'FAILED_BEFORE_APPLY'; rec.error = 'INJECTED_HANG'; await this.ctx.clock.sleep(3_600_000); this.ctx.runner.assertAlive(); }
     if (f && f.kind !== 'hang') { f.fired++; rec.outcome = 'FAILED_BEFORE_APPLY'; rec.error = 'INJECTED_READ_FAILURE'; throw f.error ?? new KvsError('INJECTED_READ_FAILURE', `Injected read failure at read #${readSeq}`, 500); }
     const { value, bytes } = compute();

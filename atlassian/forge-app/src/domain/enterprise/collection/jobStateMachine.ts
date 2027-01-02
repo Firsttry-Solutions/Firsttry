@@ -32,7 +32,7 @@ export interface HolderRef { readonly holderId: string; readonly generation: num
 interface Base { readonly nowMs: number; readonly expectedSeq: number; readonly actor?: ActorRef }
 export type JobCommand =
   | (Base & { readonly type: 'ACQUIRE'; readonly holderId: string; readonly leaseMs?: number })
-  | (Base & { readonly type: 'CHECKPOINT'; readonly holder: HolderRef; readonly checkpoint: Checkpoint; readonly continue: boolean; readonly points?: number })
+  | (Base & { readonly type: 'CHECKPOINT'; readonly holder: HolderRef; readonly checkpoint: Checkpoint; readonly continue: boolean; readonly points?: number; readonly storeRefused?: boolean })
   | (Base & { readonly type: 'WAIT_QUOTA'; readonly holder: HolderRef; readonly resumeAfterMs: number; readonly reasonCode: string; readonly checkpoint?: Checkpoint; readonly points?: number })
   | (Base & { readonly type: 'RETRY'; readonly holder: HolderRef; readonly resumeAfterMs: number; readonly errorCode: string; readonly checkpoint?: Checkpoint; readonly points?: number })
   | (Base & { readonly type: 'FAIL'; readonly holder: HolderRef; readonly errorCode: string; readonly checkpoint?: Checkpoint })
@@ -98,6 +98,11 @@ function build(job: JobRecord, cmd: JobCommand, effNow: number, patch: Partial<J
   // Administrator FULL jobs have a rolling deadline: progress moves it forward (see COLLECTION_POLICY.fullNoProgressMs). Never moved backwards.
   const rolling = job.collectionKind === 'FULL' && job.contextKind === 'ADMIN_INITIATED' && typeof patch.lastProgressAtMs === 'number' && patch.lastProgressAtMs > job.lastProgressAtMs && patch.checkpoint !== undefined && progressMeasure(patch.checkpoint) > progressMeasure(job.checkpoint);
   const next = { ...job, ...patch, ...(rolling ? { deadlineAtMs: Math.min(absoluteDeadlineMs(job), Math.max(job.deadlineAtMs, (patch.lastProgressAtMs as number) + COLLECTION_POLICY.fullNoProgressMs)) } : {}), seq: job.seq + 1, updatedAtMs: effNow, appliedCommands: ring };
+  // the run of refusals of our own store: set by the first STORE_REFUSED wait (or the short first yield), kept while it goes on, cleared by progress, a retry and any other wait
+  const progressedNow = typeof patch.lastProgressAtMs === 'number' && patch.lastProgressAtMs > job.lastProgressAtMs;
+  const since: number | null = cmd.type === 'WAIT_QUOTA' ? (cmd.reasonCode === 'STORE_REFUSED' ? (job.storeRefusedSinceMs ?? effNow) : null)
+    : cmd.type === 'RETRY' ? null : cmd.type === 'CHECKPOINT' && cmd.storeRefused === true ? (job.storeRefusedSinceMs ?? effNow) : progressedNow ? null : (job.storeRefusedSinceMs ?? null);
+  const nextRec = next as { storeRefusedSinceMs?: number }; if (since === null) delete nextRec.storeRefusedSinceMs; else nextRec.storeRefusedSinceMs = since;
   const v = validateJobRecord(next);
   if (!v.ok) return refuse('JOB_INVALID', (v.errors ?? [])[0]);
   const eventId = `evt_${sha256Hex(`${job.jobId}|${next.seq}|${auditKind}`).slice(0, 32)}`;
@@ -221,7 +226,7 @@ function waitQuota(job: JobRecord, cmd: Extract<JobCommand, { type: 'WAIT_QUOTA'
   const patchBase: Partial<JobRecord> = { checkpoint: withCp.checkpoint, pointsByWindow: withCp.pointsByWindow, lastProgressAtMs: cmd.checkpoint && cmd.checkpoint.checkpointHash !== job.checkpoint.checkpointHash ? effNow : job.lastProgressAtMs };
   if (effNow >= deadlineOf(job) || cmd.resumeAfterMs >= deadlineOf(job)) return escalate(withCp, cmd, effNow, 'DEADLINE_EXCEEDED', patchBase);
   // A pause for OUR storage read budget (KV_READ_BUDGET) is not a quota wait: it never uses up the job's allowed waits (the deadline and the no-progress limit still end the job).
-  const ownBudgetPause = cmd.reasonCode === 'KV_READ_BUDGET';
+  const ownBudgetPause = cmd.reasonCode === 'KV_READ_BUDGET' || cmd.reasonCode === 'STORE_REFUSED';   // neither is a Jira quota wait: it uses up no allowed wait (the deadline and the no-progress limit still end the job)
   if (!ownBudgetPause && job.waits + 1 > (job.collectionKind === 'FULL' && job.contextKind === 'ADMIN_INITIATED' ? COLLECTION_POLICY.maxWaitsFull : COLLECTION_POLICY.maxWaits)) return escalate(withCp, cmd, effNow, 'MAX_WAITS_EXCEEDED', patchBase);
   return build(job, cmd, effNow, { ...patchBase, state: 'WAITING_QUOTA', lease: null, resumeAfterMs: cmd.resumeAfterMs, waits: ownBudgetPause ? job.waits : job.waits + 1, lastErrorCode: cmd.reasonCode, chainPushes: job.chainPushes + 1 }, 'JOB_WAIT_QUOTA', cmd.reasonCode, 'COLLECT');
 }

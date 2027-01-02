@@ -251,7 +251,7 @@ describe('CSP_NoInlineStyleAttributes', () => {
     // Verify that runtime_proofpack_v2.sh includes CSP violation detection
     const proofpackPath = path.join(__dirname, '../audit/runtime_proofpack_v2.sh');
     const proofpackContent = fs.readFileSync(proofpackPath, 'utf-8');
-    const runtimeTestPath = path.join(__dirname, '../src/__tests__/RuntimeProofpackV2_NoSimulation.test.ts');
+    const runtimeTestPath = path.join(__dirname, 'legacy_src/RuntimeProofpackV2_NoSimulation.test.ts');
     const runtimeTestContent = fs.readFileSync(runtimeTestPath, 'utf-8');
 
     // Check for CSP violation error message

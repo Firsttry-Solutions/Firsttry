@@ -9,6 +9,10 @@
 
 set -euo pipefail
 
+# The self-test switch (substitute scanner version / rule count / time limit) must never be set in the real audit.
+if [[ -n "${FT_AUDIT_SELFTEST:-}" || -n "${SAST_SEMGREP_VERSION:-}" || -n "${SAST_EXPECTED_RULES:-}" || -n "${SAST_TIMEOUT_S:-}" || -n "${SAST_SKIP_FIXTURES:-}" ]]; then
+  echo "FATAL: a self-test override (FT_AUDIT_SELFTEST, SAST_*) is set; the real audit refuses it." >&2; exit 2
+fi
 # ── Environment standardization (eliminate randomness) ──────────────────────
 export LC_ALL=C
 export LANG=C
@@ -150,7 +154,7 @@ fi
 # Semgrep: install if missing (fail-closed)
 if ! command -v semgrep &>/dev/null; then
   echo "[PRE] semgrep not found; attempting install..."
-  python3 -m pip install --user semgrep 2>&1 || phase_fail "00" "semgrep install failed. SAST cannot run." ""
+  python3 -m pip install --user "semgrep==$(tr -d '[:space:]' < "${REPO_DIR}/tools/audit/v3_1/semgrep/VERSION.txt")" 2>&1 || phase_fail "00" "semgrep install failed. SAST cannot run." ""
   export PATH="${HOME}/.local/bin:${PATH}"
 fi
 
@@ -385,6 +389,16 @@ echo "  Score: ${FINAL_SCORE}"
 echo "  Decision: ${FINAL_DECISION}"
 echo "  High FLAGS: ${HIGH_FLAGS} (${HIGH_FLAGS_BLOCKING} blocking, ${HIGH_FLAGS_ALLOWLISTED} allowlisted) | Medium FLAGS: ${MED_FLAGS} | Low FLAGS: ${LOW_FLAGS}"
 
+# Open parts (status OPEN): listed in PHASE_OPEN.txt; OPEN is no FAIL and changes no score, but a missing, unreadable or non-matching list IS a FAIL.
+OPEN_REPORT=""; OPEN_OK=0
+OPEN_REPORT=$(open_check 2>&1) || OPEN_OK=1
+echo "$OPEN_REPORT"
+if [[ "$OPEN_OK" -ne 0 ]]; then
+  echo "  [FAIL] the list of open parts does not match the results"
+  HAS_FAIL=true
+  FINAL_DECISION="REJECT"
+fi
+
 # Enrich results.json with final score and decision metadata
 echo "[13] Enriching results.json with final metadata..."
 REJECT_REASON=""
@@ -560,6 +574,8 @@ echo "[13] Writing 99_FINAL_DECISION.txt..."
   echo "MEDIUM flags: ${MED_FLAGS}"
   echo "LOW flags: ${LOW_FLAGS}"
   echo ""
+  echo "${OPEN_REPORT}"
+  echo ""
   echo "Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } > "${E}/99_FINAL_DECISION.txt"
 
@@ -583,12 +599,26 @@ echo "  Archive:  ${E}.zip"
 echo "============================================================"
 echo ""
 
-# Print canonical verdict line (machine-parseable)
+# Print the REAL decision and separate counts (machine-parseable). A conditional decision is never printed as PASS: the word PASS is not produced for the audit as a whole.
+# passed/failed are phases (results.json); open parts are counted by kind from PHASE_OPEN.txt: "NOT RUN" (not executed), HOSTED (hosted-unverified), SIMULATED (tested only against doubles).
+N_PASSED=$(jq -r '[.results[] | select(.status=="PASS")] | length' "${E}/results.json" 2>/dev/null) || N_PASSED="UNKNOWN"
+N_FAILED=$(jq -r '[.results[] | select(.status=="FAIL")] | length' "${E}/results.json" 2>/dev/null) || N_FAILED="UNKNOWN"
+N_OPEN_PH=$(jq -r '[.results[] | select(.status=="OPEN")] | length' "${E}/results.json" 2>/dev/null) || N_OPEN_PH="UNKNOWN"
+cnt_kind() { if [[ -r "${E}/PHASE_OPEN.txt" ]]; then awk -F'|' -v k="$1" '$3==k{n++} END{print n+0}' "${E}/PHASE_OPEN.txt"; elif [[ "$N_OPEN_PH" == "0" ]]; then echo 0; else echo "UNKNOWN"; fi; }
+N_NOTRUN=$(cnt_kind "NOT RUN"); N_HOSTED=$(cnt_kind "HOSTED"); N_SIMULATED=$(cnt_kind "SIMULATED")
+echo "ENTERPRISE_AUDIT_DECISION: ${FINAL_DECISION}"
+echo "ENTERPRISE_AUDIT_COUNTS: phases_passed=${N_PASSED} phases_failed=${N_FAILED} phases_open=${N_OPEN_PH} parts_not_run=${N_NOTRUN} parts_hosted_unverified=${N_HOSTED} parts_simulated=${N_SIMULATED}"
 if [[ "$FINAL_DECISION" == "CONDITIONAL_ACCEPT" ]]; then
-  echo "ENTERPRISE_AUDIT_VERDICT: PASS"
+  if [[ "$N_OPEN_PH" == "0" && "$N_FAILED" == "0" ]]; then
+    echo "ENTERPRISE_AUDIT_VERDICT: CONDITIONAL_ACCEPT (no open part; this is not production acceptance)"
+  else
+    echo "ENTERPRISE_AUDIT_VERDICT: CONDITIONAL_ACCEPT WITH OPEN PARTS (not run: ${N_NOTRUN}, hosted-unverified: ${N_HOSTED}, simulated: ${N_SIMULATED}; this is not PASS and not production acceptance)"
+  fi
 else
-  echo "ENTERPRISE_AUDIT_VERDICT: FAIL"
+  echo "ENTERPRISE_AUDIT_VERDICT: FAIL (${FINAL_DECISION})"
 fi
+echo ""
+echo "${OPEN_REPORT}"
 echo ""
 
 # Print all phase results

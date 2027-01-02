@@ -1,20 +1,21 @@
 // REAL integration test of the verification layer plus the unmodified guard a6d6f2c6 (v6): real git repositories, real SSH signatures (ssh-keygen), the real built candidate.
 // Needs: CAND_DIR (a built checkout of the candidate), GUARD_SRC (a repository containing guard commit a6d6f2c6), ssh-keygen. Skipped otherwise.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CAND_SHA as CANDIDATE_SHA, REL as CAND_REL } from '../candidate_under_test.mjs';
 import { verifyApproval } from '../verify_approval.mjs';
 
 const BUILD_TAG = 'itest-build-0001';   // guard v5+: the build tag is part of the signed approval and of every guard call
 const CAND = process.env.CAND_DIR, SRC = process.env.GUARD_SRC;
 const skip = !CAND || !SRC;
-const CODE = 'a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd', CAND_SHA = '89d1026a69f7f82c545f55cb76c55cbfa4a20b01';
+const CODE = 'a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd', CAND_SHA = CANDIDATE_SHA;
 const APP = '59d86182-c1c6-49ea-b2fb-6ee5be52b7fc', ENVID = '84a4fd46-1d6f-4df2-8e15-7fb9529974a0';
-const REL = 'atlassian/forge-app/tools/release/approvals/dev-staging-89d1026a.json', GUARD_REL = 'atlassian/forge-app/tools/release/ft_release_guard.mjs';
+const REL = CAND_REL, GUARD_REL = 'atlassian/forge-app/tools/release/ft_release_guard.mjs';
 const sh = (cwd, cmd, args, env = {}) => execFileSync(cmd, args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', ...env }, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 let W, guard, keyA, keyB, signers, fpA, derived, manifestSha, TESTCODE;
@@ -38,6 +39,28 @@ function runGuard(c, extra = []) {
   const r = spawnSync('node', [join(c.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', c.commit, '--repo', CAND, '--approval', join(c.dir, REL), '--build-tag', BUILD_TAG, '--require-signed-approval', '--allowed-signers', signers, '--ledger-dir', join(W, 'ledger-' + c.approval.approvalId), '--claim-proof', claimProof(c), ...extra], { encoding: 'utf8' });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
+
+// Evidence for the exact-candidate gate (candidate_gate.mjs). Written only when CANDIDATE_EVIDENCE_FILE is set; not a test, so the 31-test inventory is unchanged.
+const EVID = {};
+const gitOut = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } }).trim();
+function identity(d) {
+  return { commit: gitOut(CAND, 'rev-parse', 'HEAD'), tree: gitOut(CAND, 'rev-parse', 'HEAD^{tree}'), manifestSha256: createHash('sha256').update(readFileSync(join(CAND, 'atlassian/forge-app/manifest.yml'))).digest('hex'),
+    buildDigest: d.buildDigest, assetsSha256: d.assetsSha256, bindingDigest: d.bindingDigest, dirty: gitOut(CAND, 'status', '--porcelain', '--untracked-files=all', '--', 'atlassian/forge-app') !== '' };
+}
+function deriveAgain() {
+  const prov = approvalClone(base({ bindingDigest: 'x', digestScheme: 'x' }), null);
+  const out = spawnSync('node', [join(prov.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', prov.commit, '--repo', CAND, '--approval', join(prov.dir, REL), '--build-tag', BUILD_TAG, '--print-binding'], { encoding: 'utf8' });
+  assert.equal(out.status, 0, out.stdout + out.stderr); return JSON.parse(out.stdout);
+}
+after(() => {
+  const file = process.env.CANDIDATE_EVIDENCE_FILE; if (skip || !file || !EVID.start) return;
+  EVID.end = identity(deriveAgain());
+  // an approval written for ANOTHER commit must be refused by the verifier (and is, by the guard: applicationSha is bound)
+  const other = approvalClone(base({ applicationSha: CAND_SHA === 'c'.repeat(40) ? 'd'.repeat(40) : 'c'.repeat(40) }), keyA);
+  const v = verify(other); EVID.otherCommitApprovalRefused = v.ok === false && /applicationSha/.test(v.errors.join(' | ')) && runGuard(other).code !== 0;
+  EVID.candidateShaEnv = process.env.CANDIDATE_SHA ?? null;
+  writeFileSync(file, JSON.stringify(EVID, null, 2) + '\n');
+});
 const has = (r, re) => assert.match(r.errors.join(' | '), re);
 
 test('setup', { skip }, () => {
@@ -55,6 +78,7 @@ test('setup', { skip }, () => {
   const out = spawnSync('node', [join(prov.dir, GUARD_REL), '--target', 'dev', '--env', 'staging', '--expect-sha', CAND_SHA, '--expect-guard-sha', prov.commit, '--repo', CAND, '--approval', join(prov.dir, REL), '--build-tag', BUILD_TAG, '--print-binding'], { encoding: 'utf8' });
   assert.equal(out.status, 0, out.stdout + out.stderr); derived = JSON.parse(out.stdout);
   assert.ok(derived.assetsSha256 && derived.buildDigest && derived.bindingDigest);
+  EVID.start = identity(derived);
 });
 test('the test copy differs from the pinned guard in exactly the two pinned-signer constants, and the unmodified guard refuses the test signers', { skip }, () => {
   const d = sh(guard, 'git', ['diff', '-U0', CODE, TESTCODE, '--', GUARD_REL]).split('\n').filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
@@ -126,13 +150,19 @@ test('execute without remote verification is refused by the guard and consumes n
 
 // ---- the REAL verify-job shell steps of the workflow, executed against a local file:// origin ----
 import { cpSync, rmSync, appendFileSync } from 'node:fs';
+import { gateWiringProblems, GATE_RUN_TEXT } from '../integration_gate_wiring.mjs';
 const WF = new URL('../../workflows/forge-guarded-staging-deploy.yml', import.meta.url).pathname;
 const HELP = new URL('..', import.meta.url).pathname;
 function jobRunBlocks(job) { // dependency-free extraction of `run: |` blocks of one job
   const txt = readFileSync(WF, 'utf8'); const start = txt.indexOf(`\n  ${job}:\n`); const rest = txt.slice(start + 1); const end = rest.slice(1).search(/\n  [a-z]+:\n/);
   const body = end < 0 ? rest : rest.slice(0, end + 1); const out = [];
   const re = /\n        run: \|\n((?:          .*\n?|\n)+)/g; let m; while ((m = re.exec(body))) out.push(m[1].replace(/^ {10}/gm, ''));
-  return out.filter((b) => !/unexpected toolchain/.test(b));
+  // The results-gate step reads GitHub's workflow-run API, which a local run cannot reach. It is exercised as the real step with recorded API answers by integration_results.selftest.mjs. Here the workflow must first be wired exactly as reviewed
+  // (the step exists once in the whole file), and ONLY that whole reviewed step (name + body) of the verify job is left out; any other block that names the gate stays in and fails here.
+  assert.deepEqual(gateWiringProblems(txt, 'forge-guarded-staging-deploy.yml'), []);
+  const kept = out.filter((b) => !/unexpected toolchain/.test(b) && !(job === 'verify' && b === GATE_RUN_TEXT));
+  if (job === 'verify') assert.equal(out.length - kept.length - out.filter((b) => /unexpected toolchain/.test(b)).length, 1, 'the verify job must contain the reviewed results-gate step exactly once');
+  return kept;
 }
 function mkOrigin(c, { tamperHelper = false, request }) {
   const origin = join(W, 'origin-' + Math.random().toString(16).slice(2, 8) + '.git'); sh(W, 'git', ['clone', '-q', '--bare', '--shared', SRC, origin]); sh(origin, 'git', ['config', 'uploadpack.allowAnySHA1InWant', 'true']); sh(guard, 'git', ['push', '-q', origin, TESTCODE + ':refs/heads/guard-test']);

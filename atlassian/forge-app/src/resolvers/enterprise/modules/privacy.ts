@@ -15,6 +15,7 @@
  * The target is NEVER typed identity: SELF is derived server-side from the trusted context, LISTED is an opaque selector re-resolved server-side, ALL needs no identity. No handler reads an account
  * id or pseudonym from the payload. Receipt: counts only, returned in the response, not stored.
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import { randomBytes } from 'node:crypto';
 import type { EnterpriseCall, EnterpriseResolverModule } from '../registry';
 import { createActorLinkStore } from '../../../infra/enterprise/actorLinkStore';
@@ -137,7 +138,7 @@ export function createPrivacyModule(ports?: PrivacyPorts): EnterpriseResolverMod
   const consentAudit = (call: EnterpriseCall, kind: string, outcome: AuditEvent['outcome'], reason: string, seq: number): AuditEvent => {
     const occurredAtUtc = new Date(call.deps.clock.nowMs()).toISOString(); const body = { kind, occurredAtUtc, outcome, reason, seq };
     const e: AuditEvent = { eventId: sha256Hex(canonicalJson(body)).slice(0, 32), occurredAtUtc, kind, actor: NO_ACTOR, capability: 'DELETE_EVIDENCE', outcome, subjectRef: null, evidenceContentHash: null, reasonCode: reason };
-    console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+    emitEnterpriseAuditLine(e);
     return e;
   };
   async function consentGet(request: unknown, call: EnterpriseCall) {

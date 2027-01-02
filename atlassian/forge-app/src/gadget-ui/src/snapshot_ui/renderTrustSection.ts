@@ -19,7 +19,9 @@
  * Marker: FT_ECL_UI_PROCUREMENT_BLOCK_V1
  */
 
+import { errorFields } from '../uiSafeLog';
 import { invoke } from '@forge/bridge';
+import { html, setSafeHtml } from '../safe_dom';
 import { renderEnterpriseGovernancePanel } from '../components/EnterpriseGovernancePanel';
 import { renderProcurementAssurance } from '../components/ProcurementAssurance';
 
@@ -51,12 +53,12 @@ export function renderTrustSection(): HTMLElement {
   // Content container
   const content = document.createElement('div');
   content.className = 'trust-content';
-  content.innerHTML = `
+  setSafeHtml(content, html`
     <p><strong>Data Accessed:</strong> This dashboard reads Jira configuration and workflow metadata via the Forge platform's read:jira-work scope as declared in the manifest.</p>
     <p><strong>Data Stored:</strong> Governance snapshots and audit evidence are persisted using the Forge app storage scope (storage:app). Data retention policies are documented in docs/PRIVACY.md.</p>
     <p><strong>Data Egress:</strong> This dashboard does not initiate external network requests based on our repository network-surface scan. All processing occurs within your Jira Cloud instance via the Forge platform.</p>
     <p><strong>Uninstall:</strong> Uninstalling this app removes access to Jira data and stops all background processes. Stored data is managed according to Forge platform policies (see docs/PRIVACY.md).</p>
-  `;
+  `);
   details.appendChild(content);
   section.appendChild(details);
 
@@ -149,7 +151,7 @@ export function renderTrustSection(): HTMLElement {
       renderTable(trustData);
     })
     .catch((err: any) => {
-      console.error('[TRUST_UI] Proof invoke failed (ft_getTrustPanelProof_v1):', err);
+      console.error('[TRUST_UI] Proof invoke failed (ft_getTrustPanelProof_v1):', errorFields(err).errorClass);
       renderFailClosed();
     });
 

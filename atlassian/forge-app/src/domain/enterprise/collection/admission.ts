@@ -18,7 +18,7 @@ import type { AuditEvent, AuthDecision, Clock, EntitlementState } from '../share
 import { createJobRecord, isTerminalState, type CollectionKind, type JobRecord, COLLECTION_KINDS } from './jobModel';
 import { initialCheckpoint, type ProgressKey } from './checkpoint';
 import { claimActive, noteManualFull, releaseActive, type InstallationControl } from './installationControl';
-import type { JobStore } from './jobStore';
+import { unreadableIsDead, type JobStore } from './jobStore';
 import { COLLECTION_POLICY, SIZE_CLASS_POLICY, msOf, utcHourKey, type SizeClassName } from './policy';
 import { hashedJitterMs } from './jitter';
 import type { QueuedAuthorisation } from './queuedAuthorisation';
@@ -62,15 +62,16 @@ function audit(kind: string, now: number, actor: ActorRef, outcome: AuditEvent['
 }
 
 /** Read-only: the job that currently blocks a new job of this context kind, or null (no claim, our own claim, or a dangling claim: missing, terminal or corrupt claimant). */
-async function activeBlocker(store: JobStore, control: InstallationControl, kind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', jobId: string): Promise<string | null> {
+async function activeBlocker(store: JobStore, control: InstallationControl, kind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', jobId: string, nowMs: number): Promise<string | null> {
   const cur = control.active[kind];
   if (cur === null || cur === jobId) return null;
   const j = await store.inspectJob(cur);
+  if (j.status === 'CORRUPT') return unreadableIsDead(j, cur, control, nowMs) ? null : cur;   // an unreadable job still holds its claim while its own row says its lease is live
   return j.status === 'OK' && !isTerminalState((j.job as JobRecord).state) ? cur : null;
 }
 
 /** Claim the active slot with a bounded compare-and-set loop; returns null when claimed (or already ours), else the blocking job id. */
-async function claimSlot(store: JobStore, kind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', jobId: string): Promise<string | null> {
+async function claimSlot(store: JobStore, kind: 'ADMIN_INITIATED' | 'SCHEDULED_APP', jobId: string, nowMs: number): Promise<string | null> {
   for (let i = 0; i < 4; i++) {
     const control = await store.getControl();
     const cur = control.active[kind];
@@ -78,7 +79,7 @@ async function claimSlot(store: JobStore, kind: 'ADMIN_INITIATED' | 'SCHEDULED_A
     if (cur !== null && cur !== jobId) {
       // A claimant that is missing, terminal or CORRUPT (a record that fails validation can never progress) is dangling and is replaced.
       const j = await store.inspectJob(cur);
-      dangling = j.status !== 'OK' || isTerminalState((j.job as JobRecord).state);
+      dangling = j.status === 'CORRUPT' ? unreadableIsDead(j, cur, control, nowMs) : j.status !== 'OK' || isTerminalState((j.job as JobRecord).state);
     }
     const r = claimActive(control, kind, jobId, dangling);
     if (!r.ok) return r.heldBy ?? 'UNKNOWN';
@@ -146,7 +147,7 @@ export async function requestCollection(deps: AdmissionDeps, req: AdmissionReque
   // 4. Quota: a manual run is refused while the installation waits for quota or has spent its hour (the administrator sees the resume time).
   const control: InstallationControl = await deps.store.getControl();
   // An already running collection of this context is the most useful answer, so it is reported before quota and cooldown (the claim below re-checks it atomically).
-  const running = await activeBlocker(deps.store, control, contextKind, candidate.jobId);
+  const running = await activeBlocker(deps.store, control, contextKind, candidate.jobId, now);
   if (running !== null) return { status: 'REFUSED_ACTIVE_JOB', jobId: running };
   if (req.source === 'MANUAL') {
     if (now < control.quota.stopUntilMs) return { status: 'REFUSED_WAITING_QUOTA', resumeAfterMs: control.quota.stopUntilMs };
@@ -160,7 +161,7 @@ export async function requestCollection(deps: AdmissionDeps, req: AdmissionReque
   }
 
   // 5. Single active job per context kind, then the create-only write.
-  const blocker = await claimSlot(deps.store, contextKind, candidate.jobId);
+  const blocker = await claimSlot(deps.store, contextKind, candidate.jobId, now);
   if (blocker !== null) return { status: 'REFUSED_ACTIVE_JOB', jobId: blocker };
   const created = await deps.store.createJob(candidate);
   if (!created.created) return { status: 'DUPLICATE', job: created.existing };

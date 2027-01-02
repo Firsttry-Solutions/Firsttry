@@ -32,13 +32,15 @@ describe('collection health reader over the real job store', () => {
     expect((await rt.store.casFlags(0, { ...DEFAULT_FLAGS, version: 1, scheduleEnabled: false, maxPointsPerHour: 500 })).ok).toBe(true);
     expect(await reader(rt).health()).toMatchObject({ scheduleEnabled: false });
   });
-  it('a corrupt job record and a storage exception stay explicit failures (never an invented healthy state)', async () => {
+  it('a corrupt job record is named (count and code, never an invented healthy state) and a storage exception stays an explicit failure', async () => {
     const rt = makeRuntime({ pool: new JiraQuotaPool(60), tenant });
     const first = await rt.call('ft_startCollectionJob_v1', { clientRequestId: 'health-reader-0002', collectionKind: 'FULL' });
     const key = `ft:gov:v1:ejob:${first.data.job.jobId}`;
     const kvs = rt.world.kvs as any; const row = kvs.entityRaw('ftjob', key);
     kvs.entityRawSet('ftjob', key, { ...row, record: { ...row.record, state: 'NOT_A_STATE' } });
-    await expect(reader(rt).health()).rejects.toThrow('COLLECTION_JOB_RECORD_CORRUPT');
+    const named = await reader(rt).health();
+    expect(named!.unreadable, 'the unreadable job is counted and named').toEqual({ jobs: 1, records: [], codes: ['UNKNOWN_VALUE'] });
+    expect(named!.recentRuns.length, 'it is not shown as a run').toBe(0);
     const boom = createCollectionStatusReader({ kv: { get: async () => { throw new Error('STORAGE_DOWN'); }, list: async () => ({ keys: [] }) } as never, clock: { nowMs: () => 0 } as never });
     await expect(boom.health()).rejects.toThrow();
   }, 120000);

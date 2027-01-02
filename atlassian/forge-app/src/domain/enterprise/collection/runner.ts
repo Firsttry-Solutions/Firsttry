@@ -26,10 +26,14 @@ import { acquireExec, quotaAt, releaseExec, releaseStale, setQuota, type Install
 import { isTerminalState, sealedCount, type JobRecord } from './jobModel';
 import type { AuthDecision } from '../sharedContracts';
 import { deriveRunCompleteness, transitionJob, type HolderRef, type JobCommand, type TransitionResult } from './jobStateMachine';
-import type { JobStore } from './jobStore';
+import { unreadableIsDead, type JobStore } from './jobStore';
 import { COLLECTION_POLICY, SIZE_CLASS_POLICY, msOf, type CollectionPlatformLimits, type SizeClassName } from './policy';
+const STORE_REFUSAL_FIRST_MS = 90_000;            // up to this long without progress a refusal is a first, short one
+const STORE_REFUSAL_MAX_DELAY_MS = 60 * 60_000;    // longest delay before the next start
+const STORE_REFUSAL_END_MS = 24 * 60 * 60_000;     // PROVISIONAL: no progress for this long ends the job with a named reason
 import { classifyWake, planPump, wakeDelaySeconds, wakeFor, type QueueAdapter, type WakeEvent } from './queueAdapter';
 import { QuotaGovernor } from './quotaGovernor';
+import { isRateLimited, retryAfterOf } from '../kvPort';
 import { BatchLatencyEstimator, TimeBudget, leaseCoversBatch, type BudgetKind } from './timeBudget';
 
 export interface BatchContext { readonly job: JobRecord; readonly checkpoint: Checkpoint; readonly holder: HolderRef; readonly budget: TimeBudget; readonly governor: QuotaGovernor }
@@ -69,11 +73,13 @@ export interface RunnerDeps {
   /** Optional sink for audit events (also returned in the report). Emission after the state write is at-least-once by deterministic event id. */
   emitAudit?(e: AuditEvent): Promise<void>;
   estimator?: BatchLatencyEstimator;
+  /** Waits (virtual or real) without any store call; used to sit out the rest of a minute after the store refused a call. Absent: the run ends at once and the next wake continues. */
+  sleep?(ms: number): Promise<void>;
 }
 
 export type RunOutcome =
   | 'DROPPED' | 'REPUSHED' | 'HANDED_TO_PUMP' | 'DEFERRED' | 'LOST_RACE' | 'LOST_LEASE' | 'YIELDED' | 'WAITING_QUOTA' | 'RETRYING'
-  | 'COMMITTED' | 'PARTIAL' | 'FAILED' | 'ABANDONED' | 'NOT_DUE' | 'CORRUPT_RECORD';
+  | 'COMMITTED' | 'PARTIAL' | 'FAILED' | 'ABANDONED' | 'NOT_DUE' | 'CORRUPT_RECORD' | 'STORE_REFUSED';
 export interface RunReport { readonly outcome: RunOutcome; readonly jobId: string | null; readonly batches: number; readonly audit: AuditEvent[]; readonly detail?: string }
 
 async function updateControl(store: JobStore, fn: (c: InstallationControl) => { ok: boolean; control?: InstallationControl; generation?: number; reason?: string; heldBy?: string }): Promise<{ ok: boolean; control?: InstallationControl; generation?: number; reason?: string }> {
@@ -173,8 +179,18 @@ export class CollectionRunner {
       return { outcome: 'LOST_RACE', jobId: job.jobId, batches: 0, audit };
     }
 
+    // Only the job that the active slot NAMES may take the execution lock. A job whose slot was given to another (its slot was freed while a newer version still held it unreadable, and the new run started) ends by name, in every version from the first release on: it must never commit after the newer run and become the newest evidence.
     // Single execution slot.
-    const slot = await updateControl(this.d.store, c => acquireExec(c, job.jobId, this.d.holderId, now, COLLECTION_POLICY.leaseMs));
+    const slot = await updateControl(this.d.store, c => {
+      // An EMPTY slot and a job that never started reading (leaseGeneration 0): the claim is taken again in the same write. The hourly run can free a claim between its write and the creation of its job; such a job is not superseded by anything.
+      const named = c.active[job.contextKind] === null && job.leaseGeneration === 0 ? { ...c, active: { ...c.active, [job.contextKind]: job.jobId } } : c;
+      return named.active[job.contextKind] !== job.jobId ? { ok: false as const, reason: 'NOT_NAMED_BY_SLOT' } : acquireExec(named, job.jobId, this.d.holderId, now, COLLECTION_POLICY.leaseMs);
+    });   // same single control read as before: the slot-naming check rides on it
+    if (!slot.ok && slot.reason === 'NOT_NAMED_BY_SLOT') {
+      const a = await this.applyTransition(job, { type: 'ABANDON', reason: 'SUPERSEDED', nowMs: now, expectedSeq: job.seq }, audit);
+      if (a.applied) { await this.finishTerminal(a.job, null); return { outcome: 'ABANDONED', jobId: job.jobId, batches: 0, audit, detail: 'SUPERSEDED' }; }
+      return { outcome: 'LOST_RACE', jobId: job.jobId, batches: 0, audit };
+    }
     if (!slot.ok) {
       // a new message is pushed only while the hop count is within the job attempt limit; beyond it the job is left to the scheduled pump (the durable job record continues from there)
       const hop = (eventIn as WakeEvent).hop + 1;
@@ -212,6 +228,7 @@ export class CollectionRunner {
     let batches = 0;
     let pointsBefore = governor.stats.pointsCharged;
 
+    try {
     for (;;) {
       // Re-read before every batch: another decision (kill switch, takeover, abandon) shows up as a changed record.
       const cur = await this.d.store.getJob(job.jobId);
@@ -231,7 +248,7 @@ export class CollectionRunner {
         if (!w.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit, detail: w.result.status === 'REFUSED' ? w.result.code : 'REPLAY' };
         job = w.job; continue;
       }
-      if (checkpointFinished(job.checkpoint)) return this.commitStep(job, holder, execGeneration, batches, audit);
+      if (checkpointFinished(job.checkpoint)) return await this.commitStep(job, holder, execGeneration, batches, audit);
 
       const nowLoop = msOf(this.d.clock);
       const p95 = this.estimator.p95Ms();
@@ -270,18 +287,62 @@ export class CollectionRunner {
         if (out.reason !== 'KV_READ_BUDGET') await this.publishInterim(job, out.checkpoint, holder, budget, audit);   // our own storage-read pause is not a Jira quota wait: it starts no early result (the early result itself costs storage reads)
         const a = await this.applyTransition(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: out.resumeAfterMs, reasonCode: out.reason, checkpoint: out.checkpoint, points: spent, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
         if (!a.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
-        return this.afterParked(a.job, execGeneration, batches, audit, 'WAITING_QUOTA');
+        return await this.afterParked(a.job, execGeneration, batches, audit, 'WAITING_QUOTA');
       }
       if (out.kind === 'RETRY') {
         const a = await this.applyTransition(job, { type: 'RETRY', holder, resumeAfterMs: msOf(this.d.clock) + out.delayMs, errorCode: out.code, checkpoint: out.checkpoint, points: spent, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
         if (!a.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
-        return this.afterParked(a.job, execGeneration, batches, audit, 'RETRYING');
+        return await this.afterParked(a.job, execGeneration, batches, audit, 'RETRYING');
       }
       const f = await this.applyTransition(job, { type: 'FAIL', holder, errorCode: out.code, checkpoint: out.checkpoint, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
       if (!f.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit };
       await this.finishTerminal(f.job, execGeneration);
       return { outcome: this.outcomeOf(f.job), jobId: job.jobId, batches, audit, detail: out.code };
     }
+    } catch (e) {
+      if (!isRateLimited(e)) throw e;
+      return this.storeRefused(job, holder, execGeneration, batches, audit, budget, e);
+    }
+  }
+
+  /**
+   * The store answered "too many calls" (RATE_LIMITED) while this run worked. A refusal is not a failed try: the job record is intact at its last checkpoint. The run makes NO further
+   * store call for the rest of that minute (the store's limits are per minute). With time left it waits out the minute without a store call, then yields in the ordinary way (a CHECKPOINTED
+   * record, the execution slot released, the next wake pushed), so the lease is not left to expire and no takeover is counted. Without time left it pushes the next wake for the next minute
+   * and ends; then the lease ends by itself.
+   */
+  private async storeRefused(job: JobRecord, holder: HolderRef, execGeneration: number, batches: number, audit: AuditEvent[], budget: TimeBudget, e: unknown): Promise<RunReport> {
+    const now = msOf(this.d.clock);
+    const toNextMinuteMs = 60_000 - (now % 60_000) + 1_000;
+    const waitMs = Math.max(toNextMinuteMs, (retryAfterOf(e) ?? 0) * 1000);
+    // How long the job has made no progress is read from the job record (a read, which the store still answers): it is the count of refusals in a row that survives from one invocation to the next.
+    const stalledMs = job.storeRefusedSinceMs === undefined ? 0 : Math.max(0, now - job.storeRefusedSinceMs);   // counted from the FIRST refusal of this run of refusals, not from the last progress (a long Jira wait is no store refusal)
+    if (stalledMs < STORE_REFUSAL_FIRST_MS && this.d.sleep && budget.remainingHardMs() > waitMs + 8_000 && job.lease !== null && now + waitMs < job.lease.expiresAtMs) {
+      // a first, short refusal: wait out the minute inside the run, then yield in the ordinary way (no lease left to expire, no takeover)
+      await this.d.sleep(waitMs);
+      const y = await this.applyTransition(job, { type: 'CHECKPOINT', holder, checkpoint: job.checkpoint, continue: false, storeRefused: true, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
+      if (!y.applied) return { outcome: 'LOST_LEASE', jobId: job.jobId, batches, audit, detail: 'STORE_REFUSED' };
+      await updateControl(this.d.store, c => releaseExec(c, this.d.holderId, execGeneration));
+      await this.push(wakeFor(y.job), 0);
+      return { outcome: 'STORE_REFUSED', jobId: job.jobId, batches, audit, detail: 'YIELDED_AFTER_MINUTE' };
+    }
+    // The refusal goes on: no sleeping inside the paid run. The next start is later and later (1, 2, 4 ... 60 minutes, growing with the time without progress); the job record keeps the wait, its reason and the next
+    // time (one attempt; the store may refuse that too, then the next hourly run finds the job as it was). After STORE_REFUSAL_END_MS without progress the job ends with a named reason and the next hourly run starts a new one.
+    const delayMs = Math.min(STORE_REFUSAL_MAX_DELAY_MS, Math.max(waitMs, Math.floor(stalledMs / 2)));
+    const ended = stalledMs >= STORE_REFUSAL_END_MS;
+    try {
+      const a = ended
+        ? await this.applyTransition(job, { type: 'FAIL', holder, errorCode: 'STORE_REFUSED_NO_PROGRESS', nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit)
+        : await this.applyTransition(job, { type: 'WAIT_QUOTA', holder, resumeAfterMs: msOf(this.d.clock) + delayMs, reasonCode: 'STORE_REFUSED', checkpoint: job.checkpoint, nowMs: msOf(this.d.clock), expectedSeq: job.seq }, audit);
+      if (a.applied) {
+        if (ended) { await this.finishTerminal(a.job, execGeneration); return { outcome: this.outcomeOf(a.job), jobId: job.jobId, batches, audit, detail: 'STORE_REFUSED_NO_PROGRESS' }; }
+        await updateControl(this.d.store, c => releaseExec(c, this.d.holderId, execGeneration));
+        if (delayMs <= this.d.limits.queueMaxDelaySeconds * 1000) await this.push(wakeFor(a.job), Math.ceil(delayMs / 1000));
+        return { outcome: 'STORE_REFUSED', jobId: job.jobId, batches, audit, detail: 'WAITING_FOR_STORAGE' };
+      }
+    } catch (err) { if (!isRateLimited(err)) throw err; }
+    if (!ended && delayMs <= this.d.limits.queueMaxDelaySeconds * 1000) await this.push(wakeFor(job), Math.ceil(delayMs / 1000));
+    return { outcome: 'STORE_REFUSED', jobId: job.jobId, batches, audit, detail: 'NEXT_START_LATER' };
   }
 
   /** R77 TTV: the optional interim publication before a quota wait. Never throws a non-platform error and never touches the job; the outcome is an audit event (published or failed), not silence. */
@@ -366,7 +427,7 @@ export async function runPump(d: PumpDeps): Promise<PumpReport> {
     await releaseActiveSlot(d.store, r.job);
   }
   for (let i = 0; i < events.length; i += d.limits.queueEventsPerPush) await d.queue.push(events.slice(i, i + d.limits.queueEventsPerPush));
-  await healControl(d.store);
+  await healControl(d.store, msOf(d.clock));
   return { woken: events.length, expired, audit, corrupt: await d.store.listCorruptJobIds(50) };
 }
 
@@ -376,7 +437,7 @@ export async function runPump(d: PumpDeps): Promise<PumpReport> {
  * CORRUPT can never be released by that job any more (the invocation died between the terminal write and the release). They are released here, each with a
  * compare-and-set, so a crash at that exact point never leaves the installation waiting for a stale lease or a dangling claim.
  */
-export async function healControl(store: JobStore): Promise<{ releasedActive: number; releasedExec: boolean }> {
+export async function healControl(store: JobStore, nowMs: number): Promise<{ releasedActive: number; releasedExec: boolean }> {
   for (let i = 0; i < 4; i++) {
     const c = await store.getControl();
     const active: Array<{ kind: 'ADMIN_INITIATED' | 'SCHEDULED_APP'; jobId: string }> = [];
@@ -384,12 +445,12 @@ export async function healControl(store: JobStore): Promise<{ releasedActive: nu
       const id = c.active[kind];
       if (id === null) continue;
       const j = await store.inspectJob(id);
-      if (j.status !== 'OK' || isTerminalState((j.job as JobRecord).state)) active.push({ kind, jobId: id });
+      if (j.status === 'CORRUPT' ? unreadableIsDead(j, id, c, nowMs) : j.status !== 'OK' || isTerminalState((j.job as JobRecord).state)) active.push({ kind, jobId: id });
     }
     let exec: { holderId: string; generation: number } | null = null;
     if (c.exec) {
       const j = await store.inspectJob(c.exec.jobId);
-      if (j.status !== 'OK' || isTerminalState((j.job as JobRecord).state)) exec = { holderId: c.exec.holderId, generation: c.exec.generation };
+      if (j.status === 'CORRUPT' ? unreadableIsDead(j, c.exec.jobId, c, nowMs) : j.status !== 'OK' || isTerminalState((j.job as JobRecord).state)) exec = { holderId: c.exec.holderId, generation: c.exec.generation };
     }
     if (active.length === 0 && exec === null) return { releasedActive: 0, releasedExec: false };
     const r = releaseStale(c, { active, exec });

@@ -1,0 +1,41 @@
+{
+  "_doc": "Type errors of the gadget page (src/gadget-ui/src), per file and code, and imports that do not resolve. The counts may only go down: node tools/ci/ui_typecheck.mjs --write after a fix. Name-resolution errors are never recorded.",
+  "errors": {
+    "src/dashboardSnapshotV1Renderer.ts": {
+      "TS2307": 1
+    },
+    "src/exportPayload.ts": {
+      "TS2339": 1
+    },
+    "src/governance/auditorAccess.ts": {
+      "TS2339": 1
+    },
+    "src/l0_snapshot_mapper.ts": {
+      "TS2307": 1
+    },
+    "src/l0_state_merge.ts": {
+      "TS2322": 2,
+      "TS2367": 1
+    },
+    "src/main.ts": {
+      "TS2322": 1,
+      "TS2339": 49,
+      "TS2353": 1
+    },
+    "src/resizeHandler.ts": {
+      "TS2339": 1
+    },
+    "src/truthModel.ts": {
+      "TS2367": 2
+    },
+    "src/ui_proof_markers.ts": {
+      "TS2322": 1
+    }
+  },
+  "unresolvedImports": [
+    "src/dashboardSnapshotV1Renderer.ts -> ../shared/DashboardSnapshotV1",
+    "src/l0_snapshot_mapper.ts -> ../governance/actionLog",
+    "src/main.ts -> ./snapshot_ui/snapshot_ui.css",
+    "src/main.ts -> ./styles.css"
+  ]
+}

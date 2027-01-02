@@ -1,0 +1,1823 @@
+{
+ "generatedFrom": "atlassian/forge-app/src + manifest.yml (no hand-written rows)",
+ "counts": {
+  "families": 38,
+  "checkers": 74,
+  "checkersWithoutVersionField": 45,
+  "entities": 3,
+  "directWriters": 131,
+  "directWritersOutsideFamilies": 70,
+  "legacyKeyPatterns": 21
+ },
+ "families": [
+  {
+   "id": "SCHEDULE_RUN",
+   "prefix": "ft:gov:v1:run:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "SCHEDULE_RUN",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/licensing.ts",
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/collection/scheduling.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/publication.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/infra/enterprise/scheduleRuntime.ts",
+    "src/resolvers/enterprise/modules/storage.ts"
+   ]
+  },
+  {
+   "id": "POLICY_EVAL",
+   "prefix": "ft:gov:v1:pev:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "POLICY_EVAL",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/inventory/transfer.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/infra/enterprise/collectionEvaluation.ts",
+    "src/infra/enterprise/decisionLinkMigrationService.ts",
+    "src/infra/enterprise/inventoryService.ts",
+    "src/infra/enterprise/inventoryStore.ts",
+    "src/infra/enterprise/policyUpgradeService.ts",
+    "src/infra/enterprise/remediationActorErasure.ts"
+   ]
+  },
+  {
+   "id": "CAMPAIGN",
+   "prefix": "ft:gov:v1:cmp:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "CAMPAIGN",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/campaigns/payloads.ts",
+    "src/domain/enterprise/campaigns/service.ts",
+    "src/domain/enterprise/decisions/ledger.ts",
+    "src/domain/enterprise/decisions/service.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/identityTransformation.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/infra/enterprise/decisionPorts.ts",
+    "src/infra/enterprise/identityTransformationService.ts",
+    "src/infra/enterprise/remediationActorErasure.ts",
+    "src/resolvers/enterprise/modules/campaigns.ts",
+    "src/resolvers/enterprise/modules/decisions.ts"
+   ]
+  },
+  {
+   "id": "REVIEW_ITEM",
+   "prefix": "ft:gov:v1:rvw:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "REVIEW_ITEM",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/campaigns/payloads.ts",
+    "src/domain/enterprise/campaigns/service.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/identityTransformation.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/infra/enterprise/decisionPorts.ts",
+    "src/infra/enterprise/identityTransformationService.ts",
+    "src/infra/enterprise/remediationActorErasure.ts"
+   ]
+  },
+  {
+   "id": "DECISION",
+   "prefix": "ft:gov:v1:dec:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "DECISION",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/decisions/constants.ts",
+    "src/domain/enterprise/decisions/derive.ts",
+    "src/domain/enterprise/decisions/history.ts",
+    "src/domain/enterprise/decisions/ledger.ts",
+    "src/domain/enterprise/decisions/payloads.ts",
+    "src/domain/enterprise/decisions/service.ts",
+    "src/domain/enterprise/freeTextRedaction.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/reporting/packFormat5.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/domain/enterprise/verificationPolicy/independence.ts",
+    "src/infra/enterprise/decisionLinkMigrationService.ts",
+    "src/infra/enterprise/decisionPorts.ts",
+    "src/infra/enterprise/freeTextDiscovery.ts",
+    "src/infra/enterprise/governanceReaders.ts"
+   ]
+  },
+  {
+   "id": "APPROVAL",
+   "prefix": "ft:gov:v1:apr:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "APPROVAL",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/decisions/derive.ts",
+    "src/domain/enterprise/decisions/history.ts",
+    "src/domain/enterprise/decisions/ledger.ts",
+    "src/domain/enterprise/decisions/payloads.ts",
+    "src/domain/enterprise/decisions/service.ts",
+    "src/domain/enterprise/freeTextRedaction.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/reporting/packFormat5.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/infra/enterprise/decisionLinkMigrationService.ts",
+    "src/infra/enterprise/freeTextDiscovery.ts",
+    "src/infra/enterprise/governanceReaders.ts"
+   ]
+  },
+  {
+   "id": "EXCEPTION",
+   "prefix": "ft:gov:v1:exc:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "EXCEPTION",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/decisions/derive.ts",
+    "src/domain/enterprise/decisions/history.ts",
+    "src/domain/enterprise/decisions/payloads.ts",
+    "src/domain/enterprise/decisions/service.ts",
+    "src/domain/enterprise/freeTextRedaction.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/reporting/packFormat5.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/domain/enterprise/verificationPolicy/independence.ts",
+    "src/infra/enterprise/decisionLinkMigrationService.ts",
+    "src/infra/enterprise/decisionMaintenance.ts",
+    "src/infra/enterprise/freeTextDiscovery.ts",
+    "src/infra/enterprise/governanceReaders.ts",
+    "src/resolvers/enterprise/modules/configSnapshots.ts",
+    "src/resolvers/enterprise/modules/decisions.ts"
+   ]
+  },
+  {
+   "id": "REMEDIATION",
+   "prefix": "ft:gov:v1:rem:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "REMEDIATION",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/briefing/generate.ts",
+    "src/domain/enterprise/decisions/derive.ts",
+    "src/domain/enterprise/decisions/history.ts",
+    "src/domain/enterprise/decisions/payloads.ts",
+    "src/domain/enterprise/decisions/service.ts",
+    "src/domain/enterprise/freeTextRedaction.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/remediationHistory/history.ts",
+    "src/domain/enterprise/reporting/dashboardService.ts",
+    "src/domain/enterprise/reporting/packFormat5.ts",
+    "src/domain/enterprise/reporting/pagination.ts",
+    "src/domain/enterprise/reporting/viewModels.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/domain/enterprise/verificationPolicy/independence.ts",
+    "src/infra/enterprise/attributionMigrationService.ts",
+    "src/infra/enterprise/autoVerificationStep.ts",
+    "src/infra/enterprise/decisionMaintenance.ts",
+    "src/infra/enterprise/freeTextDiscovery.ts",
+    "src/infra/enterprise/governanceReaders.ts",
+    "src/infra/enterprise/historyPumpStep.ts",
+    "src/infra/enterprise/priorityIndexBackfillStep.ts"
+   ]
+  },
+  {
+   "id": "VERIFICATION",
+   "prefix": "ft:gov:v1:ver:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": "VERIFICATION",
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/assurance/privacyAssessment.ts",
+    "src/domain/enterprise/decisions/derive.ts",
+    "src/domain/enterprise/decisions/history.ts",
+    "src/domain/enterprise/decisions/payloads.ts",
+    "src/domain/enterprise/decisions/service.ts",
+    "src/domain/enterprise/decisions/verificationMode.ts",
+    "src/domain/enterprise/governanceRecord.ts",
+    "src/domain/enterprise/licenceLapsePolicy.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/reporting/packFormat5.ts",
+    "src/domain/enterprise/retention.ts",
+    "src/infra/enterprise/autoVerificationStep.ts",
+    "src/infra/enterprise/decisionLinkMigrationService.ts",
+    "src/infra/enterprise/decisionMaintenance.ts",
+    "src/infra/enterprise/governanceReaders.ts"
+   ]
+  },
+  {
+   "id": "POLICY_VERSION",
+   "prefix": "ft:gov:v1:policy:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "policyVersionKey"
+   ],
+   "files": [
+    "src/domain/enterprise/policySelection.ts",
+    "src/infra/enterprise/ackNoteRedaction.ts",
+    "src/infra/enterprise/attestationService.ts",
+    "src/infra/enterprise/changesService.ts",
+    "src/infra/enterprise/customerVerificationPolicy.ts",
+    "src/infra/enterprise/decisionLinkMigrationService.ts",
+    "src/infra/enterprise/evaluationPolicy.ts",
+    "src/infra/enterprise/inventoryStore.ts",
+    "src/infra/enterprise/opintelDriftStep.ts",
+    "src/infra/enterprise/policyEnforceStep.ts",
+    "src/infra/enterprise/policyUpgradeService.ts",
+    "src/resolvers/enterprise/modules/inventory.ts",
+    "src/resolvers/enterprise/modules/policy.ts",
+    "src/resolvers/enterprise/modules/reportSettings.ts"
+   ]
+  },
+  {
+   "id": "EVIDENCE_REF",
+   "prefix": "ft:gov:v1:evref:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "evidenceRefKey"
+   ],
+   "files": [
+    "src/domain/enterprise/runKeys.ts"
+   ]
+  },
+  {
+   "id": "LINEAGE_HEAD",
+   "prefix": "ft:gov:v1:head:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "lineageHeadKey"
+   ],
+   "files": [
+    "src/domain/enterprise/campaigns/service.ts",
+    "src/domain/enterprise/decisions/ledger.ts",
+    "src/domain/enterprise/remediationHistory/history.ts",
+    "src/domain/enterprise/runKeys.ts",
+    "src/infra/enterprise/campaignKv.ts",
+    "src/infra/enterprise/decisionPorts.ts",
+    "src/infra/enterprise/freeTextRedactionService.ts",
+    "src/infra/enterprise/historyPumpStep.ts",
+    "src/infra/enterprise/identityTransformationService.ts",
+    "src/infra/enterprise/priorityIndexBackfillStep.ts",
+    "src/infra/enterprise/scheduleRuntime.ts",
+    "src/resolvers/enterprise/modules/campaigns.ts"
+   ]
+  },
+  {
+   "id": "DATASET_CHUNK",
+   "prefix": "ft:gov:v1:chunk:",
+   "lifetime": "RAW_90D",
+   "recordKind": null,
+   "keyFunctions": [
+    "chunkKey",
+    "chunkMetaKey",
+    "verifyMarkKey",
+    "verifyMarkPrefix",
+    "isChunkBookkeepingKey"
+   ],
+   "files": [
+    "src/domain/enterprise/chunkAddress.ts",
+    "src/domain/enterprise/orphanAnalysis.ts",
+    "src/domain/enterprise/publication.ts",
+    "src/domain/enterprise/runKeys.ts",
+    "src/domain/enterprise/shardedEvidence.ts",
+    "src/infra/enterprise/collectionExecutor.ts",
+    "src/infra/enterprise/inventoryStore.ts",
+    "src/infra/enterprise/readBudgetLedger.ts",
+    "src/infra/enterprise/reportingReaders.ts"
+   ]
+  },
+  {
+   "id": "DATASET_MANIFEST",
+   "prefix": "ft:gov:v1:manifest:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "manifestKey"
+   ],
+   "files": [
+    "src/domain/enterprise/jobRecord.ts",
+    "src/domain/enterprise/orphanAnalysis.ts",
+    "src/domain/enterprise/publication.ts",
+    "src/domain/enterprise/runKeys.ts",
+    "src/domain/enterprise/shardedEvidence.ts",
+    "src/infra/enterprise/collectionExecutor.ts",
+    "src/infra/enterprise/exportSource.ts",
+    "src/services/enterprise/retentionState.ts"
+   ]
+  },
+  {
+   "id": "RUN_MANIFEST",
+   "prefix": "ft:gov:v1:rman:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/publication.ts",
+    "src/domain/enterprise/runManifest.ts",
+    "src/infra/enterprise/deletionWiring.ts",
+    "src/resolvers/ft_deleteSnapshots_v1.ts"
+   ]
+  },
+  {
+   "id": "JOB_STATE",
+   "prefix": "ft:gov:v1:job:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "jobKey"
+   ],
+   "files": [
+    "src/domain/enterprise/jobRecord.ts",
+    "src/domain/enterprise/orphanAnalysis.ts",
+    "src/domain/enterprise/publication.ts",
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/runKeys.ts",
+    "src/domain/enterprise/shardedEvidence.ts",
+    "src/infra/enterprise/deletionWiring.ts",
+    "src/infra/enterprise/pumpMaintenance.ts",
+    "src/infra/enterprise/reportingReaders.ts",
+    "src/services/enterprise/publicationService.ts"
+   ]
+  },
+  {
+   "id": "HISTORY_PAGE",
+   "prefix": "ft:gov:v1:hpage:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "historyPageKey"
+   ],
+   "files": [
+    "src/domain/enterprise/historyPages.ts",
+    "src/domain/enterprise/runKeys.ts"
+   ]
+  },
+  {
+   "id": "HISTORY_INDEX",
+   "prefix": "ft:gov:v1:hindex:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "historyIndexKey"
+   ],
+   "files": [
+    "src/domain/enterprise/historyPages.ts",
+    "src/domain/enterprise/runKeys.ts"
+   ]
+  },
+  {
+   "id": "READ_BUDGET",
+   "prefix": "ft:gov:v1:rbud:",
+   "lifetime": "SHORT_1D",
+   "recordKind": null,
+   "keyFunctions": [
+    "readBudgetKey"
+   ],
+   "files": [
+    "src/infra/enterprise/readBudgetLedger.ts"
+   ]
+  },
+  {
+   "id": "RUN_CHECKPOINT",
+   "prefix": "ft:gov:v1:ckpt:",
+   "lifetime": "RAW_90D",
+   "recordKind": null,
+   "keyFunctions": [
+    "runCheckpointKey"
+   ],
+   "files": [
+    "src/domain/enterprise/publicationOrphans.ts",
+    "src/domain/enterprise/runKeys.ts"
+   ]
+  },
+  {
+   "id": "TEMPLATE",
+   "prefix": "ft:gov:v1:tpl:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "templateKey"
+   ],
+   "files": [
+    "src/domain/enterprise/campaigns/service.ts",
+    "src/infra/enterprise/remediationActorErasure.ts"
+   ]
+  },
+  {
+   "id": "ENTITLEMENT_OBSERVATION",
+   "prefix": "ft:gov:v1:entl:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "entitlementObservationKey"
+   ],
+   "files": [
+    "src/infra/enterprise/deletionVerification.ts"
+   ]
+  },
+  {
+   "id": "JOB_ENTITY",
+   "prefix": "ft:gov:v1:ejob:",
+   "lifetime": "RAW_90D",
+   "recordKind": null,
+   "keyFunctions": [
+    "jobEntityKey"
+   ],
+   "files": [
+    "src/domain/enterprise/runKeys.ts",
+    "src/infra/enterprise/deletionWiring.ts",
+    "src/infra/enterprise/entityStore.ts",
+    "src/infra/enterprise/forgeKvs.ts",
+    "src/infra/enterprise/jobEntityStore.ts",
+    "src/infra/enterprise/reportingReaders.ts"
+   ]
+  },
+  {
+   "id": "ACTOR_LINK",
+   "prefix": "ft:gov:v1:actlink:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "actorLinkKey"
+   ],
+   "files": [
+    "src/infra/enterprise/actorLinkStore.ts",
+    "src/infra/enterprise/attributionMigrationService.ts",
+    "src/infra/enterprise/attributionStore.ts",
+    "src/infra/enterprise/decisionLinkMigrationService.ts",
+    "src/infra/enterprise/remediationActorErasure.ts"
+   ]
+  },
+  {
+   "id": "EXCEPTION_LEDGER",
+   "prefix": "ft:gov:v1:exl:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/exceptions/escalation.ts",
+    "src/infra/enterprise/autoVerificationStep.ts",
+    "src/infra/enterprise/opintelRecert.ts",
+    "src/infra/enterprise/opintelStore.ts",
+    "src/infra/enterprise/policyEnforceStore.ts",
+    "src/infra/enterprise/pumpStatus.ts",
+    "src/infra/enterprise/remediationActorErasure.ts",
+    "src/infra/enterprise/systemGovernanceSteps.ts"
+   ]
+  },
+  {
+   "id": "REMEDIATION_LINK",
+   "prefix": "ft:gov:v1:rdl:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "remediationLinkKey"
+   ],
+   "files": [
+    "src/domain/enterprise/remediationDiscovery/service.ts",
+    "src/infra/enterprise/historyPumpStep.ts",
+    "src/infra/enterprise/remediationActorErasure.ts"
+   ]
+  },
+  {
+   "id": "ERASURE_JOB",
+   "prefix": "ft:gov:v1:erj:",
+   "lifetime": "RAW_90D",
+   "recordKind": null,
+   "keyFunctions": [
+    "erasureJobKey"
+   ],
+   "files": [
+    "src/infra/enterprise/identityErasureService.ts"
+   ]
+  },
+  {
+   "id": "TRANSFORM_CERT",
+   "prefix": "ft:gov:v1:rdx:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "transformCertKey"
+   ],
+   "files": [
+    "src/infra/enterprise/freeTextRedactionService.ts",
+    "src/infra/enterprise/identityTransformationService.ts",
+    "src/infra/enterprise/packCoverageWiring.ts",
+    "src/infra/enterprise/remediationActorErasure.ts"
+   ]
+  },
+  {
+   "id": "CAMPAIGN_PRIORITY_INDEX",
+   "prefix": "ft:gov:v1:cpx:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [],
+   "files": [
+    "src/domain/enterprise/campaigns/contributorIndex.ts",
+    "src/domain/enterprise/campaigns/priorityIndex.ts"
+   ]
+  },
+  {
+   "id": "LICENCE_CACHE",
+   "prefix": "ft:gov:v1:lic:",
+   "lifetime": "SHORT_1D",
+   "recordKind": null,
+   "keyFunctions": [
+    "licenceCacheKey"
+   ],
+   "files": [
+    "src/infra/enterprise/licenceCoordination.ts"
+   ]
+  },
+  {
+   "id": "AUDIT_EVENT",
+   "prefix": "ft:gov:v1:aud:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "AUDIT_EVENT_PREFIX",
+    "AUDIT_LINK_PREFIX",
+    "AUDIT_PENDING_PREFIX"
+   ],
+   "files": [
+    "src/infra/enterprise/auditStore.ts"
+   ]
+  },
+  {
+   "id": "AUDIT_RECORD",
+   "prefix": "ft:gov:v1:arec:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "auditRecordWatermarkKey",
+    "auditRecordDayKey"
+   ],
+   "files": [
+    "src/domain/enterprise/auditEventPort.ts",
+    "src/infra/enterprise/auditRecordSource.ts"
+   ]
+  },
+  {
+   "id": "CONFIG_SNAPSHOT",
+   "prefix": "ft:gov:v1:csnp:",
+   "lifetime": "RAW_90D",
+   "recordKind": null,
+   "keyFunctions": [
+    "configSnapshotHeaderKey",
+    "configSnapshotManifestKey",
+    "configSnapshotChunkKey",
+    "configSnapshotKeyPrefix",
+    "configSnapshotIndexKey",
+    "configSnapshotScheduleKey",
+    "configSnapshotIndexPrefix",
+    "configSnapshotSlotKey",
+    "configSnapshotSlotPrefix"
+   ],
+   "files": [
+    "src/infra/enterprise/configSnapshotStore.ts",
+    "src/infra/enterprise/scheduledBackup.ts"
+   ]
+  },
+  {
+   "id": "IMPORTED_SOURCE",
+   "prefix": "ft:gov:v1:isrc:",
+   "lifetime": "RAW_90D",
+   "recordKind": null,
+   "keyFunctions": [
+    "importedSourceKey",
+    "importedSourceTombstoneKey",
+    "importedSourceSlotKey",
+    "importedSourcePrefix"
+   ],
+   "files": [
+    "src/infra/enterprise/importedSourceStore.ts"
+   ]
+  },
+  {
+   "id": "EXTENDED_DATASET",
+   "prefix": "ft:gov:v1:xds:",
+   "lifetime": "RAW_90D",
+   "recordKind": null,
+   "keyFunctions": [
+    "extendedDatasetKey",
+    "extendedDatasetPrevKey"
+   ],
+   "files": [
+    "src/infra/enterprise/accessIntelService.ts",
+    "src/infra/enterprise/configSnapshotStore.ts",
+    "src/resolvers/enterprise/modules/extendedDatasets.ts",
+    "src/resolvers/enterprise/modules/licenceReview.ts",
+    "src/resolvers/enterprise/modules/opsLicence.ts"
+   ]
+  },
+  {
+   "id": "WRITE_CHANGE",
+   "prefix": "ft:gov:v1:wchg:",
+   "lifetime": "AUDIT_PERIOD_MAX_365D",
+   "recordKind": null,
+   "keyFunctions": [
+    "writeChangeSlotKey",
+    "writeChangePrefix",
+    "writeDaySlotKey",
+    "writeDayPrefix",
+    "writeSwitchSlotKey",
+    "writeSwitchPrefix"
+   ],
+   "files": [
+    "src/infra/enterprise/remediationActorErasure.ts",
+    "src/infra/enterprise/writeChangeStore.ts"
+   ]
+  },
+  {
+   "id": "ALERTING",
+   "prefix": "ft:gov:v1:alr:",
+   "lifetime": "RAW_90D",
+   "recordKind": null,
+   "keyFunctions": [
+    "alertInboxPrefix",
+    "alertOutboxPrefix",
+    "alertDeadPrefix",
+    "alertConfigKey",
+    "alertStatsKey",
+    "alertGroupPrefix",
+    "alertRateKey"
+   ],
+   "files": [
+    "src/domain/enterprise/alerting/engine.ts"
+   ]
+  },
+  {
+   "id": "CONTROL_RECORD",
+   "prefix": "ft:gov:v1:ectl:",
+   "lifetime": "NO_EXPIRY_CLASS",
+   "recordKind": null,
+   "keyFunctions": [
+    "controlRecordKey"
+   ],
+   "files": [
+    "src/infra/enterprise/auditRetentionStore.ts",
+    "src/infra/enterprise/auditorGrantStore.ts",
+    "src/infra/enterprise/deletionVerification.ts",
+    "src/infra/enterprise/entityStore.ts",
+    "src/infra/enterprise/evidenceRetentionStore.ts",
+    "src/infra/enterprise/forgeKvs.ts",
+    "src/infra/enterprise/identityConsentStore.ts",
+    "src/infra/enterprise/jobEntityStore.ts",
+    "src/infra/enterprise/keyHistoryStore.ts",
+    "src/infra/enterprise/reportingReaders.ts",
+    "src/infra/enterprise/roleAssignmentStore.ts"
+   ]
+  }
+ ],
+ "checkers": [
+  {
+   "file": "src/domain/enterprise/actorLink.ts",
+   "kind": "hand-written",
+   "name": "validateActorLink",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/alerting/model.ts",
+   "kind": "hand-written",
+   "name": "validateAlertEvent",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/alerting/model.ts",
+   "kind": "hand-written",
+   "name": "validateWebhookUrl",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/domain/enterprise/assurance/costGuard.ts",
+   "kind": "hand-written",
+   "name": "validateKillSwitchConfig",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/assurance/licensing.ts",
+   "kind": "hand-written",
+   "name": "validateLicensingConfig",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/attestation/ledger.ts",
+   "kind": "hand-written",
+   "name": "validateAttestationEntry",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/attributionBinding.ts",
+   "kind": "hand-written",
+   "name": "validateStoredLink",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/auditEvent.ts",
+   "kind": "hand-written",
+   "name": "validateAuditInput",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/auditRetention.ts",
+   "kind": "hand-written",
+   "name": "validateRetentionRecord",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/auditorGrants.ts",
+   "kind": "hand-written",
+   "name": "validateAuditorLedger",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/assignment.ts",
+   "kind": "hand-written",
+   "name": "validateAssignee",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/evidenceDescriptor.ts",
+   "kind": "compileStrict",
+   "name": "checkShape",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/payloads.ts",
+   "kind": "compileStrict",
+   "name": "instanceSchema",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/payloads.ts",
+   "kind": "compileStrict",
+   "name": "instanceSchemaV2",
+   "versionField": [],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/payloads.ts",
+   "kind": "compileStrict",
+   "name": "auditSchema",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/payloads.ts",
+   "kind": "compileStrict",
+   "name": "templateSchema",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/payloads.ts",
+   "kind": "compileStrict",
+   "name": "itemSchema",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/recurrence.ts",
+   "kind": "compileStrict",
+   "name": "check",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/scope.ts",
+   "kind": "compileStrict",
+   "name": "checkScope",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/campaigns/template.ts",
+   "kind": "compileStrict",
+   "name": "check",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/changes/changesSinceReview.ts",
+   "kind": "hand-written",
+   "name": "validateBaselineEntry",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/changes/changesSinceReview.ts",
+   "kind": "hand-written",
+   "name": "validateAckEntry",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/collection/attestationV2.ts",
+   "kind": "compileStrict",
+   "name": "checkAttestation",
+   "versionField": [],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/domain/enterprise/collection/checkpoint.ts",
+   "kind": "compileStrict",
+   "name": "checkSchema",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/collection/controlFlags.ts",
+   "kind": "compileStrict",
+   "name": "check",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/collection/installationControl.ts",
+   "kind": "compileStrict",
+   "name": "check",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/collection/jobModel.ts",
+   "kind": "compileStrict",
+   "name": "checkSchema",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/collection/queueAdapter.ts",
+   "kind": "hand-written",
+   "name": "validateWakeEvent",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/collection/scheduling.ts",
+   "kind": "compileStrict",
+   "name": "checkInput",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/config.ts",
+   "kind": "compileStrict",
+   "name": "check",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/ledger.ts",
+   "kind": "compileStrict",
+   "name": "checkHead",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/linkEventPayload.ts",
+   "kind": "compileStrict",
+   "name": "check",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/payloads.ts",
+   "kind": "compileStrict",
+   "name": "checkDecision",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/payloads.ts",
+   "kind": "compileStrict",
+   "name": "checkApproval",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/payloads.ts",
+   "kind": "compileStrict",
+   "name": "checkException",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/payloads.ts",
+   "kind": "compileStrict",
+   "name": "checkRemediation",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/payloads.ts",
+   "kind": "compileStrict",
+   "name": "checkVerification",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/drift/comparableSubset.ts",
+   "kind": "compileStrict",
+   "name": "checkSubset",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/drift/comparableSubset.ts",
+   "kind": "compileStrict",
+   "name": "checkDescriptor",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/evidenceRef.ts",
+   "kind": "compileStrict",
+   "name": "checkSchema",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/evidenceRetention.ts",
+   "kind": "hand-written",
+   "name": "validateEvidenceRecord",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/exceptions/escalation.ts",
+   "kind": "hand-written",
+   "name": "validateEscalationPolicy",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/domain/enterprise/governanceRecord.ts",
+   "kind": "compileStrict",
+   "name": "checkSchema",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/historyPages.ts",
+   "kind": "compileStrict",
+   "name": "checkIndex",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/identityConsent.ts",
+   "kind": "hand-written",
+   "name": "validateConsentRecord",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/inventory/views.ts",
+   "kind": "hand-written",
+   "name": "validateViews",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/inventory/views.ts",
+   "kind": "hand-written",
+   "name": "validateViewsEntry",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/domain/enterprise/keyHistory.ts",
+   "kind": "hand-written",
+   "name": "validateKeyHistory",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/policyDefaults.ts",
+   "kind": "hand-written",
+   "name": "validateSodConfig",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/policyDefaults.ts",
+   "kind": "hand-written",
+   "name": "validateReviewIntervalDays",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/policyDefaults.ts",
+   "kind": "hand-written",
+   "name": "validateRemediationDeadlines",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/policySelection.ts",
+   "kind": "compileStrict",
+   "name": "check",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/policyVersion.ts",
+   "kind": "compileStrict",
+   "name": "checkSchema",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/remediationHistory/history.ts",
+   "kind": "compileStrict",
+   "name": "checkHead",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/roleAssignments.ts",
+   "kind": "hand-written",
+   "name": "validateRoleLedger",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/runManifest.ts",
+   "kind": "compileStrict",
+   "name": "checkSchema",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/shardedEvidence.ts",
+   "kind": "compileStrict",
+   "name": "checkSchema",
+   "versionField": [
+    "schemaVersion"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/shardedEvidence.ts",
+   "kind": "compileStrict",
+   "name": "checkSchemaV2",
+   "versionField": [],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/domain/enterprise/verificationPolicy/policy.ts",
+   "kind": "hand-written",
+   "name": "validateVerificationPolicy",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/writes/groupMemberPreimage.ts",
+   "kind": "hand-written",
+   "name": "validateMemberPreimage",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/domain/enterprise/writes/groupMemberRestorableTier.ts",
+   "kind": "hand-written",
+   "name": "validateRestorableEnvelopeShape",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/export/phase1CanonicalFixture.ts",
+   "kind": "hand-written",
+   "name": "validatePhase1Schema",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/export/reviewPackCanonical.ts",
+   "kind": "hand-written",
+   "name": "validateReviewPackSchema",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/exports/phase5_export_json.ts",
+   "kind": "hand-written",
+   "name": "validateJSONExportEqualsReport",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/exports/phase5_export_json.ts",
+   "kind": "hand-written",
+   "name": "validateJSONHasNoExtraKeys",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "kind": "hand-written",
+   "name": "validateRunManifestChainPayload",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/governance/snapshotSchema.ts",
+   "kind": "hand-written",
+   "name": "validateSnapshotPayload",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/infra/enterprise/entityStore.ts",
+   "kind": "hand-written",
+   "name": "validateFtjobValue",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/infra/enterprise/jobEntityStore.ts",
+   "kind": "hand-written",
+   "name": "validateFlagsRecord",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/milestone1/engines/export-engine.ts",
+   "kind": "hand-written",
+   "name": "validateExportManifest",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/phase9/export_truth.ts",
+   "kind": "hand-written",
+   "name": "validateExportSchema",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/resolvers/enterprise/registry.ts",
+   "kind": "hand-written",
+   "name": "validateEnterpriseModules",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  },
+  {
+   "file": "src/shared/DashboardSnapshotV1.ts",
+   "kind": "hand-written",
+   "name": "validateDashboardSnapshotV1",
+   "versionField": [
+    "(in code)"
+   ],
+   "additionalPropertiesFalse": false
+  },
+  {
+   "file": "src/validators.ts",
+   "kind": "hand-written",
+   "name": "validateEventV1",
+   "versionField": [],
+   "additionalPropertiesFalse": true
+  }
+ ],
+ "entities": [
+  "ftlock",
+  "ftjob",
+  "ftgov"
+ ],
+ "directWriters": [
+  {
+   "file": "src/access-review/phase3Workflow.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/access-review/reviewerResolver.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/admin/admin_page_loader.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/aggregation/daily.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/aggregation/weekly.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/audit/audit_events.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/auth/oauth_handler.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/backbone/ledger.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/backbone/storage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/continuous-drift/detector.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/continuous-drift/health.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/core/audit_snapshot/storage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/coverage_matrix.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/crypto/tenantSecret.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/domain/enterprise/alerting/engine.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/auditEventPort.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/briefing/generate.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/decisions/ledger.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/exceptions/escalation.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/exceptions/ledgerStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/kvPort.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/domain/enterprise/publication.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/remediationDiscovery/service.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/remediationHistory/history.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/runKeys.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/domain/enterprise/writes/createTask.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/domain/enterprise/writes/governedWriteEngine.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/domain/enterprise/writes/restoreField.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/domain/enterprise/writes/trashField.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/domain/enterprise/writes/writePort.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/domain/platform/marketplaceCommandCentre.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/drift/drift_state.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/enterprise/installation.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/enterprise/verifyAudit.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/entitlements/usage_meter.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/evidence/evidence_store.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/evidence_storage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/gadget-resolver.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/governance/actionLog.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/governance/baselineVersion.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/governance/driftAck.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/governance/hashChain.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/governance/reviewSeal.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/ackNoteRedaction.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/actorErasure.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/actorLinkStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/alertSecrets.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/infra/enterprise/attestationService.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/attributionMigrationService.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/attributionStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/auditStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/autoVerificationStep.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/campaignKv.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/changesService.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/collectionEvaluation.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/collectionExecutor.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/configSnapshotStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/customerVerificationPolicy.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/decisionLinkMigrationService.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/deletionManifest.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/infra/enterprise/deletionWiring.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/entityStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/forgeKvs.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/freeTextRedactionService.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/governanceStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/historyPumpStep.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/identityErasureService.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/identityTransformationService.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/importedSourceStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/installSecret.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/infra/enterprise/inventoryStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/jobEntityStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/licenceCoordination.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/opintelDriftStep.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/opintelRecert.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/opintelStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/policyEnforceStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/policyUpgradeService.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/priorityIndexBackfillStep.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/pumpMaintenance.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/pumpStatus.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/readBudgetLedger.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/remediationActorErasure.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/retentionSweep.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/scheduleRuntime.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/scheduledBackup.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/systemGovernanceSteps.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/enterprise/writeChangeStore.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/infra/kvlock.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/infra/retention.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/ingest_timeline.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/jira_ingest.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/jobs/v565/jobStatus.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/jobs/v565/snapshotMasterEnqueueAdapter.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/jobs/v565/snapshotScheduleKickoff.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/lifecycle/seedSnapshot.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/milestone1/storage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/ops/heartbeat_recorder.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/ops/metrics.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/output/output_store.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/phase4/phase4_evidence_backfill.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/phase4/timeline.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/phase6/distributed_lock.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/phase6/snapshot_storage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/phase8/metrics_storage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/readiness_gate.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/resolvers/ensureFirstSnapshot.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/decisions.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/extendedDatasets.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/inventory.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/opsDeployImport.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/policy.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/reportSettings.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/resolvers/enterprise/modules/storage.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/resolvers/ft_deleteSnapshots_v1.ts",
+   "tiedToFamily": true
+  },
+  {
+   "file": "src/resolvers/getOperationalState.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/retention/cleanup.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/review/attestationLedger.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/run_ledgers.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/scheduled/config_visibility_scheduler.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/scheduled/perf_signals_scheduler.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/scheduled/phase5_scheduler.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/scheduled/scheduler_state.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/security/tenant_storage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/status/collectSnapshotCore.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/status/runLedger.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/status/statusStorage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/storage/lock.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/storage/ringBuffer.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/storage.ts",
+   "tiedToFamily": false
+  },
+  {
+   "file": "src/storage_index.ts",
+   "tiedToFamily": false
+  }
+ ],
+ "legacyKeyPatterns": [
+  "ft:chain:v2:e:",
+  "ft:chain:v2:head",
+  "ft:collect:v1:",
+  "ft:delete:job:v1",
+  "ft:delete:progress:v1",
+  "ft:delete:token:v1",
+  "ft:delete:verify:v1",
+  "ft:firstrun:seen:v1",
+  "ft:guard:undeclared:v1",
+  "ft:hash:v1:epoch:${family}",
+  "ft:ledger:v1:${sanitizeKey",
+  "ft:lock:ledger:v1:${sanitizeKey",
+  "ft:scan:lock:v2",
+  "ft:snapshot:",
+  "ft:snapshot:governance:",
+  "ft:snapshot:governance:${idMs}",
+  "ft:snapshot:index:v1",
+  "ft:snapshot:last:v1",
+  "ft:snapshot:latest:governance",
+  "ft:snapshot:seed:v1",
+  "ft:xp23:"
+ ]
+}

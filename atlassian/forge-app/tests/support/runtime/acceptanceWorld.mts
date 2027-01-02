@@ -17,6 +17,7 @@ import { decisionsModule } from '../../../src/resolvers/enterprise/modules/decis
 import { policyModule } from '../../../src/resolvers/enterprise/modules/policy';
 import { policyUpgradeModule } from '../../../src/resolvers/enterprise/modules/policyUpgrade';
 import { reportingModule } from '../../../src/resolvers/enterprise/modules/reporting';
+import { createChainPort } from '../../../src/infra/enterprise/chainAdapter';
 import { createStorageModule } from '../../../src/resolvers/enterprise/modules/storage';
 import { createInMemoryRoleStore } from '../../../src/infra/enterprise/roleAssignmentStore';
 import { createInMemoryConsentStore, type IdentityConsentStore } from '../../../src/infra/enterprise/identityConsentStore';
@@ -61,7 +62,7 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
   const providerSwitch = (() => { const inner = memSecrets(); const st = { lost: false }; const guard = () => { if (st.lost) throw new Error('KEYED_PROVIDER_LOST'); };
     return { st, port: { async get(k: string) { guard(); return inner.get(k); }, async createOnly(k: string, v: unknown) { guard(); return inner.createOnly(k, v as string); }, async delete(k: string) { guard(); return inner.delete(k); } } as SecretPort }; })();
   const evidenceRetention = createInMemoryEvidenceRetentionStore();
-  const deps: EnterpriseDeps = createForgeEnterpriseDeps({
+  const ports = {
     kvs: (rt.world.kvs as any).kvs, kvStore: rt.kv, governance: governance as any, roleStore: roles, ...(o.auditors ? { auditorStore: auditors } : {}), ...(o.auditRetention ? { auditRetention } : {}), ...(o.evidenceRetention ? { evidenceRetention } : {}), beginsWith: (p: string) => WhereConditions.beginsWith(p),
     requestMyPermissionsAsUser: () => transport.run(), random: counterRandom('acceptance'), clock: rt.ports.clock, ...((o as { licenceWiring?: object }).licenceWiring ?? {}),
     env: { ENTERPRISE_IDENTITY_PERSISTENCE: (o.identity ?? 'OFF') === 'ON' ? 'ON' : undefined, ENTERPRISE_AUDITOR_ACCESS: o.auditors === 'ON' ? 'ON' : undefined, ENTERPRISE_MIGRATION_READINESS: (o as { migration?: string }).migration === 'OFF' ? undefined : 'ON', ENTERPRISE_SIGNED_EXPORT: o.signedExport === 'ON' ? 'ON' : undefined, ENTERPRISE_SIGNING_ENVIRONMENT: o.signedExport === 'ON' ? (o.signingEnvironment === undefined ? 'staging' : o.signingEnvironment ?? undefined) : undefined, ...(o.extraEnv ?? {}) }, ...(o.signedExport ? { signingSecrets: signing.secrets, keyHistory: signing.keyHistory } : {}),
@@ -70,8 +71,11 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     ...(consentStore ? { identityConsent: consentStore } : {}),
     attributionSecrets: o.attributionSecrets === 'OFF' ? undefined : providerSwitch.port,   // R77 FPRINT: the keyed attribution provider; 'OFF' simulates its absence (person writes are then refused, never written unkeyed)
     installActorSecret: (o.identity ?? 'OFF') === 'ON' || consentStore ? (synSecret ?? syntheticInstallSecret)('synthetic-install-secret-acceptance') : undefined,
-  });
-  const storage = createStorageModule();
+  };
+  const deps: EnterpriseDeps = createForgeEnterpriseDeps(ports as never);
+  // the storage handlers (run deletion, retention, publish status) are served by the rig too: the real module over the rig's store, the real chain adapter, and a lease double that always grants (the lease itself is proven elsewhere)
+  const storageClock = { nowMs: () => rt.ports.clock.nowMs() };
+  const storage = createStorageModule({ runtime: () => ({ kv: rt.kv as never, chain: createChainPort({ clock: storageClock }), clock: storageClock, entityListing: true, acquire: async () => ({ acquired: true as const, fence: { token: Math.max(1, Math.floor(storageClock.nowMs())), check: async () => true }, release: async () => true }) }) });
   const modules: EnterpriseResolverModule[] = [storage, createCollectionModule(() => rt.ports), createCampaignsModule({ identityPersistence: true }), decisionsModule, reportingModule, policyModule, policyUpgradeModule, createInventoryModule(() => ({ fields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search?startAt=${a}&maxResults=${m}&expand=lastUsed,screensCount,contextsCount`) as any, trashedFields: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/field/search/trashed?startAt=${a}&maxResults=${m}`) as any, groups: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/group/bulk?startAt=${a}&maxResults=${m}`) as any, issueTypes: () => rt.world.jira.asUser().requestJira('/rest/api/3/issuetype') as any, filters: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/filter/search?startAt=${a}&maxResults=${m}&expand=sharePermissions`) as any, dashboards: (a, m) => rt.world.jira.asUser().requestJira(`/rest/api/3/dashboard/search?startAt=${a}&maxResults=${m}`) as any }))].map(declareWiring);
   modules.push(declareWiring(changesSinceReviewModule));   // R77 CR-14/A9/A10 (stored-evidence reads and two governance writes)
   modules.push(declareWiring(attestationModule));   // R77 WS1 G11: attestation ledger (stored-evidence reads, two person-attributed governance writes, free-floor export)
@@ -97,6 +101,6 @@ export function makeAcceptance(o: AcceptanceOptions = {}) {
     if (r.status !== 'COMPLETED') throw new Error(`INVOCATION_${r.status}`);
     return r.value;
   };
-  return { rt, deps, defs, keys, call, /** simulates the keyed provider becoming unavailable (legacy-store scenarios) */ loseKeyedProvider: () => { providerSwitch.st.lost = true; }, transport, governance, roles, auditors, signing, modules, errors, consentStore, auditRetention, evidenceRetention };
+  return { rt, deps, ports, defs, keys, call, /** simulates the keyed provider becoming unavailable (legacy-store scenarios) */ loseKeyedProvider: () => { providerSwitch.st.lost = true; }, transport, governance, roles, auditors, signing, modules, errors, consentStore, auditRetention, evidenceRetention };
 }
 export type Acceptance = ReturnType<typeof makeAcceptance>;

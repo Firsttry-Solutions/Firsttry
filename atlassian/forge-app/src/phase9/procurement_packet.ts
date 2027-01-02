@@ -179,7 +179,7 @@ export function createProcurementPacket(
 
     determinism_proof: {
       canonicalization_spec: 'docs/CANONICALIZATION_SPEC.md',
-      determinism_test_location: 'src/phase9/determinism.test.ts',
+      determinism_test_location: 'tests/legacy_src/phase9__determinism.test.ts',
       guarantee: 'Same metrics run input always produces identical canonical hash. Verified by automated tests.',
       verification_method: 'Load any stored metrics_run, recompute canonical_hash, compare to stored value. Must match exactly.',
     },

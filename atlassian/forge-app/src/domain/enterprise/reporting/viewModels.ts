@@ -35,7 +35,9 @@ export interface RisksDto { staleAfterMs: number; /** Chronological, oldest firs
 export interface CampaignsDto { page: Page<CampaignRowDto>; activeTotal: number | null; overdueTotal: number | null }
 export interface ExceptionsDto { page: Page<ExceptionRowDto>; expiryWarningDays: number }
 export interface RemediationDto { page: Page<RemediationRowDto>; verifiedMaxAgeMs: number }
-export interface CollectionHealthDto { scheduleEnabled: boolean; expectedIntervalMs: number | null; lastSuccessAtUtc: string | null; lastFailureAtUtc: string | null; lastFailureCode: string | null; consecutiveFailures: number; recentRuns: Array<{ state: JobStateName; startedAtUtc: string }>; evidence: EvidenceRef | null }
+export interface CollectionHealthDto { scheduleEnabled: boolean; expectedIntervalMs: number | null; lastSuccessAtUtc: string | null; lastFailureAtUtc: string | null; lastFailureCode: string | null; consecutiveFailures: number; recentRuns: Array<{ state: JobStateName; startedAtUtc: string }>; evidence: EvidenceRef | null;
+  /** stored collection records THIS version cannot read (a newer or otherwise different version wrote them): how many, and the closed codes. Never empty, finished or complete: the page says it. */
+  unreadable?: { jobs: number; records: string[]; codes: string[] } }
 export interface AuditAvailabilityDto { available: boolean; oldestEventAtUtc: string | null; newestEventAtUtc: string | null; totalEvents: number | null; retentionDays: number; exportable: boolean; chainLinksVerified: boolean | null }
 export interface DashboardInput {
   asOfUtc: string;
@@ -348,7 +350,20 @@ function remediationTile(d: RemediationDto, asOf: number): TileViewModel {
 }
 function validateCite(e: EvidenceRef): EvidenceCitation | null { return e && isStr(e.snapshotId) && e.coverage && typeof e.coverage.overall === 'string' ? cite(e) : null; }
 
+const UNREADABLE_CODES = new Set(['UNKNOWN_FIELD', 'UNKNOWN_VALUE', 'HIGHER_VERSION', 'INVALID_VERSION', 'DAMAGED']);
 function collectionTile(d: CollectionHealthDto, asOf: number): TileViewModel {
+  const t = collectionTileBase(d, asOf);
+  const u = d.unreadable;
+  if (!u || (u.jobs === 0 && u.records.length === 0)) return t;
+  const codes = u.codes.filter((c) => UNREADABLE_CODES.has(c)).slice(0, 4).join(', ') || 'DAMAGED';
+  const what = [u.jobs > 0 ? plural(u.jobs, 'collection record') : null, u.records.length > 0 ? `the ${u.records.map((r) => (r === 'FLAGS' ? 'settings' : 'control')).join(' and ')} record` : null].filter(Boolean).join(' and ');
+  const blocked = u.records.length > 0;
+  const newer = u.records.some((r, i) => u.codes[i] === 'HIGHER_VERSION' || u.codes[i] === 'INVALID_VERSION' || (r === 'CONTROL' && u.codes[i] === 'UNKNOWN_FIELD'));   // the codes of these records stand first, in the same order; the same rule as the handlers' answer (isStoredSchemaIncompatible)
+  const sentence = `This version cannot read ${what} (${codes}). Nothing was changed or deleted. ${blocked ? `No new collection starts until this is repaired: ${newer ? 'update the app to its latest version, or contact support' : 'contact support'}.` : 'They are not counted here. A different version of the app may have written them; the next due collection still starts when nothing else is running.'}`;
+  const state: TileState = t.state === 'READY' || t.state === 'EMPTY' ? 'PARTIAL' : t.state;
+  return tile('COLLECTION_HEALTH', state, { ...t, statusKind: 'attention', statusLabel: blocked ? 'New collections are stopped' : 'Some collections cannot be read by this version', summary: (u.records.includes('FLAGS') ? sentence : `${sentence} ${t.summary ?? ''}`).trim() });   // with unreadable settings nothing is known about the schedule, so no sentence about it
+}
+function collectionTileBase(d: CollectionHealthDto, asOf: number): TileViewModel {
   const lim = ['A scheduled collection runs without a signed-in administrator and can read only what the app itself can see.', 'Runs are recorded when they start and finish; a missing run is not the same as a failed run.'];
   if (d.scheduleEnabled !== true) return tile('COLLECTION_HEALTH', 'EMPTY', { summary: 'Scheduled collection is not enabled. Evidence is collected only when an administrator starts a collection.', limitations: lim });
   const last = parseUtcIso(d.lastSuccessAtUtc);

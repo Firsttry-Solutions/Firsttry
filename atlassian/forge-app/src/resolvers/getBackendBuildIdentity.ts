@@ -17,6 +17,7 @@
  * are subject to CDN caching and cannot be trusted for immediate verification.
  */
 
+import { safeToken } from '../shared/safeLog';
 import {
   BACKEND_GIT_SHA,
   BACKEND_GIT_SHA_SHORT,
@@ -45,9 +46,9 @@ export async function getBackendBuildIdentity_resolver(): Promise<BackendBuildId
   // Log invocation for audit trail
   console.log('[BACKEND_IDENTITY_RESOLVER]', {
     marker: 'BACKEND_IDENTITY_RESOLVED',
-    git_sha_short: BACKEND_GIT_SHA_SHORT,
-    build_time_utc: BACKEND_BUILD_TIME_UTC,
-    resolved_at: resolvedAt,
+    git_sha_short: safeToken(BACKEND_GIT_SHA_SHORT, 'none'),
+    build_time_utc: safeToken(BACKEND_BUILD_TIME_UTC, 'none'),
+    resolved_at: safeToken(resolvedAt, 'none'),
   });
   
   return {

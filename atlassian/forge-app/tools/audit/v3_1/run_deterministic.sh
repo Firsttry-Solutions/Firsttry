@@ -5,7 +5,7 @@
 # Usage: cd atlassian/forge-app && bash tools/audit/v3_1/run_deterministic.sh
 #
 # EXIT CODES:
-#   0 = PASS (CONDITIONAL_ACCEPT)
+#   0 = CONDITIONAL_ACCEPT (open parts may remain; not PASS, not production acceptance)
 #   1 = FAIL (REJECT, CONDITIONAL_REMEDIATION_REQUIRED, HIGH_RISK, or preflight failure)
 #
 # EVIDENCE:
@@ -383,6 +383,8 @@ if [[ -f "$AUDIT_DIR/FINAL_REPORT.md" ]]; then
   echo "[DETERMINISTIC] Copied: FINAL_REPORT.md"
 fi
 
+# Bind this result to the exact commit and this run: a result from another commit, or one left in a folder by an earlier run, must never satisfy a release gate.
+{ echo "commit=$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || echo UNKNOWN)"; echo "evidence_root=${EROOT}"; } > "$EROOT/artifacts/RUN_BINDING.txt"
 if [[ -f "$AUDIT_DIR/99_FINAL_DECISION.txt" ]]; then
   cp "$AUDIT_DIR/99_FINAL_DECISION.txt" "$EROOT/artifacts/"
   echo "[DETERMINISTIC] Copied: 99_FINAL_DECISION.txt"
@@ -456,7 +458,7 @@ echo ""
 
 # ── Exit with appropriate code ───────────────────────────────────────────────
 if [[ "$FINAL_DECISION" == "CONDITIONAL_ACCEPT" ]]; then
-  echo "[DETERMINISTIC] EXIT 0 — PASS (CONDITIONAL_ACCEPT)"
+  echo "[DETERMINISTIC] EXIT 0 — CONDITIONAL_ACCEPT (open parts may remain; not PASS, not production acceptance)"
   exit 0
 else
   echo "[DETERMINISTIC] EXIT 1 — FAIL (${FINAL_DECISION})"

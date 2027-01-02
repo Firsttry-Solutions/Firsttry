@@ -37,7 +37,7 @@ describe('lint gate configuration', () => {
 
   it('CI Core runs `npm run lint` as its own step before the test step', () => {
     const wf = YAML.parse(fs.readFileSync(path.join(APP, '../../.github/workflows/ci-core.yml'), 'utf8'));
-    const steps: Array<{ name?: string; run?: string }> = wf.jobs['forge-app-tests'].steps;
+    const steps: Array<{ name?: string; run?: string }> = wf.jobs['forge-app-suite'].steps; // The suite job runs lint right before its test step
     const l = steps.findIndex((x) => /npm run lint\b/.test(x.run ?? ''));
     const t = steps.findIndex((x) => /^Run tests \(forge-app\)/.test(x.name ?? ''));
     expect(l).toBeGreaterThan(-1);

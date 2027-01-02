@@ -11,6 +11,8 @@
  */
 import type { ActorRef } from './actorRef';
 import type { Clock } from './sharedContracts';
+import type { ChunkManifest } from './shardedEvidence';
+import type { VerifyResult } from './shardedEvidence';
 
 export interface SetOptions { ttl?: { unit: 'DAYS'; value: number }; failIfExists?: boolean }
 export interface KvPage { keys: string[]; nextCursor: string | null }
@@ -36,7 +38,7 @@ export interface ChainPort {
 export interface PublicationDeps {
   kv: KvStore; fence: Fence; chain: ChainPort; clock: Clock; actor?: ActorRef;
   /** The stepwise piece check of a caller that publishes with `chunksVerifiedByCaller` (resumable, paced in storage units). It may throw to park the publication; nothing is marked until it returns. */
-  verifyChunks?: (manifests: readonly import('./shardedEvidence').ChunkManifest[]) => Promise<import('./shardedEvidence').VerifyResult[]>;
+  verifyChunks?: (manifests: readonly ChunkManifest[]) => Promise<VerifyResult[]>;
 }
 
 /** Page size used for every prefix listing (the product's existing queries use 50; the platform maximum is not documented). */

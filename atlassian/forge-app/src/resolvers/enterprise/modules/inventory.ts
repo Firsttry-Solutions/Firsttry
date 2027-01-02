@@ -17,6 +17,7 @@
  * No write to Jira, no new scope (read:jira-work covers the field reads), no personal data stored (accounts are counted). Not a certification, not a savings figure.
  * Hosted semantics of the field listing expansions (screensCount, contextsCount, lastUsed) are UNVERIFIED; a missing value is UNKNOWN, never zero.
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { sharingInventory, projectReview, accountSectionAndGroups, advanceFields, advanceGroups, advanceIssueTypes, advanceTrashed, schemesOfDeepRun, dependencyIntel, driftMonitor, effectiveAccessReview, healthView, hygieneView, type AdminInventoryPort } from '../../../infra/enterprise/inventoryService';
 import { MAX_DRAFT_STEPS, emptySide, listIndex, loadListRaw, readLatestDraft, readSnapshot, refOf, requestHashOf, saveSnapshot, writeDraft, type DraftSide, type IndexEntry, type InventoryDraft } from '../../../infra/enterprise/inventoryStore';
@@ -49,7 +50,7 @@ const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generated
 const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: at(c) });
 const noFields = (r: unknown) => Object.keys(payloadOf(r)).length > 0;
 const REQUEST_ID = /^[A-Za-z0-9._-]{8,64}$/;
-const emit = (e: AuditEvent) => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent) => emitEnterpriseAuditLine(e);
 const auditOf = (c: EnterpriseCall, kind: string, subject: string, reason: string): AuditEvent => {
   const occurredAtUtc = at(c); const body = { kind, occurredAtUtc, subject, reason };
   return { eventId: sha256Hex(canonicalJson(body)).slice(0, 32), occurredAtUtc, kind, actor: NO_ACTOR, capability: 'COLLECT', outcome: 'ALLOWED', subjectRef: subject, evidenceContentHash: null, reasonCode: reason };

@@ -11,7 +11,7 @@ import { withFallbackDisclosure } from '../../../domain/enterprise/inventory/dis
 import { ACCOUNT_ID, MAX_SECURITY_PROJECTS } from '../../../domain/enterprise/access/personAccess';
 import { GROUP_NAME } from '../../../domain/enterprise/access/groupMembers';
 import { personAccessDisplay, issueSecurityDisplay, groupMembersDisplay } from '../../../domain/enterprise/access/deepAccessDisplay';
-import { sha256Hex } from '../../../domain/enterprise/canonical';
+import { subjectRef, emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import { readerKindOfCall } from '../../../infra/enterprise/disclosureGuard';
 
 type Json = Record<string, unknown>;
@@ -30,7 +30,7 @@ const verifiedAdminOnly = (h: EnterpriseHandler): EnterpriseHandler => async (re
 const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: at(c) });
 const KEY = /^[A-Za-z][A-Za-z0-9_]{1,9}$/;
 const only = (p: Json, allowed: readonly string[]) => Object.keys(p).every((k) => allowed.includes(k));
-const emit = (kind: string, subjectRef: string, outcome: string) => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', kind, outcome, capability: 'VIEW_CAMPAIGNS', subjectRef }));
+const emit = (kind: string, subjectRef: string, outcome: string) => emitEnterpriseAuditLine({ kind, outcome, capability: 'VIEW_CAMPAIGNS', subjectRef });
 
 export interface DeepAccessDeps { readPort: () => DeepReadPort }
 export function createAccessDeepeningModule(deps: DeepAccessDeps): EnterpriseResolverModule {
@@ -40,7 +40,7 @@ export function createAccessDeepeningModule(deps: DeepAccessDeps): EnterpriseRes
     if (typeof p.accountId !== 'string' || !ACCOUNT_ID.test(p.accountId)) return bad(call, 'REQUEST_INVALID', ['ACCOUNT_ID_INVALID']);
     if (p.projectKey !== undefined && (typeof p.projectKey !== 'string' || !KEY.test(p.projectKey))) return bad(call, 'REQUEST_INVALID', ['PROJECT_KEY_INVALID']);
     const r = await personAccess(call.deps.kv, deps.readPort(), p.accountId, (p.projectKey as string | undefined) ?? null);
-    emit('PERSON_ACCESS_READ', sha256Hex(`ft.person-ref@1\n${p.accountId}`).slice(0, 10), r.status);
+    emit('PERSON_ACCESS_READ', subjectRef('person', p.accountId), r.status);
     return ok(call, withFallbackDisclosure({ ...r, display: personAccessDisplay(r) }, call.deps.clock.nowMs()));
   };
   const security: EnterpriseHandler = async (request, call) => {
@@ -58,7 +58,7 @@ export function createAccessDeepeningModule(deps: DeepAccessDeps): EnterpriseRes
     if (!only(p, ['groupName'])) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);
     if (typeof p.groupName !== 'string' || !GROUP_NAME.test(p.groupName)) return bad(call, 'REQUEST_INVALID', ['GROUP_NAME_INVALID']);
     const r = await groupMembers(call.deps.kv, deps.readPort(), p.groupName, () => call.deps.clock.nowMs());
-    emit('GROUP_MEMBERS_READ', sha256Hex(`ft.group-ref@1\n${p.groupName}`).slice(0, 10), r.status);
+    emit('GROUP_MEMBERS_READ', subjectRef('group', p.groupName), r.status);
     return ok(call, withFallbackDisclosure({ ...r, display: groupMembersDisplay(r) }, call.deps.clock.nowMs()));
   };
   return {

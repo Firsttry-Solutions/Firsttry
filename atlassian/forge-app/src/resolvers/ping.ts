@@ -75,10 +75,10 @@ export async function ping(
   console.log(
     JSON.stringify({
       marker: "FT_PING_ENTRY",
-      trace_id_stable: traceIdStable,
+      trace_id_stable: safeToken(traceIdStable, 'none'),
       ui_req_id: safeToken(uiReqId || "MISSING", 'none'),
       resolver_name: resolverName,
-      timestamp_iso: nowIso,
+      timestamp_iso: safeToken(nowIso, 'none'),
     })
   );
 
@@ -87,12 +87,12 @@ export async function ping(
     console.log(
       JSON.stringify({
         marker: "FT_PING_ERR",
-        trace_id_stable: traceIdStable,
+        trace_id_stable: safeToken(traceIdStable, 'none'),
         ui_req_id: "MISSING",
         resolver_name: resolverName,
         error_code: "MISSING_UI_REQ_ID",
         error_message: "UI request ID is required for correlation",
-        timestamp_iso: nowIso,
+        timestamp_iso: safeToken(nowIso, 'none'),
       })
     );
 
@@ -141,18 +141,18 @@ export async function ping(
         marker: "PING_OK",
         ui_req_id: safeToken(uiReqId, 'none'),
         backend_build_sha: backendBuildSha,
-        trace_id_stable: traceIdStable,
-        timestamp_iso: nowIso,
+        trace_id_stable: safeToken(traceIdStable, 'none'),
+        timestamp_iso: safeToken(nowIso, 'none'),
       })
     );
 
     console.log(
       JSON.stringify({
         marker: "FT_PING_OK",
-        trace_id_stable: traceIdStable,
+        trace_id_stable: safeToken(traceIdStable, 'none'),
         ui_req_id: safeToken(uiReqId, 'none'),
         resolver_name: resolverName,
-        timestamp_iso: nowIso,
+        timestamp_iso: safeToken(nowIso, 'none'),
       })
     );
 

@@ -272,7 +272,7 @@ export class FakeJira {
     if (fault && fault.action.kind === '429') {
       await ctx.clock.sleep(latency);
       ctx.runner.assertAlive();
-      return denied(429, { 'retry-after': String(fault.action.retryAfterSec ?? this.pool.retryAfterSec(now())), 'ratelimit-reason': fault.action.reason ?? 'jira-quota-global-based', 'x-ratelimit-nearlimit': 'true' });
+      return denied(429, { ...(fault.action.noRetryAfter ? {} : { 'retry-after': String(fault.action.retryAfterSec ?? this.pool.retryAfterSec(now())) }), 'ratelimit-reason': fault.action.reason ?? 'jira-quota-global-based', 'x-ratelimit-nearlimit': 'true' });
     }
     if (fault && fault.action.kind === '5xx') {
       await ctx.clock.sleep(latency);
@@ -302,6 +302,8 @@ export class FakeJira {
       } else if (a.kind === 'malformed') malformed = true;
       else if (a.kind === 'duplicate') { const prev = this.lastBody.get(`${identity}|${label}`); if (prev !== undefined) body = prev; }
       else if (a.kind === 'emptyNotLast' && body?.values) body = { ...body, values: [], isLast: false };
+      else if (a.kind === 'oversized' && Array.isArray(body) && body.length > 0) body = body.map((r: any, i: number) => (i === 0 && r && typeof r === 'object' ? { ...r, displayName: 'X'.repeat(a.bytes) } : r));
+      else if (a.kind === 'oversized' && body?.values?.length > 0) body = { ...body, values: body.values.map((r: any, i: number) => (i === 0 && r && typeof r === 'object' ? { ...r, displayName: 'X'.repeat(a.bytes), name: 'X'.repeat(a.bytes) } : r)) };
     }
     this.lastBody.set(`${identity}|${label}`, body);
     const points = status === 200 ? pointsOf(label, body) : 1;

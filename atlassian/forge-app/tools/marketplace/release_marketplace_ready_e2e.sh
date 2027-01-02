@@ -2187,20 +2187,37 @@ log_success "Realworld gates: PASS"
 
 # 1.2 - Deterministic audit
 log_info "[2/6] Running deterministic audit..."
+AUDIT_START_MARK=$(mktemp); AUDIT_EXPECTED_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo UNKNOWN)
 if ! FT_REALWORLD_GATES=1 bash tools/audit/v3_1/run_deterministic.sh 2>&1 | tee "$E/01_gates/audit.log"; then
   log_error "Audit failed"
   echo "FAIL: Audit" > "$E/99_verdict/FINAL_VERDICT.txt"
   exit 1
 fi
 
-AUDIT_DIR=$(readlink -f /tmp/ft_audit_deterministic_latest 2>/dev/null || echo "")
+# The folder of THIS run, named in its own log (never the shared "latest" link, which may point at an earlier run or another commit).
+AUDIT_DIR=$(sed -n 's/^  Evidence: //p' "$E/01_gates/audit.log" | head -n 1)
 if [ -z "$AUDIT_DIR" ] || [ ! -f "$AUDIT_DIR/artifacts/results.json" ]; then
   log_error "Audit results.json not found"
   echo "FAIL: Audit results missing" > "$E/99_verdict/FINAL_VERDICT.txt"
   exit 1
 fi
 
+# Stale or foreign results are refused: the result must be bound to this exact commit and this run, and written after this run started.
+if ! grep -qx "commit=${AUDIT_EXPECTED_COMMIT}" "$AUDIT_DIR/artifacts/RUN_BINDING.txt" 2>/dev/null || [ "$AUDIT_EXPECTED_COMMIT" = "UNKNOWN" ] || ! grep -qx "evidence_root=${AUDIT_DIR}" "$AUDIT_DIR/artifacts/RUN_BINDING.txt" 2>/dev/null || [ ! "$AUDIT_DIR/artifacts/results.json" -nt "$AUDIT_START_MARK" ]; then
+  log_error "Audit result is not bound to this commit and this run (stale, foreign or unbound)"
+  echo "FAIL: Audit result not bound to commit ${AUDIT_EXPECTED_COMMIT} and this run" > "$E/99_verdict/FINAL_VERDICT.txt"
+  exit 1
+fi
 cp "$AUDIT_DIR/artifacts/results.json" "$E/01_gates/results.json"
+
+# A conditional audit decision, open parts, or a decision that is missing or unreadable is NOT release acceptance (verify_release_mode.sh accepts exactly ACCEPT).
+AUDIT_DECISION=$(head -n 1 "$AUDIT_DIR/artifacts/99_FINAL_DECISION.txt" 2>/dev/null | tr -d '[:space:]') || AUDIT_DECISION=""
+AUDIT_OPEN=$(jq -r '[.results[] | select(.status=="OPEN")] | length' "$E/01_gates/results.json" 2>/dev/null) || AUDIT_OPEN=""
+if [ "$AUDIT_DECISION" != "ACCEPT" ] || [ "$AUDIT_OPEN" != "0" ]; then
+  log_error "Audit decision '${AUDIT_DECISION:-MISSING}' with ${AUDIT_OPEN:-UNKNOWN} open phase(s) is not release acceptance"
+  echo "FAIL: Audit decision=${AUDIT_DECISION:-MISSING} open_phases=${AUDIT_OPEN:-UNKNOWN} (only ACCEPT with no open part satisfies this gate)" > "$E/99_verdict/FINAL_VERDICT.txt"
+  exit 1
+fi
 
 FAIL_COUNT=$(jq -r '.fail_count // 999' "$E/01_gates/results.json")
 BLOCKING_HIGH=$(jq -r '.blocking_high_count // 999' "$E/01_gates/results.json")
@@ -2239,16 +2256,13 @@ log_success "Marketplace pack: PASS"
 # 1.4 - Claims consistency
 log_info "[4/6] Running claims consistency check..."
 
-TF_DIR=$(readlink -f /tmp/ft_marketplace_trustfacts_latest 2>/dev/null || echo "")
-if [ -z "$TF_DIR" ] || [ ! -d "$TF_DIR" ]; then
-  log_info "Trust facts not found, regenerating..."
-  if ! bash tools/marketplace/regenerate_trust_facts.sh 2>&1 | tee "$E/01_gates/trustfacts_regen.log"; then
-    log_error "Trust facts regeneration failed"
-    echo "FAIL: Trust facts regeneration" > "$E/99_verdict/FINAL_VERDICT.txt"
-    exit 1
-  fi
-  TF_DIR=$(readlink -f /tmp/ft_marketplace_trustfacts_latest)
+# Always regenerated: facts left by an earlier run or another commit are stale and must not be checked instead.
+if ! bash tools/marketplace/regenerate_trust_facts.sh 2>&1 | tee "$E/01_gates/trustfacts_regen.log"; then
+  log_error "Trust facts regeneration failed"
+  echo "FAIL: Trust facts regeneration" > "$E/99_verdict/FINAL_VERDICT.txt"
+  exit 1
 fi
+TF_DIR=$(readlink -f /tmp/ft_marketplace_trustfacts_latest)
 
 V="$TF_DIR/verifiers"
 

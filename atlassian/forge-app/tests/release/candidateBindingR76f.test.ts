@@ -18,6 +18,7 @@ const bf = () => T.bind({ manifestPath: freePath, environment: 'staging', appSha
 const V = { expectEnvironment: 'staging', expectAppSha: SHA };
 const bl = () => T.bind({ manifestPath: licPath, environment: 'staging', appSha: SHA });
 
+const B13_FULL = 'b13b39af71c051d574c7af86b6f1cc4103062293';
 describe('R76F licensing-enabled candidate is derived from the free manifest (not edited into it)', () => {
   it('differs from the free manifest by exactly the two licensing lines, and flips only the generated switch', () => {
     const a = free.split('\n'), b = licText.split('\n');
@@ -87,11 +88,11 @@ describe('R76F no production entitlement override in shipped source', () => {
 describe('R76F candidate binding', () => {
   it('binds every required field, deterministically', () => {
     const b = bf();
-    expect(b).toMatchObject({ candidate: 'FREE', licensingEnabled: false, appSha: SHA, appId: '21f0bae2-05f4-49ab-96a6-cc4f245bde86', environment: 'staging', guardSha: '7ad87b9df9118551a6bb75b093c9d5656487aaf8' });
+    expect(b).toMatchObject({ candidate: 'FREE', licensingEnabled: false, appSha: SHA, appId: '21f0bae2-05f4-49ab-96a6-cc4f245bde86', environment: 'staging', guardSha: 'a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd' });
     for (const k of ['manifestSha256', 'generatedLicenceConfigSha256', 'buildDigest', 'packageLockSha256', 'bindingDigest']) expect(b[k]).toMatch(/^[0-9a-f]{64}$/);
     expect(Object.keys(b.forgeSdk).length).toBeGreaterThan(3); expect(Object.keys(b.forgeSdk).every((k) => k.startsWith('@forge/'))).toBe(true);
     expect(bf()).toEqual(b);
-    expect(b.guardSha.startsWith('7ad87b9d')).toBe(true);
+    expect(b.guardSha).toBe(T.GUARD_SHA);
   });
   it('free and licensing-enabled candidates have different manifest, generated-config, build and binding digests', () => {
     const f = bf(), l = bl();
@@ -110,6 +111,11 @@ describe('R76F candidate binding', () => {
   it('rejects bad environment, guard sha and app id', () => {
     expect(() => T.bind({ manifestPath: freePath, environment: 'prod', appSha: SHA })).toThrow('ENVIRONMENT_INVALID');
     expect(() => T.bind({ manifestPath: freePath, environment: 'staging', appSha: SHA, guardSha: 'deadbeef' })).toThrow('GUARD_SHA_MISMATCH');
+    // a prefix of the real guard commit, and a 40-hex value that merely starts with the real prefix, are both refused: only the full commit binds
+    expect(() => T.bind({ manifestPath: freePath, environment: 'staging', appSha: SHA, guardSha: T.GUARD_SHA.slice(0, 8) })).toThrow('GUARD_SHA_MISMATCH');
+    expect(() => T.bind({ manifestPath: freePath, environment: 'staging', appSha: SHA, guardSha: T.GUARD_SHA.slice(0, 8) + '0'.repeat(32) })).toThrow('GUARD_SHA_MISMATCH');
+    // the superseded guard commits in FULL (v5 and b13b39af…) are refused by the production bind()
+    for (const old of ['7ad87b9df9118551a6bb75b093c9d5656487aaf8', B13_FULL]) expect(() => T.bind({ manifestPath: freePath, environment: 'staging', appSha: SHA, guardSha: old })).toThrow('GUARD_SHA_MISMATCH');
     expect(() => T.bind({ manifestPath: freePath, environment: 'staging', appSha: SHA, appId: 'x' })).toThrow('APP_ID_INVALID');
   });
 });

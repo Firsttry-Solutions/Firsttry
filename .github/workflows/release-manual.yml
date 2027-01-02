@@ -51,6 +51,9 @@ jobs:
           fi
           npm ci
 
+      - name: Guard file for the tests (fetch the pinned guard commit, verify its hash, export FT_GUARD_FILE)
+        uses: ./.github/actions/guard-file
+
       - name: Run tests (forge-app)
         working-directory: atlassian/forge-app
         run: |

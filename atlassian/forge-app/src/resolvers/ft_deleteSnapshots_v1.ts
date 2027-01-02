@@ -42,7 +42,7 @@ import { isRateLimited } from '../domain/enterprise/kvPort';
 import { LEGACY_PREFIXES, LEGACY_EXACT_KEYS, LEGACY_OPTIONAL_PREFIXES, tenantPrefixes } from '../domain/enterprise/legacyStorageFamilies';
 import { guardStats, UNDECLARED_MARKER_KEY } from '../infra/storageWriteGuard';
 import { resolveTenantIdentity } from '../core/tenant_identity';
-import { safeLog, errorFields } from '../shared/safeLog';
+import { safeLog, errorFields, safeToken } from '../shared/safeLog';
 import { attempt } from '../shared/outcome';
 import { LEGACY_MONITORING_EXACT_KEYS } from '../domain/enterprise/legacyMonitoringInventory';
 
@@ -341,7 +341,7 @@ async function runBatchCore(job: any): Promise<any> {
     // R77 silent-failure control: a progress record that cannot be removed is a record that SURVIVES the deletion, so the tranche is not reported as deleted (the job stays open and the next run closes it).
     const progressClosed = await attempt('PROGRESS_CLOSE', () => kvs.delete(DELETE_PROGRESS_KEY));
     if (progressClosed.ok === false) {
-      console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total, code: progressClosed.code }));
+      console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total, code: safeToken(progressClosed.code, 'none') }));
       return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
     }
     try { await kvs.delete(DELETE_JOB_KEY); } catch {
@@ -362,7 +362,7 @@ async function runBatchCore(job: any): Promise<any> {
     edel = (prog2 && prog2.jobId === job.jobId && Number.isInteger(prog2.edeleted) ? prog2.edeleted : 0) + step.deleted;
     await kvs.set(DELETE_PROGRESS_KEY, { jobId: job.jobId, next: keys.length, edeleted: edel }, { ttl: { unit: 'DAYS', value: 90 } });
     if (!step.done) {
-      console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'ENTERPRISE_CONTINUE', deleted: total + edel }));
+      console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'ENTERPRISE_CONTINUE', deleted: Number(total + edel) }));
       return { ok: true, status: 'IN_PROGRESS', deleted: total + edel, remaining: Math.max(1, step.remaining.length), enterprise: { deleted: edel, done: false }, reason: 'Deletion is in progress. Continue until it reports DELETED.' };
     }
     enterpriseProven = step.proven;
@@ -370,7 +370,7 @@ async function runBatchCore(job: any): Promise<any> {
       // A tranche removes the oldest authorised runs only; installation-level enterprise records and the legacy single records are removed by the final, ordinary round.
       const lite = await directLite(job);
       try { await closeJobRecords(job); } catch (closeErr) {
-        console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: total + edel, code: errorFields(closeErr).errorCode }));
+        console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'FINALISE_FAILED', deleted: Number(total + edel), code: errorFields(closeErr).errorCode }));
         return { ok: false, status: 'PARTIAL', reasonCode: 'FINALISE_FAILED', deleted: total + edel, remaining: 0, reason: 'This part of the evidence is deleted but the deletion could not be closed. Run the deletion again to close it.' };
       }
       const more = (job.enterprise as EnterpriseAuthorisation).moreRuns;
@@ -421,7 +421,7 @@ async function runBatchCore(job: any): Promise<any> {
     console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'OUTSIDE_AUTHORISATION', deleted: total, outside: kept.size }));
     return { ok: false, status: 'PARTIAL', reasonCode: 'RECORDS_OUTSIDE_AUTHORISATION', deleted: total + edel, remaining: kept.size, reason: `${kept.size} stored record(s) were not part of what you authorised, or changed after you reviewed it, and were kept. The authorised evidence is deleted. Review again to see and delete the rest.` };
   }
-  console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total, completeness: job.completeness }));
+  console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'DONE', deleted: total, completeness: safeToken(job.completeness, 'none') }));
   if (job.completeness !== 'PROVEN' || !enterpriseProven) {
     // Records written by earlier versions are not registered anywhere, so only the records that were identified can be claimed.
     return { __outcome: { ...outcome, legacyUnproven: true }, ok: true, status: 'DELETED_IDENTIFIED', reasonCode: 'LEGACY_RECORDS_NOT_PROVEN', deleted: total + edel, remaining: 0, completeness: 'IDENTIFIED_ONLY', ...(job.enterprise ? { enterprise: { deleted: edel, done: true } } : {}), reason: `${total + edel} stored records were identified and deleted. This evidence includes records created by an earlier version that are not registered anywhere, so it cannot be proven that nothing older remains. Review again: anything still stored will be listed and can be deleted.`, note: PLATFORM_NOTE };
@@ -552,7 +552,7 @@ async function closeJobRecords(job: any): Promise<string[]> {
   try { await kvs.delete(DELETE_VERIFY_KEY); } catch { unreleased.push('VERIFY'); }
   try { await kvs.delete(DELETE_PROGRESS_KEY); } catch { unreleased.push('PROGRESS'); }
   await kvs.delete(DELETE_JOB_KEY);
-  if (unreleased.length > 0) console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'OPERATIONAL_RECORDS_UNRELEASED', records: unreleased }));
+  if (unreleased.length > 0) console.log('[FT_DELETE_SNAPSHOTS]', JSON.stringify({ phase: 'OPERATIONAL_RECORDS_UNRELEASED', records: safeToken(unreleased.join(':'), 'none') }));
   return unreleased;
 }
 

@@ -31,10 +31,55 @@ phase_start() {
   CURRENT_PHASE_LABEL="$label"
 }
 
+# A part of a phase that is not tested, or tested only against a double, is recorded with phase_open (KIND: SIMULATED, HOSTED or "NOT RUN"). A phase with an open part ends
+# with status OPEN, never PASS; OPEN is not a FAIL and changes no score and no pass mark. The list is ${E}/PHASE_OPEN.txt, one line "phase|what|KIND" for each open part.
+phase_open() {
+  local phase="$1" what="$2" kind="$3"
+  case "$kind" in SIMULATED|HOSTED|"NOT RUN") ;; *) phase_fail "$phase" "phase_open: the kind of an open part must be SIMULATED, HOSTED or NOT RUN (got '${kind}')." "";; esac
+  [[ -n "$what" && "$what" != *"|"* && "$what" != *$'\n'* ]] || phase_fail "$phase" "phase_open: the text of an open part must be one line without '|'." ""
+  printf '%s|%s|%s\n' "$phase" "$what" "$kind" >> "${E}/PHASE_OPEN.txt"
+  echo "$kind" >> "${E}/.open_${phase}"
+  echo -e "  ${YLW}OPEN${RST}  [${phase}] (${kind}) ${what}"
+}
+
+# ripgrep answers 0 (found), 1 (nothing found) or 2 and more (the search did NOT run: bad pattern, missing path, broken tool). The phases write `rg ... 2>/dev/null || true`, which turned
+# a search that did not run into "nothing found". This function records every such search of the running phase; phase_pass then refuses. A failed search is never a clean result.
+rg() {
+  local rc=0; command rg "$@" || rc=$?
+  if [[ "$rc" -ge 2 && -n "${E:-}" ]]; then printf 'rc=%s|%s\n' "$rc" "$(printf '%q ' "$@" | cut -c1-300)" >> "${E}/.search_failed_${CURRENT_PHASE:-none}"; fi
+  return "$rc"
+}
+
 phase_pass() {
   local phase="$1" msg="$2"
+  if [[ -s "${E}/.search_failed_${phase}" ]]; then
+    cp "${E}/.search_failed_${phase}" "${E}/PHASE_${phase}_searches_not_run.txt"
+    phase_fail "$phase" "$(wc -l < "${E}/.search_failed_${phase}" | tr -d ' ') search(es) of this phase did not run (ripgrep error). No result is not a clean result." "${E}/PHASE_${phase}_searches_not_run.txt"
+  fi
+  if [[ -s "${E}/.open_${phase}" ]]; then
+    local n; n=$(wc -l < "${E}/.open_${phase}" | tr -d ' ')
+    echo -e "  ${YLW}OPEN${RST}  [${phase}] ${msg} -- ${n} part(s) still OPEN (see PHASE_OPEN.txt); this is not a PASS."
+    write_json_result "$phase" "OPEN" "${msg} -- ${n} part(s) still OPEN, see PHASE_OPEN.txt" "" ""
+    return 0
+  fi
   echo -e "  ${GRN}PASS${RST}  [${phase}] ${msg}"
   write_json_result "$phase" "PASS" "$msg" "" ""
+}
+
+# Checks the list against results.json: a phase with status OPEN needs at least one line, every line must belong to a phase with status OPEN, and the list must be readable.
+# Prints the list; returns 1 (and prints why) when the list is missing, unreadable or does not match. A FAIL, not an OPEN.
+open_check() {
+  local res="${E}/results.json" list="${E}/PHASE_OPEN.txt" bad=0
+  local open_phases; open_phases=$(jq -r '[.results[] | select(.status=="OPEN") | .phase] | unique | .[]' "$res" 2>/dev/null) || { echo "OPEN CHECK: results.json unreadable"; return 1; }
+  if [[ -z "$open_phases" ]]; then
+    [[ -s "$list" ]] && { echo "OPEN CHECK: PHASE_OPEN.txt has lines but no phase ends OPEN"; return 1; }
+    echo "OPEN parts: 0"; return 0
+  fi
+  [[ -r "$list" ]] || { echo "OPEN CHECK: phases end OPEN but PHASE_OPEN.txt is missing or unreadable"; return 1; }
+  local ph; for ph in $open_phases; do grep -q "^${ph}|" "$list" || { echo "OPEN CHECK: phase ${ph} ends OPEN with no line in PHASE_OPEN.txt"; bad=1; }; done
+  local lp; while IFS='|' read -r lp _; do grep -qx "$lp" <<<"$open_phases" || { echo "OPEN CHECK: PHASE_OPEN.txt names phase ${lp}, which does not end OPEN"; bad=1; }; done < "$list"
+  [[ "$bad" -eq 0 ]] || return 1
+  echo "OPEN parts: $(wc -l < "$list" | tr -d ' ')"; sed 's/^/  OPEN  /' "$list"; echo "CONDITIONAL_ACCEPT is not production acceptance."
 }
 
 phase_flag() {
@@ -125,4 +170,4 @@ _write_final_report() {
 }
 
 # Export for sub-shells
-export -f need_cmd phase_start phase_pass phase_flag phase_fail write_json_result _finalize_fail _write_final_report
+export -f rg need_cmd phase_start phase_pass phase_open open_check phase_flag phase_fail write_json_result _finalize_fail _write_final_report

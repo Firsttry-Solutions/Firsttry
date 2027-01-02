@@ -346,7 +346,7 @@ async function pruneOldSegments(tenantKey: string, keptSegments: string[]): Prom
   // In a real implementation, we would enumerate all segments in storage and delete those not in keptSegments.
   // For now, this is a placeholder that documents the rule.
   // Storage enumeration would require additional Forge APIs or a separate segment index.
-  console.debug(`[ledger] Segment retention: keeping ${keptSegments.join(", ")}`);
+  console.debug(`[ledger] Segment retention: keeping ${keptSegments.length} segment(s)`);
 }
 
 /**

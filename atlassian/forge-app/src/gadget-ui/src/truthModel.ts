@@ -1,3 +1,4 @@
+import { safeToken } from './uiSafeLog';
 /**
  * TRUTH MODEL - Single Source of Truth for Governance Dashboard State
  *
@@ -494,7 +495,7 @@ function logInvariantAutoCorrected(message: string, details?: unknown): void {
   if (typeof process !== "undefined" && process.env?.FT_DEBUG_INVARIANTS === "1") {
     // When enabled, log to STDOUT ONLY:
     // eslint-disable-next-line no-console
-    console.log(`[INVARIANT_AUTO_CORRECTED] ${message}`, details ?? "");
+    console.log(`[INVARIANT_AUTO_CORRECTED] ${safeToken(message, 'none')}`, safeToken(details, 'none') ?? "");
   }
 }
 

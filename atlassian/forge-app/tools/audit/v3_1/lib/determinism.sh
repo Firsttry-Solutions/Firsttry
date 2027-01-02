@@ -412,8 +412,9 @@ run_determinism() {
 
   local layer_c_contamination=""
   # Only scan non-zip files in artifact_dir root
-  layer_c_contamination=$(find "$artifact_dir" -maxdepth 1 -type f ! -name "*.zip" \
-    -exec rg -n "$contamination_pattern" {} + 2>/dev/null || true)
+  local pack_files=(); mapfile -d '' -t pack_files < <(find "$artifact_dir" -maxdepth 1 -type f ! -name "*.zip" -print0)
+  [[ "${#pack_files[@]}" -gt 0 ]] || phase_fail "06" "LAYER C: no pack file to scan" "${e}/PHASE_06_export_artifact_contamination_scan.txt"
+  layer_c_contamination=$(rg -n "$contamination_pattern" "${pack_files[@]}" 2>/dev/null || true)
   
   if [[ -n "$layer_c_contamination" ]]; then
     echo "  [CONTAMINATION DETECTED - LAYER C] Pack files contain forbidden patterns:" \
@@ -436,10 +437,7 @@ run_determinism() {
   # Find a test file that exercises the export entrypoint
   local test_runner=""
   local candidate_tests=(
-    "${repo_dir}/src/milestone1/__tests__/run_export_full_pack_test.mjs"
-    "${repo_dir}/src/__tests__/DashboardSnapshotV1.test.ts"
-    "${repo_dir}/src/__tests__/RuntimeProofpackV2_NoSimulation.test.ts"
-    "${repo_dir}/src/phase9/determinism.test.ts"
+    "${repo_dir}/tests/legacy_src/milestone1_export_full_pack.test.ts"
   )
 
   for t in "${candidate_tests[@]}"; do
@@ -455,45 +453,46 @@ run_determinism() {
       "${e}/PHASE_06_determinism.txt"
   fi
 
-  # Run twice and compare outputs
-  local run1_dir="${e}/run1"
-  local run2_dir="${e}/run2"
-  mkdir -p "$run1_dir" "$run2_dir"
+  _ft_p06_double_run "$repo_dir" "$test_runner" "$e"
 
-  echo "[06] Run 1..." | tee -a "${e}/PHASE_06_determinism.txt"
-  (
-    cd "${repo_dir}"
-    npx vitest run --reporter=json "$test_runner" \
-      > "${run1_dir}/test_output.json" 2>"${run1_dir}/test_stderr.txt" || true
-  )
-
-  echo "[06] Run 2..." | tee -a "${e}/PHASE_06_determinism.txt"
-  (
-    cd "${repo_dir}"
-    npx vitest run --reporter=json "$test_runner" \
-      > "${run2_dir}/test_output.json" 2>"${run2_dir}/test_stderr.txt" || true
-  )
-
-  # Compare outputs (strip timestamps from JSON)
-  local r1_stripped r2_stripped
-  r1_stripped=$(jq 'del(..|.timestamp?,.startTime?,.endTime?,.duration?)' \
-    "${run1_dir}/test_output.json" 2>/dev/null | sha256sum | awk '{print $1}' || echo "parse_fail_r1")
-  r2_stripped=$(jq 'del(..|.timestamp?,.startTime?,.endTime?,.duration?)' \
-    "${run2_dir}/test_output.json" 2>/dev/null | sha256sum | awk '{print $1}' || echo "parse_fail_r2")
-
-  echo "  Run1 hash (content): ${r1_stripped}" | tee -a "${e}/PHASE_06_determinism.txt"
-  echo "  Run2 hash (content): ${r2_stripped}" | tee -a "${e}/PHASE_06_determinism.txt"
-
-  if [[ "$r1_stripped" != "$r2_stripped" ]]; then
-    echo "  MISMATCH: Run1 != Run2" | tee -a "${e}/PHASE_06_determinism.txt"
-    diff "${run1_dir}/test_output.json" "${run2_dir}/test_output.json" \
-      > "${e}/PHASE_06_run_diff.txt" 2>&1 || true
-    phase_fail "06" "Double-run of export test produced different output. Non-determinism detected." \
-      "${e}/PHASE_06_run_diff.txt"
-  fi
-
-  echo "  [PASS] Both runs produce identical output." | tee -a "${e}/PHASE_06_determinism.txt"
+  echo "  [PASS] Both runs produce identical output and identical ZIP and PDF hashes." | tee -a "${e}/PHASE_06_determinism.txt"
   phase_pass "06" "Determinism verified: entropy-free paths + identical double-run."
 }
+
+# Two real runs of the export test. Each run must execute at least one test, pass it, and skip or fail none; each run saves the SHA-256 of the ZIP and of the PDF it built
+# (64 hex each); the two runs must give the same two hashes. A missing hash, a run that failed or was skipped, and different hashes are red. (Point A/C of the phase 06 list.)
+_ft_p06_double_run() {
+  local repo_dir="$1" test_runner="$2" e="$3"
+  local run d
+  for run in 1 2; do
+    d="${e}/run${run}"; mkdir -p "$d"
+    echo "[06] Run ${run}..." | tee -a "${e}/PHASE_06_determinism.txt"
+    ( cd "${repo_dir}" && FT_PHASE06_HASH_FILE="${d}/artifact_hashes.txt" npx vitest run --reporter=json "$test_runner" > "${d}/test_output.json" 2>"${d}/test_stderr.txt" || true )
+    local f="${d}/test_output.json" n ok passed failed pend todo
+    n=$(jq -r '.numTotalTests // 0' "$f" 2>/dev/null || echo 0); ok=$(jq -r '.success // false' "$f" 2>/dev/null || echo false)
+    passed=$(jq -r '.numPassedTests // 0' "$f" 2>/dev/null || echo 0); failed=$(jq -r '.numFailedTests // 0' "$f" 2>/dev/null || echo 0)
+    pend=$(jq -r '.numPendingTests // 0' "$f" 2>/dev/null || echo 0); todo=$(jq -r '.numTodoTests // 0' "$f" 2>/dev/null || echo 0)
+    echo "  Run ${run}: tests=${n} passed=${passed} failed=${failed} skipped=$((pend + todo)) success=${ok}" | tee -a "${e}/PHASE_06_determinism.txt"
+    if [[ "$n" -lt 1 || "$passed" -lt 1 || "$failed" -ne 0 || "$pend" -ne 0 || "$todo" -ne 0 || "$ok" != "true" ]]; then
+      phase_fail "06" "Double-run of export test is not valid: Run ${run} executed ${n} tests, passed ${passed}, failed ${failed}, skipped $((pend + todo)), success=${ok}. A run that executes no test, fails or skips one is not determinism evidence." "${e}/PHASE_06_determinism.txt"
+    fi
+    local zip pdf
+    zip=$(sed -n 's/^ZIP=//p' "${d}/artifact_hashes.txt" 2>/dev/null | head -1 || true); pdf=$(sed -n 's/^PDF=//p' "${d}/artifact_hashes.txt" 2>/dev/null | head -1 || true)
+    if ! [[ "$zip" =~ ^[0-9a-f]{64}$ ]] || ! [[ "$pdf" =~ ^[0-9a-f]{64}$ ]]; then
+      phase_fail "06" "Run ${run} saved no valid artifact hash: ZIP='${zip}' PDF='${pdf}' (each must be 64 hex characters)." "${e}/PHASE_06_determinism.txt"
+    fi
+    echo "  Run ${run} ZIP sha256: ${zip}" | tee -a "${e}/PHASE_06_determinism.txt"; echo "  Run ${run} PDF sha256: ${pdf}" | tee -a "${e}/PHASE_06_determinism.txt"
+  done
+  if [[ "$(cat "${e}/run1/artifact_hashes.txt")" != "$(cat "${e}/run2/artifact_hashes.txt")" ]]; then
+    diff "${e}/run1/artifact_hashes.txt" "${e}/run2/artifact_hashes.txt" > "${e}/PHASE_06_run_diff.txt" 2>&1 || true
+    phase_fail "06" "Double-run of export test built a different ZIP or PDF: Non-determinism detected." "${e}/PHASE_06_run_diff.txt"
+  fi
+  # the test JSON is compared too (timestamps and durations removed)
+  local r1 r2
+  r1=$(jq 'del(..|.timestamp?,.startTime?,.endTime?,.duration?)' "${e}/run1/test_output.json" 2>/dev/null | sha256sum | awk '{print $1}'); r2=$(jq 'del(..|.timestamp?,.startTime?,.endTime?,.duration?)' "${e}/run2/test_output.json" 2>/dev/null | sha256sum | awk '{print $1}')
+  echo "  Run1 test-report hash: ${r1}" | tee -a "${e}/PHASE_06_determinism.txt"; echo "  Run2 test-report hash: ${r2}" | tee -a "${e}/PHASE_06_determinism.txt"
+  if [[ "$r1" != "$r2" ]]; then phase_fail "06" "Double-run of export test produced different test output." "${e}/PHASE_06_determinism.txt"; fi
+}
+export -f _ft_p06_double_run
 
 export -f run_determinism

@@ -224,7 +224,7 @@ export async function runDriftScan(): Promise<DriftScanResult> {
             });
           }
         } else {
-          console.log(`[FT_DRIFT_EMAIL_UNAVAILABLE_SKIP] accountId=${admin.accountId}`);
+          console.log(`[FT_DRIFT_EMAIL_UNAVAILABLE_SKIP] administrator without a usable address`);
         }
       }
     }

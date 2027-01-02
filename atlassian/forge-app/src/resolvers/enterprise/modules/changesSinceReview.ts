@@ -5,6 +5,7 @@
  *  ft_designateBaseline_v1       ADMIN_LICENSED CONFIGURE       {runId, expectedSeq}                                    designates a committed run (listed in `candidates`) as the reviewed baseline; immutable version, idempotent, audited.
  *  ft_acknowledgeChanges_v1      ADMIN_LICENSED CONFIGURE       {baselineSeq, driftHash, reasonCode, note?, expectedSeq} acknowledges the change set that was shown (bound by its hash); a later different change set reappears; audited.
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import { withFallbackDisclosure } from '../../../domain/enterprise/inventory/display';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { acknowledgeChanges, changesSinceReview, designateBaseline } from '../../../infra/enterprise/changesService';
@@ -20,7 +21,7 @@ const payloadOf = (r: unknown): Json => plain(plain(r)?.payload) ?? {};
 const at = (c: EnterpriseCall) => new Date(c.deps.clock.nowMs()).toISOString();
 const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generatedAtUtc: at(c), data });
 const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: at(c) });
-const emit = (e: AuditEvent) => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent) => emitEnterpriseAuditLine(e);
 /** Subject is a hash/sequence reference only: never a run content, note or person. */
 const auditOf = (c: EnterpriseCall, kind: string, subject: string, reason: string): AuditEvent => {
   const occurredAtUtc = at(c); const body = { kind, occurredAtUtc, subject, reason };

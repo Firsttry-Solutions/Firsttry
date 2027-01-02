@@ -1,3 +1,4 @@
+import { errorFields, safeToken } from './uiSafeLog';
 import { safeHref } from './safeHref';
 /**
  * CSP Violation Listener & Forensics
@@ -58,19 +59,19 @@ export function initCSPViolationListener(): void {
         window.__FT_CSP_VIOLATIONS!.push(violation);
 
         // Log structured JSON line
-        console.log(JSON.stringify(violation));
+        console.log(JSON.stringify({ marker: 'UI_CSP_VIOLATION_EVENT', violatedDirective: safeToken(violation.violatedDirective, 'none'), effectiveDirective: safeToken(violation.effectiveDirective, 'none'), blockedURI: safeToken(violation.blockedURI, 'none'), sourceFile: safeToken(violation.sourceFile, 'none'), lineNumber: Number(violation.lineNumber), columnNumber: Number(violation.columnNumber), sample: safeToken(violation.sample, 'none'), documentURI: safeToken(violation.documentURI, 'none'), ts: safeToken(violation.ts, 'none') }));
 
         // Also log human-readable form
         console.warn(
-          `[CSP_VIOLATION] ${violation.violatedDirective} at ${violation.sourceFile}:${violation.lineNumber}`,
+          `[CSP_VIOLATION] ${safeToken(violation.violatedDirective, 'none')} at ${safeToken(violation.sourceFile, 'none')}:${violation.lineNumber}`,
           {
-            blockedURI: violation.blockedURI,
-            sample: violation.sample,
+            blockedURI: safeToken(violation.blockedURI, 'none'),
+            sample: safeToken(violation.sample, 'none'),
           }
         );
       } catch (err) {
         // Fail-closed: don't throw even if logging fails
-        console.error("[CSP_LISTENER_ERROR]", err);
+        console.error("[CSP_LISTENER_ERROR]", errorFields(err).errorClass);
       }
     },
     true // Use capture phase

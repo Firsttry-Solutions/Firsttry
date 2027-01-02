@@ -80,7 +80,7 @@ export const handler = async (request: any): Promise<any> => {
   console.log(JSON.stringify({
     marker: '[FT_ACCESS_SCAN_START]',
     correlationId: safeToken(correlationId, 'none'),
-    timestamp: startTimestamp,
+    timestamp: safeToken(startTimestamp, 'none'),
   }));
 
   // Duplicate/concurrent scan guard. The lock is shared with administrator deletion and is acquired with an atomic KVS create-if-absent
@@ -144,7 +144,7 @@ export const handler = async (request: any): Promise<any> => {
     collectStats.jiraCalls++;
     if (await isJiraAdmin()) {
       adminListing = { attempted: true, listing: await fetchProjectListing('user', collectStats, 'adminProjectsPages', 'report') };
-      console.log(`[FT_ACCESS_FETCH_PROJECTS_ADMIN] listed=${adminListing.listing?.items.length ?? 0} anomaly=${adminListing.listing?.anomaly ?? 'none'} failure=${adminListing.listing?.failure?.code ?? 'none'}`);
+      console.log(`[FT_ACCESS_FETCH_PROJECTS_ADMIN] listed=${adminListing.listing?.items.length ?? 0} anomaly=${safeToken(adminListing.listing?.anomaly, 'none')} failure=${safeToken(adminListing.listing?.failure?.code, 'none')}`);
     }
     const projectsCoverage = evaluateProjectCoverage(appListing, adminListing);
 
@@ -189,7 +189,7 @@ export const handler = async (request: any): Promise<any> => {
       publicProjects: publicProjects.length,
       toxicFindings: toxicFindings.length,
     });
-    console.log(`[FT_ACCESS_RISK_COMPUTED] Risk score: ${riskModel.finalRiskScore}`);
+    console.log(`[FT_ACCESS_RISK_COMPUTED] Risk score: ${Number(riskModel.finalRiskScore)}`);
 
     // STEP 8: Build snapshot with canonical hash
     const snapshot = buildAccessSnapshot({
@@ -283,7 +283,7 @@ export const handler = async (request: any): Promise<any> => {
       console.log(JSON.stringify({
         marker: '[FT_PROOF_PHASE1_CHAIN_APPEND_OK]',
         chainIndex: chainEntry.chainIndex,
-        snapshotHash: chainEntry.snapshotHash.slice(0, 12),
+        snapshotHash: safeToken(chainEntry.snapshotHash.slice(0, 12), 'none'),
       }));
     } catch (chainErr: any) {
       throw failClosed('FT_PROOF_PHASE1_CHAIN_APPEND_FAILED', 'Cannot append snapshot to hash chain', chainErr);
@@ -302,8 +302,8 @@ export const handler = async (request: any): Promise<any> => {
     console.log("[FT_PROOF_BACKEND_SNAPSHOT_PERSIST_TOTALS]", JSON.stringify({
       snapshotId: safeToken(snapshotId, 'none'),
       hasTotals: !!snapshot?.totals,
-      totalsKeys: snapshot?.totals ? Object.keys(snapshot.totals) : [],
-      totalUsers: snapshot?.totals?.totalUsers ?? null,
+      totalsKeys: snapshot?.totals ? safeToken(Object.keys(snapshot.totals).join(':'), 'none') : 'none',
+      totalUsers: typeof snapshot?.totals?.totalUsers === 'number' ? Number(snapshot.totals.totalUsers) : null,
     }));
 
     console.log("[FT_PROOF_PHASE1_STORAGE_KEYS_WRITTEN] keys=ft:snapshot:last:v1,ft:snapshot:latest:governance payloadKey=" + safeToken(snapshotId, 'none'));
@@ -329,7 +329,7 @@ export const handler = async (request: any): Promise<any> => {
       marker: '[PHASE1_ACCESS_SCAN_OK]',
       action: 'RUN_ACCESS_REVIEW',
       snapshotId: safeToken(snapshotId, 'none'),
-      riskTier,
+      riskTier: safeToken(riskTier, 'none'),
       totalUsers: users.length,
       projectsCount: projects.length,
     }));

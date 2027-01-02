@@ -8,6 +8,7 @@
  *  ft_getAccessCoverage_v1       ADMIN VIEW_EVIDENCE   {}                                           which layers of effective access were evaluated / partly read / not collected / not read, and whether retained collections are comparable (XP07/F03/F06/G17).
  *  ft_exportAccessIntelligence_v1 ADMIN EXPORT_EVIDENCE {view:'ACCESS'|'ASOF'|'COMPARE'|'UTILISATION'|'COVERAGE', ...that view's arguments}              hash-bound text and JSON document of one view (existing evidence only).
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { accessAsOf, compareAccessRuns, effectiveAccess, utilisationReview, accessCoverage, COMPARE_PAGE, MAX_COMPARE_ITEMS } from '../../../infra/enterprise/accessIntelService';
 import { validateGroupNames, type LensQuery } from '../../../domain/enterprise/access/accessIntelligence';
@@ -27,7 +28,7 @@ const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: 
 const KEY = /^[A-Za-z][A-Za-z0-9_]{1,9}$/;
 const RUN_ID = /^[A-Za-z0-9._:-]{8,100}$/;
 const only = (p: Json, allowed: readonly string[]) => Object.keys(p).every((k) => allowed.includes(k));
-const emit = (e: AuditEvent) => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent) => emitEnterpriseAuditLine(e);
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; reasons: string[] };
 function parseLens(p: Json): Parsed<{ q: LensQuery; cursor: unknown }> {

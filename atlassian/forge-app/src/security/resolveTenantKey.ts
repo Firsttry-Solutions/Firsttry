@@ -13,7 +13,7 @@
 
 import * as crypto from 'crypto';
 import { isValidTenantToken } from '../core/tenant_identity';
-import { errorFields } from '../shared/safeLog';
+import { errorFields, safeToken } from '../shared/safeLog';
 
 export type TenantKeyInfo = {
   tenantKey: string;
@@ -87,7 +87,7 @@ export function resolveTenantKeyOutcome(context: any): TenantKeyOutcome {
     return { ok: true, key: resolveTenantKey(context) };
   } catch (err) {
     const ef = errorFields(err); const code = ef.errorCode || ef.errorClass || 'TENANT_KEY_UNRESOLVED';
-    console.error('[resolveTenantKey] Error:', code);
+    console.error('[resolveTenantKey] Error:', safeToken(code, 'none'));
     return { ok: false, code };
   }
 }

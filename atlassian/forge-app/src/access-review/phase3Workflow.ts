@@ -149,7 +149,7 @@ export async function openQuarterlyReview(
   const reviewId = generateReviewId(siteId, quarter);
   const nowUtc = new Date().toISOString();
 
-  console.log(`[FT_REVIEW_OPEN_START] siteId=${siteId} quarter=${quarter} reviewId=${reviewId}`);
+  console.log(`[FT_REVIEW_OPEN_START] quarter=${quarter} reviewId=${reviewId}`);
 
   return withLock(siteId, quarter, privilegeContext.accountId, async () => {
     // Check if review already exists
@@ -396,7 +396,7 @@ export async function recordDecision(
       await storage.set(auditKey, existingAudit);
     }
 
-    console.log(`[FT_REVIEW_DECISION_RECORDED] reviewId=${reviewId} reviewer=${reviewerId}`);
+    console.log(`[FT_REVIEW_DECISION_RECORDED] reviewId=${reviewId}`);
 
     return state;
   });

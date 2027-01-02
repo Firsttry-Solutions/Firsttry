@@ -14,6 +14,7 @@ import { JOB_STATES, TERMINAL_JOB_STATES, type JobStateName } from '../sharedCon
 import type { CollectionContext } from '../evidenceRef';
 import { validateCheckpoint, PROGRESS_KEYS, type Checkpoint, type ProgressKey } from './checkpoint';
 import { COLLECTION_POLICY } from './policy';
+import { classifyStoredVersion, versionOf, VERSION_INVALID_ERROR } from './storedVersion';
 import { authorisationSchema, type QueuedAuthorisation } from './queuedAuthorisation';
 
 export { JOB_STATES, TERMINAL_JOB_STATES };
@@ -55,6 +56,8 @@ export interface JobRecord {
   readonly chainPushes: number;
   readonly resumeAfterMs: number | null;
   readonly lastProgressAtMs: number;
+  /** Start of the refusals of OUR store in a row (the first refusal, the short one too). Absent when none is running: progress, a retry or any other wait clears it. The end of a job that cannot be saved counts from here, not from the last progress. */
+  readonly storeRefusedSinceMs?: number;
   readonly lastErrorCode: string | null;
   readonly terminalReason: string | null;
   readonly lineageId: string;
@@ -91,7 +94,7 @@ const schema = {
     state: { enum: [...JOB_STATES] }, seq: MS, createdAtMs: MS, updatedAtMs: MS, deadlineAtMs: MS,
     lease: { anyOf: [{ type: 'null' }, { type: 'object', additionalProperties: false, required: ['holderId', 'generation', 'expiresAtMs'], properties: { holderId: { type: 'string', pattern: ID }, generation: { type: 'integer', minimum: 1 }, expiresAtMs: MS } }] },
     leaseGeneration: MS, takeovers: MS, attempts: MS, waits: MS, chainPushes: MS,
-    resumeAfterMs: { anyOf: [{ type: 'null' }, MS] }, lastProgressAtMs: MS,
+    resumeAfterMs: { anyOf: [{ type: 'null' }, MS] }, lastProgressAtMs: MS, storeRefusedSinceMs: MS,
     lastErrorCode: { anyOf: [{ type: 'null' }, { type: 'string', pattern: CODE }] }, terminalReason: { anyOf: [{ type: 'null' }, { type: 'string', pattern: CODE }] },
     lineageId: { type: 'string', pattern: ID },
     pointsByWindow: { type: 'object', maxProperties: 8, additionalProperties: { type: 'integer', minimum: 0 } },
@@ -109,6 +112,7 @@ export const contextOfTrigger = (t: JobTrigger): CollectionContext => (t.kind ==
 /** Validate a stored or received job record (shape, internal consistency, embedded checkpoint). Returns a frozen copy; never echoes the rejected value. */
 export function validateJobRecord(input: unknown): Validation<JobRecord> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return fail('JOB_INVALID_SHAPE');
+  if (classifyStoredVersion(versionOf(input)) === 'INVALID') return fail(VERSION_INVALID_ERROR);   // a number that is present but not usable (no number at all is left to the schema check: damaged)
   const errors = checkSchema(input);
   if (errors.length > 0) return fail(...errors);
   const j = cloneJson(input) as JobRecord;

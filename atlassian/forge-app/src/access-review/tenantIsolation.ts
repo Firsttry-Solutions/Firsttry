@@ -76,7 +76,7 @@ export function deriveTenantSiteId(inputSiteId: string | undefined): string {
   }
 
   // Always use context siteId
-  console.log(`[FT_TENANT_ISOLATION_ENFORCED] Using context.siteId: ${contextSiteId}`);
+  console.log(`[FT_TENANT_ISOLATION_ENFORCED] Using context.siteId`);
   return contextSiteId;
 }
 

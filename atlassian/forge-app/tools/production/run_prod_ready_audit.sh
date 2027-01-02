@@ -40,6 +40,8 @@ OVERALL_EXIT=0
 
 # Initialize exit code file to FAIL (1) by default
 echo "1" > "$EXIT_FILE"
+# The same for the verdict: a PASS left by an earlier run in this directory must not survive an interrupted run
+echo "FAIL" > "$VERDICT_FILE"
 
 # Clear old artifacts
 : > "$STEP_SUMMARY"
@@ -218,7 +220,7 @@ fi
 # Write verdict file (single source of truth, derived ONLY from OVERALL_EXIT)
 if [ "$OVERALL_EXIT" -eq 0 ]; then
   echo "PASS" > "$VERDICT_FILE"
-  VERDICT_MSG="All verifications passed. Production ready."
+  VERDICT_MSG="All verifications of this script passed. This is local evidence, not production acceptance."
 else
   echo "FAIL" > "$VERDICT_FILE"
   VERDICT_MSG="One or more verifications failed."

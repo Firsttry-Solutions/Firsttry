@@ -15,6 +15,7 @@
  * A scheduled evaluation resolves the selection per run (infra/enterprise/evaluationPolicy.ts) and records policySource / selection sequence / fallback reason in its POLICY_EVAL record.
  * A selection is a significant change: the response names the re-evaluation trigger POLICY_CHANGED (the next committed run is evaluated under the new policy; stored evaluations are never rewritten).
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { createPolicyVersion, validatePolicyVersion } from '../../../domain/enterprise/policyVersion';
 import { VERIFICATION_POLICY_ID } from '../../../domain/enterprise/verificationPolicy';
@@ -40,7 +41,7 @@ const auditOf = (c: EnterpriseCall, kind: string, subject: string, outcome: Audi
   const occurredAtUtc = at(c); const body = { kind, occurredAtUtc, subject, outcome, reason };
   return { eventId: sha256Hex(canonicalJson(body)).slice(0, 32), occurredAtUtc, kind, actor: NO_ACTOR, capability: 'CONFIGURE', outcome, subjectRef: subject, evidenceContentHash: null, reasonCode: reason };
 };
-const emit = (e: AuditEvent) => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent) => emitEnterpriseAuditLine(e);
 
 const create: EnterpriseHandler = async (request, call) => {
   const p = payloadOf(request);

@@ -20,7 +20,7 @@ import { licensingEnabledOf, render } from '../gen_licence_build_config.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const PUBLIC_APP_ID = '21f0bae2-05f4-49ab-96a6-cc4f245bde86';
-export const GUARD_SHA = '7ad87b9df9118551a6bb75b093c9d5656487aaf8';
+export const GUARD_SHA = 'a6d6f2c692cb064d9a5c1c2792f27894f7c2dabd';
 export const GEN_REL = 'src/build/licenceBuild.gen.ts';
 export const BINDING_SCHEMA = 'firsttry.candidate-binding/1';
 const ENVIRONMENTS = ['development', 'staging', 'production'];
@@ -99,7 +99,7 @@ export const DIGEST_SCHEME = 'hv:2 (recursive canonical JSON, RFC 8785 profile);
 
 export function bind({ root = ROOT, manifestPath, environment, appSha, appId = PUBLIC_APP_ID, guardSha = GUARD_SHA }) {
   if (!ENVIRONMENTS.includes(environment)) throw new Error('ENVIRONMENT_INVALID');
-  if (!/^[0-9a-f]{8,40}$/.test(guardSha) || !GUARD_SHA.startsWith(guardSha.slice(0, 8))) throw new Error('GUARD_SHA_MISMATCH');
+  if (!/^[0-9a-f]{40}$/.test(guardSha) || guardSha !== GUARD_SHA) throw new Error('GUARD_SHA_MISMATCH'); // full 40-hex equality; a prefix never matches
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(appId)) throw new Error('APP_ID_INVALID');
   const sha = appSha ?? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('APP_SHA_INVALID');

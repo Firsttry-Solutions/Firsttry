@@ -1,11 +1,13 @@
 name: Forge guarded integration selftests (candidate build)
+# Two jobs, both required for every pull request (no path filter, so an application-only change cannot skip them):
+#  integration            = historical regression: the published candidate 89d1026a, the 31 tests unchanged. Its build output is a pinned, immutable fixture (selftest/historical_fixture.mjs); the old code is not rebuilt, so today's advisory data cannot change this job and no gate is bypassed.
+#  integration-candidate  = the SAME 31 tests against the exact commit under test (the pull request HEAD commit, or the pushed commit on main), with evidence (commit, tree, manifest hash, build digest) and candidate_gate.mjs.
 # Builds the approved candidate and runs the guard integration selftests that need it (approval_integration, deploy_job_paths) with NO skips: a skipped test is not evidence.
 # No secrets, no Forge CLI login, no network access to Atlassian, no deployment or installation: read-only CI. Real SSH signatures and real git repositories are created in a temporary directory.
 on:
   pull_request:
-    paths:
-      - ".github/forge-guarded/**"
-      - ".github/workflows/forge-guarded-*.yml"
+  push:
+    branches: [main]   # the merge commit that will be deployed is a new commit: it gets its own result
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,6 +46,60 @@ jobs:
           git cat-file -e "$CANDIDATE_SHA^{tree}"
           [[ "$(git rev-parse --is-shallow-repository)" == "false" ]] || { echo "workspace still shallow"; exit 1; }
           git cat-file -e "$GUARD_CODE_SHA^{tree}"
+      - name: Check out the historical candidate and restore its pinned, immutable build output (no build here, see historical_fixture.mjs)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cand" && cd "$RUNNER_TEMP/cand"
+          git init -q . && git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$CANDIDATE_SHA" && git checkout -q --detach FETCH_HEAD
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE_SHA" ]] || { echo "candidate mismatch"; exit 1; }
+          node "$GITHUB_WORKSPACE/.github/forge-guarded/selftest/historical_fixture.mjs" restore "$RUNNER_TEMP/cand"
+      - name: Run the integration selftests; fail on any failure OR any skipped test
+        env:
+          GIT_CONFIG_GLOBAL: /dev/null
+        run: |
+          set -uo pipefail
+          export CAND_DIR="$RUNNER_TEMP/cand" GUARD_SRC="$GITHUB_WORKSPACE"
+          node --test .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs 2>&1 | tee "$RUNNER_TEMP/int.tap"
+          rc=${PIPESTATUS[0]}
+          # Exactly the 31 identified integration tests (21 in approval_integration + 10 in deploy_job_paths) must run: all passed, none failed, skipped, cancelled, todo or unexpectedly missing, and node --test exited 0.
+          # tap_gate.mjs also counts the top-level test() declarations in the two files, so this number cannot drift from the real inventory (the previous pin of 29 had).
+          node .github/forge-guarded/tap_gate.mjs "$RUNNER_TEMP/int.tap" "$rc" "$EXPECTED_INTEGRATION_TESTS" .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs
+  integration-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # pull_request: the head commit of the pull request (github.sha is a trial merge that changes whenever main moves); push / dispatch: the pushed commit
+      CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out the pull request merge commit (no persisted credentials)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q . && git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA" && git checkout -q --detach FETCH_HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Require the pinned Node and npm versions (never the runner image default)
+        run: |
+          [[ "$(node -v)" == "v${NODE_VERSION}" && "$(npm -v)" == "${NPM_VERSION}" ]] || { echo "unexpected toolchain: node $(node -v) npm $(npm -v)"; exit 1; }
+      - name: Fetch the guard code commit (history, for the guard source repository)
+        run: |
+          set -euo pipefail
+          # The selftests `git clone --shared` this workspace; a shallow workspace has no trees for older commits, so make it complete.
+          git fetch -q --no-tags --unshallow origin "$GITHUB_SHA" 2>/dev/null || git fetch -q --no-tags origin
+          git fetch -q --no-tags origin "$GUARD_CODE_SHA"
+          git fetch -q --no-tags origin "$CANDIDATE_SHA" 2>/dev/null || true
+          git cat-file -e "$CANDIDATE_SHA^{tree}"
+          # The workspace is the trial merge (github.sha); the commit under test is the pull request head. Print both trees and refuse when they differ (main moved on: the merge result is not what was tested).
+          echo "workspace commit : $(git rev-parse HEAD)  tree $(git rev-parse 'HEAD^{tree}')"
+          echo "candidate commit : $CANDIDATE_SHA  tree $(git rev-parse "$CANDIDATE_SHA^{tree}")"
+          [[ "$(git rev-parse 'HEAD^{tree}')" == "$(git rev-parse "$CANDIDATE_SHA^{tree}")" ]] || { echo "the trial merge tree differs from the tested head tree: update the branch onto main and run again"; exit 1; }
+          [[ "$(git rev-parse --is-shallow-repository)" == "false" ]] || { echo "workspace still shallow"; exit 1; }
+          git cat-file -e "$GUARD_CODE_SHA^{tree}"
       - name: Fetch and build the exact candidate with the recorded procedure
         run: |
           set -euo pipefail
@@ -60,9 +116,14 @@ jobs:
           GIT_CONFIG_GLOBAL: /dev/null
         run: |
           set -uo pipefail
-          export CAND_DIR="$RUNNER_TEMP/cand" GUARD_SRC="$GITHUB_WORKSPACE"
+          export CAND_DIR="$RUNNER_TEMP/cand" GUARD_SRC="$GITHUB_WORKSPACE" CANDIDATE_EVIDENCE_FILE="$RUNNER_TEMP/candidate_evidence.json"
           node --test .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs 2>&1 | tee "$RUNNER_TEMP/int.tap"
           rc=${PIPESTATUS[0]}
           # Exactly the 31 identified integration tests (21 in approval_integration + 10 in deploy_job_paths) must run: all passed, none failed, skipped, cancelled, todo or unexpectedly missing, and node --test exited 0.
           # tap_gate.mjs also counts the top-level test() declarations in the two files, so this number cannot drift from the real inventory (the previous pin of 29 had).
           node .github/forge-guarded/tap_gate.mjs "$RUNNER_TEMP/int.tap" "$rc" "$EXPECTED_INTEGRATION_TESTS" .github/forge-guarded/selftest/approval_integration.selftest.mjs .github/forge-guarded/selftest/deploy_job_paths.selftest.mjs
+      - name: Exact-candidate gate (red unless the tests ran against exactly the commit under test, tree clean, digest unchanged, other-commit approval refused)
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" != "89d1026a69f7f82c545f55cb76c55cbfa4a20b01" ]] || { echo "the candidate job must not run against the historical candidate"; exit 1; }
+          node .github/forge-guarded/candidate_gate.mjs "$RUNNER_TEMP/candidate_evidence.json" "$CANDIDATE_SHA" "$RUNNER_TEMP/cand"

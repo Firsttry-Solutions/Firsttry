@@ -118,7 +118,7 @@ export async function listActors(p: ErasurePorts, self: SelfResolution): Promise
   return { ok: true, complete: pop.complete, actors, selfStatus: self.status };
 }
 
-export async function previewErasure(p: ErasurePorts, i: { adminId: string; target: TargetKind; selector?: string; self: SelfResolution }): Promise<Fail | { ok: true; status: 'PREVIEW'; target: TargetKind; label: string | null; counts: Counts; populationComplete: boolean; confirmationToken: string; expiresInMinutes: number; confirmWord: string; notCovered: readonly string[] } | { ok: true; status: 'NOTHING_FOUND' | 'NOTHING_TO_ERASE'; target: TargetKind; counts: Counts; populationComplete: boolean; message: string } | { ok: true; status: 'IN_PROGRESS'; message: string }> {
+export async function previewErasure(p: ErasurePorts, i: { adminId: string; target: TargetKind; selector?: string; self: SelfResolution }): Promise<Fail | { ok: true; status: 'PREVIEW'; target: TargetKind; label: string | null; counts: Counts; populationComplete: boolean; unreadableRecords: number; confirmationToken: string; expiresInMinutes: number; confirmWord: string; notCovered: readonly string[] } | { ok: true; status: 'NOTHING_FOUND' | 'NOTHING_TO_ERASE'; target: TargetKind; counts: Counts; populationComplete: boolean; message: string } | { ok: true; status: 'IN_PROGRESS'; message: string }> {
   const c = await cellOf(p); if (c === 'UNREADABLE') return fail('ERASURE_STATE_UNREADABLE', 'The erasure state could not be read, so no erasure is offered. Try again shortly.', true);
   if (c.state.job !== null) return { ok: true, status: 'IN_PROGRESS', message: 'An erasure is already in progress. Resume it before starting another.' };
   let label: string | null = null; let ref: string | null = null; let selector: string | null = null;
@@ -138,13 +138,13 @@ export async function previewErasure(p: ErasurePorts, i: { adminId: string; targ
   const now = p.clock.nowMs();
   const next: ErasureState = { ...c.state, confirmation: { bind: bindHash(token, i.adminId), expiresAtMs: now + CONFIRMATION_TTL_MS, targetKind: i.target, selector: i.target === 'ALL' ? null : selector } };
   if ((await write(p, c.version, next)) === null) return fail('CONCURRENT_OPERATION', 'Another request changed the erasure state. Try again.', true);
-  return { ok: true, status: 'PREVIEW', target: i.target, label, counts, populationComplete: pop.complete, confirmationToken: token, expiresInMinutes: CONFIRMATION_TTL_MS / 60_000, confirmWord: CONFIRM_WORD, notCovered: NOT_COVERED };
+  return { ok: true, status: 'PREVIEW', target: i.target, label, counts, populationComplete: pop.complete, unreadableRecords: pop.unreadableCells, confirmationToken: token, expiresInMinutes: CONFIRMATION_TTL_MS / 60_000, confirmWord: CONFIRM_WORD, notCovered: NOT_COVERED };
 }
 
 // ---- CONFIRM / CONTINUE ------------------------------------------------------------------------------------------------------------------------------------
 
 export interface RunResult {
-  ok: true; status: 'IN_PROGRESS' | 'COMPLETED' | 'ALREADY_COMPLETED'; phase?: JobPhase; round?: number; counters?: JobCounters; outcome?: JobOutcome;
+  ok: true; status: 'IN_PROGRESS' | 'COMPLETED' | 'ALREADY_COMPLETED'; /** stored records this version could not read while verifying: the erasure is then NOT_FULLY_ENUMERATED, never verified */ unreadableRecords?: number; phase?: JobPhase; round?: number; counters?: JobCounters; outcome?: JobOutcome;
   /** Present only in the response of the call that closed the job; never persisted. */
   receipt?: DeletionReceipt; audit?: AuditEvent[]; replayed?: boolean;
 }
@@ -246,7 +246,7 @@ async function runJob(p: ErasurePorts, start: OpenJob, startVersion: number, aud
       classStates: classStatesOf(pop.complete ? rem : null, pop.pendingMigrations),
       payloadReferencesAfter: pop.complete ? rem.payloadReferences : null, ...(p.roles ? { roleEntriesStillAttributedAfter: pop.complete ? rem.roleEntries : null } : {}), targetKind: job.targetKind, nowMs: p.clock.nowMs(),
     });
-    return { ok: true, status: 'COMPLETED', outcome, counters: k, receipt, audit: [...auditOut, audit(p, 'IDENTITY_ERASURE_COMPLETED', outcome === 'VERIFIED' ? 'ALLOWED' : 'FAILED', job.jobId, outcome)] };
+    return { ok: true, status: 'COMPLETED', outcome, unreadableRecords: pop.unreadableCells, counters: k, receipt, audit: [...auditOut, audit(p, 'IDENTITY_ERASURE_COMPLETED', outcome === 'VERIFIED' ? 'ALLOWED' : 'FAILED', job.jobId, outcome)] };
   }
   await release();   // bounded invocation: free the lease so the next CONTINUE (or the pump) resumes immediately
   return { ok: true, status: 'IN_PROGRESS', phase: job.phase, round: job.round, counters: job.counters, audit: auditOut };

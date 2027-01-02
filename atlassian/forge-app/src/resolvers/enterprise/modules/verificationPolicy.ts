@@ -10,6 +10,7 @@
  *                               (compare-and-set on expectedVersion: a stale or concurrent change is POLICY_CHANGED, a repeat is REPLAY), audit event, the response names the re-evaluation trigger POLICY_CHANGED.
  *                               Weakening a floor or a mandatory class is REFUSED with its own reason code.
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { attributionRefusal } from '../../../domain/enterprise/actionAttribution';
 import { canonicalJson, sha256Hex } from '../../../domain/enterprise/canonical';
@@ -25,7 +26,7 @@ const at = (c: EnterpriseCall): string => new Date(c.deps.clock.nowMs()).toISOSt
 const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generatedAtUtc: at(c), data });
 const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: at(c) });
 export const POLICY_STATEMENT = 'This is a FirstTry verification policy: it says who must verify a correction. It is not a certification, not a compliance rating and not a statement that any obligation is met.';
-const emit = (e: AuditEvent): void => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent): void => emitEnterpriseAuditLine(e);
 
 const get: EnterpriseHandler = async (request, call) => {
   if (Object.keys(plain(plain(request)?.payload) ?? {}).length > 0) return bad(call, 'REQUEST_INVALID', ['REQUEST_UNKNOWN_FIELD']);

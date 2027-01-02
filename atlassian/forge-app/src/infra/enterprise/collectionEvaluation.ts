@@ -29,6 +29,7 @@ import { computeDrift, type DriftResult } from '../../domain/enterprise/drift/dr
 import { resolveEvaluationPolicy, DEFAULT_EVALUATION_POLICY_ID } from './evaluationPolicy';
 import { assessRisks, assessmentOf } from '../../domain/enterprise/policy/riskRules';
 import { isAlreadyExists } from '../kvlock';
+import type { DatasetCoverageRecord } from '../../domain/enterprise/collection/planner';
 
 export const EVALUATION_POLICY_ID = DEFAULT_EVALUATION_POLICY_ID;
 export const MAX_DRIFT_ITEMS_RECORDED = 40;
@@ -140,10 +141,10 @@ async function evaluateCommittedRunCore(i: { kv: KvStore; clock: Clock; runId: s
 }
 
 /** Per-dataset coverage records of a committed run, in the shape `collectionStatusView` consumes (state, freshness FRESH as of the read time; the view re-assesses staleness at `nowMs`). */
-export async function coverageRecordsOfRun(kv: KvStore, runId: string): Promise<import('../../domain/enterprise/collection/planner').DatasetCoverageRecord[]> {
+export async function coverageRecordsOfRun(kv: KvStore, runId: string): Promise<DatasetCoverageRecord[]> {
   const rm = validateRunManifest(await kv.get(runManifestKey(runId)));
   if (!rm.ok) return [];
-  const out: import('../../domain/enterprise/collection/planner').DatasetCoverageRecord[] = [];
+  const out: DatasetCoverageRecord[] = [];
   for (const d of rm.value.datasets) {
     const m = validateChunkManifest(await kv.get(`ft:gov:v1:manifest:${d.datasetId}`));
     if (!m.ok) continue;

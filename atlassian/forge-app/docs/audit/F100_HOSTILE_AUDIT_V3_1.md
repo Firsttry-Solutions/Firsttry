@@ -28,7 +28,7 @@ tools/audit/v3_1/
 │   ├── determinism.sh      # Phase 6: Determinism proof
 │   ├── runtime.sh          # Phase 7: Runtime execution gates
 │   ├── sast.sh             # Phase 8: SAST (Semgrep)
-│   ├── quota.sh            # Phase 9: Quota/DoS simulation
+│   ├── quota.sh            # Phase 9: runs tests/phase9 through the registered handlers (phase9/cases.json fixes the cases)
 │   ├── silent_failures.sh  # Phase 10: Silent failure detection
 │   └── legal.sh            # Phase 11: Legal/governance
 └── semgrep/
@@ -263,7 +263,8 @@ All evidence is written to `/tmp/ft_f100_hostile_audit_v3_1_<ISO8601>/` and arch
 ├── PHASE_08_semgrep.json          # Semgrep JSON results
 ├── PHASE_08_semgrep_summary.txt   # Semgrep narrative
 ├── PHASE_09_quota_simulation.txt  # DoS/quota simulation log
-├── PHASE_09_memory_samples.csv    # Memory usage per iteration
+├── PHASE_09_memory_samples.jsonl  # Memory per case, measured in the process that runs the app
+├── PHASE_09_summary.json / PHASE_09_vitest_report.json
 ├── PHASE_10_silent_failures.txt   # Silent failure findings
 ├── PHASE_10_silent_failures.json  # Structured silent failure findings
 ├── PHASE_11_legal_inventory.json  # Governance document inventory

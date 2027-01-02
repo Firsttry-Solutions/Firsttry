@@ -7,6 +7,7 @@
  * A caller who holds no grant learns nothing (generic refusal); a holder of an expired/revoked/out-of-scope grant learns only that fact about their own grant.
  * No licence step: reading and exporting EXISTING stored evidence is the free floor in every licence state; the handlers never start collection.
  */
+import { emitEnterpriseAuditLine } from '../../shared/safeLog';
 import { storageReadEnvelope } from './licensedAdminOnly';
 import { evaluateAuditorAccess, type AuditorDecision, type AuditorGrantEntry, type AuditorNeed } from '../../domain/enterprise/auditorGrants';
 import { buildAuthorizationInputs } from '../../domain/enterprise/assurance/authorize';
@@ -14,8 +15,9 @@ import { canonicalJson, sha256Hex } from '../../domain/enterprise/canonical';
 import { NO_ACTOR, type ActorRef } from '../../domain/enterprise/actorRef';
 import type { AuditEvent } from '../../domain/enterprise/sharedContracts';
 import type { EnterpriseCall, EnterpriseDeps } from './registry';
+import type { EnterpriseKeyClassification } from './registry';
 
-export interface AuditorGuardOptions { deps: EnterpriseDeps; key: string; need: NonNullable<import('./registry').EnterpriseKeyClassification['auditorNeed']>; onError?: (name: string, stage: 'AUTHORIZE' | 'AUDIT' | 'HANDLER', error: unknown) => void }
+export interface AuditorGuardOptions { deps: EnterpriseDeps; key: string; need: NonNullable<EnterpriseKeyClassification['auditorNeed']>; onError?: (name: string, stage: 'AUTHORIZE' | 'AUDIT' | 'HANDLER', error: unknown) => void }
 type Auditor = NonNullable<EnterpriseCall['auditor']>;
 
 const refusal = (status: 'FORBIDDEN' | 'NOT_AVAILABLE' | 'PERMISSION_CHECK_UNAVAILABLE', debugCode: string, reason: string, nextStep: string, retryable = false) => Object.freeze({ ok: false as const, status, reason, debugCode, retryable, nextStep });
@@ -33,7 +35,7 @@ const SPECIFIC: Readonly<Record<string, ReturnType<typeof refusal>>> = Object.fr
 });
 export const auditorRefusalOf = (d: Extract<AuditorDecision, { allow: false }>) => SPECIFIC[d.code] ?? AUDITOR_GENERIC;
 
-const emit = (e: AuditEvent): void => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent): void => emitEnterpriseAuditLine(e);
 export function auditorEvent(deps: EnterpriseDeps, kind: string, key: string, outcome: AuditEvent['outcome'], actor: ActorRef, reasonCode: string | null, subjectRef: string | null): AuditEvent {
   const occurredAtUtc = new Date(deps.clock.nowMs()).toISOString();
   const body = { kind, key, outcome, reasonCode, subjectRef, occurredAtUtc, actor: actor.kind === 'PSEUDONYM' ? actor.ref : null };

@@ -6,6 +6,7 @@
  *                             XP09: with `compare` it also returns `realised`, the before/after DELTA of two committed collections' stored account counts (UNKNOWN unless both are COMPLETE and reconcile); a currency figure only with an entered price AND the stated seat assumption.
  *  ft_exportLicenceReview_v1  ADMIN EXPORT_EVIDENCE {format:'JSON'|'CSV', ...the same arguments}   hash-bound document (JSON) or CSV of the same view. UNSIGNED: the hash proves internal consistency only.
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
 import { utilisationReview } from '../../../infra/enterprise/accessIntelService';
 import { extendedDatasetsEnabled, type ExtendedResult } from '../../../domain/enterprise/inventory/extendedDatasets';
@@ -22,7 +23,7 @@ const payloadOf = (r: unknown): Json => plain(plain(r)?.payload) ?? {};
 const at = (c: EnterpriseCall) => new Date(c.deps.clock.nowMs()).toISOString();
 const ok = (c: EnterpriseCall, data: unknown) => ({ ok: true as const, generatedAtUtc: at(c), data });
 const bad = (c: EnterpriseCall, code: string, reasons: string[] = []) => ({ ok: false as const, code, message: code, reasons, generatedAtUtc: at(c) });
-const emit = (e: AuditEvent) => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent) => emitEnterpriseAuditLine(e);
 interface Stored { schema: 'ft.extended-dataset@1'; collectedAtUtc?: string; result: ExtendedResult }
 const FORMATS = ['JSON', 'CSV'] as const;
 

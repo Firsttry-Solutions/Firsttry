@@ -8,6 +8,7 @@
  *                            capability and project checked now, a lapsed licence keeps FREE statements only). DENIED / NOT_FOUND / INTEGRITY_FAILURE are statuses with plain text, never the stored text.
  *  ft_downloadBriefing_v1    ADMIN VIEW_EVIDENCE   {briefingId}   the portable zip of the RE-AUTHORISED view (base64 + sha256 + the file names); authority is checked again at download time. Audited.
  */
+import { emitEnterpriseAuditLine } from '../../../shared/safeLog';
 import { createHash } from 'node:crypto';
 import { isRateLimited, retryAfterOf } from '../../../domain/enterprise/kvPort';
 import type { EnterpriseCall, EnterpriseHandler, EnterpriseResolverModule } from '../registry';
@@ -36,7 +37,7 @@ export const BRIEFING_TEXT: Readonly<Record<string, string>> = Object.freeze({
   INTEGRITY_FAILURE: 'The stored briefing failed its integrity check, so it is not shown.',
 });
 
-const emit = (e: AuditEvent): void => console.log(JSON.stringify({ marker: '[FT_ENTERPRISE_AUDIT]', eventId: e.eventId, kind: e.kind, outcome: e.outcome, capability: e.capability, reasonCode: e.reasonCode, subjectRef: e.subjectRef }));
+const emit = (e: AuditEvent): void => emitEnterpriseAuditLine(e);
 
 const SEV_RE = /^[A-Z_]{3,20}$/, STATE_RE = /^[A-Z_]{3,30}$/, FINDING_RE = /^[A-Z0-9_]{1,64}$/, PROJECT_RE = /^[A-Za-z0-9_-]{1,64}$/, CURSOR_RE = /^[A-Za-z0-9_-]{1,512}$/;
 type Delivery = { state: string; attempts: number; failureCode: string | null; nextRetryAtUtc: string | null; acknowledgedAtUtc: string | null };

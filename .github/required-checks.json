@@ -23,6 +23,20 @@
       ]
     },
     {
+      "name": "Forge App Full Suite",
+      "workflow": "ci-core.yml",
+      "paths": [
+        "atlassian/forge-app/**",
+        "tools/**",
+        "docs/**",
+        "tests/**",
+        "scripts/**",
+        ".github/workflows/**",
+        ".github/scripts/**",
+        ".github/required-checks.json"
+      ]
+    },
+    {
       "name": "Marketplace Privacy & Security Pack",
       "workflow": "ci-marketplace-pack.yml",
       "paths": [
@@ -92,11 +106,18 @@
     {
       "name": "integration",
       "workflow": "forge-guarded-integration-selftests.yml",
+      "always": true
+    },
+    {
+      "name": "integration-candidate",
+      "workflow": "forge-guarded-integration-selftests.yml",
+      "always": true
+    },
+    {
+      "name": "static-scan-selftests",
+      "workflow": "static-scan-selftests.yml",
       "pending": true,
-      "paths": [
-        ".github/forge-guarded/**",
-        ".github/workflows/forge-guarded-*.yml"
-      ]
+      "always": true
     }
   ]
 }

@@ -24,6 +24,7 @@
  *    the server unrecorded) and the guard reports the failure through its onError hook.
  *  - No resolver here writes storage.
  */
+import { safeToken } from '../../../shared/safeLog';
 import { authorityOfRunManifests } from '../../../domain/enterprise/collection/authority';
 import { readerKindOfCall, runDisclosure } from '../../../infra/enterprise/disclosureGuard';
 import { tenantSlotOf } from '../../../infra/enterprise/collectionRuntime';
@@ -109,7 +110,7 @@ function loggedCollectionReader<T extends { health(): Promise<unknown> }>(inner:
     try { return await inner.health(); } catch (e) {
       const m = e instanceof Error ? e.message : '';
       const code = /^[A-Z][A-Z0-9_]{2,60}(?::[A-Za-z0-9_.-]{1,40})?$/.test(m) ? m : 'UNCLASSIFIED';
-      console.warn(`[FT_READER_FAILED] ${JSON.stringify({ reader: 'collection.health', code, kind: e instanceof Error ? e.name.slice(0, 40) : 'non-error' })}`);
+      console.warn(`[FT_READER_FAILED] ${JSON.stringify({ reader: 'collection.health', code: safeToken(code, 'none'), kind: e instanceof Error ? safeToken(e.name.slice(0, 40), 'none') : 'non-error' })}`);
       throw e;
     }
   } };

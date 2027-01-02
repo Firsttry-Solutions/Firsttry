@@ -6,6 +6,7 @@
  * All UI text must match the exact contract specifications.
  */
 
+import { errorFields } from '../uiSafeLog';
 import { computeEvidenceAgeDays, computeFreshness, formatEvidenceAge } from '../utils/evidenceMetrics';
 import { router } from '@forge/bridge';
 
@@ -13,15 +14,6 @@ import { router } from '@forge/bridge';
  * Support URL for FirstTry (HTTPS only for sandbox compatibility)
  */
 const SUPPORT_URL = 'mailto:contact.us@opsiq.solutions';
-
-/**
- * Helper: Escape HTML entities
- */
-function escapeHtml(text: string): string {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
 
 /**
  * Helper: Format ISO timestamp to "YYYY-MM-DD HH:MM:SS UTC" format
@@ -271,7 +263,7 @@ function createCopyButton(text: string, testId: string): HTMLButtonElement {
         button.textContent = originalText;
       }, 1200);
     } catch (err) {
-      console.error('Copy failed:', err);
+      console.error('Copy failed:', errorFields(err).errorClass);
     }
   });
   
@@ -347,7 +339,7 @@ function createSupportButton(): HTMLElement {
               copyBtn.textContent = originalText;
             }, 1200);
           } catch (copyErr) {
-            console.error('Copy failed:', copyErr);
+            console.error('Copy failed:', errorFields(copyErr).errorClass);
           }
         });
         

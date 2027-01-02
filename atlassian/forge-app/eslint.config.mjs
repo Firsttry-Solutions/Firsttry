@@ -25,6 +25,8 @@ export default tseslint.config(
       '**/node_modules/**', 'dist/**', 'src/gadget-ui/**', 'src/build/**', 'tools/vendor/**', 'tools/.build_meta.*',
       // out of scope (not shipped backend source / tooling)
       'tests/**', 'e2e/**', 'scripts/**', 'site/**', 'docs/**', 'audit/**', 'audit_artifacts/**', 'audit_reports/**', 'proof/**',
+      // deliberately unsafe inputs of the static scanner (they must contain what the rules flag); they are still scanned by the scanner's own fixture check
+      'tools/audit/v3_1/semgrep/fixtures/**',
       'enterprise/**', 'marketplace/**', 'legal/**', 'variants/**', '*.js', '*.ts', '*.cjs',
     ],
   },

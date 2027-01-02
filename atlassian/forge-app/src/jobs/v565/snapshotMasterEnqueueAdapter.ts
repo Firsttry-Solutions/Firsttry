@@ -10,6 +10,7 @@
  * - Saves results via SnapshotStorage / SnapshotRunStorage (phase6/snapshot_storage)
  * - dryRun: verifies wiring is reachable without side-effects
  */
+import { safeToken } from '../../shared/safeLog';
 import { kvs } from "@forge/kvs";
 import { V565_SCHEMA_VERSION, capReason, nowUtcIso } from "../../v565/constants";
 import { setJobStatus, setJobMeta } from "./jobStatus";
@@ -91,7 +92,7 @@ export async function enqueueSnapshotMaster(args: EnqueueArgs): Promise<void> {
     // Mark job as DONE
     await setJobStatus(jobId, "DONE");
 
-    console.log("FT_PROOF_ADAPTER_WIRED_v1 ok=true jobId=" + jobId + " snapshotId=" + (snapshot?.snapshot_id || "none"));
+    console.log("FT_PROOF_ADAPTER_WIRED_v1 ok=true jobId=" + safeToken(jobId, "none") + " snapshotId=" + safeToken(snapshot?.snapshot_id, "none"));
   } catch (e: any) {
     // Mark job as FAILED before re-throwing
     let statusNotWritten = false;

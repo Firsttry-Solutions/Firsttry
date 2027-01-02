@@ -1,0 +1,49 @@
+name: Static scan self-tests
+# Proves the offline static-scan phase (lib/sast.sh, the 33 rules and their fixtures) with the REAL pinned scanner. A missing scanner FAILS here (CI is set): a skipped real-scanner test is not evidence.
+# No secrets, no deployment, no Forge; read-only.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-scan-selftests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact commit (no persisted credentials)
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q . && git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA" && git checkout -q --detach FETCH_HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.23.4"
+      - name: Install the pinned scanner (the version in tools/audit/v3_1/semgrep/VERSION.txt) into an isolated environment
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/pip" install --quiet "semgrep==$(tr -d '[:space:]' < atlassian/forge-app/tools/audit/v3_1/semgrep/VERSION.txt)"
+          echo "$RUNNER_TEMP/semgrep-venv/bin" >> "$GITHUB_PATH"
+      - name: The scanner is the pinned one
+        run: test "$(semgrep --version)" = "$(tr -d '[:space:]' < atlassian/forge-app/tools/audit/v3_1/semgrep/VERSION.txt)"
+      - name: Install the application dependencies exactly as locked (no install scripts) and generate the build files the TypeScript reader needs
+        working-directory: atlassian/forge-app
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node tools/gen_build_artifacts.mjs
+      - name: Guard file for the tests (fetch the pinned guard commit, verify its hash, export FT_GUARD_FILE)
+        uses: ./.github/actions/guard-file
+
+      - name: Warning triage self-tests (TypeScript reader, register comparison, mutants)
+        run: node --test .github/forge-guarded/selftest/phase8_triage.selftest.mjs
+      - name: Static scan self-tests (real scanner, real tree, fail-closed handling, mutants; nothing is skipped)
+        run: node --test .github/forge-guarded/selftest/sast_fail_closed.selftest.mjs
+      - name: Honest results self-tests (OPEN is not PASS, the list of open parts, mutants)
+        run: node --test .github/forge-guarded/selftest/audit_honest_results.selftest.mjs
+      - name: Audit verdict self-tests (a conditional, missing or unreadable result never satisfies a release gate; mutants)
+        run: node --test .github/forge-guarded/selftest/audit_verdict_words.selftest.mjs

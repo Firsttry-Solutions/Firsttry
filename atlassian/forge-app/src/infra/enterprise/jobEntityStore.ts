@@ -18,10 +18,11 @@
 import { cloneJson } from '../../domain/enterprise/canonical';
 import { validateJobRecord, isTerminalState, type JobRecord } from '../../domain/enterprise/collection/jobModel';
 import { initialControl, validateControl, type InstallationControl } from '../../domain/enterprise/collection/installationControl';
-import type { CasControlResult, CasJobResult, CreateResult, InspectResult, JobStore } from '../../domain/enterprise/collection/jobStore';
+import { unreadableCodeOf, type CasControlResult, type CasJobResult, type CreateResult, type InspectResult, type JobStore } from '../../domain/enterprise/collection/jobStore';
 import { COLLECTION_POLICY } from '../../domain/enterprise/collection/policy';
 import { DEFAULT_FLAGS, FEATURE_SWITCHES, MIN_POINTS_PER_HOUR, type FlagsRecord } from '../../domain/enterprise/collection/controlFlags';
 import { controlRecordKey, jobEntityKey, ttlOrNull } from '../../domain/enterprise/storageKeys';
+import { classifyStoredVersion, VERSION_INVALID_ERROR } from '../../domain/enterprise/collection/storedVersion';
 import { isAlreadyExists } from '../kvlock';
 
 export const JOB_ENTITY_NAME = 'ftjob';
@@ -70,14 +71,19 @@ function controlRow(version: number, record: unknown): EntityRow {
 export function validateFlagsRecord(input: unknown): { ok: true; value: FlagsRecord } | { ok: false; errors: string[] } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['FLAGS_INVALID_SHAPE'] };
   const f = input as Record<string, unknown>;
-  const keys = Object.keys(f).sort().join(',');
   const errors: string[] = [];
-  if (keys !== 'collectionEnabled,maxPointsPerHour,scheduleEnabled,schemaVersion,version' && keys !== 'collectionEnabled,features,maxPointsPerHour,scheduleEnabled,schemaVersion,version') errors.push('FLAGS_INVALID_FIELDS');
-  if (f.features !== undefined) { const ft = f.features as Record<string, unknown>; if (!ft || typeof ft !== 'object' || Array.isArray(ft) || Object.keys(ft).sort().join(',') !== [...FEATURE_SWITCHES].sort().join(',') || FEATURE_SWITCHES.some((k) => typeof ft[k] !== 'boolean')) errors.push('FLAGS_FEATURES'); }
-  if (f.schemaVersion !== 1) errors.push('FLAGS_SCHEMA_VERSION');
+  if ('schemaVersion' in f) { const vc = classifyStoredVersion(f.schemaVersion); if (vc === 'NEWER') errors.push('FLAGS_SCHEMA_VERSION'); else if (vc !== 'CURRENT') errors.push(VERSION_INVALID_ERROR); }   // first (a record with no number at all is a damaged one): what another schema number changed inside is not for this version to judge
+  const BASE = ['collectionEnabled', 'maxPointsPerHour', 'scheduleEnabled', 'schemaVersion', 'version']; let unknown = Object.keys(f).some((k) => k !== 'features' && !BASE.includes(k));
+  if (BASE.some((k) => !(k in f))) errors.push('FLAGS_INVALID_FIELDS');
+  if ('features' in f) {
+    const ft = f.features as Record<string, unknown>;
+    if (!ft || typeof ft !== 'object' || Array.isArray(ft) || FEATURE_SWITCHES.some((k) => typeof ft[k] !== 'boolean')) errors.push('FLAGS_FEATURES');
+    else if (Object.keys(ft).some((k) => !(FEATURE_SWITCHES as readonly string[]).includes(k))) unknown = true;
+  }
   if (!Number.isInteger(f.version) || (f.version as number) < 0) errors.push('FLAGS_VERSION');
   if (typeof f.collectionEnabled !== 'boolean' || typeof f.scheduleEnabled !== 'boolean') errors.push('FLAGS_BOOLEANS');
   if (f.maxPointsPerHour !== null && !(Number.isInteger(f.maxPointsPerHour) && (f.maxPointsPerHour as number) >= MIN_POINTS_PER_HOUR && (f.maxPointsPerHour as number) <= 1_000_000)) errors.push('FLAGS_MAX_POINTS');
+  if (unknown) errors.push('FLAGS_UNKNOWN_FIELDS');   // last: a record that is damaged as well is reported as damaged first
   return errors.length > 0 ? { ok: false, errors } : { ok: true, value: Object.freeze({ ...(cloneJson(input) as FlagsRecord) }) };
 }
 
@@ -89,7 +95,11 @@ export type CasFlagsResult = { readonly ok: true; readonly current?: undefined }
  * R77-L4: a stored control record stamped with a schema version this bundle does not know (written by a NEWER bundle, or a rolled-back install) is a PERSISTENT condition, not an outage: retrying cannot help, only upgrading
  * the app can. The reader refuses it (never coerces it) with an Error whose message is `STORED_FLAGS_CORRUPT:FLAGS_SCHEMA_VERSION`; this is the ONE place that recognises it, so callers can answer with the typed envelope.
  */
-export const isStoredSchemaIncompatible = (e: unknown): boolean => e instanceof Error && /^STORED_FLAGS_CORRUPT:FLAGS_SCHEMA_VERSION$/.test(e.message);
+export const isStoredSchemaIncompatible = (e: unknown): boolean => e instanceof Error && /^STORED_(FLAGS|CONTROL)_CORRUPT:(FLAGS_SCHEMA_VERSION|SCHEMA_VERSION_INVALID|SCHEMA:[^:]*:additionalProperties.*|SCHEMA:\/schemaVersion:const)$/.test(e.message);   // a newer version's record: another schema number, or a control record with a field at any level this version does not know. NOT a settings record that has an extra field but this version's own number: a later version that adds one raises the number, so that is a partial or damaged record and "update the app" would be wrong advice (R77-L4 negative control)
+/** either single record cannot be read, for WHATEVER reason (newer or damaged). The hourly run then starts and writes nothing and still looks after stored evidence; it must not stop at a throw every hour, because these two records have no lifetime. */
+/** the number is present but not usable (never called newer as a fact). */
+export const isInvalidVersion = (e: unknown): boolean => e instanceof Error && /^STORED_(FLAGS|CONTROL)_CORRUPT:SCHEMA_VERSION_INVALID$/.test(e.message);
+export const isSingleRecordUnreadable = (e: unknown): boolean => e instanceof Error && /^STORED_(FLAGS|CONTROL)_CORRUPT:/.test(e.message);
 
 export class EntityJobStore implements JobStore {
   constructor(private readonly port: JobEntityPort) {
@@ -112,7 +122,7 @@ export class EntityJobStore implements JobStore {
     const row = await this.port.get(jobEntityKey(jobId));
     if (row === undefined) return { status: 'MISSING' };
     const v = validateJobRecord(row.record);
-    return v.ok ? { status: 'OK', job: v.value } : { status: 'CORRUPT', errors: (v.errors ?? []).slice(0, 5) };
+    return v.ok ? { status: 'OK', job: v.value } : { status: 'CORRUPT', errors: (v.errors ?? []).slice(0, 5), code: unreadableCodeOf(v.errors ?? []), leaseExpiresAtMs: typeof row.leaseExpiresAt === 'number' && row.leaseExpiresAt > 0 ? row.leaseExpiresAt : null };
   }
 
   async getJob(jobId: string): Promise<JobRecord | null> {

@@ -9,7 +9,7 @@
  */
 import { kvs, MetadataField, WhereConditions } from '@forge/kvs';
 import { evidenceRawMs, evidenceRawTtl } from '../domain/enterprise/evidenceTtl';
-import { errorFields } from '../shared/safeLog';
+import { errorFields, safeToken } from '../shared/safeLog';
 
 export const RETENTION_DAYS = 90;
 export const HISTORY_MAX = 100;
@@ -94,7 +94,7 @@ export async function purgeExpiredSnapshotsOutcome(nowMs: number = Date.now()): 
     }
   } catch (e: any) {
     const code = errorFields(e).errorClass || 'PURGE_FAILED';
-    console.error('[FT_RETENTION_PURGE_FAILED]', JSON.stringify({ reason: code, removed }));
+    console.error('[FT_RETENTION_PURGE_FAILED]', JSON.stringify({ reason: safeToken(code, 'none'), removed }));
     return { status: 'FAILED', removed, code };
   }
   return { status: 'OK', removed };
