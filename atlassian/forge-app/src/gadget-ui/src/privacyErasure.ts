@@ -65,7 +65,7 @@ export function wirePrivacyErasure(invoke: PrivacyInvoke, doc: Document = docume
       const r = await invoke('ft_privacyErasePreview_v1', listed ? { target: 'LISTED', selector: v.slice(7) } : { target: v });
       if (r?.ok && r.data?.status === 'PREVIEW' && typeof r.data.confirmationToken === 'string') {
         token = r.data.confirmationToken; input.hidden = false; confirmBtn.hidden = false; resumeBtn.hidden = true;
-        say(`Will erase: ${counts(r.data.counts)}.${r.data.populationComplete ? '' : ' The stored data could not be scanned completely, so this count may be low.'} Not covered: backups kept by the platform and hashed campaign payload references. Type ${String(r.data.confirmWord)} and confirm within ${Number(r.data.expiresInMinutes)} minutes.`);
+        say(`Will erase: ${counts(r.data.counts)}.${r.data.populationComplete ? '' : ` The stored data could not be scanned completely, so this count may be low${Number.isInteger(r.data.unreadableRecords) && r.data.unreadableRecords > 0 ? ` (${r.data.unreadableRecords} stored record${r.data.unreadableRecords === 1 ? '' : 's'} could not be read by this version)` : ''}.`} Not covered: backups kept by the platform and hashed campaign payload references. Type ${String(r.data.confirmWord)} and confirm within ${Number(r.data.expiresInMinutes)} minutes.`);
       } else if (r?.ok && (r.data?.status === 'NOTHING_FOUND' || r.data?.status === 'NOTHING_TO_ERASE')) { resetConfirm(); say(String(r.data.message)); }
       else if (r?.ok && r.data?.status === 'IN_PROGRESS') { resetConfirm(); say(String(r.data.message)); resumeBtn.hidden = false; }
       else { resetConfirm(); say(reasonOf(r, MSG_DENIED)); }
