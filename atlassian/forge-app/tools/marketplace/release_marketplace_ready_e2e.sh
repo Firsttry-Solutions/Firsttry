@@ -2248,16 +2248,13 @@ log_success "Marketplace pack: PASS"
 # 1.4 - Claims consistency
 log_info "[4/6] Running claims consistency check..."
 
-TF_DIR=$(readlink -f /tmp/ft_marketplace_trustfacts_latest 2>/dev/null || echo "")
-if [ -z "$TF_DIR" ] || [ ! -d "$TF_DIR" ]; then
-  log_info "Trust facts not found, regenerating..."
-  if ! bash tools/marketplace/regenerate_trust_facts.sh 2>&1 | tee "$E/01_gates/trustfacts_regen.log"; then
-    log_error "Trust facts regeneration failed"
-    echo "FAIL: Trust facts regeneration" > "$E/99_verdict/FINAL_VERDICT.txt"
-    exit 1
-  fi
-  TF_DIR=$(readlink -f /tmp/ft_marketplace_trustfacts_latest)
+# Always regenerated: facts left by an earlier run or another commit are stale and must not be checked instead.
+if ! bash tools/marketplace/regenerate_trust_facts.sh 2>&1 | tee "$E/01_gates/trustfacts_regen.log"; then
+  log_error "Trust facts regeneration failed"
+  echo "FAIL: Trust facts regeneration" > "$E/99_verdict/FINAL_VERDICT.txt"
+  exit 1
 fi
+TF_DIR=$(readlink -f /tmp/ft_marketplace_trustfacts_latest)
 
 V="$TF_DIR/verifiers"
 

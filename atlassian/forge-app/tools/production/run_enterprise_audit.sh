@@ -33,6 +33,9 @@ SUMMARY_FILE="${AUDIT_DIR}/ENTERPRISE_AUDIT_SUMMARY.txt"
 
 OVERALL_EXIT=0
 
+# Fail-closed: a PASS left by an earlier run in the same directory must not survive a run that is interrupted.
+echo "FAIL" > "${VERDICT_FILE}"
+
 {
   echo "ENTERPRISE AUDIT RUNNER - CR7/CR8 CLOSURE"
   echo "========================================="

@@ -40,6 +40,8 @@ OVERALL_EXIT=0
 
 # Initialize exit code file to FAIL (1) by default
 echo "1" > "$EXIT_FILE"
+# The same for the verdict: a PASS left by an earlier run in this directory must not survive an interrupted run
+echo "FAIL" > "$VERDICT_FILE"
 
 # Clear old artifacts
 : > "$STEP_SUMMARY"

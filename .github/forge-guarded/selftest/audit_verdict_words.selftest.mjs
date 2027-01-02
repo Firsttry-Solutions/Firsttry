@@ -98,3 +98,20 @@ test('the operator documents and scripts never call a conditional audit a pass, 
   for (const p of ['docs/ops/04_deploy_run.md', 'docs/ops/05_audit_runbook.md', 'docs/ops/08_release_procedure.md', 'docs/ops/README.md', 'tools/production/run_prod_ready_audit.sh']) assert.doesNotMatch(read(p), /Deploy allowed|Deployment allowed|deployment allowed|is success\b|Audit pass confirmed|Production ready\.|all 5 runs PASS\b/, p);
   for (const p of ['docs/ops/04_deploy_run.md', 'docs/ops/08_release_procedure.md']) { const t = read(p); const gate = t.indexOf('bash tools/release/verify_release_mode.sh --mode release --pr "$PR" --release-sha "$(git rev-parse HEAD)"'); assert.ok(gate > t.indexOf('audit_exit=$?') && gate > 0, `${p}: the release gate stands after the audit`); }
 });
+// Stale evidence: a PASS left in the evidence directory by an earlier run.
+const interrupted = (script, step, edit) => {
+  const T = mkdtempSync(join(tmpdir(), 'ft-stale-')); cpSync(join(APP, 'tools/production'), join(T, 'tools/production'), { recursive: true }); mkdirSync(join(T, 'ev/14_enterprise_audit'), { recursive: true }); mkdirSync(join(T, 'ev/09_release'), { recursive: true });
+  const verdict = join(T, 'ev', script === 'run_enterprise_audit.sh' ? '14_enterprise_audit/ENTERPRISE_AUDIT_VERDICT.txt' : 'PROD_READY_VERDICT.txt'); writeFileSync(verdict, 'PASS\n');
+  writeFileSync(join(T, 'tools/production', step), '#!/bin/bash\ntouch "$FT_MARK"\nkill -9 "$(cat "$FT_MARK.pid")"\n');
+  if (edit) { const p = join(T, 'tools/production', script); const t = readFileSync(p, 'utf8'); assert.ok(t.includes(edit), 'mutant anchor'); writeFileSync(p, t.replace(edit, '')); }
+  const r = spawnSync('bash', ['-c', 'echo $$ > "$FT_MARK.pid"; exec bash "$1"', 'run', join(T, 'tools/production', script)], { encoding: 'utf8', env: { ...process.env, FT_PROD_READY_E: join(T, 'ev'), FT_MARK: join(T, 'mark') } });
+  assert.ok(readFileSync(join(T, 'mark'), 'utf8') === '', 'the first step really started'); assert.notEqual(r.status, 0, 'the run was really interrupted'); return readFileSync(verdict, 'utf8').trim();
+};
+const STALE = [['run_enterprise_audit.sh', 'audit_requestjira_map.sh', 'echo "FAIL" > "${VERDICT_FILE}"\n\n'], ['run_prod_ready_audit.sh', 'verify_tests_clean.sh', 'echo "FAIL" > "$VERDICT_FILE"\n\n']];
+test('stale evidence: a PASS left by an earlier run does not survive an interrupted run; without the reset it would (mutants)', () => {
+  for (const [script, step, reset] of STALE) { assert.equal(interrupted(script, step), 'FAIL', script); assert.equal(interrupted(script, step, reset), 'PASS', `${script} mutant`); }
+});
+test('stale evidence: the release script refuses to run outside the guarded route, and never reuses facts of an earlier run', () => {
+  const r = spawnSync('bash', [join(APP, 'tools/marketplace/release_marketplace_ready_e2e.sh')], { encoding: 'utf8' }); assert.equal(r.status, 78); assert.match(r.stderr, /REFUSED/);
+  const part = slice(e2e, '# 1.4 - Claims consistency', 'V="$TF_DIR/verifiers"'); assert.ok(part.indexOf('regenerate_trust_facts.sh') > 0 && part.indexOf('regenerate_trust_facts.sh') < part.indexOf('TF_DIR=')); assert.doesNotMatch(part, /not found, regenerating/);
+});
