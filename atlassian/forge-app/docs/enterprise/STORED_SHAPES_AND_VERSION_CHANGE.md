@@ -29,9 +29,10 @@ The first release is the first shape: every stored record is at schema number 1.
 | any other order, or any other commit | | Refused. |
 
 ## 4. When a page says "This version cannot read …"
-1. Do not delete anything. Turn scheduled collection off in the settings if it is on. (If the settings or control record is the one that cannot be read, nothing starts anyway and the page says so.)
-2. Export the evidence first. The export reads committed evidence by key and does not need the unreadable record. Keep the export file and its hash.
-3. Newer version cause (code HIGHER_VERSION, or UNKNOWN_FIELD on the control record): update the app to its latest version (Settings > Apps > Manage apps). Any other cause: contact support with the time you saw the message. Do not edit or delete records by hand.
-4. After the update wait for one hourly run. The page must then show no unreadable record. A collection that lost its slot shows as ended SUPERSEDED; a slot whose job could not be read shows INTERRUPTED with reason JOB_UNREADABLE.
-5. Turn scheduled collection on again only after step 4 shows none.
-Who decides: the Jira administrator who installed the app; stop and contact support whenever step 4 still shows an unreadable record after one hourly run.
+First read the code the page gives. **DAMAGED or UNKNOWN_VALUE: stop here and contact support** with the time you saw the message; do not update, edit or delete anything. **HIGHER_VERSION, or UNKNOWN_FIELD on the control record: continue below.** Any other code or record: contact support.
+1. Do not delete anything. Turn scheduled collection off: in the collection settings switch scheduled collection off (the call is ft_setCollectionFlags_v1; it needs the settings version shown by the status answer, and each change raises that version by one). If the settings record itself is the one that cannot be read, this step is refused: skip it, nothing starts anyway.
+2. Export the evidence first (the evidence export of the last committed run). It reads committed evidence by key and does not need the unreadable record. Keep the export file and its SHA-256 of the whole file.
+3. Update the app to its latest version (Settings > Apps > Manage apps). If the app is already the latest and the page still says "cannot read", contact support.
+4. After the update wait for one hourly run (the status answer's last-run time moves). The page is right when the tile "New collections are stopped" / "Some collections cannot be read by this version" is gone and the status answer is ok. A collection that lost its slot shows as ended SUPERSEDED; a slot whose job could not be read as INTERRUPTED with reason JOB_UNREADABLE. If the message is still there after one hourly run: contact support.
+5. Turn scheduled collection on again: read the current settings version first (step 1 raised it), then switch it on with that version.
+Who decides: the Jira administrator who installed the app.
