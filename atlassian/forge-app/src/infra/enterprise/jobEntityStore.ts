@@ -72,7 +72,7 @@ export function validateFlagsRecord(input: unknown): { ok: true; value: FlagsRec
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, errors: ['FLAGS_INVALID_SHAPE'] };
   const f = input as Record<string, unknown>;
   const errors: string[] = [];
-  if ('schemaVersion' in f) { const vc = classifyStoredVersion(f.schemaVersion, { legacyNewerLooking: true }); if (vc === 'NEWER') errors.push('FLAGS_SCHEMA_VERSION'); else if (vc !== 'CURRENT') errors.push(VERSION_INVALID_ERROR); }   // first (a record with no number at all is a damaged one): what another schema number changed inside is not for this version to judge
+  if ('schemaVersion' in f) { const vc = classifyStoredVersion(f.schemaVersion); if (vc === 'NEWER') errors.push('FLAGS_SCHEMA_VERSION'); else if (vc !== 'CURRENT') errors.push(VERSION_INVALID_ERROR); }   // first (a record with no number at all is a damaged one): what another schema number changed inside is not for this version to judge
   const BASE = ['collectionEnabled', 'maxPointsPerHour', 'scheduleEnabled', 'schemaVersion', 'version']; let unknown = Object.keys(f).some((k) => k !== 'features' && !BASE.includes(k));
   if (BASE.some((k) => !(k in f))) errors.push('FLAGS_INVALID_FIELDS');
   if ('features' in f) {
@@ -95,8 +95,10 @@ export type CasFlagsResult = { readonly ok: true; readonly current?: undefined }
  * R77-L4: a stored control record stamped with a schema version this bundle does not know (written by a NEWER bundle, or a rolled-back install) is a PERSISTENT condition, not an outage: retrying cannot help, only upgrading
  * the app can. The reader refuses it (never coerces it) with an Error whose message is `STORED_FLAGS_CORRUPT:FLAGS_SCHEMA_VERSION`; this is the ONE place that recognises it, so callers can answer with the typed envelope.
  */
-export const isStoredSchemaIncompatible = (e: unknown): boolean => e instanceof Error && /^STORED_(FLAGS|CONTROL)_CORRUPT:(FLAGS_SCHEMA_VERSION|SCHEMA:[^:]*:additionalProperties.*|SCHEMA:\/schemaVersion:const)$/.test(e.message);   // REL-24: a newer version's record: another schema number, or a control record with a field at any level this version does not know. NOT a settings record that has an extra field but this version's own number: a later version that adds one raises the number, so that is a partial or damaged record and "update the app" would be wrong advice (R77-L4 negative control)
+export const isStoredSchemaIncompatible = (e: unknown): boolean => e instanceof Error && /^STORED_(FLAGS|CONTROL)_CORRUPT:(FLAGS_SCHEMA_VERSION|SCHEMA_VERSION_INVALID|SCHEMA:[^:]*:additionalProperties.*|SCHEMA:\/schemaVersion:const)$/.test(e.message);   // REL-24: a newer version's record: another schema number, or a control record with a field at any level this version does not know. NOT a settings record that has an extra field but this version's own number: a later version that adds one raises the number, so that is a partial or damaged record and "update the app" would be wrong advice (R77-L4 negative control)
 /** REL-24: either single record cannot be read, for WHATEVER reason (newer or damaged). The hourly run then starts and writes nothing and still looks after stored evidence; it must not stop at a throw every hour, because these two records have no lifetime. */
+/** REL-24: the number is present but not usable (never called newer as a fact). */
+export const isInvalidVersion = (e: unknown): boolean => e instanceof Error && /^STORED_(FLAGS|CONTROL)_CORRUPT:SCHEMA_VERSION_INVALID$/.test(e.message);
 export const isSingleRecordUnreadable = (e: unknown): boolean => e instanceof Error && /^STORED_(FLAGS|CONTROL)_CORRUPT:/.test(e.message);
 
 export class EntityJobStore implements JobStore {

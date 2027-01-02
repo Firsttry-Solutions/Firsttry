@@ -52,9 +52,10 @@ export type CasControlResult = { readonly ok: true; readonly current?: undefined
 
 /** A stored record that fails validation is reported, never trusted and never silently skipped: callers decide (admission replaces a dangling claim, the runner reports it). */
 /** Why a stored job record cannot be read by THIS version. A closed list of codes: never content. UNKNOWN_FIELD = only keys this version does not know; HIGHER_VERSION = a newer schema number; UNKNOWN_VALUE = only enum/const values it does not know; DAMAGED = anything else (still refused). */
-export type UnreadableCode = 'UNKNOWN_FIELD' | 'UNKNOWN_VALUE' | 'HIGHER_VERSION' | 'DAMAGED';
+export type UnreadableCode = 'UNKNOWN_FIELD' | 'UNKNOWN_VALUE' | 'HIGHER_VERSION' | 'INVALID_VERSION' | 'DAMAGED';
 export function unreadableCodeOf(errors: readonly string[]): UnreadableCode {
   if (errors.length === 0) return 'DAMAGED';
+  if (errors.includes('SCHEMA_VERSION_INVALID')) return 'INVALID_VERSION';
   if (errors.some((e) => e === 'SCHEMA:/schemaVersion:const' || e === 'SCHEMA:/schemaVersion:enum')) return errors.every((e) => /^SCHEMA:(\/schemaVersion:|[^:]*:additionalProperties|[^:]*:(enum|const)$)/.test(e)) ? 'HIGHER_VERSION' : 'DAMAGED';   // a later version raises the number BECAUSE it knows more keys or values
   if (errors.every((e) => /^SCHEMA:[^:]*:additionalProperties/.test(e))) return 'UNKNOWN_FIELD';
   if (errors.every((e) => /^SCHEMA:[^:]*:(enum|const)$/.test(e))) return 'UNKNOWN_VALUE';

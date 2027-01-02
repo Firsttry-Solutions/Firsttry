@@ -37,7 +37,7 @@ import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/ent
 import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
 import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
 import { attempt } from '../../../shared/outcome';
-import { isSingleRecordUnreadable, isStoredSchemaIncompatible } from '../../../infra/enterprise/jobEntityStore';
+import { isInvalidVersion, isSingleRecordUnreadable, isStoredSchemaIncompatible } from '../../../infra/enterprise/jobEntityStore';
 import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
 import { healthConditionsOf, monitoringView, readPumpStatus } from '../../../infra/enterprise/pumpStatus';
@@ -61,10 +61,15 @@ export const STORED_SCHEMA_INCOMPATIBLE = Object.freeze({
   nextStep: 'An administrator can update the app to the latest version (Settings > Apps > Manage apps), or contact support with the time of the attempt. Do not delete data to fix this.',
 });
 /** REL-24: the ONE control record and the ONE settings record written by another version can never make a handler throw: each collection handler answers with the typed, non-retryable STORED_SCHEMA_INCOMPATIBLE and touches nothing. */
-const guardStored = <T extends Record<string, EnterpriseHandler>>(h: T): T => Object.fromEntries(Object.entries(h).map(([n, fn]) => [n, (async (request: unknown, call: EnterpriseCall) => { try { return await (fn as EnterpriseHandler)(request as never, call); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call); if (isSingleRecordUnreadable(e)) return recordUnreadable(call); throw e; } }) as EnterpriseHandler])) as T;
+const guardStored = <T extends Record<string, EnterpriseHandler>>(h: T): T => Object.fromEntries(Object.entries(h).map(([n, fn]) => [n, (async (request: unknown, call: EnterpriseCall) => { try { return await (fn as EnterpriseHandler)(request as never, call); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call, e); if (isSingleRecordUnreadable(e)) return recordUnreadable(call); throw e; } }) as EnterpriseHandler])) as T;
 /** REL-24: either single record is there but not valid, and no newer version is the known cause. Lasting, so never worded as an outage, and no advice to update: support has to look at it. */
 const recordUnreadable = (c: EnterpriseCall) => ({ ok: false as const, status: 'ERROR' as const, reason: 'The stored collection settings or control record cannot be read, so no collection starts. This is not a temporary outage: trying again will not help. Your stored evidence is unchanged.', debugCode: 'STORED_RECORD_UNREADABLE', retryable: false, nextStep: 'Contact support with the time of the attempt. Do not delete data to fix this.', generatedAtUtc: now(c) });
-const schemaIncompatible = (c: EnterpriseCall) => ({ ok: false as const, status: 'ERROR' as const, code: STORED_SCHEMA_INCOMPATIBLE.code, reason: STORED_SCHEMA_INCOMPATIBLE.reason, debugCode: STORED_SCHEMA_INCOMPATIBLE.code, retryable: false, nextStep: STORED_SCHEMA_INCOMPATIBLE.nextStep, generatedAtUtc: now(c) });
+const INVALID_VERSION_ANSWER = Object.freeze({
+  reason: 'The stored settings or collection control record has a version number that is not valid: a newer version of this app may have written it, or the record is damaged. This is not a temporary outage: trying again will not help. Your stored evidence is unchanged.',
+  nextStep: 'An administrator can update the app to the latest version (Settings > Apps > Manage apps). If that does not help, contact support with the time of the attempt. Do not delete data to fix this.',
+});
+/** REL-24: a newer number is answered as before; a number that is present but not usable gets ONE answer that does not claim it is newer (same code, same recovery guidance). */
+const schemaIncompatible = (c: EnterpriseCall, e?: unknown) => ({ ok: false as const, status: 'ERROR' as const, code: STORED_SCHEMA_INCOMPATIBLE.code, reason: isInvalidVersion(e) ? INVALID_VERSION_ANSWER.reason : STORED_SCHEMA_INCOMPATIBLE.reason, debugCode: STORED_SCHEMA_INCOMPATIBLE.code, retryable: false, nextStep: isInvalidVersion(e) ? INVALID_VERSION_ANSWER.nextStep : STORED_SCHEMA_INCOMPATIBLE.nextStep, generatedAtUtc: now(c) });
 /** The saved audit trail (bounded read: 5 pages of 100): SEEN only when an ALLOWED evidence-export-opened event is present; NOT_SEEN otherwise (never read as "not done": the trail may be absent or only partly kept); UNREADABLE when it cannot be read. Reads storage only. */
 async function exportSeen(call: EnterpriseCall): Promise<'SEEN' | 'NOT_SEEN' | 'UNREADABLE'> {
   if (!call.deps.audit || !call.auth) return 'NOT_SEEN';
@@ -124,7 +129,7 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
     const nowMs = call.deps.clock.nowMs();
     let flags: Awaited<ReturnType<typeof rt.store.getFlags>>;
-    try { flags = await rt.store.getFlags(); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call); throw e; }   // R77-L4
+    try { flags = await rt.store.getFlags(); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call, e); throw e; }   // R77-L4
     const control = await rt.store.getControl();
     const ledger = new RunLedger(ports.kv, ports.clock);
     const assignment = assignSlot(ports.tenantSlot, DEFAULT_SCHEDULE_CONFIG.frequency);
@@ -205,7 +210,7 @@ export function createCollectionModule(provider: CollectionPortsProvider): Enter
     const ports = provider(request, call);
     const rt = buildCollectionRuntime(ports, { budgetKind: 'ADMIN_UI', contextKind: 'ADMIN_INITIATED', wakeQueue: noWake });
     let current: Awaited<ReturnType<typeof rt.store.getFlags>>;
-    try { current = await rt.store.getFlags(); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call); throw e; }   // R77-L4
+    try { current = await rt.store.getFlags(); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call, e); throw e; }   // R77-L4
     // R76f: the licence assessment (with its freshness) decides only whether a change ACTIVATES premium monitoring; reductions are allowed in any state (monitoringConfigPolicy.ts).
     const licence = await assessmentOf(request, call);
     const r = changeFlags(input(request), { current, sizeClass: ports.sizeClass ? ports.sizeClass() : 'small', auth: { allow: true, capability: 'CONFIGURE' }, actor: NO_ACTOR, nowMs: call.deps.clock.nowMs(), licence });

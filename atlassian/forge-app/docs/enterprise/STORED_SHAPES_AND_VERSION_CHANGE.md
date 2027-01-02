@@ -11,8 +11,9 @@ The first release is the first shape: every stored record is at schema number 1.
    - *current*: this version's number. The record is then checked in full; an unknown or missing field is a damaged record.
    - *supported older*: a whole number below this version's that has a documented reader. The list is empty today.
    - *newer*: a whole number above this version's. Written by a newer version. Answer: update the app.
-   - *invalid*: everything else (no number, 0, negative, fractional, text, null, an older number with no reader). Answer: contact support. Never "update the app".
-   One exception is kept as found: the settings record reads the text number "2" and null as newer (pinned by an existing negative control).
+   - *invalid*: a number is present but not usable (0, negative, fractional, text, null, true, an older number with no reader). Never called newer as a fact. One answer (code STORED_SCHEMA_INCOMPATIBLE, page code INVALID_VERSION): the version number is not valid; a newer version of the app may have written it, or the record is damaged; update the app, and if that does not help contact support; do not delete data.
+   - *no number*: the record is damaged (page code DAMAGED): contact support, no advice to update.
+   The existing negative controls pin "2" and null on the settings record to this same answer, which is why invalid and newer share the recovery advice.
 2. **A later version that adds, removes or renames a field of the settings, control or job record raises that record's number** and brings the reader for the old number. The field lock turns red if a field changes at an unchanged number, and it cannot be rewritten while the number is unchanged. (The control record with a field this version does not know is answered as newer, as the existing rule says.)
 3. **A break is made in two releases**: release N reads both forms; release N+1 writes the new form; the old form goes only when no supported version needs it.
 4. **A record this version cannot read is never trusted, changed or deleted.** It is counted, named on the page in plain words with a closed code (UNKNOWN_FIELD, UNKNOWN_VALUE, HIGHER_VERSION, DAMAGED), and everything that does not depend on it goes on: retention, expiry, export, delete-all.
@@ -29,7 +30,7 @@ The first release is the first shape: every stored record is at schema number 1.
 | any other order, or any other commit | | Refused. |
 
 ## 4. When a page says "This version cannot read …"
-First read the code the page gives. **DAMAGED or UNKNOWN_VALUE: stop here and contact support** with the time you saw the message; do not update, edit or delete anything. **HIGHER_VERSION, or UNKNOWN_FIELD on the control record: continue below.** Any other code or record: contact support.
+First read the code the page gives. **DAMAGED or UNKNOWN_VALUE: stop here and contact support** with the time you saw the message; do not update, edit or delete anything. **HIGHER_VERSION, INVALID_VERSION, or UNKNOWN_FIELD on the control record: continue below.** Any other code or record: contact support.
 1. Do not delete anything. Turn scheduled collection off: in the collection settings switch scheduled collection off (the call is ft_setCollectionFlags_v1; it needs the settings version shown by the status answer, and each change raises that version by one). If the settings record itself is the one that cannot be read, this step is refused: skip it, nothing starts anyway.
 2. Export the evidence first (the evidence export of the last committed run). It reads committed evidence by key and does not need the unreadable record. Keep the export file and its SHA-256 of the whole file.
 3. Update the app to its latest version (Settings > Apps > Manage apps). If the app is already the latest and the page still says "cannot read", contact support.

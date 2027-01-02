@@ -319,7 +319,7 @@ export function createCollectionStatusReader(deps: Pick<ReaderDeps, 'kv' | 'cloc
       // REL-24: the SAME checks as the collection itself: while either single record cannot be read no collection starts, so the page must never say "current" without a word.
       const flagErrors = flagsRaw === undefined ? [] : ((v) => (v.ok ? [] : v.errors))(validateFlagsRecord(flagsRaw) as { ok: boolean; errors: string[] });
       const flagsUnreadable = flagErrors.length > 0;
-      if (flagsUnreadable) { unreadable.records.push('FLAGS'); unreadable.codes.push(flagErrors[0] === 'FLAGS_SCHEMA_VERSION' ? 'HIGHER_VERSION' : flagErrors.every((e) => e === 'FLAGS_UNKNOWN_FIELDS') ? 'UNKNOWN_FIELD' : 'DAMAGED'); }
+      if (flagsUnreadable) { unreadable.records.push('FLAGS'); unreadable.codes.push(flagErrors[0] === 'FLAGS_SCHEMA_VERSION' ? 'HIGHER_VERSION' : flagErrors[0] === 'SCHEMA_VERSION_INVALID' ? 'INVALID_VERSION' : flagErrors.every((e) => e === 'FLAGS_UNKNOWN_FIELDS') ? 'UNKNOWN_FIELD' : 'DAMAGED'); }
       const controlRaw = recordOfRow(await deps.kv.get(controlRecordKey('installation')));
       const control = controlRaw === undefined ? null : validateControl(controlRaw);
       if (control && !control.ok) { unreadable.records.push('CONTROL'); unreadable.codes.push(unreadableCodeOf(control.errors ?? [])); }
