@@ -139,7 +139,9 @@ run_supply_chain() {
   # ── 1d: npm outdated - security-sensitive packages ─────────────────────────
   echo "[01] Checking outdated security-sensitive packages..." | tee "${out_prefix}_outdated.txt"
   local outdated_json="${out_prefix}_outdated.json"
-  npm outdated --json > "$outdated_json" 2>/dev/null || true
+  local outdated_rc=0; npm outdated --json > "$outdated_json" 2>/dev/null || outdated_rc=$?
+  # npm outdated ends 1 both for "something is outdated" and for an error; only a readable list (no "error") is a result
+  local outdated_ran=1; if ! jq -e 'type == "object" and (has("error") | not)' "$outdated_json" >/dev/null 2>&1 || { [[ "$outdated_rc" -ne 0 ]] && jq -e 'length == 0' "$outdated_json" >/dev/null 2>&1; }; then outdated_ran=0; fi
 
   local sensitive_pkgs=('@forge' '@atlaskit' 'react' 'vite' 'esbuild' 'webpack' 'typescript' 'node-fetch' 'undici')
   local outdated_sensitive=""
@@ -156,7 +158,10 @@ run_supply_chain() {
     done
   fi
 
-  if [[ -n "$outdated_sensitive" ]]; then
+  if [[ "$outdated_ran" -eq 0 ]]; then
+    echo "  NOT RUN: npm outdated gave no readable list (exit ${outdated_rc})." | tee -a "${out_prefix}_outdated.txt"
+    phase_open "01" "the check for outdated packages gave no readable list (npm outdated, exit ${outdated_rc})" "NOT RUN"
+  elif [[ -n "$outdated_sensitive" ]]; then
     echo "$outdated_sensitive" >> "${out_prefix}_outdated.txt"
     # POLICY: Outdated packages handled by automated dependency updates (Dependabot/renovate)
     phase_flag "01" "HIGH" "Security-sensitive packages are outdated: see ${out_prefix}_outdated.txt" \

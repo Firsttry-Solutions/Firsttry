@@ -67,7 +67,7 @@ print(round(e,4))
     # Pattern scan with placeholder filtering
     for pat in "${patterns[@]}"; do
       local hits
-      hits=$(eval "$content_cmd" | rg -P "$pat" --no-filename 2>/dev/null || true)
+      hits=$(eval "$content_cmd" | rg -P --no-filename -e "$pat" 2>/dev/null || true)
       if [[ -n "$hits" ]]; then
         # Filter out placeholders
         local filtered_hits
@@ -96,7 +96,7 @@ print(round(e,4))
     for f in $wt_files; do
       for pat in "${patterns[@]}"; do
         local hits
-        hits=$(rg -P "$pat" --no-filename "$f" 2>/dev/null || true)
+        hits=$(rg -P --no-filename -e "$pat" "$f" 2>/dev/null || true)
         if [[ -n "$hits" ]]; then
           # Filter out placeholders
           local filtered_hits
@@ -261,7 +261,11 @@ print(round(e,4))
   else
     # POLICY: Tooling availability; fallback regex/entropy detection is sufficient
     phase_flag "02" "HIGH" "trufflehog unavailable; regex/entropy fallback only" "$out_txt" "true"
+    phase_open "02" "trufflehog was not run (not installed); only the built-in patterns searched the source" "NOT RUN"
   fi
+  if [[ "$tag_scan_exit" -ne 0 ]]; then phase_open "02" "the search of tag objects did not finish (exit ${tag_scan_exit})" "NOT RUN"; fi
+  # In the two history loops the first pattern reads the whole text; the others get nothing. Named here until the loops are corrected with a planted find for each pattern.
+  phase_open "02" "the history and tag search runs only the first of its ${#patterns[@]} patterns; the other $(( ${#patterns[@]} - 1 )) were not searched in the history (the scan on GitHub is a separate check)" "NOT RUN"
 
   # ── Fail or pass ──────────────────────────────────────────────────────────
   if [[ "$found" -eq 1 ]]; then

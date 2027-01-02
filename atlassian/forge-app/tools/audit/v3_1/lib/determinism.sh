@@ -412,8 +412,9 @@ run_determinism() {
 
   local layer_c_contamination=""
   # Only scan non-zip files in artifact_dir root
-  layer_c_contamination=$(find "$artifact_dir" -maxdepth 1 -type f ! -name "*.zip" \
-    -exec rg -n "$contamination_pattern" {} + 2>/dev/null || true)
+  local pack_files=(); mapfile -d '' -t pack_files < <(find "$artifact_dir" -maxdepth 1 -type f ! -name "*.zip" -print0)
+  [[ "${#pack_files[@]}" -gt 0 ]] || phase_fail "06" "LAYER C: no pack file to scan" "${e}/PHASE_06_export_artifact_contamination_scan.txt"
+  layer_c_contamination=$(rg -n "$contamination_pattern" "${pack_files[@]}" 2>/dev/null || true)
   
   if [[ -n "$layer_c_contamination" ]]; then
     echo "  [CONTAMINATION DETECTED - LAYER C] Pack files contain forbidden patterns:" \

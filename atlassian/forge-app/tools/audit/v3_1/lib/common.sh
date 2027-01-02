@@ -42,8 +42,20 @@ phase_open() {
   echo -e "  ${YLW}OPEN${RST}  [${phase}] (${kind}) ${what}"
 }
 
+# ripgrep answers 0 (found), 1 (nothing found) or 2 and more (the search did NOT run: bad pattern, missing path, broken tool). The phases write `rg ... 2>/dev/null || true`, which turned
+# a search that did not run into "nothing found". This function records every such search of the running phase; phase_pass then refuses. A failed search is never a clean result.
+rg() {
+  local rc=0; command rg "$@" || rc=$?
+  if [[ "$rc" -ge 2 && -n "${E:-}" ]]; then printf 'rc=%s|%s\n' "$rc" "$(printf '%q ' "$@" | cut -c1-300)" >> "${E}/.search_failed_${CURRENT_PHASE:-none}"; fi
+  return "$rc"
+}
+
 phase_pass() {
   local phase="$1" msg="$2"
+  if [[ -s "${E}/.search_failed_${phase}" ]]; then
+    cp "${E}/.search_failed_${phase}" "${E}/PHASE_${phase}_searches_not_run.txt"
+    phase_fail "$phase" "$(wc -l < "${E}/.search_failed_${phase}" | tr -d ' ') search(es) of this phase did not run (ripgrep error). No result is not a clean result." "${E}/PHASE_${phase}_searches_not_run.txt"
+  fi
   if [[ -s "${E}/.open_${phase}" ]]; then
     local n; n=$(wc -l < "${E}/.open_${phase}" | tr -d ' ')
     echo -e "  ${YLW}OPEN${RST}  [${phase}] ${msg} -- ${n} part(s) still OPEN (see PHASE_OPEN.txt); this is not a PASS."
@@ -158,4 +170,4 @@ _write_final_report() {
 }
 
 # Export for sub-shells
-export -f need_cmd phase_start phase_pass phase_open open_check phase_flag phase_fail write_json_result _finalize_fail _write_final_report
+export -f rg need_cmd phase_start phase_pass phase_open open_check phase_flag phase_fail write_json_result _finalize_fail _write_final_report

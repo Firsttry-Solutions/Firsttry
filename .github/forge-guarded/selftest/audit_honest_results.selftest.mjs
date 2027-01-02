@@ -2,7 +2,7 @@
 // Run: node --test --test-force-exit .github/forge-guarded/selftest/audit_honest_results.selftest.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, copyFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,32 @@ test('phase 11 run with the setting the audit itself uses (outside links switche
   const E = fresh(); const repo = mkdtempSync(join(tmpdir(), 'ft-legal-')); const r = bash(`export REPO_DIR="${repo}" FT_SKIP_EXTERNAL_LINKS=1 RESULTS_JSON="${E}/results.json"; source "${AUDIT}/lib/legal.sh"; run_legal; open_check`, E);
   assert.equal(r.status, 0, r.stdout + r.stderr); const last = results(E).filter((x) => x.phase === '11' && x.status !== 'FLAG'); assert.deepEqual(last.map((x) => x.status), ['OPEN']);
   assert.match(readFileSync(join(E, 'PHASE_OPEN.txt'), 'utf8'), /^11\|outside links were not opened[^|\n]*\|NOT RUN$/m);
+});
+// ---- a search that did not run is a FAIL, never a clean result ----
+const libWith = (file, from, to) => { const d = mkdtempSync(join(tmpdir(), 'ft-lib-')); for (const n of readdirSync(join(AUDIT, 'lib'))) copyFileSync(join(AUDIT, 'lib', n), join(d, n)); if (file) { const s = readFileSync(join(d, file), 'utf8'); assert.ok(s.includes(from), from); writeFileSync(join(d, file), s.split(from).join(to)); } return d; };
+const brokenRg = () => { const d = mkdtempSync(join(tmpdir(), 'ft-rg-')); writeFileSync(join(d, 'rg'), '#!/bin/sh\nexit 2\n', { mode: 0o755 }); return d; };
+const app = () => { const d = mkdtempSync(join(tmpdir(), 'ft-app-')); mkdirSync(join(d, 'src')); mkdirSync(join(d, 'node_modules')); writeFileSync(join(d, 'src/a.ts'), 'export const a = 1;\n'); return d; };
+const runPhase = (fn, file, { path = '', lib = join(AUDIT, 'lib'), repo = app() } = {}) => { const E = fresh(); const r = bash(`set -e; export REPO_DIR="${repo}"; ${path ? `export PATH="${path}:$PATH"; ` : ''}source "${lib}/${file}"; ${fn}`, E, lib); return { E, r, res: results(E) }; };
+const end = (x, ph) => x.res.filter((y) => y.phase === ph && y.status !== 'FLAG').map((y) => y.status);
+test('a phase whose searches did not run (ripgrep answers 2) ends FAIL and lists them; with a working ripgrep the same phase passes', () => {
+  for (const [ph, fn, f] of [['04', 'run_exfiltration', 'exfiltration.sh'], ['05', 'run_forge_specific', 'forge_specific.sh']]) {
+    const good = runPhase(fn, f); assert.deepEqual(end(good, ph), ['PASS'], good.r.stdout + good.r.stderr);
+    const bad = runPhase(fn, f, { path: brokenRg() }); assert.deepEqual(end(bad, ph), ['FAIL']); assert.notEqual(bad.r.status, 0); assert.match(readFileSync(join(bad.E, `PHASE_${ph}_searches_not_run.txt`), 'utf8'), /^rc=2\|/m);
+    const mut = runPhase(fn, f, { path: brokenRg(), lib: libWith('common.sh', '"$rc" -ge 2', '"$rc" -ge 99') }); assert.deepEqual(end(mut, ph), ['PASS'], 'MUTANT: without the record the broken search reads as a clean PASS, and the line above is red');
+  }
+});
+test('a search that finds nothing (ripgrep answers 1) is a result, not a failure; also inside $( ), a pipe and "|| true"', () => {
+  const E = fresh(); const r = bash('phase_start 09 x >/dev/null; a=$(rg zzz /etc/hostname 2>/dev/null || true); b=$(echo q | rg zzz || true); phase_pass 09 ok', E); assert.equal(results(E)[0].status, 'PASS', r.stdout + r.stderr);
+  const F = fresh(); bash('phase_start 09 x >/dev/null; a=$(echo q | rg "(" 2>/dev/null | head -1 || true); phase_pass 09 ok', F); assert.equal(results(F)[0].status, 'FAIL');
+});
+test('phase 02: a planted private key in a source file is found; what was not searched (trufflehog, 14 of 15 patterns in the history) is named as NOT RUN', () => {
+  const repo = app(); const g = (...a) => assert.equal(spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a]).status, 0); g('init', '-q'); g('add', '.'); g('commit', '-qm', 'x');
+  const clean = runPhase('run_secrets', 'secrets.sh', { repo }); assert.deepEqual(end(clean, '02'), ['OPEN'], clean.r.stdout + clean.r.stderr);
+  const open = readFileSync(join(clean.E, 'PHASE_OPEN.txt'), 'utf8'); assert.match(open, /^02\|the history and tag search runs only the first of its 15 patterns; the other 14 [^|\n]*\|NOT RUN$/m);
+  if (spawnSync('sh', ['-c', 'command -v trufflehog']).status !== 0) assert.match(open, /^02\|trufflehog was not run[^|\n]*\|NOT RUN$/m);
+  writeFileSync(join(repo, 'src/k.ts'), `const k = '${'-'.repeat(5)}BEGIN PRIVATE ${'KEY' + '-'.repeat(5)}';\n`);
+  assert.deepEqual(end(runPhase('run_secrets', 'secrets.sh', { repo }), '02'), ['FAIL']);
+  const old = runPhase('run_secrets', 'secrets.sh', { repo, lib: libWith('secrets.sh', '-e "$pat" "$f"', '"$pat" "$f"') }); assert.deepEqual(end(old, '02'), ['FAIL']); assert.match(JSON.stringify(old.res), /did not run/, 'MUTANT: the old call is refused as a search that did not run');
 });
 test('MUTANTS: removing the phase_open line of any named phase makes the check above red', () => {
   for (const [ph, f] of Object.entries(PHASES)) { const text = readFileSync(join(AUDIT, f), 'utf8'); const mutated = text.replace(new RegExp(`phase_open "${ph}" `, 'g'), 'true "' + ph + '" '); assert.equal(recordsOpen(mutated, ph), false, `mutant for phase ${ph} must be detected`); }
