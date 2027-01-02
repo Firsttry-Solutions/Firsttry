@@ -121,6 +121,41 @@ describe('3.0.0 store: new collection on top of legacy records', () => {
     for (const e of entries) { const now = w.kvs.rawGet(`ft:chain:v2:e:${String(e.chainIndex).padStart(10, '0')}`); expect(now.chainHash).toBe(e.chainHash); expect(now.previousHash).toBe(e.previousHash); }
     expect(w.kvs.rawHas('FT_SNAPSHOT_CHAIN_V1')).toBe(false);
   });
+
+  const importInterruptedAtEachWrite = async () => {
+    const leftovers: string[] = [];
+    const f = loadV300(); const entries = f.records.filter((r) => r.key.startsWith('ft:chain:v2:e:')).map((r) => r.value as any);
+    const idx = (e: any) => `ft:chain:v2:e:${String(e.chainIndex).padStart(10, '0')}`;
+    let interrupted = 0;
+    for (const when of ['after', 'before'] as const) for (let n = 1; n <= 40; n++) {
+      const w = newWorld(AFTER_3_DAYS); seedRecords(w, f.records.filter((r) => !r.key.startsWith('ft:chain:v2:'))); w.kvs.rawSet('FT_SNAPSHOT_CHAIN_V1', { chain: entries }); await warmUp();
+      const base = w.faults.kvs.length;
+      if (when === 'after') w.faults.killAfterWrite(n, `k${n}`); else w.faults.killBeforeWrite(n, `k${n}`);
+      try { await runReview(w, 'async'); } catch { /* the invocation was killed: that is the interruption */ }
+      const fired = w.faults.kvs.slice(base).some((r) => r.fired > 0);
+      const newOk = entries.every((e) => w.kvs.rawHas(idx(e)));
+      expect(w.kvs.rawHas('FT_SNAPSHOT_CHAIN_V1') || newOk, `${when} write ${n}: the chain exists in the old record or complete in the new form, never in neither`).toBe(true);
+      if (w.kvs.rawHas('FT_SNAPSHOT_CHAIN_V1') && !newOk) for (const e of entries) if (w.kvs.rawHas(idx(e))) expect(w.kvs.rawGet(idx(e)).chainHash, 'an entry already written has its own hash').toBe(e.chainHash);
+      if (fired) interrupted++;
+      (w.faults.kvs as any[]).length = base;   // the interruption is over: same stored state, no more faults
+      await w.advance(2 * 3_600_000);   // the killed run's execution lock runs out by itself
+      const env = val(await runReview(w, 'async')); expect(env.ok, `${when} write ${n}: the next run completes`).toBe(true);
+      const st = stateOf(w); expect(st.chain.map((c) => c.index).slice(0, 3), `${when} write ${n}: the three migrated entries come first (a later entry is the run's own append)`).toEqual([0, 1, 2]);
+      for (const e of entries) { const now = w.kvs.rawGet(idx(e)); expect(now.chainHash).toBe(e.chainHash); expect(now.previousHash).toBe(e.previousHash); }
+      if (w.kvs.rawHas('FT_SNAPSHOT_CHAIN_V1')) leftovers.push(`${when} write ${n}`);
+      if (!fired) break;   // no write number n exists any more: every write has been tried
+    }
+    return { interrupted, leftovers };
+  };
+  it('the same import, interrupted at each write (killed after it was applied, and killed before it): at no moment is the chain in neither place, and the next run finishes it with hashes intact', async () => {
+    const { interrupted } = await importInterruptedAtEachWrite();
+    expect(interrupted, 'the import was really interrupted at several different writes').toBeGreaterThanOrEqual(3);
+  });
+  // UNRESOLVED acceptance failure (it.fails: passes while the defect exists, FAILS when fixed so it gets turned into a plain test): an import killed after the head was written and before the old record was removed leaves the old record behind for good, because the import is only tried while there is no head. The old record has no expiry.
+  it.fails('the old record is removed after an interruption at any write, once the next run has completed', async () => {
+    const { leftovers } = await importInterruptedAtEachWrite();
+    expect(leftovers, 'interruption points after which the old record is still stored').toEqual([]);
+  });
 });
 
 describe('retention semantics for older records', () => {
