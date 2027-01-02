@@ -55,6 +55,7 @@ run_legal() {
   if [[ "${FT_SKIP_EXTERNAL_LINKS:-0}" == "1" ]]; then
     echo "[11] External link validation skipped (FT_SKIP_EXTERNAL_LINKS=1)" | tee -a "$links_txt"
     phase_flag "11" "LOW" "External link validation skipped (deterministic mode)" "$links_txt"
+    phase_open "11" "outside links were not opened (switched off in the audit: FT_SKIP_EXTERNAL_LINKS=1)" "NOT RUN"
   else
     echo "[11] Extracting external links from README/docs..." | tee -a "$links_txt"
 
@@ -76,6 +77,7 @@ run_legal() {
     # Check if curl available
     if ! command -v curl &>/dev/null; then
       phase_flag "11" "HIGH" "curl not available; cannot validate external documentation links." "$links_txt"
+      phase_open "11" "outside links were not opened (curl is not available)" "NOT RUN"
     else
       # Try a quick network check (with aggressive timeout)
       local net_available=1
@@ -85,6 +87,7 @@ run_legal() {
         phase_flag "11" "HIGH" \
           "Cleanroom network blocked; cannot validate external docs. External link validation skipped." \
           "$links_txt"
+        phase_open "11" "outside links were not opened (no network in the audit)" "NOT RUN"
       else
         local gdpr_ok=0
         local retention_ok=0
@@ -121,7 +124,7 @@ run_legal() {
     fi
   fi
 
-  phase_pass "11" "Legal/governance inventory and external link check completed."
+  phase_pass "11" "Legal/governance inventory completed; outside links: see PHASE_11_external_link_validation.txt."
 }
 
 export -f run_legal

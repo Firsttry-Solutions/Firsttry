@@ -1,0 +1,69 @@
+// Honest results of the audit: a phase with an open part ends OPEN (never PASS), the open parts are listed one by one, OPEN changes no score, and a list that is missing or does not match is a FAIL.
+// Run: node --test --test-force-exit .github/forge-guarded/selftest/audit_honest_results.selftest.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, copyFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const AUDIT = join(root, 'atlassian/forge-app/tools/audit/v3_1');
+const bash = (script, E, libDir = join(AUDIT, 'lib')) => spawnSync('bash', ['-c', `set -uo pipefail; export E="${E}"; source "${libDir}/common.sh"; ${script}`], { encoding: 'utf8' });
+const fresh = () => { const E = mkdtempSync(join(tmpdir(), 'ft-open-')); writeFileSync(join(E, 'results.json'), '{"results":[]}'); return E; };
+const results = (E) => JSON.parse(readFileSync(join(E, 'results.json'), 'utf8')).results;
+// the scenario every check below uses: phase 09 has an open part, phase 01 has none
+const scenario = (libDir) => {
+  const E = fresh(); const r = bash('phase_open 09 "a hosted case is missing" HOSTED; phase_open 09 "queue is a double" SIMULATED; phase_pass 09 "ran"; phase_pass 01 "ran"; open_check', E, libDir);
+  return { E, r, res: results(E) };
+};
+test('a phase with an open part ends OPEN (not PASS), the list has one line for each open part, and the check prints the number, the list and "not production acceptance"', () => {
+  const { E, r, res } = scenario();
+  assert.equal(res.find((x) => x.phase === '09').status, 'OPEN'); assert.equal(res.find((x) => x.phase === '01').status, 'PASS');
+  assert.equal(readFileSync(join(E, 'PHASE_OPEN.txt'), 'utf8'), '09|a hosted case is missing|HOSTED\n09|queue is a double|SIMULATED\n');
+  assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /OPEN parts: 2/); assert.match(r.stdout, /CONDITIONAL_ACCEPT is not production acceptance/);
+});
+test('no open part: PASS and "OPEN parts: 0"', () => {
+  const E = fresh(); const r = bash('phase_pass 09 "ran"; open_check', E); assert.equal(results(E)[0].status, 'PASS'); assert.match(r.stdout, /OPEN parts: 0/); assert.equal(existsSync(join(E, 'PHASE_OPEN.txt')), false);
+});
+test('a missing list, an open phase with no line, a line for a phase that is not open, and a list with no open phase are each a FAIL (open_check returns 1)', () => {
+  const missing = fresh(); writeFileSync(join(missing, 'results.json'), JSON.stringify({ results: [{ phase: '09', status: 'OPEN', message: 'm' }] })); assert.equal(bash('open_check', missing).status, 1);
+  const unlisted = fresh(); writeFileSync(join(unlisted, 'results.json'), JSON.stringify({ results: [{ phase: '09', status: 'OPEN' }, { phase: '07', status: 'OPEN' }] })); writeFileSync(join(unlisted, 'PHASE_OPEN.txt'), '09|x|HOSTED\n'); const u = bash('open_check', unlisted); assert.equal(u.status, 1); assert.match(u.stdout, /phase 07 ends OPEN with no line/);
+  const stray = fresh(); writeFileSync(join(stray, 'results.json'), JSON.stringify({ results: [{ phase: '09', status: 'OPEN' }, { phase: '01', status: 'PASS' }] })); writeFileSync(join(stray, 'PHASE_OPEN.txt'), '09|x|HOSTED\n01|y|HOSTED\n'); const s = bash('open_check', stray); assert.equal(s.status, 1); assert.match(s.stdout, /phase 01, which does not end OPEN/);
+  const none = fresh(); writeFileSync(join(none, 'PHASE_OPEN.txt'), '09|x|HOSTED\n'); assert.equal(bash('open_check', none).status, 1);
+  const unreadable = fresh(); writeFileSync(join(unreadable, 'results.json'), 'not json'); assert.equal(bash('open_check', unreadable).status, 1);
+});
+test('the kind of an open part must be SIMULATED, HOSTED or NOT RUN, and the text one line without "|"', () => {
+  for (const bad of ['phase_open 09 "x" PASS', 'phase_open 09 "a|b" HOSTED', 'phase_open 09 "" HOSTED']) { const E = fresh(); assert.notEqual(bash(bad, E).status, 0, bad); }
+});
+test('OPEN changes no score and no pass mark: the same results with OPEN or with PASS give the same final score line', () => {
+  const run = (status) => { const E = fresh(); writeFileSync(join(E, 'results.json'), JSON.stringify({ results: [{ phase: '09', status, message: 'm', severity: '' }, { phase: '01', status: 'PASS', message: 'm', severity: '' }] }));
+    return spawnSync('bash', ['-c', `set -uo pipefail; export E="${E}"; source "${AUDIT}/lib/common.sh"; source "${AUDIT}/lib/scoring.sh"; compute_final_score`], { encoding: 'utf8' }).stdout.trim(); };
+  const a = run('OPEN'), b = run('PASS'); assert.ok(/^\d+\|/.test(a), a); assert.equal(a, b);
+});
+test('MUTANT: if an open phase were written as PASS, the check and the scenario are red', () => {
+  const lib = mkdtempSync(join(tmpdir(), 'ft-mut-')); const src = readFileSync(join(AUDIT, 'lib/common.sh'), 'utf8');
+  assert.ok(src.includes('write_json_result "$phase" "OPEN"')); writeFileSync(join(lib, 'common.sh'), src.replace('write_json_result "$phase" "OPEN"', 'write_json_result "$phase" "PASS"'));
+  const { res, r } = scenario(lib); assert.equal(res.find((x) => x.phase === '09').status, 'PASS'); assert.notEqual(r.status, 0, 'open_check must fail when an open phase is reported as PASS but the list names it');
+});
+// ---- every phase named in the review records its open parts in its own script; a removed phase_open line is red ----
+const PHASES = { '02': 'lib/secrets.sh', '07': 'lib/runtime.sh', '08': 'lib/sast.sh', '09': 'lib/quota.sh', '11': 'lib/legal.sh' };
+const recordsOpen = (text, ph) => new RegExp(`phase_open "${ph}" `).test(text);
+test('phases 02, 07, 08, 09 and 11 each record an open part with phase_open; phase 01 prints the real numbers; the phase 07 skip is no longer "PASS_WITH_SKIPS"', () => {
+  for (const [ph, f] of Object.entries(PHASES)) assert.ok(recordsOpen(readFileSync(join(AUDIT, f), 'utf8'), ph), `phase ${ph} must record its open part`);
+  const sc = readFileSync(join(AUDIT, 'lib/supply_chain.sh'), 'utf8'); assert.match(sc, /phase_pass "01" ".*\$\{low_vulns\} low.*\$\{total_dupes\}/); assert.doesNotMatch(sc, /no vulns, no dupes/);
+  assert.doesNotMatch(readFileSync(join(AUDIT, 'lib/runtime.sh'), 'utf8'), /PASS_WITH_SKIPS" "/);
+});
+test('phase 11 run with the setting the audit itself uses (outside links switched off) ends OPEN and names the links; it is not a PASS', () => {
+  const audit = readFileSync(join(AUDIT, 'run_f100_hostile_audit_v3_1.sh'), 'utf8'); assert.match(audit, /^export FT_SKIP_EXTERNAL_LINKS=1$/m);
+  const E = fresh(); const repo = mkdtempSync(join(tmpdir(), 'ft-legal-')); const r = bash(`export REPO_DIR="${repo}" FT_SKIP_EXTERNAL_LINKS=1 RESULTS_JSON="${E}/results.json"; source "${AUDIT}/lib/legal.sh"; run_legal; open_check`, E);
+  assert.equal(r.status, 0, r.stdout + r.stderr); const last = results(E).filter((x) => x.phase === '11' && x.status !== 'FLAG'); assert.deepEqual(last.map((x) => x.status), ['OPEN']);
+  assert.match(readFileSync(join(E, 'PHASE_OPEN.txt'), 'utf8'), /^11\|outside links were not opened[^|\n]*\|NOT RUN$/m);
+});
+test('MUTANTS: removing the phase_open line of any named phase makes the check above red', () => {
+  for (const [ph, f] of Object.entries(PHASES)) { const text = readFileSync(join(AUDIT, f), 'utf8'); const mutated = text.replace(new RegExp(`phase_open "${ph}" `, 'g'), 'true "' + ph + '" '); assert.equal(recordsOpen(mutated, ph), false, `mutant for phase ${ph} must be detected`); }
+});
+test('the audit script and the five-run script print the number and the list and "CONDITIONAL_ACCEPT is not production acceptance"; the decision file carries the list', () => {
+  const a = readFileSync(join(AUDIT, 'run_f100_hostile_audit_v3_1.sh'), 'utf8'); assert.match(a, /open_check/); assert.match(a, /echo "\$\{OPEN_REPORT\}"[\s\S]*99_FINAL_DECISION\.txt/); assert.match(a, /FINAL_DECISION="REJECT"/);
+  const s = readFileSync(join(AUDIT, 'run_stability_5x.sh'), 'utf8'); assert.match(s, /OPEN parts:/); assert.match(s, /CONDITIONAL_ACCEPT is not production acceptance/);
+});

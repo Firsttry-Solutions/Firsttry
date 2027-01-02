@@ -131,8 +131,16 @@ run_runtime() {
   
   if [[ $skip_count -gt 0 ]]; then
     # PASS_WITH_SKIPS: some checks were skipped but those that ran passed
-    write_json_result "07" "PASS_WITH_SKIPS" "Runtime execution gates: ${ran_count} checks ran, ${skip_count} skipped. See PHASE_07_ran.txt and PHASE_07_skipped.txt." "" ""
-    echo "[07] Phase 07 result: PASS_WITH_SKIPS (${ran_count} ran, ${skip_count} skipped)"
+    # a skipped check is an OPEN part, never a pass
+    local sk; for sk in "${phase07_skipped[@]}"; do
+      case "$sk" in
+        forge_lint:*) phase_open "07" "forge lint was not run on this commit: the full command needs a sign-in the offline audit does not have; it runs in the protected GitHub workflow once the commit is there (the local half, @forge/lint in local mode, needs no sign-in, but it is not installed in this project: it was NOT RUN either)" "NOT RUN" ;;
+        forge_deploy_dry:*) phase_open "07" "hosted deployment check was not performed: the offline audit runs no remote release operation" "HOSTED" ;;
+        *) phase_open "07" "check skipped: ${sk}" "NOT RUN" ;;
+      esac
+    done
+    phase_pass "07" "Runtime execution gates: ${ran_count} checks ran, ${skip_count} skipped. See PHASE_07_ran.txt and PHASE_07_skipped.txt."
+    echo "[07] Phase 07 result: OPEN (${ran_count} ran, ${skip_count} skipped)"
   else
     # All checks ran and passed
     phase_pass "07" "Runtime execution gates: npm test, lint, forge lint all passed."

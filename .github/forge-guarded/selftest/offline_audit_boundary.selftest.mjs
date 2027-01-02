@@ -35,8 +35,9 @@ test('the legacy deployment dry-run is recorded as skipped and OUTSTANDING, neve
   assert.match(p.read('PHASE_07_skipped.txt'), /^forge_deploy_dry:remote_release_operation_not_run_by_offline_audit$/m);
   assert.doesNotMatch(p.read('PHASE_07_ran.txt') ?? '', /forge_deploy/);
   assert.match(p.read('PHASE_07_forge_deploy_dry.txt'), /OUTSTANDING/);
-  assert.match(p.read('results.json'), /PASS_WITH_SKIPS/);
+  assert.match(p.read('results.json'), /"phase": "07",\s*"status": "OPEN",\s*"message": "Runtime execution gates: [^"]*part\(s\) still OPEN/); assert.doesNotMatch(p.read('results.json'), /PASS_WITH_SKIPS/);
   assert.match(p.read('results.json'), /hosted deployment verification is outstanding/);
+  assert.match(p.read('PHASE_OPEN.txt'), /^07\|hosted deployment check was not performed[^|\n]*\|HOSTED$/m);
 });
 test('negative: a substitute forge that refuses every non-lint command cannot be provoked into a pass by Phase 7 (any deploy attempt would show in the call log)', () => {
   const p = phase7(); assert.ok(p.calls.every((c) => c === 'forge lint'));

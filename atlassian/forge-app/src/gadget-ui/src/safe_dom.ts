@@ -5,7 +5,7 @@
  *   put into the string that is parsed. The parser sees the static markup with a numbered marker where each value goes; after parsing, every marker in a text node or an attribute value is
  *   replaced with the value itself as text (createTextNode / attribute value). So a value cannot become a tag, an attribute, an event handler or a comment, whatever characters it holds.
  * - Only a `SafeHtml` (made by `html`, recorded in a private registry) can reach the sink. The type makes a plain string a compile error WHERE THE FILE IS TYPE-CHECKED (the main page is
- *   not yet: tracked as DEF-64), and the sink checks at run time as well: a plain string, a look-alike object, `Object.create(SafeHtml.prototype)`, a call of `html` with an ordinary array,
+ *   not yet: listed as open work), and the sink checks at run time as well: a plain string, a look-alike object, `Object.create(SafeHtml.prototype)`, a call of `html` with an ordinary array,
  *   or a forged instance are all refused. A source check (tests/support/html_sinks.ts) also fails the build when code calls `html(...)` as a function or casts to SafeHtml.
  * - The sink does not assign innerHTML at all: the markup is parsed in an INERT document (DOMParser: no script runs, no resource loads, no handler fires) and rebuilt with createElement /
  *   createTextNode from an allow-list of tags and attributes (second layer: even markup written by us cannot carry a handler, an address or a style outside the short property list).

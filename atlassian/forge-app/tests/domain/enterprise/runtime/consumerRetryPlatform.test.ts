@@ -21,7 +21,7 @@ async function scheduledJob(rt: Runtime) {
   const r = await rt.pump(); expect(r.status).toBe('COMPLETED');
 }
 
-describe('DEF-42 documented platform retry of a failing consumer', () => {
+describe('documented platform retry of a failing consumer', () => {
   it('20b. licence lapse before redelivery: no Jira work after the lapse', async () => {
     const rt = makeRuntime();
     await scheduledJob(rt);

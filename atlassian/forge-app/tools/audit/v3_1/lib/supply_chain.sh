@@ -166,7 +166,8 @@ run_supply_chain() {
     echo "  No outdated security-sensitive packages detected." | tee -a "${out_prefix}_outdated.txt"
   fi
 
-  phase_pass "01" "Supply chain checks passed (versions exact, no vulns, no dupes)."
+  local low_vulns; low_vulns=$(jq -r '.metadata.vulnerabilities.low // 0' "$audit_json" 2>/dev/null || echo "?")
+  phase_pass "01" "Supply chain checks passed: versions exact; npm audit: 0 moderate or higher and ${low_vulns} low; ${total_dupes} package(s) with more than one version, none on the critical list."
 }
 
 export -f run_supply_chain

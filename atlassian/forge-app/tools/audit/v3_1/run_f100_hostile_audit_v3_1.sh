@@ -9,6 +9,10 @@
 
 set -euo pipefail
 
+# The self-test switch (substitute scanner version / rule count / time limit) must never be set in the real audit.
+if [[ -n "${FT_AUDIT_SELFTEST:-}" || -n "${SAST_SEMGREP_VERSION:-}" || -n "${SAST_EXPECTED_RULES:-}" || -n "${SAST_TIMEOUT_S:-}" || -n "${SAST_SKIP_FIXTURES:-}" ]]; then
+  echo "FATAL: a self-test override (FT_AUDIT_SELFTEST, SAST_*) is set; the real audit refuses it." >&2; exit 2
+fi
 # ── Environment standardization (eliminate randomness) ──────────────────────
 export LC_ALL=C
 export LANG=C
@@ -150,7 +154,7 @@ fi
 # Semgrep: install if missing (fail-closed)
 if ! command -v semgrep &>/dev/null; then
   echo "[PRE] semgrep not found; attempting install..."
-  python3 -m pip install --user semgrep 2>&1 || phase_fail "00" "semgrep install failed. SAST cannot run." ""
+  python3 -m pip install --user "semgrep==$(tr -d '[:space:]' < "${REPO_DIR}/tools/audit/v3_1/semgrep/VERSION.txt")" 2>&1 || phase_fail "00" "semgrep install failed. SAST cannot run." ""
   export PATH="${HOME}/.local/bin:${PATH}"
 fi
 
@@ -385,6 +389,16 @@ echo "  Score: ${FINAL_SCORE}"
 echo "  Decision: ${FINAL_DECISION}"
 echo "  High FLAGS: ${HIGH_FLAGS} (${HIGH_FLAGS_BLOCKING} blocking, ${HIGH_FLAGS_ALLOWLISTED} allowlisted) | Medium FLAGS: ${MED_FLAGS} | Low FLAGS: ${LOW_FLAGS}"
 
+# Open parts (status OPEN): listed in PHASE_OPEN.txt; OPEN is no FAIL and changes no score, but a missing, unreadable or non-matching list IS a FAIL.
+OPEN_REPORT=""; OPEN_OK=0
+OPEN_REPORT=$(open_check 2>&1) || OPEN_OK=1
+echo "$OPEN_REPORT"
+if [[ "$OPEN_OK" -ne 0 ]]; then
+  echo "  [FAIL] the list of open parts does not match the results"
+  HAS_FAIL=true
+  FINAL_DECISION="REJECT"
+fi
+
 # Enrich results.json with final score and decision metadata
 echo "[13] Enriching results.json with final metadata..."
 REJECT_REASON=""
@@ -560,6 +574,8 @@ echo "[13] Writing 99_FINAL_DECISION.txt..."
   echo "MEDIUM flags: ${MED_FLAGS}"
   echo "LOW flags: ${LOW_FLAGS}"
   echo ""
+  echo "${OPEN_REPORT}"
+  echo ""
   echo "Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } > "${E}/99_FINAL_DECISION.txt"
 
@@ -589,6 +605,8 @@ if [[ "$FINAL_DECISION" == "CONDITIONAL_ACCEPT" ]]; then
 else
   echo "ENTERPRISE_AUDIT_VERDICT: FAIL"
 fi
+echo ""
+echo "${OPEN_REPORT}"
 echo ""
 
 # Print all phase results

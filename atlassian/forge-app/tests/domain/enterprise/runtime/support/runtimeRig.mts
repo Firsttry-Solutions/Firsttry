@@ -3,6 +3,7 @@
  * (ftjob entity store, executor, runner, schedule pump, consumer entry, resolver module). Handlers are invoked as the Forge runtime would: `handler(event, context)` inside an invocation.
  */
 import { createWorld, customSpec, rngFor, type JiraQuotaPool, type TenantSpec, type World } from '../../../../support/scale/index.mts';
+import { realKv } from '../../../../support/runtimeA/rig.mts';
 import { kvOf, kvChainPort } from '../../../../__mocks__/publication-harness';
 import { harnessEntityPort } from './entityHarness.mts';
 import { createScheduledHandler } from '../../../../../src/enterprise/scheduled';
@@ -23,7 +24,7 @@ export interface RigOptions { kvReadBudget?: number; testCeiling?: number; tenan
 
 export function makeRuntime(o: RigOptions = {}) {
   const world: World = createWorld({ tenant: o.tenant ?? TINY, startMs: o.startMs, pool: o.pool, autoDrive: true, jira: { burst: false } });
-  const kv = kvOf(world);
+  const kv = realKv(world).kv as unknown as ReturnType<typeof kvOf>;
   const entity = harnessEntityPort(world);
   const store = new EntityJobStore(entity);
   const queue = world.queue(async () => undefined, { consumerTimeoutMs: 300_000 });

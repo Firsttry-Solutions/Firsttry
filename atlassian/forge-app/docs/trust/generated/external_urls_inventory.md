@@ -24,7 +24,7 @@ Actual runtime egress, if any, is configured per-deployment and not hardcoded.
 
 ## Non-Runtime External URLs
 
-**Count:** 665
+**Count:** 668
 
 URLs in documentation, tests, or build scripts (not runtime-loaded).
 

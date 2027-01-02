@@ -150,7 +150,13 @@ echo ""
     run_num=$(( i + 1 ))
     echo "  Run ${run_num}: ${EVIDENCE_DIRS[$i]}"
   done
+  echo ""
+  # open parts of the last run (the list is the same in every run of the same commit)
+  _last="${EVIDENCE_DIRS[4]}"
+  if [[ -s "${_last}/PHASE_OPEN.txt" ]]; then echo "OPEN parts: $(wc -l < "${_last}/PHASE_OPEN.txt" | tr -d ' ')"; sed 's/^/  OPEN  /' "${_last}/PHASE_OPEN.txt"; else echo "OPEN parts: 0"; fi
+  echo "CONDITIONAL_ACCEPT is not production acceptance."
 } > "${STABILITY_DIR}/SUCCESS.txt"
+tail -n 14 "${STABILITY_DIR}/SUCCESS.txt"
 
 echo "Stability evidence: ${STABILITY_DIR}"
 echo "Summary: ${STABILITY_DIR}/SUCCESS.txt"

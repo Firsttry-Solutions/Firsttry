@@ -268,7 +268,10 @@ print(round(e,4))
     phase_fail "02" "Secret(s) or high-entropy token(s) found in source or git history. See ${out_txt}" "$out_txt"
   fi
 
-  phase_pass "02" "Secrets scan: no findings in working tree or history."
+  if [[ "$total_commits" -gt "$scan_limit" ]]; then
+    phase_open "02" "history search covers the newest ${scan_limit} of ${total_commits} commits; the full-history scan on GitHub is a separate check" "NOT RUN"
+  fi
+  phase_pass "02" "Secrets scan: no findings in working tree or history (within the bounds named in PHASE_OPEN.txt)."
 }
 
 export -f run_secrets

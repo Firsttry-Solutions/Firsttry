@@ -10,26 +10,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 
 ## Source Files
 
-### src/__tests__/DashboardSnapshotV1.test.ts {#dashboardsnapshotv1-test-ts}
-
-**Path**: `src/__tests__/DashboardSnapshotV1.test.ts`
-
-### src/__tests__/DashboardSnapshotV1BuildIdentityFallback.test.ts {#dashboardsnapshotv1buildidentityfallback-test-ts}
-
-**Path**: `src/__tests__/DashboardSnapshotV1BuildIdentityFallback.test.ts`
-
-### src/__tests__/ReviewerGate_NoFreezeOverride.test.ts {#reviewergate_nofreezeoverride-test-ts}
-
-**Path**: `src/__tests__/ReviewerGate_NoFreezeOverride.test.ts`
-
-### src/__tests__/RuntimeProofpackV2_NoSimulation.test.ts {#runtimeproofpackv2_nosimulation-test-ts}
-
-**Path**: `src/__tests__/RuntimeProofpackV2_NoSimulation.test.ts`
-
-### src/__tests__/ft_getDashboardState_v1.envelope.test.ts {#ft_getdashboardstate_v1-envelope-test-ts}
-
-**Path**: `src/__tests__/ft_getDashboardState_v1.envelope.test.ts`
-
 ### src/access-review/enterpriseOps.ts {#enterpriseops-ts}
 
 **Path**: `src/access-review/enterpriseOps.ts`
@@ -233,10 +213,6 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/config/constants.ts {#constants-ts}
 
 **Path**: `src/config/constants.ts`
-
-### src/continuous-drift/__tests__/phase2.unit.test.ts {#phase2-unit-test-ts}
-
-**Path**: `src/continuous-drift/__tests__/phase2.unit.test.ts`
 
 ### src/continuous-drift/alerting.ts {#alerting-ts}
 
@@ -809,6 +785,30 @@ markdown anchors for documentation purposes only (not full source reproduction).
 ### src/domain/enterprise/decisions/justification.ts {#justification-ts}
 
 **Path**: `src/domain/enterprise/decisions/justification.ts`
+
+### src/domain/enterprise/decisions/ledger.ts {#ledger-ts}
+
+**Path**: `src/domain/enterprise/decisions/ledger.ts`
+
+### src/domain/enterprise/decisions/linkEventPayload.ts {#linkeventpayload-ts}
+
+**Path**: `src/domain/enterprise/decisions/linkEventPayload.ts`
+
+### src/domain/enterprise/decisions/memoryStore.ts {#memorystore-ts}
+
+**Path**: `src/domain/enterprise/decisions/memoryStore.ts`
+
+### src/domain/enterprise/decisions/payloads.ts {#payloads-ts}
+
+**Path**: `src/domain/enterprise/decisions/payloads.ts`
+
+### src/domain/enterprise/decisions/ports.ts {#ports-ts}
+
+**Path**: `src/domain/enterprise/decisions/ports.ts`
+
+### src/domain/enterprise/decisions/service.ts {#service-ts}
+
+**Path**: `src/domain/enterprise/decisions/service.ts`
 
 
 ## Test Files

@@ -287,7 +287,6 @@
    "src/access-review/migration.ts": 3,
    "src/domain/enterprise/briefing/generate.ts": 1,
    "src/domain/enterprise/briefing/view.ts": 2,
-   "src/domain/enterprise/collection/runner.ts": 1,
    "src/domain/enterprise/decisions/service.ts": 1,
    "src/domain/enterprise/receiptSignature.ts": 1,
    "src/domain/enterprise/reporting/remediationHistoryExport.ts": 2,

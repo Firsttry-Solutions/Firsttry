@@ -203,7 +203,7 @@ jobs:
             echo "[SKIP] tools/validate_docs.sh not found"
           fi
 
-  # REL-19: the second full run of the suite (with the Layer-0 gate that reuses its pass) runs beside the first (the cold-install proof inside forge-app-tests), not after it. Both jobs are required.
+  # The second full run of the suite (with the Layer-0 gate that reuses its pass) runs beside the first (the cold-install proof inside forge-app-tests), not after it. Both jobs are required.
   forge-app-suite:
     needs: dedupe
     if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' }}
