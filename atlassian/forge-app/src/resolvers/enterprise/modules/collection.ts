@@ -37,7 +37,7 @@ import { buildCollectionRuntime, type CollectionPorts } from '../../../infra/ent
 import { RunLedger, SCHEDULE_KEY } from '../../../infra/enterprise/scheduleRuntime';
 import { coverageRecordsOfRun } from '../../../infra/enterprise/collectionEvaluation';
 import { attempt } from '../../../shared/outcome';
-import { isStoredSchemaIncompatible } from '../../../infra/enterprise/jobEntityStore';
+import { isSingleRecordUnreadable, isStoredSchemaIncompatible } from '../../../infra/enterprise/jobEntityStore';
 import { latestCommittedRun } from '../../../infra/enterprise/pumpMaintenance';
 import type { RunLedgerPayload } from '../../../domain/enterprise/collection/scheduling';
 import { healthConditionsOf, monitoringView, readPumpStatus } from '../../../infra/enterprise/pumpStatus';
@@ -57,11 +57,13 @@ const bad = (c: EnterpriseCall, code: string, message: string) => ({ ok: false a
  */
 export const STORED_SCHEMA_INCOMPATIBLE = Object.freeze({
   code: 'STORED_SCHEMA_INCOMPATIBLE' as const,
-  reason: 'The stored settings or collection control record were written by a different version of this app, so this version cannot read them. This is not a temporary outage: trying again will not help. Your stored evidence is unchanged.',
+  reason: 'The stored settings or collection control record were written by a newer version of this app, so this version cannot read them. This is not a temporary outage: trying again will not help. Your stored evidence is unchanged.',
   nextStep: 'An administrator can update the app to the latest version (Settings > Apps > Manage apps), or contact support with the time of the attempt. Do not delete data to fix this.',
 });
 /** REL-24: the ONE control record and the ONE settings record written by another version can never make a handler throw: each collection handler answers with the typed, non-retryable STORED_SCHEMA_INCOMPATIBLE and touches nothing. */
-const guardStored = <T extends Record<string, EnterpriseHandler>>(h: T): T => Object.fromEntries(Object.entries(h).map(([n, fn]) => [n, (async (request: unknown, call: EnterpriseCall) => { try { return await (fn as EnterpriseHandler)(request as never, call); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call); throw e; } }) as EnterpriseHandler])) as T;
+const guardStored = <T extends Record<string, EnterpriseHandler>>(h: T): T => Object.fromEntries(Object.entries(h).map(([n, fn]) => [n, (async (request: unknown, call: EnterpriseCall) => { try { return await (fn as EnterpriseHandler)(request as never, call); } catch (e) { if (isStoredSchemaIncompatible(e)) return schemaIncompatible(call); if (isSingleRecordUnreadable(e)) return recordUnreadable(call); throw e; } }) as EnterpriseHandler])) as T;
+/** REL-24: either single record is there but not valid, and no newer version is the known cause. Lasting, so never worded as an outage, and no advice to update: support has to look at it. */
+const recordUnreadable = (c: EnterpriseCall) => ({ ok: false as const, status: 'ERROR' as const, reason: 'The stored collection settings or control record cannot be read, so no collection starts. This is not a temporary outage: trying again will not help. Your stored evidence is unchanged.', debugCode: 'STORED_RECORD_UNREADABLE', retryable: false, nextStep: 'Contact support with the time of the attempt. Do not delete data to fix this.', generatedAtUtc: now(c) });
 const schemaIncompatible = (c: EnterpriseCall) => ({ ok: false as const, status: 'ERROR' as const, code: STORED_SCHEMA_INCOMPATIBLE.code, reason: STORED_SCHEMA_INCOMPATIBLE.reason, debugCode: STORED_SCHEMA_INCOMPATIBLE.code, retryable: false, nextStep: STORED_SCHEMA_INCOMPATIBLE.nextStep, generatedAtUtc: now(c) });
 /** The saved audit trail (bounded read: 5 pages of 100): SEEN only when an ALLOWED evidence-export-opened event is present; NOT_SEEN otherwise (never read as "not done": the trail may be absent or only partly kept); UNREADABLE when it cannot be read. Reads storage only. */
 async function exportSeen(call: EnterpriseCall): Promise<'SEEN' | 'NOT_SEEN' | 'UNREADABLE'> {

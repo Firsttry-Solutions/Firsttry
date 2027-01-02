@@ -37,6 +37,8 @@ import { classifyRetention, resolveRetentionPolicy, retentionInputsFromVerify, t
 import { validateJobRecord, type JobRecord } from '../../domain/enterprise/collection/jobModel';
 import { DEFAULT_FLAGS } from '../../domain/enterprise/collection/controlFlags';
 import { unreadableCodeOf } from '../../domain/enterprise/collection/jobStore';
+import { validateControl } from '../../domain/enterprise/collection/installationControl';
+import { validateFlagsRecord } from './jobEntityStore';
 import { runContentHashOf } from '../../domain/enterprise/reporting/packFormat5';
 import { STALE_AFTER_MS } from '../../domain/enterprise/reporting/dashboardService';
 import type { CollectionHealthDto, DatasetStatusDto } from '../../domain/enterprise/reporting/viewModels';
@@ -314,8 +316,13 @@ export function createCollectionStatusReader(deps: Pick<ReaderDeps, 'kv' | 'cloc
     async health(): Promise<CollectionHealthDto | null> {
       const flagsRaw = recordOfRow(await deps.kv.get(controlRecordKey('flags')));
       const unreadable = { jobs: 0, records: [] as string[], codes: [] as string[] };
-      const flagsUnreadable = flagsRaw !== undefined && (!isObj(flagsRaw) || typeof flagsRaw.scheduleEnabled !== 'boolean');
-      if (flagsUnreadable) { unreadable.records.push('FLAGS'); unreadable.codes.push('DAMAGED'); }   // REL-24: named on the page, never a reason to show no status at all
+      // REL-24: the SAME checks as the collection itself: while either single record cannot be read no collection starts, so the page must never say "current" without a word.
+      const flagErrors = flagsRaw === undefined ? [] : ((v) => (v.ok ? [] : v.errors))(validateFlagsRecord(flagsRaw) as { ok: boolean; errors: string[] });
+      const flagsUnreadable = flagErrors.length > 0;
+      if (flagsUnreadable) { unreadable.records.push('FLAGS'); unreadable.codes.push(flagErrors[0] === 'FLAGS_SCHEMA_VERSION' ? 'HIGHER_VERSION' : flagErrors.every((e) => e === 'FLAGS_UNKNOWN_FIELDS') ? 'UNKNOWN_FIELD' : 'DAMAGED'); }
+      const controlRaw = recordOfRow(await deps.kv.get(controlRecordKey('installation')));
+      const control = controlRaw === undefined ? null : validateControl(controlRaw);
+      if (control && !control.ok) { unreadable.records.push('CONTROL'); unreadable.codes.push(unreadableCodeOf(control.errors ?? [])); }
       const scheduleEnabled = flagsRaw === undefined || flagsUnreadable ? DEFAULT_FLAGS.scheduleEnabled : (flagsRaw as { scheduleEnabled: boolean }).scheduleEnabled;
       const { keys, truncated } = await listBounded(deps.kv, KEY_FAMILIES.JOB_ENTITY.prefix, MAX_JOB_KEYS);
       if (truncated) throw new Error('COLLECTION_JOB_LIST_TRUNCATED');   // the newest job could be among the unread: no partial status is presented as the status
@@ -327,7 +334,7 @@ export function createCollectionStatusReader(deps: Pick<ReaderDeps, 'kv' | 'cloc
         if (!v.ok) { unreadable.jobs++; unreadable.codes.push(unreadableCodeOf(v.errors ?? [])); continue; }   // one unreadable record never hides the others
         jobs.push(v.value);
       }
-      if (jobs.length === 0 && flagsRaw === undefined && unreadable.jobs === 0) return null;
+      if (jobs.length === 0 && flagsRaw === undefined && unreadable.jobs === 0 && unreadable.records.length === 0) return null;
       jobs.sort((a, b) => b.createdAtMs - a.createdAtMs || (a.jobId < b.jobId ? -1 : 1));
       const done = jobs.filter(j => j.state === 'COMMITTED' || j.state === 'PARTIAL' || j.state === 'FAILED');
       const lastOk = jobs.find(j => j.state === 'COMMITTED');

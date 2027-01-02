@@ -55,8 +55,8 @@ export type CasControlResult = { readonly ok: true; readonly current?: undefined
 export type UnreadableCode = 'UNKNOWN_FIELD' | 'UNKNOWN_VALUE' | 'HIGHER_VERSION' | 'DAMAGED';
 export function unreadableCodeOf(errors: readonly string[]): UnreadableCode {
   if (errors.length === 0) return 'DAMAGED';
-  if (errors.some((e) => e === 'SCHEMA:/schemaVersion:const' || e === 'SCHEMA:/schemaVersion:enum')) return errors.every((e) => e.startsWith('SCHEMA:/schemaVersion:')) ? 'HIGHER_VERSION' : 'DAMAGED';
-  if (errors.every((e) => e.startsWith('SCHEMA:/:additionalProperties'))) return 'UNKNOWN_FIELD';
+  if (errors.some((e) => e === 'SCHEMA:/schemaVersion:const' || e === 'SCHEMA:/schemaVersion:enum')) return errors.every((e) => /^SCHEMA:(\/schemaVersion:|[^:]*:additionalProperties|[^:]*:(enum|const)$)/.test(e)) ? 'HIGHER_VERSION' : 'DAMAGED';   // a later version raises the number BECAUSE it knows more keys or values
+  if (errors.every((e) => /^SCHEMA:[^:]*:additionalProperties/.test(e))) return 'UNKNOWN_FIELD';
   if (errors.every((e) => /^SCHEMA:[^:]*:(enum|const)$/.test(e))) return 'UNKNOWN_VALUE';
   return 'DAMAGED';
 }

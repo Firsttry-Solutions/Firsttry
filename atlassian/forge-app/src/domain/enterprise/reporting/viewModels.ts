@@ -357,9 +357,11 @@ function collectionTile(d: CollectionHealthDto, asOf: number): TileViewModel {
   if (!u || (u.jobs === 0 && u.records.length === 0)) return t;
   const codes = u.codes.filter((c) => UNREADABLE_CODES.has(c)).slice(0, 4).join(', ') || 'DAMAGED';
   const what = [u.jobs > 0 ? plural(u.jobs, 'collection record') : null, u.records.length > 0 ? `the ${u.records.map((r) => (r === 'FLAGS' ? 'settings' : 'control')).join(' and ')} record` : null].filter(Boolean).join(' and ');
-  const sentence = `This version cannot read ${what} (${codes}). They are left untouched and are not counted here. A different version of the app may have written them; the next due collection still starts when nothing else is running.`;
+  const blocked = u.records.length > 0;
+  const newer = u.records.some((r, i) => u.codes[i] === 'HIGHER_VERSION' || (r === 'CONTROL' && u.codes[i] === 'UNKNOWN_FIELD'));   // the codes of these records stand first, in the same order; the same rule as the handlers' answer (isStoredSchemaIncompatible)
+  const sentence = `This version cannot read ${what} (${codes}). Nothing was changed or deleted. ${blocked ? `No new collection starts until this is repaired: ${newer ? 'update the app to its latest version, or contact support' : 'contact support'}.` : 'They are not counted here. A different version of the app may have written them; the next due collection still starts when nothing else is running.'}`;
   const state: TileState = t.state === 'READY' || t.state === 'EMPTY' ? 'PARTIAL' : t.state;
-  return tile('COLLECTION_HEALTH', state, { ...t, statusKind: 'attention', statusLabel: 'Some collections cannot be read by this version', summary: `${sentence} ${t.summary ?? ''}`.trim() });
+  return tile('COLLECTION_HEALTH', state, { ...t, statusKind: 'attention', statusLabel: blocked ? 'New collections are stopped' : 'Some collections cannot be read by this version', summary: (u.records.includes('FLAGS') ? sentence : `${sentence} ${t.summary ?? ''}`).trim() });   // with unreadable settings nothing is known about the schedule, so no sentence about it
 }
 function collectionTileBase(d: CollectionHealthDto, asOf: number): TileViewModel {
   const lim = ['A scheduled collection runs without a signed-in administrator and can read only what the app itself can see.', 'Runs are recorded when they start and finish; a missing run is not the same as a failed run.'];

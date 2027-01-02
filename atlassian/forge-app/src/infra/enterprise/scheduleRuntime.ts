@@ -36,7 +36,7 @@ import { healControl } from '../../domain/enterprise/collection/runner';
 import { isTerminalState, type JobRecord } from '../../domain/enterprise/collection/jobModel';
 import type { EntityJobStore } from './jobEntityStore';
 import { unreadableIsDead } from '../../domain/enterprise/collection/jobStore';
-import { isStoredSchemaIncompatible } from './jobEntityStore';
+import { isSingleRecordUnreadable } from './jobEntityStore';
 import { DEFAULT_FLAGS } from '../../domain/enterprise/collection/controlFlags';
 import { isAlreadyExists } from '../kvlock';
 import { featuresOf, type FeatureSwitches } from '../../domain/enterprise/collection/controlFlags';
@@ -194,7 +194,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
   const now = msOf(d.clock);
   // REL-24: the ONE installation control record and the ONE flags record (no lifetime, never replaced) written by another version: start nothing and write nothing, say so (code only), and go on with the essential maintenance of what is already held (retention, expiry; export and delete-all never needed these records).
   let flags: Awaited<ReturnType<typeof d.store.getFlags>> = DEFAULT_FLAGS; let incompatible: string | null = null;
-  try { flags = await d.store.getFlags(); } catch (e) { if (!isStoredSchemaIncompatible(e)) throw e; incompatible = /FLAGS/.test((e as Error).message) ? 'FLAGS_UNREADABLE_BY_THIS_VERSION' : 'CONTROL_UNREADABLE_BY_THIS_VERSION'; }
+  try { flags = await d.store.getFlags(); } catch (e) { if (!isSingleRecordUnreadable(e)) throw e; incompatible = /FLAGS/.test((e as Error).message) ? 'FLAGS_UNREADABLE_BY_THIS_VERSION' : 'CONTROL_UNREADABLE_BY_THIS_VERSION'; }
   const features = featuresOf(flags);
   // R76: a deletion in progress stops EVERYTHING that writes, including the licence-lapse ledger record and ALL maintenance (essential included), so it is checked before any of them.
   if (await d.deletionInProgress()) return report('DELETION_IN_PROGRESS');
@@ -252,7 +252,7 @@ export async function runScheduledPump(d: ScheduleDeps): Promise<SchedulePumpRep
     await releaseActiveSlot(d.store, r.job);
   }
   await push(events);
-  try { await healControl(d.store, now); } catch (e) { if (!isStoredSchemaIncompatible(e)) throw e; const r1 = await essentialOnly('STORED_SCHEMA_INCOMPATIBLE'); return { ...r1, unreadable: [{ code: 'CONTROL_UNREADABLE_BY_THIS_VERSION' }] }; }
+  try { await healControl(d.store, now); } catch (e) { if (!isSingleRecordUnreadable(e)) throw e; const r1 = await essentialOnly('STORED_SCHEMA_INCOMPATIBLE'); return { ...r1, unreadable: [{ code: 'CONTROL_UNREADABLE_BY_THIS_VERSION' }] }; }
   const maintenance = d.maintenance ? await d.maintenance(assessment.state, { optedIn: true, features }) : undefined;
 
   // 5/6. ledger upkeep, health, slot admission

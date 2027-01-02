@@ -181,7 +181,11 @@ export class CollectionRunner {
 
     // Only the job that the active slot NAMES may take the execution lock. A job whose slot was given to another (its slot was freed while a newer version still held it unreadable, and the new run started) ends by name, in every version from the first release on: it must never commit after the newer run and become the newest evidence.
     // Single execution slot.
-    const slot = await updateControl(this.d.store, c => (c.active[job.contextKind] !== job.jobId ? { ok: false as const, reason: 'NOT_NAMED_BY_SLOT' } : acquireExec(c, job.jobId, this.d.holderId, now, COLLECTION_POLICY.leaseMs)));   // same single control read as before: the slot-naming check rides on it
+    const slot = await updateControl(this.d.store, c => {
+      // An EMPTY slot and a job that never started reading (leaseGeneration 0): the claim is taken again in the same write. The hourly run can free a claim between its write and the creation of its job; such a job is not superseded by anything.
+      const named = c.active[job.contextKind] === null && job.leaseGeneration === 0 ? { ...c, active: { ...c.active, [job.contextKind]: job.jobId } } : c;
+      return named.active[job.contextKind] !== job.jobId ? { ok: false as const, reason: 'NOT_NAMED_BY_SLOT' } : acquireExec(named, job.jobId, this.d.holderId, now, COLLECTION_POLICY.leaseMs);
+    });   // same single control read as before: the slot-naming check rides on it
     if (!slot.ok && slot.reason === 'NOT_NAMED_BY_SLOT') {
       const a = await this.applyTransition(job, { type: 'ABANDON', reason: 'SUPERSEDED', nowMs: now, expectedSeq: job.seq }, audit);
       if (a.applied) { await this.finishTerminal(a.job, null); return { outcome: 'ABANDONED', jobId: job.jobId, batches: 0, audit, detail: 'SUPERSEDED' }; }
