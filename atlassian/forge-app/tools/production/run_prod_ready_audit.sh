@@ -218,7 +218,7 @@ fi
 # Write verdict file (single source of truth, derived ONLY from OVERALL_EXIT)
 if [ "$OVERALL_EXIT" -eq 0 ]; then
   echo "PASS" > "$VERDICT_FILE"
-  VERDICT_MSG="All verifications passed. Production ready."
+  VERDICT_MSG="All verifications of this script passed. This is local evidence, not production acceptance."
 else
   echo "FAIL" > "$VERDICT_FILE"
   VERDICT_MSG="One or more verifications failed."

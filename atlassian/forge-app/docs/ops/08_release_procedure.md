@@ -168,10 +168,16 @@ if [ $audit_exit -ne 0 ]; then
   exit 1
 fi
 
-echo "Audit pass confirmed, proceeding with release"
+# Exit 0 means CONDITIONAL_ACCEPT: open parts (not run, hosted-unverified, simulated) may remain. It does NOT release anything.
+if ! bash tools/release/verify_release_mode.sh --mode release --pr "$PR" --release-sha "$(git rev-parse HEAD)" --approval-comment-id "$APPROVAL_COMMENT_ID"; then
+  echo "ERROR: Release gate not satisfied, release blocked"
+  exit 1
+fi
+
+echo "Release gate satisfied for this exact commit, proceeding with release"
 ```
 
-**Verification:** Exit code 0, all 5 runs pass.
+**Verification:** All 5 audit runs exit 0 without a failed phase, and `tools/release/verify_release_mode.sh --mode release` exits 0 for the exact commit. An audit result of CONDITIONAL_ACCEPT alone is not release acceptance.
 
 ### Step 6: Deploy to Forge
 

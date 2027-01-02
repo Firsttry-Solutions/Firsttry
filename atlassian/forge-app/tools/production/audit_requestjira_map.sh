@@ -49,7 +49,17 @@ if ! rg "\.requestJira\(" "${SRC_DIR}" -A 5 -B 0 --with-filename -n > "$TEMP_RG"
 fi
 
 # Step 2: Run external processor
-STATS=$(node "$PROCESSOR" "$TEMP_RG" "$CSV_FILE" 2>/dev/null || echo '{"total":0,"read":0,"write":0,"unknown":0}')
+# A classifier that did not run, or whose numbers cannot be read, is a FAILED check: it must never count as "no write calls".
+if ! STATS=$(node "$PROCESSOR" "$TEMP_RG" "$CSV_FILE" 2>/dev/null); then
+  echo "STATUS: FAIL (the classifier did not run; the calls are NOT classified)" > "$SUMMARY_FILE"
+  echo "FAIL: requestJira classifier did not run" >&2
+  exit 1
+fi
+if ! [[ "$STATS" =~ ^\{\"total\":[0-9]+,\"read\":[0-9]+,\"write\":[0-9]+,\"unknown\":[0-9]+\}$ ]]; then
+  echo "STATUS: FAIL (the classifier result is unreadable; the calls are NOT classified)" > "$SUMMARY_FILE"
+  echo "FAIL: requestJira classifier result is unreadable" >&2
+  exit 1
+fi
 
 # Parse stats
 TOTAL=$(echo "$STATS" | grep -o '"total":[0-9]*' | cut -d: -f2 || echo 0)
@@ -86,7 +96,7 @@ UNKNOWN=$(echo "$STATS" | grep -o '"unknown":[0-9]*' | cut -d: -f2 || echo 0)
     echo "REASON: Found ${WRITE} WRITE calls but manifest declares read-only scopes only"
   else
     echo "STATUS: PASS"
-    echo "All ${TOTAL} requestJira calls classified. Dynamic endpoints in wrappers are acceptable."
+    echo "No write call found among ${TOTAL} requestJira calls. ${UNKNOWN} of them are NOT classified (dynamic endpoint or method) and need a manual review."
   fi
 } > "$SUMMARY_FILE"
 

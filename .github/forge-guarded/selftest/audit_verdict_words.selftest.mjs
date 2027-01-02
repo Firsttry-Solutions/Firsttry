@@ -2,7 +2,7 @@
 // Run: node --test --test-force-exit .github/forge-guarded/selftest/audit_verdict_words.selftest.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, cpSync, rmSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,4 +57,44 @@ const gate = (decision, results) => {
 test('release script: CONDITIONAL_ACCEPT, an open phase, a missing decision each stop the gate; only ACCEPT with no open phase continues', () => {
   for (const [d, res] of [['CONDITIONAL_ACCEPT', [{ phase: '01', status: 'PASS' }]], ['ACCEPT', [{ phase: '09', status: 'OPEN' }]], [null, [{ phase: '01', status: 'PASS' }]]]) { const g = gate(d, res); assert.equal(g.rc, 1, `${d}: ${g.out}`); assert.match(g.v, /^FAIL: Audit decision=/); assert.doesNotMatch(g.out, /CONTINUED/); }
   const ok = gate('ACCEPT', [{ phase: '01', status: 'PASS' }]); assert.equal(ok.rc, 0); assert.match(ok.out, /CONTINUED/);
+});
+test('release script: an unreadable, empty or structureless results file stops the gate even when the decision file says ACCEPT', () => {
+  for (const raw of ['not json', '', '{}', '{"results":null}']) {
+    const T = mkdtempSync(join(tmpdir(), 'ft-e2e-')); for (const d of ['aud/artifacts', 'E/01_gates', 'E/99_verdict']) mkdirSync(join(T, d), { recursive: true });
+    writeFileSync(join(T, 'aud/artifacts/results.json'), raw); writeFileSync(join(T, 'aud/artifacts/99_FINAL_DECISION.txt'), 'ACCEPT\n');
+    const block = slice(e2e, 'cp "$AUDIT_DIR/artifacts/results.json"', 'FAIL_COUNT=');
+    const r = spawnSync('bash', ['-c', `set -Eeuo pipefail; E="${T}/E"; AUDIT_DIR="${T}/aud"; log_error() { echo "ERR $*"; }; ${block}\necho CONTINUED`], { encoding: 'utf8' });
+    assert.notEqual(r.status, 0, `${JSON.stringify(raw)}: ${r.stdout}`); assert.doesNotMatch(r.stdout, /CONTINUED/); assert.match(readFileSync(join(T, 'E/99_verdict/FINAL_VERDICT.txt'), 'utf8'), /^FAIL: /);
+  }
+});
+// tools/production/run_enterprise_audit.sh on a small source tree. rg is replaced by a grep stand-in so the test needs no extra tool.
+const enterprise = (source, { breakFile, replace, edit } = {}) => {
+  const T = mkdtempSync(join(tmpdir(), 'ft-ent-')); cpSync(join(APP, 'tools/production'), join(T, 'tools/production'), { recursive: true }); cpSync(join(APP, 'manifest.yml'), join(T, 'manifest.yml'));
+  mkdirSync(join(T, 'src')); mkdirSync(join(T, 'bin')); mkdirSync(join(T, 'ev')); writeFileSync(join(T, 'src/a.ts'), source);
+  writeFileSync(join(T, 'bin/rg'), '#!/bin/bash\ngrep -rnE -A "$([[ "$*" == *"-A 5"* ]] && echo 5 || echo 0)" -- "$1" "$2"\n'); chmodSync(join(T, 'bin/rg'), 0o755);
+  if (breakFile) { if (replace === undefined) rmSync(join(T, 'tools/production', breakFile)); else writeFileSync(join(T, 'tools/production', breakFile), replace); }
+  if (edit) { const p = join(T, 'tools/production', edit[0]); const t = readFileSync(p, 'utf8'); assert.ok(t.includes(edit[1]), 'mutant anchor'); writeFileSync(p, t.replace(edit[1], edit[2])); }
+  const r = spawnSync('bash', [join(T, 'tools/production/run_enterprise_audit.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${join(T, 'bin')}:${process.env.PATH}`, FT_PROD_READY_E: join(T, 'ev') } });
+  return { rc: r.status, out: r.stdout + r.stderr, verdict: readFileSync(join(T, 'ev/14_enterprise_audit/ENTERPRISE_AUDIT_VERDICT.txt'), 'utf8').trim() };
+};
+const TAIL = '// fetch( is not used here\nconst home = "https://x.atlassian.net";\n';
+const READ = `export const f = (api) => api.asUser().requestJira(route\`/rest/api/3/myself\`, { method: 'GET' });\n${TAIL}`;
+const WRITE = `export const f = (api) => api.asUser().requestJira(route\`/rest/api/3/issue\`, { method: 'POST' });\n${TAIL}`;
+test('enterprise source scan: clean source passes its own checks without claiming readiness; a write call fails', () => {
+  const ok = enterprise(READ); assert.equal(ok.rc, 0, ok.out); assert.equal(ok.verdict, 'PASS'); assert.match(ok.out, /not release, Marketplace or production acceptance/); assert.doesNotMatch(ok.out, /Ready for|blockers closed|Threat model documented/);
+  const bad = enterprise(WRITE); assert.equal(bad.rc, 1); assert.equal(bad.verdict, 'FAIL');
+});
+test('enterprise source scan: a classifier that is missing, crashes or answers nonsense is a failure, never "no write calls"', () => {
+  for (const o of [{}, { replace: 'process.exit(3)' }, { replace: 'console.log("ok")' }, { replace: '' }]) { const r = enterprise(WRITE, { breakFile: 'processor_requestjira.mjs', ...o }); assert.equal(r.rc, 1, `${JSON.stringify(o)}: ${r.out}`); assert.equal(r.verdict, 'FAIL'); }
+});
+test('enterprise source scan: a scope table that was not generated is a failure, not an optional skip', () => {
+  const r = enterprise(READ, { breakFile: 'generate_scope_justification.mjs' }); assert.equal(r.rc, 1, r.out); assert.equal(r.verdict, 'FAIL'); assert.match(r.out, /Scope justification was not generated/);
+});
+test('mutant: a skipped scope step that no longer counts turns the verdict file to PASS, so the test above would be red', () => {
+  const r = enterprise(READ, { breakFile: 'generate_scope_justification.mjs', edit: ['run_enterprise_audit.sh', '  SCOPE_PASS=0\n  OVERALL_EXIT=1\n', '  SCOPE_PASS=0\n'] }); assert.equal(r.verdict, 'PASS'); assert.equal(r.rc, 0);
+});
+test('the operator documents and scripts never call a conditional audit a pass, a success or a permission to deploy', () => {
+  const read = (p) => readFileSync(join(APP, p), 'utf8');
+  for (const p of ['docs/ops/04_deploy_run.md', 'docs/ops/05_audit_runbook.md', 'docs/ops/08_release_procedure.md', 'docs/ops/README.md', 'tools/production/run_prod_ready_audit.sh']) assert.doesNotMatch(read(p), /Deploy allowed|Deployment allowed|deployment allowed|is success\b|Audit pass confirmed|Production ready\.|all 5 runs PASS\b/, p);
+  for (const p of ['docs/ops/04_deploy_run.md', 'docs/ops/08_release_procedure.md']) { const t = read(p); const gate = t.indexOf('bash tools/release/verify_release_mode.sh --mode release --pr "$PR" --release-sha "$(git rev-parse HEAD)"'); assert.ok(gate > t.indexOf('audit_exit=$?') && gate > 0, `${p}: the release gate stands after the audit`); }
 });

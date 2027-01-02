@@ -82,7 +82,7 @@ bash tools/audit/v3_1/run_stability_5x.sh
 
 **Expected output (5x stability harness):**
 - `prove_clean_install.sh` completes with no errors
-- `run_stability_5x.sh` exits 0 (all 5 runs PASS)
+- `run_stability_5x.sh` exits 0 (all 5 runs CONDITIONAL_ACCEPT, no failed phase)
 - Evidence directory created in `/tmp/ft_audit_stability_5x_*` with `SUCCESS.txt`
 
 ## Most Common Mistakes (12 Items)
@@ -94,11 +94,11 @@ bash tools/audit/v3_1/run_stability_5x.sh
 5. **Running audit from wrong directory** — Fix: Must run from `atlassian/forge-app`, not repo root
 6. **Deleting package-lock.json** — Fix: Lockfile is required; restore from git if deleted
 7. **Running in non-production Atlassian site** — Fix: Production proofs require `firsttry.atlassian.net`
-8. **Ignoring audit exit code** — Fix: Exit 0 = pass, exit 1 = reject; do not override
+8. **Ignoring audit exit code** — Fix: Exit 0 = no failed phase (open parts may remain), exit 1 = reject; do not override
 9. **Skipping CI required checks** — Fix: All checks in ci-core.yml must pass before merge
 10. **Force-pushing without proof** — Fix: Never `git push --force` on main without audit proof
 11. **Installing in personal Jira Cloud** — Fix: Use dedicated test site or production site only
-12. **Assuming "CONDITIONAL_ACCEPT" means failure** — Fix: Exit 0 with CONDITIONAL_ACCEPT is success
+12. **Reading "CONDITIONAL_ACCEPT" as a pass** — Fix: Exit 0 means no failed phase; open parts may remain and it is not production acceptance
 
 ## Do Not Do This (10 Forbidden Actions)
 
@@ -110,7 +110,7 @@ bash tools/audit/v3_1/run_stability_5x.sh
 6. **Do not disable CI checks** — Required checks enforce security and reproducibility
 7. **Do not run in Forge tunnel mode during audit** — Audit must run in offline mode
 8. **Do not use `npm update`** — Lockfile must not drift; use Dependabot/renovate for updates
-9. **Do not deploy to production without audit pass** — Exit 0 required before production deployment
+9. **Do not deploy to production on an audit result alone** — Exit 0 is required, and `tools/release/verify_release_mode.sh --mode release` must accept the exact commit
 10. **Do not run audits in parallel** — Non-deterministic; run sequentially
 
 ## When to Escalate
@@ -149,13 +149,13 @@ A GitHub Actions workflow job that must pass before PR merge. For FirstTry, this
 
 **Forge Environment**  
 - **Development:** forge tunnel mode, local testing, non-production data
-- **Production:** firsttry.atlassian.net Jira site, customer-visible, requires audit pass
+- **Production:** firsttry.atlassian.net Jira site, customer-visible, requires the release gate (`tools/release/verify_release_mode.sh`)
 
 **Production Policy**  
 FirstTry production environment is `firsttry.atlassian.net` only. Customer pilot sites are NOT production. Deployment to customer sites requires separate audit proof and change control approval.
 
 **Exit Code Semantics**  
-- `0` = CONDITIONAL_ACCEPT or PASS (deployment allowed)
+- `0` = CONDITIONAL_ACCEPT (no failed phase; open parts may remain; does not allow a deployment)
 - `1` = REJECT, CONDITIONAL_REMEDIATION_REQUIRED, HIGH_RISK (deployment blocked)
 - `2` = Audit script error (not a scoring outcome)
 

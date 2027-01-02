@@ -45,3 +45,5 @@ jobs:
         run: node --test .github/forge-guarded/selftest/sast_fail_closed.selftest.mjs
       - name: Honest results self-tests (OPEN is not PASS, the list of open parts, mutants)
         run: node --test .github/forge-guarded/selftest/audit_honest_results.selftest.mjs
+      - name: Audit verdict self-tests (a conditional, missing or unreadable result never satisfies a release gate; mutants)
+        run: node --test .github/forge-guarded/selftest/audit_verdict_words.selftest.mjs

@@ -179,7 +179,7 @@ Full log:           /tmp/ft_audit_deterministic_20260301T120000Z_12345/full.log
 ```
 
 **Exit codes:**
-- `0` = CONDITIONAL_ACCEPT (passes scoring policy)
+- `0` = CONDITIONAL_ACCEPT (meets the scoring policy; open parts may remain; not production acceptance)
 - `1` = REJECT, preflight failure, or non-deterministic execution
 
 ### Step 2: Inspect Results (If Audit Fails)
@@ -402,7 +402,7 @@ cat "$stabdir/SUCCESS.txt"
 
 | Exit Code | Meaning | Action |
 |-----------|---------|--------|
-| 0 | CONDITIONAL_ACCEPT | Deploy allowed |
+| 0 | CONDITIONAL_ACCEPT | No failed phase. Not a release approval: read the open parts, then run the release gate |
 | 1 | REJECT / CONDITIONAL_REMEDIATION_REQUIRED / HIGH_RISK | Fix issues, rerun |
 | 2 | Audit script error | Check logs, report bug |
 
@@ -411,7 +411,7 @@ cat "$stabdir/SUCCESS.txt"
 **CONDITIONAL_ACCEPT (exit 0):**
 - Score >= 70 AND blocking_highs == 0
 - OR score >= 85 AND blocking_highs < 3
-- **Action:** Deployment allowed
+- **Action:** Close or record every open part. Deployment needs `tools/release/verify_release_mode.sh --mode release` to accept the exact commit
 
 **CONDITIONAL_REMEDIATION_REQUIRED (exit 1):**
 - Score 65-69 with operational concerns
@@ -1203,7 +1203,9 @@ Before proceeding to deployment:
 - [ ] Stability 5x harness exits 0
 - [ ] All 5 evidence directories exist
 - [ ] results.json parseable with jq
-- [ ] 99_FINAL_DECISION.txt shows CONDITIONAL_ACCEPT
+- [ ] 99_FINAL_DECISION.txt shows CONDITIONAL_ACCEPT (no failed phase; this alone does not allow a deployment)
+- [ ] The open parts (not run, hosted-unverified, simulated) are read and recorded
+- [ ] `tools/release/verify_release_mode.sh --mode release` exits 0 for the exact commit
 - [ ] SCORING_SUMMARY.json shows blocking_highs == 0
 - [ ] Worktree still clean (`git status`)
 - [ ] Evidence directories preserved (not deleted)
