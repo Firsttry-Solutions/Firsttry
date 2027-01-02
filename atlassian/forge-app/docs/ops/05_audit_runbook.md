@@ -175,7 +175,7 @@ Key Artifacts:
 
 Full log:           /tmp/ft_audit_deterministic_20260301T120000Z_12345/full.log
 
-[DETERMINISTIC] EXIT 0 — PASS (CONDITIONAL_ACCEPT)
+[DETERMINISTIC] EXIT 0 — CONDITIONAL_ACCEPT (open parts may remain; not PASS, not production acceptance)
 ```
 
 **Exit codes:**

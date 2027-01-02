@@ -2202,6 +2202,15 @@ fi
 
 cp "$AUDIT_DIR/artifacts/results.json" "$E/01_gates/results.json"
 
+# A conditional audit decision, open parts, or a decision that is missing or unreadable is NOT release acceptance (verify_release_mode.sh accepts exactly ACCEPT).
+AUDIT_DECISION=$(head -n 1 "$AUDIT_DIR/artifacts/99_FINAL_DECISION.txt" 2>/dev/null | tr -d '[:space:]') || AUDIT_DECISION=""
+AUDIT_OPEN=$(jq -r '[.results[] | select(.status=="OPEN")] | length' "$E/01_gates/results.json" 2>/dev/null) || AUDIT_OPEN=""
+if [ "$AUDIT_DECISION" != "ACCEPT" ] || [ "$AUDIT_OPEN" != "0" ]; then
+  log_error "Audit decision '${AUDIT_DECISION:-MISSING}' with ${AUDIT_OPEN:-UNKNOWN} open phase(s) is not release acceptance"
+  echo "FAIL: Audit decision=${AUDIT_DECISION:-MISSING} open_phases=${AUDIT_OPEN:-UNKNOWN} (only ACCEPT with no open part satisfies this gate)" > "$E/99_verdict/FINAL_VERDICT.txt"
+  exit 1
+fi
+
 FAIL_COUNT=$(jq -r '.fail_count // 999' "$E/01_gates/results.json")
 BLOCKING_HIGH=$(jq -r '.blocking_high_count // 999' "$E/01_gates/results.json")
 

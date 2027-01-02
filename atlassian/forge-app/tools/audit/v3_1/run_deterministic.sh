@@ -5,7 +5,7 @@
 # Usage: cd atlassian/forge-app && bash tools/audit/v3_1/run_deterministic.sh
 #
 # EXIT CODES:
-#   0 = PASS (CONDITIONAL_ACCEPT)
+#   0 = CONDITIONAL_ACCEPT (open parts may remain; not PASS, not production acceptance)
 #   1 = FAIL (REJECT, CONDITIONAL_REMEDIATION_REQUIRED, HIGH_RISK, or preflight failure)
 #
 # EVIDENCE:
@@ -456,7 +456,7 @@ echo ""
 
 # ── Exit with appropriate code ───────────────────────────────────────────────
 if [[ "$FINAL_DECISION" == "CONDITIONAL_ACCEPT" ]]; then
-  echo "[DETERMINISTIC] EXIT 0 — PASS (CONDITIONAL_ACCEPT)"
+  echo "[DETERMINISTIC] EXIT 0 — CONDITIONAL_ACCEPT (open parts may remain; not PASS, not production acceptance)"
   exit 0
 else
   echo "[DETERMINISTIC] EXIT 1 — FAIL (${FINAL_DECISION})"

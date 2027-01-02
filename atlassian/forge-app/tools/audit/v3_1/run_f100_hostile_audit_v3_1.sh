@@ -599,11 +599,23 @@ echo "  Archive:  ${E}.zip"
 echo "============================================================"
 echo ""
 
-# Print canonical verdict line (machine-parseable)
+# Print the REAL decision and separate counts (machine-parseable). A conditional decision is never printed as PASS: the word PASS is not produced for the audit as a whole.
+# passed/failed are phases (results.json); open parts are counted by kind from PHASE_OPEN.txt: "NOT RUN" (not executed), HOSTED (hosted-unverified), SIMULATED (tested only against doubles).
+N_PASSED=$(jq -r '[.results[] | select(.status=="PASS")] | length' "${E}/results.json" 2>/dev/null) || N_PASSED="UNKNOWN"
+N_FAILED=$(jq -r '[.results[] | select(.status=="FAIL")] | length' "${E}/results.json" 2>/dev/null) || N_FAILED="UNKNOWN"
+N_OPEN_PH=$(jq -r '[.results[] | select(.status=="OPEN")] | length' "${E}/results.json" 2>/dev/null) || N_OPEN_PH="UNKNOWN"
+cnt_kind() { if [[ -r "${E}/PHASE_OPEN.txt" ]]; then awk -F'|' -v k="$1" '$3==k{n++} END{print n+0}' "${E}/PHASE_OPEN.txt"; elif [[ "$N_OPEN_PH" == "0" ]]; then echo 0; else echo "UNKNOWN"; fi; }
+N_NOTRUN=$(cnt_kind "NOT RUN"); N_HOSTED=$(cnt_kind "HOSTED"); N_SIMULATED=$(cnt_kind "SIMULATED")
+echo "ENTERPRISE_AUDIT_DECISION: ${FINAL_DECISION}"
+echo "ENTERPRISE_AUDIT_COUNTS: phases_passed=${N_PASSED} phases_failed=${N_FAILED} phases_open=${N_OPEN_PH} parts_not_run=${N_NOTRUN} parts_hosted_unverified=${N_HOSTED} parts_simulated=${N_SIMULATED}"
 if [[ "$FINAL_DECISION" == "CONDITIONAL_ACCEPT" ]]; then
-  echo "ENTERPRISE_AUDIT_VERDICT: PASS"
+  if [[ "$N_OPEN_PH" == "0" && "$N_FAILED" == "0" ]]; then
+    echo "ENTERPRISE_AUDIT_VERDICT: CONDITIONAL_ACCEPT (no open part; this is not production acceptance)"
+  else
+    echo "ENTERPRISE_AUDIT_VERDICT: CONDITIONAL_ACCEPT WITH OPEN PARTS (not run: ${N_NOTRUN}, hosted-unverified: ${N_HOSTED}, simulated: ${N_SIMULATED}; this is not PASS and not production acceptance)"
+  fi
 else
-  echo "ENTERPRISE_AUDIT_VERDICT: FAIL"
+  echo "ENTERPRISE_AUDIT_VERDICT: FAIL (${FINAL_DECISION})"
 fi
 echo ""
 echo "${OPEN_REPORT}"
