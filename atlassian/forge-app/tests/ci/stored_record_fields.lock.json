@@ -1,0 +1,56 @@
+{
+ "currentVersion": 1,
+ "records": {
+  "FLAGS": [
+   "collectionEnabled",
+   "maxPointsPerHour",
+   "scheduleEnabled",
+   "schemaVersion",
+   "version"
+  ],
+  "CONTROL": [
+   "active",
+   "active.ADMIN_INITIATED",
+   "active.SCHEDULED_APP",
+   "exec",
+   "execGeneration",
+   "lastManualFullAtMs",
+   "quota",
+   "quota.concurrency",
+   "quota.lastStopReason",
+   "quota.pointsSpent",
+   "quota.stopUntilMs",
+   "quota.windowKey",
+   "schemaVersion",
+   "version"
+  ],
+  "JOB": [
+   "appliedCommands",
+   "attempts",
+   "chainPushes",
+   "checkpoint",
+   "collectionKind",
+   "contextKind",
+   "createdAtMs",
+   "deadlineAtMs",
+   "jobId",
+   "lastErrorCode",
+   "lastProgressAtMs",
+   "lease",
+   "leaseGeneration",
+   "lineageId",
+   "plan",
+   "pointsByWindow",
+   "resumeAfterMs",
+   "schemaVersion",
+   "seq",
+   "state",
+   "takeovers",
+   "tenantSlot",
+   "terminalReason",
+   "trigger",
+   "updatedAtMs",
+   "waits"
+  ]
+ }
+}
