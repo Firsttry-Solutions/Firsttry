@@ -77,14 +77,43 @@ test('a search that finds nothing (ripgrep answers 1) is a result, not a failure
   const E = fresh(); const r = bash('phase_start 09 x >/dev/null; a=$(rg zzz /etc/hostname 2>/dev/null || true); b=$(echo q | rg zzz || true); phase_pass 09 ok', E); assert.equal(results(E)[0].status, 'PASS', r.stdout + r.stderr);
   const F = fresh(); bash('phase_start 09 x >/dev/null; a=$(echo q | rg "(" 2>/dev/null | head -1 || true); phase_pass 09 ok', F); assert.equal(results(F)[0].status, 'FAIL');
 });
-test('phase 02: a planted private key in a source file is found; what was not searched (trufflehog, 14 of 15 patterns in the history) is named as NOT RUN', () => {
-  const repo = app(); const g = (...a) => assert.equal(spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a]).status, 0); g('init', '-q'); g('add', '.'); g('commit', '-qm', 'x');
-  const clean = runPhase('run_secrets', 'secrets.sh', { repo }); assert.deepEqual(end(clean, '02'), ['OPEN'], clean.r.stdout + clean.r.stderr);
-  const open = readFileSync(join(clean.E, 'PHASE_OPEN.txt'), 'utf8'); assert.match(open, /^02\|the history and tag search runs only the first of its 15 patterns; the other 14 [^|\n]*\|NOT RUN$/m);
+// one planted find for each of the 15 patterns of phase 02; the samples are built here so that this file holds no secret-shaped text
+const J = () => ['eyJ' + 'abc123', 'def456', 'ghi789'].join('.');
+const SAMPLES = [
+  J(), 'Bearer ' + J(), '-'.repeat(5) + 'BEGIN PRIVATE ' + 'KEY' + '-'.repeat(5), 'ghp' + '_' + 'Ab1'.repeat(12), 'github' + '_pat_' + 'Ab1_'.repeat(8),
+  'xox' + 'b-' + '1234567891', 'sk' + '_live_' + 'Qw3'.repeat(8), 'rk' + '_live_' + 'Qw3'.repeat(8), 'AK' + 'IA' + 'Q1W2E3R4T5Y6U7I8', 'AT' + 'BB' + 'Qw3rTy7uIo9pAs',
+  ...['password', 'secret', 'api_key', 'private_key', 'bearer_token'].map((n) => `const ${n} = "${'Qw3rTy7uIo9pAsDf5gHj'}";`),
+];
+const gitIn = (repo, ...a) => assert.equal(spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a]).status, 0, a.join(' '));
+const cleanRepo = () => { const repo = app(); gitIn(repo, 'init', '-q'); gitIn(repo, 'add', '.'); gitIn(repo, 'commit', '-qm', 'x'); return repo; };
+test('phase 02: the clean tree is OPEN (never PASS) and names only what was not run (trufflehog, history bound); the old "first pattern only" line is gone', () => {
+  const clean = runPhase('run_secrets', 'secrets.sh', { repo: cleanRepo() }); assert.deepEqual(end(clean, '02'), ['OPEN'], clean.r.stdout + clean.r.stderr);
+  const open = readFileSync(join(clean.E, 'PHASE_OPEN.txt'), 'utf8'); assert.doesNotMatch(open, /only the first of its/);
   if (spawnSync('sh', ['-c', 'command -v trufflehog']).status !== 0) assert.match(open, /^02\|trufflehog was not run[^|\n]*\|NOT RUN$/m);
-  writeFileSync(join(repo, 'src/k.ts'), `const k = '${'-'.repeat(5)}BEGIN PRIVATE ${'KEY' + '-'.repeat(5)}';\n`);
-  assert.deepEqual(end(runPhase('run_secrets', 'secrets.sh', { repo }), '02'), ['FAIL']);
+  assert.equal(SAMPLES.length, 15);
+});
+test('phase 02: each of the 15 patterns finds its own planted find, once in a file of the tree and once in an old commit (removed since); each ends FAIL', () => {
+  SAMPLES.forEach((sample, i) => {
+    const inFile = cleanRepo(); writeFileSync(join(inFile, 'src/k.ts'), sample + '\n');
+    const f = runPhase('run_secrets', 'secrets.sh', { repo: inFile }); assert.deepEqual(end(f, '02'), ['FAIL'], `pattern ${i + 1} in a file: ` + f.r.stdout.slice(-400));
+    assert.match(readFileSync(join(f.E, 'PHASE_02_secrets_findings.txt'), 'utf8'), /\[WT SECRET\]/, `pattern ${i + 1} in a file`);
+    const old = cleanRepo(); writeFileSync(join(old, 'src/k.ts'), sample + '\n'); gitIn(old, 'add', '.'); gitIn(old, 'commit', '-qm', 'add'); gitIn(old, 'rm', '-q', 'src/k.ts'); gitIn(old, 'commit', '-qm', 'remove');
+    const h = runPhase('run_secrets', 'secrets.sh', { repo: old }); assert.deepEqual(end(h, '02'), ['FAIL'], `pattern ${i + 1} in an old commit: ` + h.r.stdout.slice(-400));
+    assert.match(readFileSync(join(h.E, 'PHASE_02_secrets_findings.txt'), 'utf8'), /HISTORY SECRETS FOUND/, `pattern ${i + 1} in an old commit`);
+  });
+});
+test('phase 02 MUTANTS: the old loop put back (only the first pattern searched) or the old -e-less call leaves planted finds unnoticed and the tests above red', () => {
+  const lib = libWith('secrets.sh', 'args+=(-e "$pat")', '[ ${#args[@]} -eq 0 ] && args+=(-e "$pat")');
+  const missed = SAMPLES.map((sample, i) => { const old = cleanRepo(); writeFileSync(join(old, 'src/k.ts'), sample + '\n'); gitIn(old, 'add', '.'); gitIn(old, 'commit', '-qm', 'add'); gitIn(old, 'rm', '-q', 'src/k.ts'); gitIn(old, 'commit', '-qm', 'remove'); return end(runPhase('run_secrets', 'secrets.sh', { repo: old, lib }), '02')[0] !== 'FAIL' ? i + 1 : 0; }).filter(Boolean);
+  assert.deepEqual(missed, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 'with only the first pattern searched, the old commits of patterns 3 to 15 go unnoticed (pattern 2 contains a JWT, which pattern 1 finds)');
+  const repo = cleanRepo(); writeFileSync(join(repo, 'src/k.ts'), SAMPLES[2] + '\n');
   const old = runPhase('run_secrets', 'secrets.sh', { repo, lib: libWith('secrets.sh', '-e "$pat" "$f"', '"$pat" "$f"') }); assert.deepEqual(end(old, '02'), ['FAIL']); assert.match(JSON.stringify(old.res), /did not run/, 'MUTANT: the old call is refused as a search that did not run');
+});
+test('phase 02: a history search that does not run (ripgrep answers 2) is a FAIL that lists the history search; a git show that fails is listed too', () => {
+  const bad = runPhase('run_secrets', 'secrets.sh', { repo: cleanRepo(), path: brokenRg() }); assert.deepEqual(end(bad, '02'), ['FAIL']);
+  assert.match(readFileSync(join(bad.E, 'PHASE_02_searches_not_run.txt'), 'utf8'), /^rc=2\|-P --no-filename -e .* -e .* -e /m, 'a line of the history loop (one call with all the patterns)');
+  const lib = libWith('secrets.sh', 'git -C "${repo_dir}" show "${commit}" --no-color > "$txt"', 'git -C "${repo_dir}" show "${commit}-none" --no-color > "$txt"');
+  const g = runPhase('run_secrets', 'secrets.sh', { repo: cleanRepo(), lib }); assert.deepEqual(end(g, '02'), ['FAIL']); assert.match(readFileSync(join(g.E, 'PHASE_02_searches_not_run.txt'), 'utf8'), /^rc=git\|show /m);
 });
 test('MUTANTS: removing the phase_open line of any named phase makes the check above red', () => {
   for (const [ph, f] of Object.entries(PHASES)) { const text = readFileSync(join(AUDIT, f), 'utf8'); const mutated = text.replace(new RegExp(`phase_open "${ph}" `, 'g'), 'true "' + ph + '" '); assert.equal(recordsOpen(mutated, ph), false, `mutant for phase ${ph} must be detected`); }
@@ -92,4 +121,5 @@ test('MUTANTS: removing the phase_open line of any named phase makes the check a
 test('the audit script and the five-run script print the number and the list and "CONDITIONAL_ACCEPT is not production acceptance"; the decision file carries the list', () => {
   const a = readFileSync(join(AUDIT, 'run_f100_hostile_audit_v3_1.sh'), 'utf8'); assert.match(a, /open_check/); assert.match(a, /echo "\$\{OPEN_REPORT\}"[\s\S]*99_FINAL_DECISION\.txt/); assert.match(a, /FINAL_DECISION="REJECT"/);
   const s = readFileSync(join(AUDIT, 'run_stability_5x.sh'), 'utf8'); assert.match(s, /OPEN parts:/); assert.match(s, /CONDITIONAL_ACCEPT is not production acceptance/);
+  assert.match(s, /^cat "\$\{STABILITY_DIR\}\/SUCCESS\.txt"$/m, 'the whole list is printed'); assert.doesNotMatch(s, /tail -n? ?\d+ "\$\{STABILITY_DIR\}\/SUCCESS\.txt"/, 'no cut of the list');
 });

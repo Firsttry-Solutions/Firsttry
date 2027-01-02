@@ -156,7 +156,7 @@ echo ""
   if [[ -s "${_last}/PHASE_OPEN.txt" ]]; then echo "OPEN parts: $(wc -l < "${_last}/PHASE_OPEN.txt" | tr -d ' ')"; sed 's/^/  OPEN  /' "${_last}/PHASE_OPEN.txt"; else echo "OPEN parts: 0"; fi
   echo "CONDITIONAL_ACCEPT is not production acceptance."
 } > "${STABILITY_DIR}/SUCCESS.txt"
-tail -n 14 "${STABILITY_DIR}/SUCCESS.txt"
+cat "${STABILITY_DIR}/SUCCESS.txt"
 
 echo "Stability evidence: ${STABILITY_DIR}"
 echo "Summary: ${STABILITY_DIR}/SUCCESS.txt"

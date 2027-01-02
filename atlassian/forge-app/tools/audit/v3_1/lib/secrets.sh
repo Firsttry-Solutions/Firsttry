@@ -166,21 +166,22 @@ print(round(e,4))
   echo "  Scanning ${actual_commits} commits..." | tee -a "$out_txt"
   
   # Execute with timeout - process in batches for efficiency
+  # Every commit's text is written to a file and ALL patterns are searched in it with one ripgrep call (-e for each). Before, the text was piped into a loop that
+  # read the pattern file as its own input: only the first pattern ran and it read the pattern file, not the commit. A git or ripgrep error is recorded in
+  # .search_failed_02 (the phase then ends FAIL, see phase_pass): a search that did not run is not a clean result.
   (
-    timeout "${phase2_timeout}s" bash -c '
+    CURRENT_PHASE=02 E="${e}" timeout "${phase2_timeout}s" bash -c '
       repo_dir="$1"
       pattern_file="$2"
       hist_out="$3"
       commits_file="$4"
-      
-      # Process commits in batches of 50 for better performance
+      args=(); while IFS= read -r pat; do args+=(-e "$pat"); done < "$pattern_file"
+      txt=$(mktemp)
       while IFS= read -r commit; do
-        git -C "${repo_dir}" show "${commit}" --no-color 2>/dev/null | {
-          while IFS= read -r pat; do
-            grep -P "${pat}" 2>/dev/null || true
-          done < "$pattern_file"
-        } | head -10 >> "${hist_out}" 2>/dev/null || true
+        if ! git -C "${repo_dir}" show "${commit}" --no-color > "$txt" 2>/dev/null; then printf "rc=git|show %s\n" "${commit}" >> "${E}/.search_failed_02"; continue; fi
+        rg -P --no-filename "${args[@]}" "$txt" 2>/dev/null | head -10 >> "${hist_out}" || true
       done < "$commits_file"
+      rm -f "$txt"
     ' -- "${repo_dir}" "${pattern_file}" "${hist_out}" "${commits_file}"
   ) || scan_exit=$?
   
@@ -215,18 +216,17 @@ print(round(e,4))
   echo "[02] Scanning tag objects (timeout: 30s)..." | tee -a "$out_txt"
   local tag_scan_exit=0
   (
-    timeout 30s bash -c '
+    CURRENT_PHASE=02 E="${e}" timeout 30s bash -c '
       repo_dir="$1"
       pattern_file="$2"
       hist_out="$3"
-      
-      git -C "${repo_dir}" show-ref --tags -d 2>/dev/null | awk "{print \$1}" | head -100 | while read tag; do
-        git -C "${repo_dir}" show "${tag}" --no-color 2>/dev/null | {
-          while IFS= read -r pat; do
-            grep -P "${pat}" 2>/dev/null || true
-          done < "$pattern_file"
-        } | head -5 >> "${hist_out}.tags" 2>/dev/null || true
+      args=(); while IFS= read -r pat; do args+=(-e "$pat"); done < "$pattern_file"
+      txt=$(mktemp)
+      git -C "${repo_dir}" show-ref --tags -d 2>/dev/null | awk "{print \$1}" | head -100 | while read -r tag; do
+        if ! git -C "${repo_dir}" show "${tag}" --no-color > "$txt" 2>/dev/null; then printf "rc=git|show tag %s\n" "${tag}" >> "${E}/.search_failed_02"; continue; fi
+        rg -P --no-filename "${args[@]}" "$txt" 2>/dev/null | head -5 >> "${hist_out}.tags" || true
       done
+      rm -f "$txt"
     ' -- "${repo_dir}" "${pattern_file}" "${hist_out}"
   ) || tag_scan_exit=$?
   
@@ -264,8 +264,6 @@ print(round(e,4))
     phase_open "02" "trufflehog was not run (not installed); only the built-in patterns searched the source" "NOT RUN"
   fi
   if [[ "$tag_scan_exit" -ne 0 ]]; then phase_open "02" "the search of tag objects did not finish (exit ${tag_scan_exit})" "NOT RUN"; fi
-  # In the two history loops the first pattern reads the whole text; the others get nothing. Named here until the loops are corrected with a planted find for each pattern.
-  phase_open "02" "the history and tag search runs only the first of its ${#patterns[@]} patterns; the other $(( ${#patterns[@]} - 1 )) were not searched in the history (the scan on GitHub is a separate check)" "NOT RUN"
 
   # ── Fail or pass ──────────────────────────────────────────────────────────
   if [[ "$found" -eq 1 ]]; then
